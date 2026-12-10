@@ -1,13 +1,21 @@
-//! Propulsion ([#19](https://github.com/MatthewK84/MJKPhysics/issues/19)): the brushless motor,
-//! its ESC, and the loads it turns. The book's *Motor and ESC* page gives the equations,
-//! MOT-1 to MOT-13, and the validation.
+//! Propulsion: the brushless motor, its ESC, and the loads it turns
+//! ([#19](https://github.com/MatthewK84/MJKPhysics/issues/19)), and the battery that drives them
+//! ([#20](https://github.com/MatthewK84/MJKPhysics/issues/20)). The book's *Motor and ESC* and
+//! *Battery* pages give the equations, MOT-1 to MOT-13 and BAT-1 to BAT-9, and the validation.
 
+mod battery;
 mod esc;
 mod motor;
+mod power;
 mod system;
+
+pub use battery::{
+    BatteryError, BatteryState, Cell, ConstantCurrent, MAX_OCV_POINTS, OcvTable, Pack, RcPair,
+};
 
 pub use esc::{Esc, EscError, EscState};
 pub use motor::{
     Braking, DcMotor, Drive, DriveInput, LagMotor, MotorError, MotorModel, OperatingPoint,
 };
+pub use power::{Bus, BusRotor, CutoffEvent, PowerState, PowerSystem};
 pub use system::{ConstantLoad, LoadTorque, MotorSpeed, MotorSystem, PropellerLoad};

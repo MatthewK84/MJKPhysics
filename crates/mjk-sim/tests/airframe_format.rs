@@ -747,9 +747,15 @@ fn escs_batteries_drag_controllers_and_visual_hints_load_in_si() {
     let airframe = &loaded.airframe;
     let esc = airframe.escs["20a"];
     assert_eq!((esc.latency_s, esc.braking), (Some(0.002), Braking::Active));
-    let battery = airframe.battery.expect("a battery");
+    let battery = airframe.battery.as_ref().expect("a battery");
     assert_eq!(battery.cells, 3);
     assert!((battery.capacity_a_s - 10_800.0).abs() < 1e-9);
+    assert_eq!(battery.cell_resistance_ohm, Some(0.01));
+    assert_eq!(battery.rc, Some((0.008, 2500.0)));
+    assert_eq!(battery.cutoff_voltage_v, Some(3.3));
+    assert_eq!(battery.ocv.len(), 12);
+    assert_eq!(battery.ocv.first(), Some(&(0.0, 3.27)));
+    assert_eq!(battery.ocv.last(), Some(&(1.0, 4.2)));
     let drag = airframe.drag.expect("drag");
     assert!((drag.area_m2[2] - 0.03).abs() < 1e-15);
     let controller = airframe.controller.as_ref().expect("a controller");
@@ -813,6 +819,42 @@ fn bad_values_in_the_other_tables_are_refused() {
 }
 
 #[test]
+fn bad_battery_tables_are_refused() {
+    let cases = [
+        (
+            "[battery]\ncells = { value = 3, unit = \"1\", source = \"sheet\" }\ncapacity = { value = 3000, unit = \"mAh\", source = \"sheet\" }\ninternal_resistance = { value = 30, unit = \"mohm\", source = \"sheet\" }\n",
+            "battery.internal_resistance",
+            "unknown field `internal_resistance`",
+        ),
+        (
+            "[battery]\ncells = { value = 3, unit = \"1\", source = \"sheet\" }\ncapacity = { value = 3000, unit = \"mAh\", source = \"sheet\" }\nocv = []\n",
+            "battery.ocv",
+            "needs 2 to 32 points; found 0",
+        ),
+        (
+            "[battery]\ncells = { value = 3, unit = \"1\", source = \"sheet\" }\ncapacity = { value = 3000, unit = \"mAh\", source = \"sheet\" }\nrc_resistance = { value = 8, unit = \"mohm\", source = \"sheet\" }\nocv = [{ soc = { value = 0, unit = \"1\", source = \"sheet\" }, voltage = { value = 3.5, unit = \"V\", source = \"sheet\" } }, { soc = { value = 1, unit = \"1\", source = \"sheet\" }, voltage = { value = 4.2, unit = \"V\", source = \"sheet\" } }]\n",
+            "battery",
+            "give rc_resistance and rc_capacitance together",
+        ),
+        (
+            "[battery]\ncells = { value = 3, unit = \"1\", source = \"sheet\" }\ncapacity = { value = 3000, unit = \"mAh\", source = \"sheet\" }\nocv = [{ soc = { value = 0.5, unit = \"1\", source = \"sheet\" }, voltage = { value = 3.5, unit = \"V\", source = \"sheet\" } }, { soc = { value = 0.5, unit = \"1\", source = \"sheet\" }, voltage = { value = 4.2, unit = \"V\", source = \"sheet\" } }]\n",
+            "battery.ocv[1].soc.value",
+            "states of charge rise strictly from 0 to 1; found 0.5 after 0.5",
+        ),
+        (
+            "[battery]\ncells = { value = 3, unit = \"1\", source = \"sheet\" }\ncapacity = { value = 3000, unit = \"mAh\", source = \"sheet\" }\nocv = [{ soc = { value = 0, unit = \"1\", source = \"sheet\" }, voltage = { value = 3.5, unit = \"mA\", source = \"sheet\" } }, { soc = { value = 1, unit = \"1\", source = \"sheet\" }, voltage = { value = 4.2, unit = \"V\", source = \"sheet\" } }]\n",
+            "battery.ocv[0].voltage.unit",
+            "`mA` is not a voltage; use a unit such as V or mV",
+        ),
+    ];
+    for (extra, path, reason) in cases {
+        let (found_path, found_reason) = refusal(Some(extended(extra))).expect(path);
+        assert_eq!(found_path, path);
+        assert!(found_reason.contains(reason), "{found_reason}");
+    }
+}
+
+#[test]
 fn parts_no_rotor_uses_are_reported() {
     let text = extended(
         "\n[propellers.spare]\ndiameter = { value = 5, unit = \"in\", source = \"sheet\" }\nblades = { value = 3, unit = \"1\", source = \"sheet\" }\nmax_thrust = { value = 1, unit = \"N\", source = \"sheet\" }\n\n[motors.spare]\ntime_constant = { value = 0.02, unit = \"s\", source = \"sheet\" }\nmax_speed = { value = 2000, unit = \"rad/s\", source = \"sheet\" }\n\n[escs.spare]\nbraking = \"none\"\n",
@@ -842,7 +884,7 @@ fn the_published_page_matches_the_example_airframe() {
 fn the_page_lists_every_parameter_with_its_source() {
     let loaded = load(EXAMPLE).expect("loads");
     let page = airframe_page(&loaded);
-    assert_eq!(loaded.parameters.len(), 72);
+    assert_eq!(loaded.parameters.len(), 99);
     for record in &loaded.parameters {
         let row = format!(
             "| `{}` | {} | `{}` | {} |",
@@ -904,6 +946,7 @@ fn powers_and_derived_symbols_have_the_right_dimensions() {
         ("mV", "W/A"),
         ("ohm", "V/A"),
         ("Ah", "A s"),
+        ("F", "A s/V"),
         ("rpm", "rad/s"),
     ];
     for (symbol, definition) in derived {

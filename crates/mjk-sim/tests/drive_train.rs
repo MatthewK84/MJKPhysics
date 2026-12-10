@@ -1,9 +1,12 @@
 //! From an airframe to motor and ESC models (#19): the electrical tier turns the motor's and
 //! propeller's inertia together, the lag tier follows its top speed, the ESC's latency is counted
-//! in ticks at the run's physics rate, and a rotor without an ESC gets an ideal one.
+//! in ticks at the run's physics rate, and a rotor without an ESC gets an ideal one. And to the
+//! battery's model (#20): per-cell parameters, and the tier the parameters given choose.
 
-use mjk_aero::propulsion::{Braking, EscError, MotorError, MotorModel};
-use mjk_sim::config::{DriveError, DriveTrain, LoadedAirframe, drive_train, load_airframe};
+use mjk_aero::propulsion::{BatteryState, Braking, EscError, MotorError, MotorModel};
+use mjk_sim::config::{
+    DriveError, DriveTrain, LoadedAirframe, battery_model, drive_train, load_airframe,
+};
 
 const EXAMPLE: &str = include_str!("../../../airframes/example-quadrotor.toml");
 const VALID: &str = include_str!("fixtures/airframe/valid.toml");
@@ -164,4 +167,41 @@ fn errors_explain_themselves() {
         esc.to_string(),
         "ESC `20a`: the physics rate must be at least 1 Hz"
     );
+}
+
+#[test]
+fn the_example_battery_is_the_full_thevenin_tier_per_cell() {
+    let loaded = load(EXAMPLE).expect("loads");
+    let battery = loaded.airframe.battery.as_ref().expect("a battery");
+    let pack = battery_model(battery).expect("builds");
+    assert_eq!(pack.cells(), 3);
+    let cell = pack.cell();
+    assert!((cell.capacity_a_s() - 10_800.0).abs() < 1e-9);
+    assert!((cell.resistance_ohm() - 0.01).abs() < 1e-15);
+    assert!(
+        (pack.resistance_ohm() - 0.03).abs() < 1e-15,
+        "three cells in series"
+    );
+    let rc = cell.rc().expect("an RC pair");
+    assert!((rc.time_constant_s() - 20.0).abs() < 1e-12);
+    assert_eq!(cell.cutoff_v(), Some(3.3));
+    assert_eq!(cell.ocv().points().count(), 12);
+    let full = BatteryState::default();
+    assert!(
+        (pack.terminal_v(&full, 0.0) - 12.6).abs() < 1e-12,
+        "4.2 V a cell, full"
+    );
+}
+
+#[test]
+fn a_battery_without_resistances_is_an_ideal_source() {
+    let text = VALID.to_owned()
+        + "\n[battery]\ncells = { value = 4, unit = \"1\", source = \"sheet\" }\ncapacity = { value = 1500, unit = \"mAh\", source = \"sheet\" }\n[[battery.ocv]]\nsoc = { value = 0, unit = \"1\", source = \"sheet\" }\nvoltage = { value = 3.7, unit = \"V\", source = \"sheet\" }\n[[battery.ocv]]\nsoc = { value = 1, unit = \"1\", source = \"sheet\" }\nvoltage = { value = 3.7, unit = \"V\", source = \"sheet\" }\n";
+    let loaded = load(&text).expect("loads");
+    let battery = loaded.airframe.battery.as_ref().expect("a battery");
+    let pack = battery_model(battery).expect("builds");
+    assert!(pack.resistance_ohm().abs() < f64::EPSILON);
+    assert_eq!(pack.cell().rc(), None);
+    assert_eq!(pack.cell().cutoff_v(), None);
+    assert!((pack.terminal_v(&BatteryState::default(), 50.0) - 14.8).abs() < 1e-12);
 }

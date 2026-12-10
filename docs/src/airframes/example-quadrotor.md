@@ -108,7 +108,34 @@ The mass properties are built up from these parts: `mass.components[#]` below.
 | `escs.20a.max_current` | 20 | `A` | 20 A | — | `illustrative` |
 | `battery.cells` | 3 | `1` | 3 | — | `illustrative` |
 | `battery.capacity` | 3000 | `mAh` | 10800 A·s | — | `illustrative` |
-| `battery.internal_resistance` | 30 | `mohm` | 0.03 Ω | — | `illustrative` |
+| `battery.cell_resistance` | 10 | `mohm` | 0.01 Ω | — | `illustrative` |
+| `battery.rc_resistance` | 8 | `mohm` | 0.008 Ω | — | `illustrative` |
+| `battery.rc_capacitance` | 2500 | `F` | 2500 F | — | `illustrative` |
+| `battery.cutoff_voltage` | 3.3 | `V` | 3.3 V | — | `illustrative` |
+| `battery.ocv[0].soc` | 0 | `1` | 0 | — | `illustrative` |
+| `battery.ocv[0].voltage` | 3.27 | `V` | 3.27 V | — | `illustrative` |
+| `battery.ocv[1].soc` | 0.05 | `1` | 0.05 | — | `illustrative` |
+| `battery.ocv[1].voltage` | 3.61 | `V` | 3.61 V | — | `illustrative` |
+| `battery.ocv[2].soc` | 0.1 | `1` | 0.1 | — | `illustrative` |
+| `battery.ocv[2].voltage` | 3.69 | `V` | 3.69 V | — | `illustrative` |
+| `battery.ocv[3].soc` | 0.2 | `1` | 0.2 | — | `illustrative` |
+| `battery.ocv[3].voltage` | 3.71 | `V` | 3.71 V | — | `illustrative` |
+| `battery.ocv[4].soc` | 0.3 | `1` | 0.3 | — | `illustrative` |
+| `battery.ocv[4].voltage` | 3.73 | `V` | 3.73 V | — | `illustrative` |
+| `battery.ocv[5].soc` | 0.4 | `1` | 0.4 | — | `illustrative` |
+| `battery.ocv[5].voltage` | 3.75 | `V` | 3.75 V | — | `illustrative` |
+| `battery.ocv[6].soc` | 0.5 | `1` | 0.5 | — | `illustrative` |
+| `battery.ocv[6].voltage` | 3.77 | `V` | 3.77 V | — | `illustrative` |
+| `battery.ocv[7].soc` | 0.6 | `1` | 0.6 | — | `illustrative` |
+| `battery.ocv[7].voltage` | 3.79 | `V` | 3.79 V | — | `illustrative` |
+| `battery.ocv[8].soc` | 0.7 | `1` | 0.7 | — | `illustrative` |
+| `battery.ocv[8].voltage` | 3.85 | `V` | 3.85 V | — | `illustrative` |
+| `battery.ocv[9].soc` | 0.8 | `1` | 0.8 | — | `illustrative` |
+| `battery.ocv[9].voltage` | 3.92 | `V` | 3.92 V | — | `illustrative` |
+| `battery.ocv[10].soc` | 0.9 | `1` | 0.9 | — | `illustrative` |
+| `battery.ocv[10].voltage` | 4.03 | `V` | 4.03 V | — | `illustrative` |
+| `battery.ocv[11].soc` | 1 | `1` | 1 | — | `illustrative` |
+| `battery.ocv[11].voltage` | 4.2 | `V` | 4.2 V | — | `illustrative` |
 | `drag.area` | [120, 120, 300] | `cm^2` | [0.012, 0.012, 0.03] m² | — | `illustrative` |
 | `controller.gains.attitude_p` | 6.5 | `1/s` | 6.5 s⁻¹ | — | `illustrative` |
 | `controller.gains.roll_rate_p` | 0.15 | `N m s/rad` | 0.15 kg·m²·s⁻¹·rad⁻¹ | — | `illustrative` |

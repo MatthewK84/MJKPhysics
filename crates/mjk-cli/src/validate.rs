@@ -9,6 +9,7 @@ use std::time::Instant;
 
 use mjk_sim::validation::analytic::{self, analytic_study};
 use mjk_sim::validation::atmosphere::{self, atmosphere_study};
+use mjk_sim::validation::battery::{self, battery_study};
 use mjk_sim::validation::determinism::{self, determinism_study};
 use mjk_sim::validation::integrators::{self, Method, integrator_study};
 use mjk_sim::validation::motor::{self, motor_study};
@@ -60,6 +61,12 @@ fn table(study: Study) -> Result<Table, Failure> {
             .map(|checks| Table {
                 markdown: motor::markdown(&checks),
                 passed: motor::passed(&checks),
+            })
+            .map_err(|error| could_not_run(error.to_string())),
+        Study::Battery => battery_study()
+            .map(|checks| Table {
+                markdown: battery::markdown(&checks),
+                passed: battery::passed(&checks),
             })
             .map_err(|error| could_not_run(error.to_string())),
     }

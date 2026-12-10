@@ -15,8 +15,9 @@ every parameter, and how the implementation was checked.
 > atmosphere](models/atmosphere.md), the [analytic validation
 > suite](validation/README.md#analytic-checks) and the [command-line tool](cli.md). Milestone M2,
 > the multirotor, is under way: the [airframe format](configuration.md#the-airframe-format) and
-> the [motor and ESC model](models/motor.md) are done, and the battery model
-> ([#20](https://github.com/MatthewK84/MJKPhysics/issues/20)) is next. The book grows with the
+> the [motor and ESC model](models/motor.md) and the [battery model](models/battery.md) are
+> done, and the rotor models ([#21](https://github.com/MatthewK84/MJKPhysics/issues/21)) are
+> next. The book grows with the
 > [roadmap](https://github.com/MatthewK84/MJKPhysics/issues/1); pages for models that don't exist
 > yet are listed with the issue that will add them.
 

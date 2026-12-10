@@ -19,6 +19,7 @@
   - [Integrators](models/integrators.md)
   - [Atmosphere and gravity](models/atmosphere.md)
   - [Motor and ESC](models/motor.md)
+  - [Battery](models/battery.md)
 - [Validation](validation/README.md)
 - [Airframes](airframes/README.md)
   - [Example quadrotor](airframes/example-quadrotor.md)

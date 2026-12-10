@@ -101,6 +101,7 @@ const POWER: Dimension = Dimension([2, 1, -3, 0, 0]);
 const VOLTAGE: Dimension = Dimension([2, 1, -3, -1, 0]);
 const RESISTANCE: Dimension = Dimension([2, 1, -3, -2, 0]);
 const CHARGE: Dimension = Dimension([0, 0, 1, 1, 0]);
+const CAPACITANCE: Dimension = Dimension([-2, -1, 4, 2, 0]);
 const ANGULAR_RATE: Dimension = Dimension([0, 0, -1, 0, 1]);
 
 /// A unit symbol and its value in SI.
@@ -127,7 +128,7 @@ const G0: f64 = 9.806_65;
 
 /// Every known symbol. Each factor is the symbol's definition; the international inch and pound
 /// and the standard gravity behind the gram-force are exact by definition.
-pub const SYMBOLS: [Symbol; 37] = [
+pub const SYMBOLS: [Symbol; 38] = [
     symbol("1", 1.0, Dimension::NONE),
     symbol("m", 1.0, LENGTH),
     symbol("cm", 1e-2, LENGTH),
@@ -165,6 +166,7 @@ pub const SYMBOLS: [Symbol; 37] = [
     symbol("Ω", 1.0, RESISTANCE),
     symbol("Ah", 3600.0, CHARGE),
     symbol("mAh", 3.6, CHARGE),
+    symbol("F", 1.0, CAPACITANCE),
 ];
 
 /// A parsed unit: its size in SI units, and its dimension.
@@ -314,8 +316,8 @@ const fn quantity(
 /// The quantities airframe parameters have.
 pub mod quantities {
     use super::{
-        ANGLE, ANGULAR_RATE, CHARGE, CURRENT, Dimension, FORCE, FREQUENCY, LENGTH, MASS, Quantity,
-        RESISTANCE, TIME, VOLTAGE, quantity,
+        ANGLE, ANGULAR_RATE, CAPACITANCE, CHARGE, CURRENT, Dimension, FORCE, FREQUENCY, LENGTH,
+        MASS, Quantity, RESISTANCE, TIME, VOLTAGE, quantity,
     };
 
     /// Mass, kg.
@@ -349,6 +351,10 @@ pub mod quantities {
     pub const RESISTANCE_OHM: Quantity = quantity("a resistance", RESISTANCE, "Ω", "ohm or mohm");
     /// Charge, A·s.
     pub const CHARGE_C: Quantity = quantity("a charge", CHARGE, "A·s", "mAh or Ah");
+    /// Voltage, V.
+    pub const VOLTAGE_V: Quantity = quantity("a voltage", VOLTAGE, "V", "V or mV");
+    /// Capacitance, F.
+    pub const CAPACITANCE_F: Quantity = quantity("a capacitance", CAPACITANCE, "F", "F");
     /// Motor speed constant, rad/(s·V).
     pub const SPEED_CONSTANT: Quantity = quantity(
         "a speed constant",

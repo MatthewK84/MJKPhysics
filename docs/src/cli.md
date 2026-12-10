@@ -10,7 +10,7 @@ reads and writes every file and turns engine errors into messages and exit codes
 | Command | What it does |
 |---|---|
 | `mjk validate [--out <dir>]` | Runs every validation study and writes each table into `<dir>`, by default `docs/src/validation`, the book's copy. Lists each table with `pass` or `FAIL`. |
-| `mjk validate <study>` | Prints one study's table: `integrators`, `determinism`, `atmosphere` or `analytic`. |
+| `mjk validate <study>` | Prints one study's table: `integrators`, `determinism`, `atmosphere`, `analytic`, `motor` or `battery`. |
 | `mjk validate integrators --timing` | Prints the wall-clock time per step of each integration method. These numbers depend on the machine. |
 | `mjk run reference [--seed <n>] [--log <file.json>] [--csv <file.csv>]` | Flies the [reference scenario](determinism.md#the-reference-run) for 10 s and prints a summary. Writes the run log as JSON and the state log as CSV. |
 | `mjk replay <file.json>` | Flies a recorded run again with its recorded inputs and checks every sample and fingerprint. |
