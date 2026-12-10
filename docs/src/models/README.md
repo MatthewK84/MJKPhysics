@@ -17,7 +17,7 @@ planned pages so IDs never collide.
 | Integrators, including the Lie-group method | `INT` | [#11](https://github.com/MatthewK84/MJKPhysics/issues/11), [#12](https://github.com/MatthewK84/MJKPhysics/issues/12), [page](integrators.md) |
 | Atmosphere and gravity | `ATM` | [#15](https://github.com/MatthewK84/MJKPhysics/issues/15), [page](atmosphere.md) |
 | Brushless motor and ESC | `MOT` | [#19](https://github.com/MatthewK84/MJKPhysics/issues/19), [page](motor.md) |
-| Battery | `BAT` | [#20](https://github.com/MatthewK84/MJKPhysics/issues/20) |
+| Battery | `BAT` | [#20](https://github.com/MatthewK84/MJKPhysics/issues/20), [page](battery.md) |
 | Blade element momentum theory | `BEMT` | [#21](https://github.com/MatthewK84/MJKPhysics/issues/21) |
 | Rotor in edgewise and oblique flow | `ROTF` | [#22](https://github.com/MatthewK84/MJKPhysics/issues/22) |
 | Rotor fidelity tiers | `ROTT` | [#23](https://github.com/MatthewK84/MJKPhysics/issues/23) |

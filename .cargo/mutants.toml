@@ -49,6 +49,20 @@ exclude_re = [
     'plausibility\.rs:.*replace > with >= in tilted$',
     # A motor speed's position-like part is the zero speed, which is the default.
     'propulsion/system\.rs:.*replace <impl Coordinates for MotorSpeed>::positions -> Self with Default::default\(\)$',
+    # The battery's and the power system's position-like parts are zero, which is the default.
+    'propulsion/battery\.rs:.*replace <impl Coordinates for BatteryState>::positions -> Self with Default::default\(\)$',
+    'propulsion/power\.rs:.*replace <impl Coordinates for PowerState<N>>::positions -> Self with Default::default\(\)$',
+    # The open-circuit voltage is continuous: at a state of charge exactly on a table point, the
+    # segments on either side give the same voltage.
+    'propulsion/battery\.rs:.*replace < with <= in OcvTable::voltage_v$',
+    # Bisection on a residual of exactly zero: either half keeps the root, and after the fixed
+    # count of halvings both brackets have closed on it to the last bit.
+    'propulsion/power\.rs:.*replace < with <= in PowerSystem<L, N>::bus$',
+    # The battery study's closed-form crossing time: 200 halvings close any bracket that holds
+    # the root, so a wider starting bracket, or the side taken at an exact tie, gives the same
+    # time to the last bit.
+    'validation/battery\.rs:.*replace / with \* in crossing_s$',
+    'validation/battery\.rs:.*replace > with >= in crossing_s$',
     # At rest, a net rate of exactly zero gives zero acceleration either way.
     'propulsion/motor\.rs:.*replace < with <= in DcMotor::acceleration$',
 ]

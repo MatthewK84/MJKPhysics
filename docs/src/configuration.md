@@ -89,6 +89,8 @@ Only these symbols are known. There is no general prefix rule, so `min` is alway
 | Voltage | `V`, `mV` |
 | Resistance | `ohm` or `Ω`, `mohm` |
 | Charge | `Ah`, `mAh` |
+| Voltage | `V`, `mV` |
+| Capacitance | `F` |
 
 **Each symbol's factor is its definition.**
 - **Exact factors:** the inch (0.0254 m), the pound (0.453 592 37 kg) and standard gravity behind
@@ -203,8 +205,8 @@ Two checks cover the whole airframe:
 
 A motor is described by its electrical constants, or by a time constant and a top speed for
 airframes where only those are published. The [Motor and ESC](models/motor.md) page gives the
-models that use them; the battery's arrives with
-[#20](https://github.com/MatthewK84/MJKPhysics/issues/20).
+models that use them, and the [Battery](models/battery.md) page the battery's. Every
+electrical parameter of the battery is per cell.
 
 - **An electrical motor needs the inertia it turns:** the motor's `inertia`, its propeller's,
   or both. A rotor whose electrical motor has neither is refused.
@@ -230,8 +232,13 @@ models that use them; the battery's arrives with
 | | `slew_rate` | rate, `1/s` | Fastest change, in full scale per second. Positive. |
 | | `max_current` | current | Positive. |
 | `[battery]` | **`cells`** | count | Cells in series. |
-| | **`capacity`** | charge, such as `mAh` | Positive. |
-| | `internal_resistance` | resistance | Of the whole pack. Positive. |
+| | **`capacity`** | charge, such as `mAh` | Of one cell, so of the pack. Positive. |
+| | `cell_resistance` | resistance | Series resistance $`R_0`$ of one cell. Positive. Left out, the cell has none. |
+| | `rc_resistance` | resistance | Of one cell's RC pair. Positive; given with `rc_capacitance`. |
+| | `rc_capacitance` | capacitance, `F` | Of one cell's RC pair. Positive; given with `rc_resistance`. |
+| | `cutoff_voltage` | voltage | Per cell; below it the pack disconnects. Positive. Left out, no cutoff. |
+| `[[battery.ocv]]` | **`soc`** | pure number, `1` | State of charge, 0 empty to 1 full, rising strictly from point to point. |
+| | **`voltage`** | voltage | Open-circuit voltage of one cell. Positive. 2 to 32 points. |
 
 ### Drag, controller and visual hints
 

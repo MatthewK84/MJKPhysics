@@ -1,5 +1,6 @@
-//! From an airframe's motors and ESCs to the models that simulate them
-//! ([#19](https://github.com/MatthewK84/MJKPhysics/issues/19)).
+//! From an airframe's motors, ESCs and battery to the models that simulate them
+//! ([#19](https://github.com/MatthewK84/MJKPhysics/issues/19),
+//! [#20](https://github.com/MatthewK84/MJKPhysics/issues/20)).
 //!
 //! An electrical motor turns its own rotor and its propeller, so a rotor with one needs at least
 //! one of those inertias; loading checks that. A rotor without an ESC gets an ideal one: no
@@ -8,13 +9,14 @@
 use std::fmt;
 
 use mjk_aero::propulsion::{
-    Braking as ModelBraking, DcMotor, Drive, Esc, EscError, LagMotor, MotorError, MotorModel,
+    BatteryError, Braking as ModelBraking, Cell, DcMotor, Drive, Esc, EscError, LagMotor,
+    MotorError, MotorModel, OcvTable, Pack, RcPair,
 };
 use mjk_core::{EngineError, FieldPath};
 
 use super::airframe::Airframe;
 use super::parameter::Resolver;
-use super::propulsion::{Braking, Esc as EscConfig, Motor};
+use super::propulsion::{Battery, Braking, Esc as EscConfig, Motor};
 use super::rotors::Rotor;
 
 /// A rotor's motor and ESC, ready to simulate.
@@ -165,4 +167,24 @@ fn esc_model(motor: &Motor, esc: Option<&EscConfig>, physics_hz: u32) -> Result<
     let latency_s = esc.and_then(|esc| esc.latency_s).unwrap_or(0.0);
     let slew = esc.and_then(|esc| esc.slew_rate_per_s);
     Esc::new(latency_s, slew, drive, physics_hz)
+}
+
+/// The battery's model: the full Thevenin tier with an RC pair, the resistive tier with only a
+/// cell resistance, or an ideal source with neither.
+///
+/// # Errors
+///
+/// A [`BatteryError`] if a parameter is not usable, such as an open-circuit voltage table with
+/// more points than the model holds.
+pub fn battery_model(battery: &Battery) -> Result<Pack, BatteryError> {
+    let ocv = OcvTable::new(&battery.ocv)?;
+    let resistance = battery.cell_resistance_ohm.unwrap_or(0.0);
+    let mut cell = Cell::new(ocv, battery.capacity_a_s, resistance)?;
+    if let Some((rc_resistance, rc_capacitance)) = battery.rc {
+        cell = cell.with_rc(RcPair::new(rc_resistance, rc_capacitance)?);
+    }
+    if let Some(cutoff) = battery.cutoff_voltage_v {
+        cell = cell.with_cutoff(cutoff)?;
+    }
+    Pack::new(cell, battery.cells)
 }

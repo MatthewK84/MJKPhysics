@@ -10,7 +10,8 @@ use crate::files::STDIO;
 pub const USAGE: &str = "\
 usage: mjk --version | --help
        mjk validate [--out <dir>]
-       mjk validate (integrators [--timing] | determinism | atmosphere | analytic | motor)
+       mjk validate (integrators [--timing] | determinism | atmosphere | analytic | motor
+                     | battery)
        mjk run reference [--seed <n>] [--log <file.json>] [--csv <file.csv>]
        mjk replay <file.json>
        mjk airframe <file.toml>
@@ -33,16 +34,19 @@ pub enum Study {
     Analytic,
     /// The motor and ESC against their closed forms (#19).
     Motor,
+    /// The battery against its closed forms (#20).
+    Battery,
 }
 
 impl Study {
     /// Every study, in the order `mjk validate` runs them.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Integrators,
         Self::Determinism,
         Self::Atmosphere,
         Self::Analytic,
         Self::Motor,
+        Self::Battery,
     ];
 
     /// Its name on the command line.
@@ -54,6 +58,7 @@ impl Study {
             Self::Atmosphere => "atmosphere",
             Self::Analytic => "analytic",
             Self::Motor => "motor",
+            Self::Battery => "battery",
         }
     }
 
@@ -66,6 +71,7 @@ impl Study {
             Self::Atmosphere => "atmosphere.md",
             Self::Analytic => "analytic.md",
             Self::Motor => "motor.md",
+            Self::Battery => "battery.md",
         }
     }
 
@@ -161,7 +167,7 @@ fn validate(words: &[&str]) -> Result<Command, Failure> {
         [name] => Study::named(name).map(Command::Validate).ok_or_else(|| {
             Failure::usage(format!(
                 "unknown study `{name}`: the studies are integrators, determinism, atmosphere, \
-                 analytic and motor"
+                 analytic, motor and battery"
             ))
         }),
         _ => Err(Failure::usage(format!(

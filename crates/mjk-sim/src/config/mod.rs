@@ -32,7 +32,7 @@ pub mod units;
 pub use airframe::{Airframe, AirframeConfig, LoadedAirframe, load_airframe};
 pub use body::{BodyDrag, Controller, ControllerConfig, DragConfig, Visual, VisualConfig};
 pub use document::{DocumentKind, NEWEST_SCHEMA_VERSION, OLDEST_SCHEMA_VERSION, field_path};
-pub use drive::{DriveError, DriveTrain, drive_train};
+pub use drive::{DriveError, DriveTrain, battery_model, drive_train};
 pub use mass::{ComponentConfig, MassConfig, ShapeKind};
 pub use page::airframe_page;
 pub use parameter::{
@@ -40,6 +40,8 @@ pub use parameter::{
     significant,
 };
 pub use plausibility::{COPLANAR_M, check_rotors, thrust_to_weight};
-pub use propulsion::{Battery, BatteryConfig, Braking, Esc, EscConfig, Motor, MotorConfig};
+pub use propulsion::{
+    Battery, BatteryConfig, Braking, Esc, EscConfig, Motor, MotorConfig, OcvPointConfig,
+};
 pub use rotors::{Propeller, PropellerConfig, Rotor, RotorConfig, Spin};
 pub use sources::Source;

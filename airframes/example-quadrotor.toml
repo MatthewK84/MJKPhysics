@@ -158,10 +158,63 @@ slew_rate = { value = 40, unit = "1/s", source = "illustrative" }
 braking = "active"
 max_current = { value = 20, unit = "A", source = "illustrative" }
 
+# Electrical parameters are per cell: a Thevenin equivalent with one RC pair, and the
+# open-circuit voltage against state of charge (a LiPo-like curve).
 [battery]
 cells = { value = 3, unit = "1", source = "illustrative" }
 capacity = { value = 3000, unit = "mAh", source = "illustrative" }
-internal_resistance = { value = 30, unit = "mohm", source = "illustrative" }
+cell_resistance = { value = 10, unit = "mohm", source = "illustrative" }
+rc_resistance = { value = 8, unit = "mohm", source = "illustrative" }
+rc_capacitance = { value = 2500, unit = "F", source = "illustrative" }
+cutoff_voltage = { value = 3.3, unit = "V", source = "illustrative" }
+
+[[battery.ocv]]
+soc = { value = 0, unit = "1", source = "illustrative" }
+voltage = { value = 3.27, unit = "V", source = "illustrative" }
+
+[[battery.ocv]]
+soc = { value = 0.05, unit = "1", source = "illustrative" }
+voltage = { value = 3.61, unit = "V", source = "illustrative" }
+
+[[battery.ocv]]
+soc = { value = 0.1, unit = "1", source = "illustrative" }
+voltage = { value = 3.69, unit = "V", source = "illustrative" }
+
+[[battery.ocv]]
+soc = { value = 0.2, unit = "1", source = "illustrative" }
+voltage = { value = 3.71, unit = "V", source = "illustrative" }
+
+[[battery.ocv]]
+soc = { value = 0.3, unit = "1", source = "illustrative" }
+voltage = { value = 3.73, unit = "V", source = "illustrative" }
+
+[[battery.ocv]]
+soc = { value = 0.4, unit = "1", source = "illustrative" }
+voltage = { value = 3.75, unit = "V", source = "illustrative" }
+
+[[battery.ocv]]
+soc = { value = 0.5, unit = "1", source = "illustrative" }
+voltage = { value = 3.77, unit = "V", source = "illustrative" }
+
+[[battery.ocv]]
+soc = { value = 0.6, unit = "1", source = "illustrative" }
+voltage = { value = 3.79, unit = "V", source = "illustrative" }
+
+[[battery.ocv]]
+soc = { value = 0.7, unit = "1", source = "illustrative" }
+voltage = { value = 3.85, unit = "V", source = "illustrative" }
+
+[[battery.ocv]]
+soc = { value = 0.8, unit = "1", source = "illustrative" }
+voltage = { value = 3.92, unit = "V", source = "illustrative" }
+
+[[battery.ocv]]
+soc = { value = 0.9, unit = "1", source = "illustrative" }
+voltage = { value = 4.03, unit = "V", source = "illustrative" }
+
+[[battery.ocv]]
+soc = { value = 1, unit = "1", source = "illustrative" }
+voltage = { value = 4.2, unit = "V", source = "illustrative" }
 
 # Drag coefficient times reference area, along each body axis.
 [drag]

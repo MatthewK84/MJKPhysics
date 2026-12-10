@@ -184,7 +184,7 @@ The duty cycle saturates at 0 and 1, so the voltage never exceeds the supply.
 | $`L`$ | ESC latency | ticks | `escs.<key>.latency`, rounded at the run's rate | Airframe file |
 | $`s`$ | ESC slew rate | 1/s | `escs.<key>.slew_rate` | Airframe file |
 | — | Braking | `active` or `none` | `escs.<key>.braking` | Airframe file |
-| $`V_s`$ | Supply voltage | V | from the battery ([#20](https://github.com/MatthewK84/MJKPhysics/issues/20)) | Battery model |
+| $`V_s`$ | Supply voltage | V | from the [battery](battery.md) ([#20](https://github.com/MatthewK84/MJKPhysics/issues/20)) | Battery model |
 
 A rotor without an ESC gets an ideal one: no latency, no slew limit and active braking, limited
 only by the motor's own `max_current`.
