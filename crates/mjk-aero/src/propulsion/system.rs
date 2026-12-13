@@ -3,7 +3,7 @@
 //!
 //! The speed is an ordinary number, so the chart that RKMK4 steps in is plain addition and every
 //! integrator treats the motor alike. A vehicle joins its motors' speeds to the rigid body once
-//! rotor forces exist ([#21](https://github.com/MatthewK84/MJKPhysics/issues/21)).
+//! rotor forces are coupled to it ([#23](https://github.com/MatthewK84/MJKPhysics/issues/23)).
 
 use std::ops::{Add, Mul};
 
