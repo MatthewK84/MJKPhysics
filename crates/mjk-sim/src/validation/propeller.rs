@@ -241,7 +241,8 @@ pub fn propeller_study() -> Result<PropellerStudy, RotorError> {
 ///
 /// The wind-tunnel points are reported but do not decide the result: with the E63 polars the
 /// model loses thrust too fast with advance ratio, a known gap that the book's propeller page
-/// explains and that better low-Reynolds-number polars are to close.
+/// explains and that better low-Reynolds-number polars are to close
+/// ([#102](https://github.com/MatthewK84/MJKPhysics/issues/102)).
 #[must_use]
 pub fn passed(study: &PropellerStudy) -> bool {
     study.static_points.iter().all(Comparison::passed)
