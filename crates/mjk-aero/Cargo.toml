@@ -17,6 +17,7 @@ mjk-env.workspace = true
 
 [dev-dependencies]
 mjk-alloc-counter.workspace = true
+proptest.workspace = true
 
 # Measures allocations with a counting global allocator; without the test harness, no other
 # thread allocates while it measures.

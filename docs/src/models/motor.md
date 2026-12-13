@@ -19,8 +19,9 @@ and through a slew limit. It saturates the command, limits the current, and eith
 actively or lets the motor coast.
 
 Each motor's only state is its rotor's speed, which the integrators step like any other state.
-Coupling motor speeds to the rigid body waits for rotor forces
-([#21](https://github.com/MatthewK84/MJKPhysics/issues/21)).
+Rotor forces exist now ([#21](https://github.com/MatthewK84/MJKPhysics/issues/21)); coupling motor
+speeds and those forces to the rigid body comes with the rotor tiers
+([#23](https://github.com/MatthewK84/MJKPhysics/issues/23)).
 
 ## Assumptions
 

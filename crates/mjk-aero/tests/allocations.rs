@@ -1,6 +1,7 @@
-//! An ESC update allocates nothing (#19), nor does a step of a battery driving four motors (#20):
-//! 10⁵ ESC updates with a latency and a slew limit, and 10⁴ RKMK4 steps of the power system with
-//! a cutoff check after each, under a counting global allocator.
+//! An ESC update allocates nothing (#19), nor does a step of a battery driving four motors (#20),
+//! nor a propeller solve (#21): 10⁵ ESC updates with a latency and a slew limit, 10⁴ RKMK4 steps
+//! of the power system with a cutoff check after each, and 10³ BEMT solves, under a counting
+//! global allocator.
 //!
 //! This test runs without the test harness (`harness = false`), so no other thread allocates
 //! while it measures; `main` panics through an assertion on any allocation.
@@ -10,6 +11,7 @@ use mjk_aero::propulsion::{
     BusRotor, Cell, ConstantLoad, DcMotor, MotorModel, OcvTable, Pack, PowerState, PowerSystem,
     RcPair,
 };
+use mjk_aero::rotor::{Blade, Losses, Polar, PolarRow, Propeller, RotorError, Station};
 use mjk_alloc_counter::{CountingAllocator, allocations};
 use mjk_dynamics::{Integrator, Rkmk4};
 
@@ -36,6 +38,7 @@ fn main() {
     assert_eq!(during, 0, "{UPDATES} ESC updates allocated {during} times");
     println!("allocations: {UPDATES} ESC updates with no allocation");
     power_steps(drive);
+    propeller_solves();
 }
 
 const STEPS: u32 = 10_000;
@@ -72,4 +75,56 @@ fn power_steps(drive: Drive) {
         "{STEPS} power-system steps allocated {during} times"
     );
     println!("allocations: {STEPS} power-system steps with no allocation");
+}
+
+const SOLVES: u32 = 1000;
+
+fn test_propeller() -> Result<Propeller, RotorError> {
+    let degree = core::f64::consts::PI / 180.0;
+    let lift: Vec<f64> = (0..61)
+        .map(|k| 2.0 * core::f64::consts::PI * (f64::from(k) * 0.5 - 10.0) * degree)
+        .collect();
+    let drag = vec![0.02; lift.len()];
+    let row = PolarRow {
+        reynolds: 1e5,
+        first_alpha_rad: -10.0 * degree,
+        alpha_step_rad: 0.5 * degree,
+        lift: &lift,
+        drag: &drag,
+    };
+    let station = |radius_ratio, chord_ratio, twist_deg: f64| Station {
+        radius_ratio,
+        chord_ratio,
+        twist_rad: twist_deg * degree,
+    };
+    let stations = [station(0.15, 0.11, 21.0), station(1.0, 0.04, 5.0)];
+    let losses = Losses {
+        tip: true,
+        root: true,
+    };
+    let blade = Blade::new(0.127, 2, &stations, 40, losses)?;
+    Ok(Propeller::new(blade, Polar::new(&[row], 5.0)?))
+}
+
+/// A two-bladed 10-inch propeller with a thin-airfoil polar, solved across climb speeds.
+fn propeller_solves() {
+    let built = test_propeller();
+    let air = mjk_env::Atmosphere::standard().at(0.0);
+    assert!(built.is_ok() && air.is_ok(), "a usable propeller and air");
+    let (Ok(propeller), Ok(air)) = (built, air) else {
+        return;
+    };
+    let mut solved = 0_u32;
+    let before = allocations();
+    for solve in 0..SOLVES {
+        let climb_m_s = f64::from(solve % 20);
+        solved += u32::from(propeller.solve(600.0, climb_m_s, &air).is_ok());
+    }
+    let during = allocations() - before;
+    assert_eq!(
+        during, 0,
+        "{SOLVES} propeller solves allocated {during} times"
+    );
+    assert_eq!(solved, SOLVES, "every solve succeeds");
+    println!("allocations: {SOLVES} propeller solves with no allocation");
 }

@@ -18,7 +18,7 @@ planned pages so IDs never collide.
 | Atmosphere and gravity | `ATM` | [#15](https://github.com/MatthewK84/MJKPhysics/issues/15), [page](atmosphere.md) |
 | Brushless motor and ESC | `MOT` | [#19](https://github.com/MatthewK84/MJKPhysics/issues/19), [page](motor.md) |
 | Battery | `BAT` | [#20](https://github.com/MatthewK84/MJKPhysics/issues/20), [page](battery.md) |
-| Blade element momentum theory | `BEMT` | [#21](https://github.com/MatthewK84/MJKPhysics/issues/21) |
+| Blade element momentum theory | `BEMT` | [#21](https://github.com/MatthewK84/MJKPhysics/issues/21), [page](propeller.md) |
 | Rotor in edgewise and oblique flow | `ROTF` | [#22](https://github.com/MatthewK84/MJKPhysics/issues/22) |
 | Rotor fidelity tiers | `ROTT` | [#23](https://github.com/MatthewK84/MJKPhysics/issues/23) |
 | Multirotor body aerodynamics and ground effect | `BODY` | [#24](https://github.com/MatthewK84/MJKPhysics/issues/24) |

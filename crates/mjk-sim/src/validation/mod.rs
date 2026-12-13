@@ -10,3 +10,4 @@ pub mod check;
 pub mod determinism;
 pub mod integrators;
 pub mod motor;
+pub mod propeller;

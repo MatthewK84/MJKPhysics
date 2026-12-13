@@ -65,6 +65,36 @@ exclude_re = [
     'validation/battery\.rs:.*replace > with >= in crossing_s$',
     # At rest, a net rate of exactly zero gives zero acceleration either way.
     'propulsion/motor\.rs:.*replace < with <= in DcMotor::acceleration$',
+    # The measured static thrust is linear between the published speeds and continuous at each.
+    'validation/propeller\.rs:.*replace < with <= in static_thrust$',
+    # A polar row's coefficients are continuous at the ends of its table, where Viterna's
+    # extension is anchored, so either side of an angle exactly at an end gives the same values.
+    'rotor/airfoil\.rs:.*replace > with >= in Row::coefficients$',
+    'rotor/airfoil\.rs:.*replace < with <= in Row::coefficients$',
+    # Interpolation in Reynolds number is continuous: at a Reynolds number exactly on a row, the
+    # segments on either side give that row's values.
+    'rotor/airfoil\.rs:.*replace < with <= in Polar::coefficients$',
+    # A blade's chord and twist are continuous: at a radius exactly on a station, the segments on
+    # either side give that station's values.
+    'rotor/blade\.rs:.*replace < with <= in interpolate$',
+    # Bisection on a residual of exactly zero: either half keeps the root (as in power.rs).
+    'rotor/bemt\.rs:.*replace > with >= in bisect$',
+    # Not strictly equivalent: `>` and `>=` differ only for a tip Mach number exactly at its
+    # limit, or a thrust or power of exactly zero in hover, which no test can construct. Which
+    # side of each boundary is flagged, or given a figure of merit, is a convention.
+    'rotor/bemt\.rs:.*replace > with >= in Propeller::performance$',
+    # Not strictly equivalent: at V = 0 exactly the mutant tries the windmill-brake bracket,
+    # [0, −0], wherever the residual at no induced velocity is not positive. Such a blade pulls
+    # backward with no induced velocity, the other branch's bracket fails there too, and both
+    # take v = 0, the end nearer a root, unless the top end is somehow nearer.
+    'rotor/bemt\.rs:.*replace < with <= in bracket$',
+    # Not strictly equivalent: the blade speed sets only the top of the bracket, 100 Ωr − V, which
+    # sits far above every root of a blade that lifts. Ω + r and Ω / r raise that top for any
+    # radius under 1 m, and Ωr + 100 or 100 Ωr + V move it by less than it clears the roots, so
+    # the bracket still holds the same root and the 60 halvings still reach it (BEMT-14).
+    'rotor/bemt\.rs:.*replace \* with [+/] in Propeller::annulus$',
+    'rotor/bemt\.rs:.*replace \* with \+ in steepest$',
+    'rotor/bemt\.rs:.*replace - with \+ in steepest$',
 ]
 
 # Release-like timing is unnecessary; tests are fast, so a mutant that makes one loop forever
