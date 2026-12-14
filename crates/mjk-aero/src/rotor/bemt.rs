@@ -231,8 +231,7 @@ impl Propeller {
             let (loads, momentum_n) = self.balance(annulus, flow, induced_m_s);
             loads.thrust_n - momentum_n
         };
-        let tangential_m_s = flow.speed_rad_s * annulus.radius_m;
-        let (induced_m_s, bracketed) = root(&residual, tangential_m_s, flow.axial_m_s);
+        let (induced_m_s, bracketed) = root(&residual, annulus.radius_m, flow);
         (self.balance(annulus, flow, induced_m_s).0, bracketed)
     }
 
@@ -299,15 +298,12 @@ fn prandtl(exponent: f64) -> f64 {
     2.0 / PI * libm::acos(libm::exp(-exponent.max(0.0)))
 }
 
-/// The induced velocity at which `residual` vanishes on an annulus whose blade speed is
-/// `tangential_m_s`, with the air arriving at `axial_m_s`, and whether its bracket held,
-/// Eq. (BEMT-14). Unbracketed, the end with the smaller residual is used.
-pub(super) fn root(
-    residual: &impl Fn(f64) -> f64,
-    tangential_m_s: f64,
-    axial_m_s: f64,
-) -> (f64, bool) {
-    let (low_m_s, high_m_s) = bracket(tangential_m_s, axial_m_s, residual);
+/// The induced velocity at which `residual` vanishes on the annulus at `radius_m` in `flow`,
+/// and whether its bracket held, Eq. (BEMT-14). Unbracketed, the end with the smaller residual
+/// is used.
+pub(super) fn root(residual: &impl Fn(f64) -> f64, radius_m: f64, flow: &Flow) -> (f64, bool) {
+    let tangential_m_s = flow.speed_rad_s * radius_m;
+    let (low_m_s, high_m_s) = bracket(tangential_m_s, flow.axial_m_s, residual);
     let at_low = residual(low_m_s);
     let at_high = residual(high_m_s);
     let bracketed = at_low >= 0.0 && at_high <= 0.0;

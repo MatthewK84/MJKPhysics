@@ -229,6 +229,8 @@ fn the_hub_moments_are_the_flap_springs() {
     let (lock, ratio) = (5.0, 1.3);
     let propeller = ten_inch(Some(FlapHinge::new(lock, ratio).unwrap())).unwrap();
     let loads = oblique(&propeller, 0.5, 7.0, Spin::CounterClockwise).unwrap();
+    assert_eq!(LOCK_DENSITY_KG_M3.to_bits(), 1.225_f64.to_bits());
+    assert_eq!(LOCK_LIFT_SLOPE.to_bits(), (2.0 * PI).to_bits());
     let chord = blade(&TEN_INCH, BOTH_LOSSES)
         .unwrap()
         .chord_three_quarters_m();
@@ -281,13 +283,51 @@ fn the_advance_ratio_and_the_advancing_tip_are_flagged() {
     assert!(!loads.validity.advance_ratio_above_limit);
     let axial = propeller.solve(fast, 0.0, &sea_level()).unwrap();
     assert!(!axial.validity.tip_mach_above_limit);
+    // A 100 m/s advancing tip is Mach 0.294; 30 m/s of climb takes it to 0.307.
+    let edge = RelativeWind {
+        axial_m_s: 0.0,
+        edgewise_m_s: 5.0,
+    };
+    let level = propeller
+        .solve_oblique(fast, edge, Spin::CounterClockwise, &sea_level())
+        .unwrap();
+    assert!(!level.validity.axial.tip_mach_above_limit);
+    let climbing = RelativeWind {
+        axial_m_s: 30.0,
+        ..edge
+    };
+    let climb = propeller
+        .solve_oblique(fast, climbing, Spin::CounterClockwise, &sea_level())
+        .unwrap();
+    assert!(climb.validity.axial.tip_mach_above_limit);
 }
 
+/// The band is `−2 ≤ V/v_h < 0` with `v_h = √(T/2ρπR²)` from the present thrust, Eq. (ROTF-7):
+/// a scan of descent speeds across its lower edge, and climb.
 #[test]
-fn slow_descent_with_edgewise_speed_is_in_the_vortex_ring_band() {
+fn the_vortex_ring_band_follows_the_present_thrust() {
     let propeller = ten_inch(None).unwrap();
-    let descending = oblique(&propeller, -1.0, 3.0, Spin::CounterClockwise).unwrap();
-    assert!(descending.validity.axial.vortex_ring_state);
+    let rho = sea_level().density_kg_m3;
+    let (mut inside, mut outside) = (0, 0);
+    for step in 0..24 {
+        let axial = -2.0 - f64::from(step);
+        let loads = oblique(&propeller, axial, 3.0, Spin::CounterClockwise).unwrap();
+        let hover = (loads.thrust_n.abs() / (2.0 * rho * PI * RADIUS_M * RADIUS_M)).sqrt();
+        let expected = axial >= -2.0 * hover;
+        assert_eq!(
+            loads.validity.axial.vortex_ring_state, expected,
+            "{axial} m/s against v_h = {hover} m/s"
+        );
+        if expected {
+            inside += 1;
+        } else {
+            outside += 1;
+        }
+    }
+    assert!(
+        inside > 2 && outside > 2,
+        "{inside} inside, {outside} outside"
+    );
     let climbing = oblique(&propeller, 1.0, 3.0, Spin::CounterClockwise).unwrap();
     assert!(!climbing.validity.axial.vortex_ring_state);
 }
@@ -405,4 +445,64 @@ fn unsettled_flapping_is_flagged() {
         "{:?}",
         settled.flapping
     );
+}
+
+#[test]
+fn a_negative_rotor_speed_is_an_error() {
+    let propeller = ten_inch(None).unwrap();
+    let wind = RelativeWind {
+        axial_m_s: 0.0,
+        edgewise_m_s: 2.0,
+    };
+    for speed in [-SPEED_RAD_S, f64::NAN, f64::INFINITY] {
+        let error = propeller
+            .solve_oblique(speed, wind, Spin::CounterClockwise, &sea_level())
+            .unwrap_err();
+        assert!(
+            matches!(
+                error,
+                RotorError::Parameter {
+                    name: "the rotor speed",
+                    ..
+                }
+            ),
+            "{speed}: {error:?}"
+        );
+    }
+}
+
+/// A polar of two rows that every annulus's Reynolds number misses, from −20° to 25°.
+fn distant_polar() -> Result<Polar, RotorError> {
+    let lift: Vec<f64> = (0..POINTS)
+        .map(|k| 5.7 * (FIRST_ALPHA_RAD + ALPHA_STEP_RAD * f64::from(k)))
+        .collect();
+    let drag = vec![0.02; lift.len()];
+    let row = |reynolds| PolarRow {
+        reynolds,
+        first_alpha_rad: FIRST_ALPHA_RAD,
+        alpha_step_rad: ALPHA_STEP_RAD,
+        lift: &lift,
+        drag: &drag,
+    };
+    Polar::new(&[row(1e7), row(2e7)], 5.0)
+}
+
+/// Every annulus is counted once, however many of its azimuths miss the polar's rows; and a
+/// blade twisted below zero lift leaves every annulus unbracketed in edgewise flow too.
+#[test]
+fn the_flags_count_every_annulus_in_edgewise_flow() {
+    let ten = blade(&TEN_INCH, BOTH_LOSSES).unwrap();
+    let missed = Propeller::new(ten, distant_polar().unwrap());
+    let off_polar = oblique(&missed, 0.0, 6.0, Spin::CounterClockwise).unwrap();
+    assert_eq!(off_polar.validity.axial.reynolds_out_of_range, 24);
+    assert_eq!(off_polar.validity.axial.unbracketed, 0);
+    let twisted = TEN_INCH.map(|(radius, chord, _)| (radius, chord, -8.0));
+    let backward = Propeller::new(
+        blade(&twisted, BOTH_LOSSES).unwrap(),
+        linear_polar(5.7, 0.02).unwrap(),
+    );
+    let pulling = oblique(&backward, 0.0, 6.0, Spin::CounterClockwise).unwrap();
+    assert_eq!(pulling.validity.axial.unbracketed, 24);
+    assert_eq!(pulling.validity.axial.reynolds_out_of_range, 0);
+    assert!(pulling.thrust_n < 0.0);
 }
