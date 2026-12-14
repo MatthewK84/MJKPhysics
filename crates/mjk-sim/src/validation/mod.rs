@@ -11,3 +11,4 @@ pub mod determinism;
 pub mod integrators;
 pub mod motor;
 pub mod propeller;
+pub mod rotor_drag;

@@ -2,16 +2,29 @@
 //! blade element momentum theory with Prandtl's tip and root losses, over airfoil polars with
 //! the Viterna post-stall extension. The book's *Propeller (BEMT)* page gives the equations,
 //! BEMT-1 to BEMT-16, and the validation against the UIUC propeller data.
+//!
+//! In oblique flow ([#22](https://github.com/MatthewK84/MJKPhysics/issues/22)): Glauert's inflow
+//! with blade elements around the azimuth, the H-force and side force, first-harmonic flapping
+//! about an equivalent spring hinge, and Pitt and Peters' dynamic inflow. The book's *Rotor in
+//! oblique flow* page gives the equations, ROTF-1 to ROTF-14, and the rotor-drag study.
 
 mod airfoil;
 mod bemt;
 mod blade;
+mod dynamic_inflow;
+mod flapping;
+mod oblique;
 
 use std::fmt;
 
 pub use airfoil::{Coefficients, MAX_POLAR_POINTS, MAX_POLAR_ROWS, Polar, PolarRow};
 pub use bemt::{BISECTION_STEPS, Performance, Propeller, TIP_MACH_LIMIT, Validity};
 pub use blade::{Annulus, Blade, Losses, MAX_ANNULI, MAX_STATIONS, Station};
+pub use dynamic_inflow::{HARMONIC_MASS, InflowLoading, InflowStates, UNIFORM_MASS, inflow_rate};
+pub use flapping::{FlapHinge, Flapping, LOCK_DENSITY_KG_M3, LOCK_LIFT_SLOPE};
+pub use oblique::{
+    ADVANCE_RATIO_LIMIT, AZIMUTHS, FLAP_PASSES, ObliqueValidity, RelativeWind, RotorLoads, Spin,
+};
 
 /// Why a rotor's parameters or inputs are not usable.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -20,6 +33,15 @@ pub enum RotorError {
     Parameter {
         /// The parameter.
         name: &'static str,
+        /// Its value.
+        value: f64,
+    },
+    /// A number outside a range other than the positive numbers.
+    Range {
+        /// The parameter.
+        name: &'static str,
+        /// The range it must be in.
+        range: &'static str,
         /// Its value.
         value: f64,
     },
@@ -57,6 +79,9 @@ impl fmt::Display for RotorError {
         match self {
             Self::Parameter { name, value } => {
                 write!(f, "{name} must be positive and finite; found {value}")
+            }
+            Self::Range { name, range, value } => {
+                write!(f, "{name} must be {range}; found {value}")
             }
             Self::PolarRows { rows } => write!(
                 f,

@@ -11,7 +11,7 @@ pub const USAGE: &str = "\
 usage: mjk --version | --help
        mjk validate [--out <dir>]
        mjk validate (integrators [--timing] | determinism | atmosphere | analytic | motor
-                     | battery | propeller)
+                     | battery | propeller | rotor-drag)
        mjk run reference [--seed <n>] [--log <file.json>] [--csv <file.csv>]
        mjk replay <file.json>
        mjk airframe <file.toml>
@@ -38,11 +38,13 @@ pub enum Study {
     Battery,
     /// The propeller beside the UIUC measurements (#21).
     Propeller,
+    /// A rotor's in-plane drag against edgewise speed (#22).
+    RotorDrag,
 }
 
 impl Study {
     /// Every study, in the order `mjk validate` runs them.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Integrators,
         Self::Determinism,
         Self::Atmosphere,
@@ -50,6 +52,7 @@ impl Study {
         Self::Motor,
         Self::Battery,
         Self::Propeller,
+        Self::RotorDrag,
     ];
 
     /// Its name on the command line.
@@ -63,6 +66,7 @@ impl Study {
             Self::Motor => "motor",
             Self::Battery => "battery",
             Self::Propeller => "propeller",
+            Self::RotorDrag => "rotor-drag",
         }
     }
 
@@ -77,6 +81,7 @@ impl Study {
             Self::Motor => "motor.md",
             Self::Battery => "battery.md",
             Self::Propeller => "propeller.md",
+            Self::RotorDrag => "rotor-drag.md",
         }
     }
 
@@ -172,7 +177,7 @@ fn validate(words: &[&str]) -> Result<Command, Failure> {
         [name] => Study::named(name).map(Command::Validate).ok_or_else(|| {
             Failure::usage(format!(
                 "unknown study `{name}`: the studies are integrators, determinism, atmosphere, \
-                 analytic, motor, battery and propeller"
+                 analytic, motor, battery, propeller and rotor-drag"
             ))
         }),
         _ => Err(Failure::usage(format!(
