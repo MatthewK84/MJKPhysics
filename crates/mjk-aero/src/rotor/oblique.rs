@@ -313,8 +313,7 @@ impl Propeller {
                 let ring = self.ring(annulus, edge, azimuths, induced_m_s, flapping);
                 blades * ring.thrust_n - self.glauert(annulus, edge, induced_m_s)
             };
-            let tangential_m_s = edge.flow.speed_rad_s * annulus.radius_m;
-            let (induced_m_s, bracketed) = root(&residual, tangential_m_s, edge.flow.axial_m_s);
+            let (induced_m_s, bracketed) = root(&residual, annulus.radius_m, &edge.flow);
             let ring = self.ring(annulus, edge, azimuths, induced_m_s, flapping);
             *slot = induced_m_s;
             disk.thrust_n += blades * ring.thrust_n;

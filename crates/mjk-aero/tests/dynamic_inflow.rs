@@ -212,19 +212,25 @@ fn states_and_loads_the_model_cannot_use_are_errors() {
         uniform: 0.05,
         ..InflowStates::default()
     };
-    // Climb outruns a negative induced inflow: the wake's mass flow is not positive.
-    let reversed = InflowStates {
-        uniform: -0.06,
-        ..InflowStates::default()
-    };
-    let error = inflow_rate(&reversed, &loading(0.0, 0.1, 0.008)).unwrap_err();
-    assert!(matches!(
-        error,
-        RotorError::Parameter {
-            name: "the mass-flow parameter",
-            ..
-        }
-    ));
+    // Climb outruns a negative induced inflow, or exactly cancels it in hover
+    // (λ = 0.05, λ + λ₀ = 0): the wake's mass flow is not positive.
+    for uniform in [-0.06, -0.05] {
+        let reversed = InflowStates {
+            uniform,
+            ..InflowStates::default()
+        };
+        let mass_flow = inflow_rate(&reversed, &loading(0.0, 0.1, 0.008)).unwrap_err();
+        assert!(
+            matches!(
+                mass_flow,
+                RotorError::Parameter {
+                    name: "the mass-flow parameter",
+                    ..
+                }
+            ),
+            "{uniform}"
+        );
+    }
     for bad in [f64::NAN, f64::INFINITY] {
         let harmonic = InflowStates {
             sine: bad,

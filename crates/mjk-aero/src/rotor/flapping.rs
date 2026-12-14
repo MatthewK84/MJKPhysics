@@ -187,3 +187,50 @@ fn determinant(a: [f64; 3], b: [f64; 3], c: [f64; 3]) -> f64 {
     let [c0, c1, c2] = c;
     a0 * (b1 * c2 - b2 * c1) - b0 * (a1 * c2 - a2 * c1) + c0 * (a1 * b2 - a2 * b1)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Flapping, NEWTON_STEPS, determinant, newton, solve};
+
+    /// A full matrix, by columns, with determinant −81; `J x = b` at `x = (1, −2, 3)`.
+    const COLUMNS: [[f64; 3]; 3] = [[2.0, 1.0, 4.0], [-1.0, 3.0, 1.0], [5.0, 2.0, -2.0]];
+
+    #[test]
+    fn cramer_solves_a_full_system() {
+        let [a, b, c] = COLUMNS;
+        assert!(
+            (determinant(a, b, c) + 81.0).abs() < 1e-12,
+            "{}",
+            determinant(a, b, c)
+        );
+        let rhs = [
+            2.0 * 1.0 - 1.0 * -2.0 + 5.0 * 3.0,
+            1.0 + 3.0 * -2.0 + 2.0 * 3.0,
+            4.0 - 2.0 - 6.0,
+        ];
+        let x = solve(COLUMNS, rhs).unwrap();
+        for (found, wanted) in x.into_iter().zip([1.0, -2.0, 3.0]) {
+            assert!((found - wanted).abs() < 1e-12, "{x:?}");
+        }
+        assert!(solve([a, a, c], rhs).is_none(), "a singular matrix");
+    }
+
+    /// On a linear residual Newton's first step lands on the root, whatever the coupling.
+    #[test]
+    fn newton_solves_a_coupled_linear_residual() {
+        assert_eq!(NEWTON_STEPS, 6);
+        let residual = |flap: &Flapping| {
+            let [x, y, z] = flap.as_array();
+            [
+                2.0 * x - y + 5.0 * z - 19.0,
+                x + 3.0 * y + 2.0 * z - 1.0,
+                4.0 * x + y - 2.0 * z + 4.0,
+            ]
+        };
+        let flap = newton(Flapping::default(), &residual);
+        let found = flap.as_array();
+        for (value, wanted) in found.into_iter().zip([1.0, -2.0, 3.0]) {
+            assert!((value - wanted).abs() < 1e-8, "{found:?}");
+        }
+    }
+}

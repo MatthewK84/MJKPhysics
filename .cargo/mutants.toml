@@ -92,9 +92,13 @@ exclude_re = [
     # sits far above every root of a blade that lifts. Ω + r and Ω / r raise that top for any
     # radius under 1 m, and Ωr + 100 or 100 Ωr + V move it by less than it clears the roots, so
     # the bracket still holds the same root and the 60 halvings still reach it (BEMT-14).
-    'rotor/bemt\.rs:.*replace \* with [+/] in Propeller::annulus$',
+    'rotor/bemt\.rs:.*replace \* with [+/] in root$',
     'rotor/bemt\.rs:.*replace \* with \+ in steepest$',
     'rotor/bemt\.rs:.*replace - with \+ in steepest$',
+    # Not strictly equivalent: `>` and `>=` differ only for an advancing-tip Mach number or an
+    # advance ratio exactly at its limit, which no test can construct from a rotor speed and a
+    # radius. Which side of each boundary is flagged is a convention, as in bemt.rs above.
+    'rotor/oblique\.rs:.*replace > with >= in Propeller::loads$',
 ]
 
 # Release-like timing is unnecessary; tests are fast, so a mutant that makes one loop forever
