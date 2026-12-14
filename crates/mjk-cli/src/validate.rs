@@ -3,6 +3,7 @@
 //! Every table is identical on every run and platform. A study that fails, such as an analytic
 //! check outside its tolerance, still writes its table, and `mjk` then exits with code 1.
 
+use std::fmt;
 use std::hint::black_box;
 use std::path::Path;
 use std::time::Instant;
@@ -14,6 +15,7 @@ use mjk_sim::validation::determinism::{self, determinism_study};
 use mjk_sim::validation::integrators::{self, Method, integrator_study};
 use mjk_sim::validation::motor::{self, motor_study};
 use mjk_sim::validation::propeller::{self, propeller_study};
+use mjk_sim::validation::rotor_drag::{self, rotor_drag_study};
 
 use crate::args::Study;
 use crate::exit::{Exit, Failure};
@@ -28,55 +30,59 @@ struct Table {
     passed: bool,
 }
 
+/// A study's results as its table, or why it could not run.
+fn tabulate<T, E: fmt::Display>(
+    results: Result<T, E>,
+    markdown: impl Fn(&T) -> String,
+    passed: impl Fn(&T) -> bool,
+) -> Result<Table, String> {
+    results
+        .map(|results| Table {
+            markdown: markdown(&results),
+            passed: passed(&results),
+        })
+        .map_err(|error| error.to_string())
+}
+
 /// Runs `study`. The integrator study compares two methods and has nothing to fail.
 fn table(study: Study) -> Result<Table, Failure> {
-    let could_not_run = |error: String| {
-        Failure::simulation(format!("the {} study could not run: {error}", study.name()))
+    let tabulated = match study {
+        Study::Integrators => tabulate(
+            integrator_study(),
+            |rows| integrators::markdown(rows),
+            |_| true,
+        ),
+        Study::Determinism => tabulate(
+            determinism_study(),
+            |(recorded, replayed)| determinism::markdown(recorded, replayed),
+            |(recorded, replayed)| determinism::reproduced(recorded, replayed),
+        ),
+        Study::Atmosphere => tabulate(
+            atmosphere_study(),
+            |rows| atmosphere::markdown(rows),
+            |rows| atmosphere::passed(rows),
+        ),
+        Study::Analytic => tabulate(
+            analytic_study(),
+            |checks| analytic::markdown(checks),
+            |checks| analytic::passed(checks),
+        ),
+        Study::Motor => tabulate(
+            motor_study(),
+            |checks| motor::markdown(checks),
+            |checks| motor::passed(checks),
+        ),
+        Study::Battery => tabulate(
+            battery_study(),
+            |checks| battery::markdown(checks),
+            |checks| battery::passed(checks),
+        ),
+        Study::Propeller => tabulate(propeller_study(), propeller::markdown, propeller::passed),
+        Study::RotorDrag => tabulate(rotor_drag_study(), rotor_drag::markdown, rotor_drag::passed),
     };
-    match study {
-        Study::Integrators => integrator_study()
-            .map(|rows| Table {
-                markdown: integrators::markdown(&rows),
-                passed: true,
-            })
-            .map_err(|error| could_not_run(error.to_string())),
-        Study::Determinism => determinism_study()
-            .map(|(recorded, replayed)| Table {
-                markdown: determinism::markdown(&recorded, &replayed),
-                passed: determinism::reproduced(&recorded, &replayed),
-            })
-            .map_err(|error| could_not_run(error.to_string())),
-        Study::Atmosphere => atmosphere_study()
-            .map(|rows| Table {
-                markdown: atmosphere::markdown(&rows),
-                passed: atmosphere::passed(&rows),
-            })
-            .map_err(|error| could_not_run(error.to_string())),
-        Study::Analytic => analytic_study()
-            .map(|checks| Table {
-                markdown: analytic::markdown(&checks),
-                passed: analytic::passed(&checks),
-            })
-            .map_err(|error| could_not_run(error.to_string())),
-        Study::Motor => motor_study()
-            .map(|checks| Table {
-                markdown: motor::markdown(&checks),
-                passed: motor::passed(&checks),
-            })
-            .map_err(|error| could_not_run(error.to_string())),
-        Study::Battery => battery_study()
-            .map(|checks| Table {
-                markdown: battery::markdown(&checks),
-                passed: battery::passed(&checks),
-            })
-            .map_err(|error| could_not_run(error.to_string())),
-        Study::Propeller => propeller_study()
-            .map(|results| Table {
-                markdown: propeller::markdown(&results),
-                passed: propeller::passed(&results),
-            })
-            .map_err(|error| could_not_run(error.to_string())),
-    }
+    tabulated.map_err(|error| {
+        Failure::simulation(format!("the {} study could not run: {error}", study.name()))
+    })
 }
 
 /// `mjk validate <study>`: prints the study's table.

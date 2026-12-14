@@ -12,15 +12,17 @@ On each annulus, the thrust that the blade elements produce from their lift and 
 the thrust that momentum theory gives for the same induced velocity. That one equation, in the
 induced velocity, is solved on every annulus, and the annuli are summed.
 
-The model is the axial tier of the rotor ladder. The coefficient-map tiers and selection per
-airframe arrive with [#23](https://github.com/MatthewK84/MJKPhysics/issues/23), and edgewise flow
-with [#22](https://github.com/MatthewK84/MJKPhysics/issues/22). The airfoil comes from a polar
+The model is the axial tier of the rotor ladder. Edgewise flow, flapping and dynamic inflow
+extend it on the [oblique-flow page](rotor-oblique.md)
+([#22](https://github.com/MatthewK84/MJKPhysics/issues/22)); the coefficient-map tiers and
+selection per airframe arrive with [#23](https://github.com/MatthewK84/MJKPhysics/issues/23). The airfoil comes from a polar
 table: lift and drag against angle of attack and Reynolds number, extended past the table's ends
 by Viterna's flat-plate model so that every angle has a value.
 
 ## Assumptions
 
-1. **The flow is axial.** The free stream is along the rotor's axis; edgewise flow is #22.
+1. **The flow is axial.** The free stream is along the rotor's axis; edgewise flow is on the
+   [oblique-flow page](rotor-oblique.md).
 2. **Annuli are independent.** Each annulus balances its own momentum; there is no radial flow.
 3. **Swirl is neglected.** The wake does not rotate, so the tangential velocity at the blade is
    $`\Omega r`$. For lightly loaded propellers the swirl velocity is a few percent of
@@ -366,8 +368,8 @@ and CI requires the WebAssembly build to print the same bytes.*
   windmill-brake root where momentum theory has one; the vortex-ring band is flagged, not
   modeled.
 - **No swirl, no stall delay, no compressibility.**
-- **Axial flow only;** edgewise flow, flapping and dynamic inflow are
-  [#22](https://github.com/MatthewK84/MJKPhysics/issues/22).
+- **Axial flow only;** edgewise flow, flapping and dynamic inflow are on the
+  [oblique-flow page](rotor-oblique.md).
 - **No vehicle yet.** Propellers are solved on their own; their geometry and polars join the
   airframe format, and their forces the vehicle, with
   [#23](https://github.com/MatthewK84/MJKPhysics/issues/23).

@@ -1,7 +1,8 @@
 //! An ESC update allocates nothing (#19), nor does a step of a battery driving four motors (#20),
-//! nor a propeller solve (#21): 10⁵ ESC updates with a latency and a slew limit, 10⁴ RKMK4 steps
-//! of the power system with a cutoff check after each, and 10³ BEMT solves, under a counting
-//! global allocator.
+//! nor a propeller solve (#21), nor a rotor solve in oblique flow (#22): 10⁵ ESC updates with a
+//! latency and a slew limit, 10⁴ RKMK4 steps of the power system with a cutoff check after each,
+//! 10³ BEMT solves, and 40 oblique solves with flapping blades, under a counting global
+//! allocator.
 //!
 //! This test runs without the test harness (`harness = false`), so no other thread allocates
 //! while it measures; `main` panics through an assertion on any allocation.
@@ -11,7 +12,9 @@ use mjk_aero::propulsion::{
     BusRotor, Cell, ConstantLoad, DcMotor, MotorModel, OcvTable, Pack, PowerState, PowerSystem,
     RcPair,
 };
-use mjk_aero::rotor::{Blade, Losses, Polar, PolarRow, Propeller, RotorError, Station};
+use mjk_aero::rotor::{
+    Blade, FlapHinge, Losses, Polar, PolarRow, Propeller, RelativeWind, RotorError, Spin, Station,
+};
 use mjk_alloc_counter::{CountingAllocator, allocations};
 use mjk_dynamics::{Integrator, Rkmk4};
 
@@ -39,6 +42,7 @@ fn main() {
     println!("allocations: {UPDATES} ESC updates with no allocation");
     power_steps(drive);
     propeller_solves();
+    oblique_solves();
 }
 
 const STEPS: u32 = 10_000;
@@ -127,4 +131,38 @@ fn propeller_solves() {
     );
     assert_eq!(solved, SOLVES, "every solve succeeds");
     println!("allocations: {SOLVES} propeller solves with no allocation");
+}
+
+const OBLIQUE_SOLVES: u32 = 40;
+
+/// The same propeller on a flap hinge, solved across edgewise speeds and both spins.
+fn oblique_solves() {
+    let built = test_propeller()
+        .and_then(|propeller| Ok(propeller.with_flap_hinge(FlapHinge::new(5.0, 1.2)?)));
+    let air = mjk_env::Atmosphere::standard().at(0.0);
+    assert!(built.is_ok() && air.is_ok(), "a usable propeller and air");
+    let (Ok(propeller), Ok(air)) = (built, air) else {
+        return;
+    };
+    let mut solved = 0_u32;
+    let before = allocations();
+    for solve in 0..OBLIQUE_SOLVES {
+        let wind = RelativeWind {
+            axial_m_s: 1.0,
+            edgewise_m_s: f64::from(solve % 10),
+        };
+        let spin = if solve % 2 == 0 {
+            Spin::CounterClockwise
+        } else {
+            Spin::Clockwise
+        };
+        solved += u32::from(propeller.solve_oblique(600.0, wind, spin, &air).is_ok());
+    }
+    let during = allocations() - before;
+    assert_eq!(
+        during, 0,
+        "{OBLIQUE_SOLVES} oblique solves allocated {during} times"
+    );
+    assert_eq!(solved, OBLIQUE_SOLVES, "every solve succeeds");
+    println!("allocations: {OBLIQUE_SOLVES} oblique solves with no allocation");
 }
