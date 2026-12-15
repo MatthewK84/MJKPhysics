@@ -1,6 +1,7 @@
-# An example quadrotor for the airframe format's documentation (#18). Its numbers are
-# illustrative, as its only source says. Real airframes, with every value cited, arrive with
-# #29 (Bitcraze Crazyflie 2.x) and #30 (Holybro X500 V2).
+# An example quadrotor for the airframe format's documentation (#18). Most of its numbers are
+# illustrative, as their source says; its propeller is the APC Slow Flyer 10x4.7 measured by the
+# UIUC Propeller Data Site (#23). Real airframes, with every value cited, arrive with #29
+# (Bitcraze Crazyflie 2.x) and #30 (Holybro X500 V2).
 #
 # Body axes are FRD: x forward, y right, z down. Every number is a table with its unit and its
 # source; `mjk airframe airframes/example-quadrotor.toml` prints the page the book shows.
@@ -11,6 +12,13 @@ name = "Example quadrotor"
 [sources.illustrative]
 title = "Illustrative values for the airframe format's documentation"
 note = "Not a real aircraft. Real airframes, with every value cited, arrive with #29 and #30."
+
+[sources.uiuc-geometry]
+title = "UIUC Propeller Data Site, volume 1: APC Slow Flyer 10x4.7 geometry"
+author = "J. B. Brandt and M. S. Selig"
+year = 2011
+url = "https://m-selig.ae.illinois.edu/props/propDB.html"
+note = "File apcsf_10x4.7_geom.txt: r/R, c/R and twist in degrees; diameter and pitch from the name."
 
 # Mass properties, built up from parts: a 450 mm frame with 10-inch propellers.
 [[mass.components]]
@@ -104,7 +112,7 @@ name = "front right"
 position = { value = [159.1, 159.1, -35], unit = "mm", source = "illustrative" }
 axis = { value = [0, 0, -1], unit = "1", source = "illustrative" }
 spin = "ccw"
-propeller = "10x4.5"
+propeller = "10x4.7"
 motor = "2212-920"
 esc = "20a"
 
@@ -113,7 +121,7 @@ name = "rear left"
 position = { value = [-159.1, -159.1, -35], unit = "mm", source = "illustrative" }
 axis = { value = [0, 0, -1], unit = "1", source = "illustrative" }
 spin = "ccw"
-propeller = "10x4.5"
+propeller = "10x4.7"
 motor = "2212-920"
 esc = "20a"
 
@@ -122,7 +130,7 @@ name = "front left"
 position = { value = [159.1, -159.1, -35], unit = "mm", source = "illustrative" }
 axis = { value = [0, 0, -1], unit = "1", source = "illustrative" }
 spin = "cw"
-propeller = "10x4.5"
+propeller = "10x4.7"
 motor = "2212-920"
 esc = "20a"
 
@@ -131,18 +139,115 @@ name = "rear right"
 position = { value = [-159.1, 159.1, -35], unit = "mm", source = "illustrative" }
 axis = { value = [0, 0, -1], unit = "1", source = "illustrative" }
 spin = "cw"
-propeller = "10x4.5"
+propeller = "10x4.7"
 motor = "2212-920"
 esc = "20a"
 
-[propellers."10x4.5"]
-diameter = { value = 10, unit = "in", source = "illustrative" }
-pitch = { value = 4.5, unit = "in", source = "illustrative" }
-blades = { value = 2, unit = "1", source = "illustrative" }
+# The propeller's rotor model is blade element momentum theory in axial flow (tier 2), over
+# the E63 polars built into MJKPhysics. A run may choose another tier; tiers 0 and 1 are then
+# generated from these blades at hover.
+[propellers."10x4.7"]
+diameter = { value = 10, unit = "in", source = "uiuc-geometry" }
+pitch = { value = 4.7, unit = "in", source = "uiuc-geometry" }
+blades = { value = 2, unit = "1", source = "uiuc-geometry" }
 max_thrust = { value = 1000, unit = "gf", source = "illustrative", uncertainty = 50 }
 mass = { value = 12, unit = "g", source = "illustrative" }
 inertia = { value = 645, unit = "g cm^2", source = "illustrative" }
-data = "illustrative; measured propellers cite a dataset such as the UIUC propeller database"
+data = "UIUC Propeller Data Site, volume 1: apcsf_10x4.7 static and wind-tunnel runs"
+model = "bemt"
+
+[propellers."10x4.7".blade]
+airfoil = "e63"
+
+[[propellers."10x4.7".blade.stations]]
+radius_ratio = { value = 0.15, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.109, unit = "1", source = "uiuc-geometry" }
+twist = { value = 21.11, unit = "deg", source = "uiuc-geometry" }
+
+[[propellers."10x4.7".blade.stations]]
+radius_ratio = { value = 0.2, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.132, unit = "1", source = "uiuc-geometry" }
+twist = { value = 23.9, unit = "deg", source = "uiuc-geometry" }
+
+[[propellers."10x4.7".blade.stations]]
+radius_ratio = { value = 0.25, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.156, unit = "1", source = "uiuc-geometry" }
+twist = { value = 24.65, unit = "deg", source = "uiuc-geometry" }
+
+[[propellers."10x4.7".blade.stations]]
+radius_ratio = { value = 0.3, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.176, unit = "1", source = "uiuc-geometry" }
+twist = { value = 24.11, unit = "deg", source = "uiuc-geometry" }
+
+[[propellers."10x4.7".blade.stations]]
+radius_ratio = { value = 0.35, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.193, unit = "1", source = "uiuc-geometry" }
+twist = { value = 22.78, unit = "deg", source = "uiuc-geometry" }
+
+[[propellers."10x4.7".blade.stations]]
+radius_ratio = { value = 0.4, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.206, unit = "1", source = "uiuc-geometry" }
+twist = { value = 21.01, unit = "deg", source = "uiuc-geometry" }
+
+[[propellers."10x4.7".blade.stations]]
+radius_ratio = { value = 0.45, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.216, unit = "1", source = "uiuc-geometry" }
+twist = { value = 19, unit = "deg", source = "uiuc-geometry" }
+
+[[propellers."10x4.7".blade.stations]]
+radius_ratio = { value = 0.5, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.223, unit = "1", source = "uiuc-geometry" }
+twist = { value = 17.06, unit = "deg", source = "uiuc-geometry" }
+
+[[propellers."10x4.7".blade.stations]]
+radius_ratio = { value = 0.55, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.226, unit = "1", source = "uiuc-geometry" }
+twist = { value = 15.33, unit = "deg", source = "uiuc-geometry" }
+
+[[propellers."10x4.7".blade.stations]]
+radius_ratio = { value = 0.6, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.225, unit = "1", source = "uiuc-geometry" }
+twist = { value = 13.82, unit = "deg", source = "uiuc-geometry" }
+
+[[propellers."10x4.7".blade.stations]]
+radius_ratio = { value = 0.65, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.219, unit = "1", source = "uiuc-geometry" }
+twist = { value = 12.51, unit = "deg", source = "uiuc-geometry" }
+
+[[propellers."10x4.7".blade.stations]]
+radius_ratio = { value = 0.7, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.21, unit = "1", source = "uiuc-geometry" }
+twist = { value = 11.36, unit = "deg", source = "uiuc-geometry" }
+
+[[propellers."10x4.7".blade.stations]]
+radius_ratio = { value = 0.75, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.197, unit = "1", source = "uiuc-geometry" }
+twist = { value = 10.27, unit = "deg", source = "uiuc-geometry" }
+
+[[propellers."10x4.7".blade.stations]]
+radius_ratio = { value = 0.8, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.179, unit = "1", source = "uiuc-geometry" }
+twist = { value = 9.32, unit = "deg", source = "uiuc-geometry" }
+
+[[propellers."10x4.7".blade.stations]]
+radius_ratio = { value = 0.85, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.157, unit = "1", source = "uiuc-geometry" }
+twist = { value = 8.36, unit = "deg", source = "uiuc-geometry" }
+
+[[propellers."10x4.7".blade.stations]]
+radius_ratio = { value = 0.9, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.13, unit = "1", source = "uiuc-geometry" }
+twist = { value = 7.27, unit = "deg", source = "uiuc-geometry" }
+
+[[propellers."10x4.7".blade.stations]]
+radius_ratio = { value = 0.95, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.087, unit = "1", source = "uiuc-geometry" }
+twist = { value = 6.15, unit = "deg", source = "uiuc-geometry" }
+
+[[propellers."10x4.7".blade.stations]]
+radius_ratio = { value = 1, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.042, unit = "1", source = "uiuc-geometry" }
+twist = { value = 5.04, unit = "deg", source = "uiuc-geometry" }
 
 [motors."2212-920"]
 kv = { value = 920, unit = "rpm/V", source = "illustrative" }

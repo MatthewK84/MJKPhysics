@@ -16,6 +16,7 @@ use mjk_sim::validation::integrators::{self, Method, integrator_study};
 use mjk_sim::validation::motor::{self, motor_study};
 use mjk_sim::validation::propeller::{self, propeller_study};
 use mjk_sim::validation::rotor_drag::{self, rotor_drag_study};
+use mjk_sim::validation::rotor_tiers::{self, rotor_tiers_study};
 
 use crate::args::Study;
 use crate::exit::{Exit, Failure};
@@ -79,6 +80,11 @@ fn table(study: Study) -> Result<Table, Failure> {
         ),
         Study::Propeller => tabulate(propeller_study(), propeller::markdown, propeller::passed),
         Study::RotorDrag => tabulate(rotor_drag_study(), rotor_drag::markdown, rotor_drag::passed),
+        Study::RotorTiers => tabulate(
+            rotor_tiers_study(),
+            rotor_tiers::markdown,
+            rotor_tiers::passed,
+        ),
     };
     tabulated.map_err(|error| {
         Failure::simulation(format!("the {} study could not run: {error}", study.name()))

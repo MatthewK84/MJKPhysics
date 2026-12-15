@@ -884,7 +884,7 @@ fn the_published_page_matches_the_example_airframe() {
 fn the_page_lists_every_parameter_with_its_source() {
     let loaded = load(EXAMPLE).expect("loads");
     let page = airframe_page(&loaded);
-    assert_eq!(loaded.parameters.len(), 99);
+    assert_eq!(loaded.parameters.len(), 99 + 3 * 18);
     for record in &loaded.parameters {
         let row = format!(
             "| `{}` | {} | `{}` | {} |",
@@ -892,13 +892,23 @@ fn the_page_lists_every_parameter_with_its_source() {
         );
         assert!(page.contains(&row), "{row}");
     }
-    assert!(
-        loaded
-            .parameters
-            .iter()
-            .all(|record| record.source.as_deref() == Some("illustrative"))
-    );
-    assert!(page.contains("| 2 | front left | [0.1591, -0.1591, -0.035] m | [0, 0, -1] | cw | `10x4.5` | `2212-920` | `20a` |"));
+    for record in &loaded.parameters {
+        let measured = record
+            .path
+            .to_string()
+            .starts_with("propellers.\"10x4.7\".blade")
+            || ["diameter", "pitch", "blades"]
+                .iter()
+                .any(|field| record.path.to_string() == format!("propellers.\"10x4.7\".{field}"));
+        let expected = if measured {
+            "uiuc-geometry"
+        } else {
+            "illustrative"
+        };
+        assert_eq!(record.source.as_deref(), Some(expected), "{}", record.path);
+    }
+    assert!(page.contains("| `10x4.7` | 0.254 m | 2 | `bemt` (tier 2) | `e63`, 18 stations | — |"));
+    assert!(page.contains("| 2 | front left | [0.1591, -0.1591, -0.035] m | [0, 0, -1] | cw | `10x4.7` | `2212-920` | `20a` |"));
     assert!(page.contains("| 7 | front right motor and propeller | cylinder |"));
     assert!(!page.contains("## Warnings"));
 }

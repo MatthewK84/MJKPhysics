@@ -332,7 +332,7 @@ Nothing is fitted to the measurements:
 - **The airfoil** is the Eppler E63, which Kutty and Rajendran (2017) give for the Slow Flyer
   together with a Clark-Y near the tip. The E63 was chosen for every station before any
   comparison. Its polars are XFOIL 6.99 runs at Reynolds numbers from 20 000 to 200 000, Ncrit 9;
-  `crates/mjk-sim/src/validation/propeller/xfoil/` holds the coordinates, every converged point
+  `crates/mjk-sim/src/airfoils/xfoil/` holds the coordinates, every converged point
   and the script that produces them.
 - **The air** is the standard atmosphere at sea level.
 - **The criterion,** fixed before the comparison: $`|\Delta C_T| \le 0.10\,C_{T,\text{static}}`$,
