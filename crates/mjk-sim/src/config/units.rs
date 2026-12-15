@@ -362,6 +362,20 @@ pub mod quantities {
         "rad/(s·V)",
         "rpm/V",
     );
+    /// A rotor's thrust coefficient `k_T`, thrust over speed squared, N·s²/rad².
+    pub const THRUST_COEFFICIENT: Quantity = quantity(
+        "a thrust coefficient",
+        FORCE.times(ANGULAR_RATE.power(-2)),
+        "N·s²/rad²",
+        "N s^2/rad^2 or N/rpm^2",
+    );
+    /// A rotor's torque coefficient `k_Q`, torque over speed squared, N·m·s²/rad².
+    pub const TORQUE_COEFFICIENT: Quantity = quantity(
+        "a torque coefficient",
+        FORCE.times(LENGTH).times(ANGULAR_RATE.power(-2)),
+        "N·m·s²/rad²",
+        "N m s^2/rad^2 or N m/rpm^2",
+    );
     /// A pure number.
     pub const PURE: Quantity = quantity("a pure number", Dimension::NONE, "1", "1");
 }

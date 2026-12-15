@@ -20,7 +20,7 @@ planned pages so IDs never collide.
 | Battery | `BAT` | [#20](https://github.com/MatthewK84/MJKPhysics/issues/20), [page](battery.md) |
 | Blade element momentum theory | `BEMT` | [#21](https://github.com/MatthewK84/MJKPhysics/issues/21), [page](propeller.md) |
 | Rotor in edgewise and oblique flow | `ROTF` | [#22](https://github.com/MatthewK84/MJKPhysics/issues/22), [page](rotor-oblique.md) |
-| Rotor fidelity tiers | `ROTT` | [#23](https://github.com/MatthewK84/MJKPhysics/issues/23) |
+| Rotor fidelity tiers | `ROTT` | [#23](https://github.com/MatthewK84/MJKPhysics/issues/23), [page](rotor-tiers.md) |
 | Multirotor body aerodynamics and ground effect | `BODY` | [#24](https://github.com/MatthewK84/MJKPhysics/issues/24) |
 | Control allocation | `ALLOC` | [#25](https://github.com/MatthewK84/MJKPhysics/issues/25) |
 | Multirotor controllers | `MRC` | [#26](https://github.com/MatthewK84/MJKPhysics/issues/26), [#27](https://github.com/MatthewK84/MJKPhysics/issues/27) |

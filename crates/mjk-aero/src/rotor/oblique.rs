@@ -58,13 +58,19 @@ pub struct ObliqueValidity {
     pub advance_ratio_above_limit: bool,
     /// The flap angles still moved in the last pass between inflow and flapping.
     pub flapping_unconverged: bool,
+    /// Tier 1 only: the advance ratio was outside the table, whose nearest end was used,
+    /// Eq. (ROTT-3).
+    pub outside_table: bool,
 }
 
 impl ObliqueValidity {
     /// True if no assumption was broken.
     #[must_use]
     pub const fn is_valid(&self) -> bool {
-        self.axial.is_valid() && !self.advance_ratio_above_limit && !self.flapping_unconverged
+        self.axial.is_valid()
+            && !self.advance_ratio_above_limit
+            && !self.flapping_unconverged
+            && !self.outside_table
     }
 }
 
@@ -448,6 +454,7 @@ impl Propeller {
                 },
                 advance_ratio_above_limit: advance_ratio > ADVANCE_RATIO_LIMIT,
                 flapping_unconverged: !converged,
+                outside_table: false,
             },
         }
     }

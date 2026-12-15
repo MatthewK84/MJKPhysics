@@ -7,6 +7,11 @@
 //! with blade elements around the azimuth, the H-force and side force, first-harmonic flapping
 //! about an equivalent spring hinge, and Pitt and Peters' dynamic inflow. The book's *Rotor in
 //! oblique flow* page gives the equations, ROTF-1 to ROTF-14, and the rotor-drag study.
+//!
+//! In four fidelity tiers ([#23](https://github.com/MatthewK84/MJKPhysics/issues/23)): thrust and
+//! torque coefficients, an advance-ratio table, and the two blade element solves, behind one
+//! [`RotorModel::loads`], with tiers 0 and 1 generated from the blades at a hover calibration.
+//! The book's *Rotor fidelity tiers* page gives the equations, ROTT-1 to ROTT-6, and the study.
 
 mod airfoil;
 mod bemt;
@@ -14,6 +19,7 @@ mod blade;
 mod dynamic_inflow;
 mod flapping;
 mod oblique;
+mod tiers;
 
 use std::fmt;
 
@@ -24,6 +30,10 @@ pub use dynamic_inflow::{HARMONIC_MASS, InflowLoading, InflowStates, UNIFORM_MAS
 pub use flapping::{FlapHinge, Flapping, LOCK_DENSITY_KG_M3, LOCK_LIFT_SLOPE};
 pub use oblique::{
     ADVANCE_RATIO_LIMIT, AZIMUTHS, FLAP_PASSES, ObliqueValidity, RelativeWind, RotorLoads, Spin,
+};
+pub use tiers::{
+    AdvancePoint, AdvanceTable, CALIBRATION_DOUBLINGS, CALIBRATION_HALVINGS, Calibration,
+    MAX_TABLE_POINTS, QuadraticCoefficients, RotorModel, RotorTier, advance_table, calibrate,
 };
 
 /// Why a rotor's parameters or inputs are not usable.
@@ -58,6 +68,16 @@ pub enum RotorError {
     /// A polar row's angles do not run from below 0 to above 0 within ±90°.
     PolarRange {
         /// The row, counted from 0.
+        index: usize,
+    },
+    /// An advance-ratio table has fewer than 2 or more than [`MAX_TABLE_POINTS`] points.
+    TableLength {
+        /// The number of points given.
+        points: usize,
+    },
+    /// An advance-ratio table's point is not finite, or does not rise in advance ratio.
+    TablePoint {
+        /// The point, counted from 0.
         index: usize,
     },
     /// A blade has too few or too many stations, or annuli.
@@ -96,6 +116,15 @@ impl fmt::Display for RotorError {
             Self::PolarRange { index } => write!(
                 f,
                 "the angles of polar row {index} must run from below 0 to above 0, within ±90°"
+            ),
+            Self::TableLength { points } => write!(
+                f,
+                "an advance-ratio table needs 2 to {MAX_TABLE_POINTS} points; found {points}"
+            ),
+            Self::TablePoint { index } => write!(
+                f,
+                "advance-ratio table point {index} needs finite coefficients and an advance \
+                 ratio above the point before"
             ),
             Self::BladeLength { stations, annuli } => write!(
                 f,

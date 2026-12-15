@@ -4,10 +4,10 @@
 
 use core::f64::consts::PI;
 
-use mjk_sim::validation::propeller::e63::rows;
+use mjk_sim::airfoils::e63::rows;
 
 /// Every converged XFOIL point, as `sweep.sh` wrote it.
-const XFOIL: &str = include_str!("../src/validation/propeller/xfoil/e63_polars.txt");
+const XFOIL: &str = include_str!("../src/airfoils/xfoil/e63_polars.txt");
 
 /// A converged point: Reynolds number, angle in degrees, lift, drag.
 type Point = [f64; 4];

@@ -8,7 +8,7 @@ use super::airframe::{Airframe, LoadedAirframe};
 use super::mass::ComponentConfig;
 use super::parameter::{ConfigWarning, ParameterRecord, significant};
 use super::plausibility::thrust_to_weight;
-use super::rotors::Rotor;
+use super::rotors::{Propeller, Rotor};
 use super::sources::Source;
 
 /// The airframe's page, in Markdown.
@@ -17,6 +17,7 @@ pub fn airframe_page(loaded: &LoadedAirframe) -> String {
     [
         summary(&loaded.airframe),
         rotors(&loaded.airframe.rotors),
+        propellers(&loaded.airframe.propellers),
         parts(&loaded.config.mass.components),
         parameters(&loaded.parameters),
         sources(&loaded.config.sources),
@@ -77,6 +78,59 @@ fn rotors(rotors: &[Rotor]) -> String {
          Spin is seen from the side the thrust points to.\n\n\
          | # | Name | Hub | Thrust axis | Spin | Propeller | Motor | ESC |\n\
          |---:|---|---|---|---|---|---|---|\n{}\n",
+        rows.concat()
+    )
+}
+
+fn propellers(propellers: &BTreeMap<String, Propeller>) -> String {
+    if propellers.is_empty() {
+        return String::new();
+    }
+    let rows: Vec<String> = propellers
+        .iter()
+        .map(|(key, propeller)| {
+            let model = &propeller.model;
+            let tier = model.tier.map_or_else(
+                || "—".to_owned(),
+                |tier| format!("`{}` (tier {})", tier.name(), tier.number()),
+            );
+            let blade = model.blade.as_ref().map_or_else(
+                || "—".to_owned(),
+                |blade| {
+                    format!(
+                        "`{}`, {} stations",
+                        cell(&blade.airfoil),
+                        blade.stations.len()
+                    )
+                },
+            );
+            let given = [
+                (model.coefficients.is_some(), "coefficients"),
+                (model.table.is_some(), "table"),
+                (model.flap.is_some(), "flap hinge"),
+            ];
+            let data: Vec<&str> = given
+                .iter()
+                .filter_map(|&(present, name)| present.then_some(name))
+                .collect();
+            format!(
+                "| `{}` | {} m | {} | {tier} | {blade} | {} |\n",
+                cell(key),
+                significant(propeller.diameter_m),
+                propeller.blades,
+                if data.is_empty() {
+                    "—".to_owned()
+                } else {
+                    data.join(", ")
+                },
+            )
+        })
+        .collect();
+    format!(
+        "## Propellers\n\n\
+         The rotor model's tier, as the file names it; a run may choose another.\n\n\
+         | Propeller | Diameter | Blades | Model | Blade | Also given |\n\
+         |---|---:|---:|---|---|---|\n{}\n",
         rows.concat()
     )
 }

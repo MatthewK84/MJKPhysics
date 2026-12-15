@@ -12,6 +12,9 @@ use mjk_math::{Body, Vec3};
 use serde::{Deserialize, Serialize};
 
 use super::parameter::{Parameter, Resolver};
+use super::rotor_model::{
+    AdvancePointConfig, BladeConfig, CoefficientsConfig, FlapConfig, ModelData, ModelFields,
+};
 use super::units::quantities::{FORCE_N, INERTIA_KG_M2, LENGTH_M, MASS_KG, PURE};
 
 /// Which way a rotor turns, seen from the side its thrust points to.
@@ -25,6 +28,15 @@ pub enum Spin {
 }
 
 impl Spin {
+    /// The rotor models' spin sense.
+    #[must_use]
+    pub const fn sense(self) -> mjk_aero::rotor::Spin {
+        match self {
+            Self::Cw => mjk_aero::rotor::Spin::Clockwise,
+            Self::Ccw => mjk_aero::rotor::Spin::CounterClockwise,
+        }
+    }
+
     /// As written in a file.
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -73,6 +85,17 @@ pub struct PropellerConfig {
     pub inertia: Option<Parameter<f64>>,
     /// Where its measured performance is, such as a UIUC propeller database entry.
     pub data: Option<String>,
+    /// The rotor model's tier: `coefficients`, `table`, `bemt` or `bemt-oblique`.
+    pub model: Option<String>,
+    /// Tier 0's thrust and torque coefficients.
+    pub coefficients: Option<CoefficientsConfig>,
+    /// Tier 1's table of thrust and power coefficients against advance ratio.
+    #[serde(default)]
+    pub table: Vec<AdvancePointConfig>,
+    /// The blades, for tiers 2 and 3 and for generating tiers 0 and 1.
+    pub blade: Option<BladeConfig>,
+    /// An equivalent flap hinge for tier 3's blades.
+    pub flap: Option<FlapConfig>,
 }
 
 /// A rotor, in SI units.
@@ -111,6 +134,8 @@ pub struct Propeller {
     pub inertia_kg_m2: Option<f64>,
     /// Where its measured performance is.
     pub data: Option<String>,
+    /// What its rotor model is made from.
+    pub model: ModelData,
 }
 
 /// The keys of the propellers, motors and ESCs a rotor may name.
@@ -177,8 +202,8 @@ impl PropellerConfig {
     ///
     /// # Errors
     ///
-    /// [`EngineError::Config`] naming the field at fault: a bad parameter, or a diameter,
-    /// thrust, mass or inertia that is not positive.
+    /// [`EngineError::Config`] naming the field at fault: a bad parameter, a diameter, thrust,
+    /// mass or inertia that is not positive, or rotor-model data that is refused or incomplete.
     pub fn resolve(
         &self,
         resolver: &mut Resolver<'_>,
@@ -196,6 +221,13 @@ impl PropellerConfig {
             self.inertia.as_ref(),
             INERTIA_KG_M2,
         )?;
+        let fields = ModelFields {
+            model: self.model.as_deref(),
+            coefficients: self.coefficients.as_ref(),
+            table: &self.table,
+            blade: self.blade.as_ref(),
+            flap: self.flap.as_ref(),
+        };
         Ok(Propeller {
             diameter_m,
             pitch_m,
@@ -204,6 +236,7 @@ impl PropellerConfig {
             mass_kg,
             inertia_kg_m2,
             data: self.data.clone(),
+            model: fields.resolve(resolver, path, diameter_m, blades)?,
         })
     }
 }

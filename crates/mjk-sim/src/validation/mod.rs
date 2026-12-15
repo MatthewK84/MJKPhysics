@@ -12,3 +12,4 @@ pub mod integrators;
 pub mod motor;
 pub mod propeller;
 pub mod rotor_drag;
+pub mod rotor_tiers;

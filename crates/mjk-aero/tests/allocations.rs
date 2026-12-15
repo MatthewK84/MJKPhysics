@@ -1,8 +1,9 @@
 //! An ESC update allocates nothing (#19), nor does a step of a battery driving four motors (#20),
-//! nor a propeller solve (#21), nor a rotor solve in oblique flow (#22): 10⁵ ESC updates with a
-//! latency and a slew limit, 10⁴ RKMK4 steps of the power system with a cutoff check after each,
-//! 10³ BEMT solves, and 40 oblique solves with flapping blades, under a counting global
-//! allocator.
+//! nor a propeller solve (#21), nor a rotor solve in oblique flow (#22), nor a calibration of the
+//! rotor tiers and their loads (#23): 10⁵ ESC updates with a latency and a slew limit, 10⁴ RKMK4
+//! steps of the power system with a cutoff check after each, 10³ BEMT solves, 40 oblique solves
+//! with flapping blades, and a hover calibration, a generated table and 40 loads of each tier,
+//! under a counting global allocator.
 //!
 //! This test runs without the test harness (`harness = false`), so no other thread allocates
 //! while it measures; `main` panics through an assertion on any allocation.
@@ -13,7 +14,8 @@ use mjk_aero::propulsion::{
     RcPair,
 };
 use mjk_aero::rotor::{
-    Blade, FlapHinge, Losses, Polar, PolarRow, Propeller, RelativeWind, RotorError, Spin, Station,
+    Blade, FlapHinge, Losses, Polar, PolarRow, Propeller, RelativeWind, RotorError, RotorModel,
+    RotorTier, Spin, Station, advance_table, calibrate,
 };
 use mjk_alloc_counter::{CountingAllocator, allocations};
 use mjk_dynamics::{Integrator, Rkmk4};
@@ -43,6 +45,7 @@ fn main() {
     power_steps(drive);
     propeller_solves();
     oblique_solves();
+    tier_loads();
 }
 
 const STEPS: u32 = 10_000;
@@ -165,4 +168,48 @@ fn oblique_solves() {
     );
     assert_eq!(solved, OBLIQUE_SOLVES, "every solve succeeds");
     println!("allocations: {OBLIQUE_SOLVES} oblique solves with no allocation");
+}
+
+const TIER_LOADS: u32 = 40;
+
+/// Tiers 0 and 1 generated from the hinged propeller at 2 N of hover thrust, then every tier's
+/// loads across edgewise speeds.
+fn tier_loads() {
+    let built = test_propeller()
+        .and_then(|propeller| Ok(propeller.with_flap_hinge(FlapHinge::new(5.0, 1.2)?)));
+    let air = mjk_env::Atmosphere::standard().at(0.0);
+    assert!(built.is_ok() && air.is_ok(), "a usable propeller and air");
+    let (Ok(propeller), Ok(air)) = (built, air) else {
+        return;
+    };
+    let before = allocations();
+    let generated = calibrate(&propeller, 2.0, &air).and_then(|calibration| {
+        let table = advance_table(&propeller, calibration.speed_rad_s, &air, 0.8, 17)?;
+        Ok((calibration, calibration.coefficients()?, table))
+    });
+    assert!(generated.is_ok(), "a calibration");
+    let Ok((calibration, coefficients, table)) = generated else {
+        return;
+    };
+    let mut solved = 0_u32;
+    for tier in RotorTier::ALL {
+        let model = match tier {
+            RotorTier::Coefficients => RotorModel::Coefficients(coefficients),
+            RotorTier::Table => RotorModel::Table(table),
+            RotorTier::Bemt => RotorModel::Bemt(propeller),
+            RotorTier::BemtOblique => RotorModel::BemtOblique(propeller),
+        };
+        for solve in 0..TIER_LOADS {
+            let wind = RelativeWind {
+                axial_m_s: 1.0,
+                edgewise_m_s: f64::from(solve % 10),
+            };
+            let loads = model.loads(calibration.speed_rad_s, wind, Spin::Clockwise, &air);
+            solved += u32::from(loads.is_ok());
+        }
+    }
+    let during = allocations() - before;
+    assert_eq!(during, 0, "the rotor tiers allocated {during} times");
+    assert_eq!(solved, 4 * TIER_LOADS, "every load succeeds");
+    println!("allocations: a calibration and {TIER_LOADS} loads of each tier with no allocation");
 }
