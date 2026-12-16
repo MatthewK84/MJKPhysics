@@ -32,5 +32,9 @@ mjk-alloc-counter.workspace = true
 name = "log_allocations"
 harness = false
 
+[[test]]
+name = "vehicle_allocations"
+harness = false
+
 [lints]
 workspace = true

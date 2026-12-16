@@ -28,10 +28,10 @@ tiers then give the same thrust and torque there, and the study below shows wher
 ## Assumptions
 
 1. **Rotor axes,** as for the [oblique model](rotor-oblique.md): thrust along the rotor's axis,
-   the H-force against the edgewise motion. The transform to body axes and the coupling to the
-   rigid body come with the vehicle loop
-   ([#24](https://github.com/MatthewK84/MJKPhysics/issues/24),
-   [#26](https://github.com/MatthewK84/MJKPhysics/issues/26)).
+   the H-force against the edgewise motion. The [body aerodynamics](body-aero.md)
+   ([#24](https://github.com/MatthewK84/MJKPhysics/issues/24)) place the loads on the body; the
+   coupling to the rigid body in flight comes with the vehicle loop
+   ([#26](https://github.com/MatthewK84/MJKPhysics/issues/26)).
 2. **Tiers 0 to 2 see only the axial part of the wind.** Tiers 0 and 1 have no blades, so their
    in-plane forces, hub moments and flapping are zero; tier 2 solves with the edgewise speed set
    to zero.
@@ -205,7 +205,7 @@ matches the code, and CI requires the WebAssembly build to print the same bytes.
   at another density keeps the sea-level thrust.
 - **One airfoil is built in,** the E63; others join the `mjk_sim::airfoils` library with their
   provenance.
-- **Loads are in rotor axes;** the vehicle loop places them on the body.
+- **Loads are in rotor axes;** the [body aerodynamics](body-aero.md) place them on the body.
 
 ## References
 

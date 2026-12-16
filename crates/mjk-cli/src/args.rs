@@ -11,7 +11,7 @@ pub const USAGE: &str = "\
 usage: mjk --version | --help
        mjk validate [--out <dir>]
        mjk validate (integrators [--timing] | determinism | atmosphere | analytic | motor
-                     | battery | propeller | rotor-drag | rotor-tiers)
+                     | battery | propeller | rotor-drag | rotor-tiers | body-aero)
        mjk run reference [--seed <n>] [--log <file.json>] [--csv <file.csv>]
        mjk replay <file.json>
        mjk airframe <file.toml>
@@ -42,11 +42,13 @@ pub enum Study {
     RotorDrag,
     /// The rotor fidelity tiers at the hover calibration and along three sweeps (#23).
     RotorTiers,
+    /// The body's drag in a free fall and its rotors' ground effect (#24).
+    BodyAero,
 }
 
 impl Study {
     /// Every study, in the order `mjk validate` runs them.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::Integrators,
         Self::Determinism,
         Self::Atmosphere,
@@ -56,6 +58,7 @@ impl Study {
         Self::Propeller,
         Self::RotorDrag,
         Self::RotorTiers,
+        Self::BodyAero,
     ];
 
     /// Its name on the command line.
@@ -71,6 +74,7 @@ impl Study {
             Self::Propeller => "propeller",
             Self::RotorDrag => "rotor-drag",
             Self::RotorTiers => "rotor-tiers",
+            Self::BodyAero => "body-aero",
         }
     }
 
@@ -87,6 +91,7 @@ impl Study {
             Self::Propeller => "propeller.md",
             Self::RotorDrag => "rotor-drag.md",
             Self::RotorTiers => "rotor-tiers.md",
+            Self::BodyAero => "body-aero.md",
         }
     }
 
@@ -182,7 +187,7 @@ fn validate(words: &[&str]) -> Result<Command, Failure> {
         [name] => Study::named(name).map(Command::Validate).ok_or_else(|| {
             Failure::usage(format!(
                 "unknown study `{name}`: the studies are integrators, determinism, atmosphere, \
-                 analytic, motor, battery, propeller, rotor-drag and rotor-tiers"
+                 analytic, motor, battery, propeller, rotor-drag, rotor-tiers and body-aero"
             ))
         }),
         _ => Err(Failure::usage(format!(

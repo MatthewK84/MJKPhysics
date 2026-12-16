@@ -23,6 +23,7 @@
   - [Propeller (BEMT)](models/propeller.md)
   - [Rotor in oblique flow](models/rotor-oblique.md)
   - [Rotor fidelity tiers](models/rotor-tiers.md)
+  - [Body aerodynamics and ground effect](models/body-aero.md)
 - [Validation](validation/README.md)
 - [Airframes](airframes/README.md)
   - [Example quadrotor](airframes/example-quadrotor.md)

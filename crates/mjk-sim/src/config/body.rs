@@ -1,14 +1,16 @@
 //! Body drag, controller gains and visual hints
 //! ([#18](https://github.com/MatthewK84/MJKPhysics/issues/18)).
 //!
-//! The format stores these and checks their units; the models that read them arrive with body
-//! aerodynamics ([#24](https://github.com/MatthewK84/MJKPhysics/issues/24)), the flight
+//! The format stores these and checks their units. Body drag, with its center of pressure, is
+//! read by the body aerodynamics ([#24](https://github.com/MatthewK84/MJKPhysics/issues/24),
+//! [`crate::vehicle`]); the controller gains and visual hints arrive with the flight
 //! controllers ([#26](https://github.com/MatthewK84/MJKPhysics/issues/26),
 //! [#27](https://github.com/MatthewK84/MJKPhysics/issues/27)) and the renderer (M3).
 
 use std::collections::BTreeMap;
 
 use mjk_core::{EngineError, FieldPath};
+use mjk_math::{Body, Vec3};
 use serde::{Deserialize, Serialize};
 
 use super::parameter::{Parameter, Resolver};
@@ -21,6 +23,9 @@ use super::units::quantities::{AREA_M2, LENGTH_M};
 pub struct DragConfig {
     /// Drag area, drag coefficient times reference area, along each body axis.
     pub area: Parameter<[f64; 3]>,
+    /// Where the drag acts, from the airframe's reference point, body axes. Left out, it acts at
+    /// the center of mass.
+    pub center_of_pressure: Option<Parameter<[f64; 3]>>,
 }
 
 /// Body drag, in SI units.
@@ -28,6 +33,9 @@ pub struct DragConfig {
 pub struct BodyDrag {
     /// Drag area along each body axis, m².
     pub area_m2: [f64; 3],
+    /// Where the drag acts, from the reference point, body axes, m; `None` for the center of
+    /// mass.
+    pub center_of_pressure_m: Option<Vec3<Body>>,
 }
 
 impl DragConfig {
@@ -47,7 +55,16 @@ impl DragConfig {
             let reason = "must not be negative";
             return Err(resolver.error(at.key("value").index(axis), reason));
         }
-        Ok(BodyDrag { area_m2 })
+        let center_of_pressure_m = self
+            .center_of_pressure
+            .as_ref()
+            .map(|point| resolver.si(&path.key("center_of_pressure"), point, LENGTH_M))
+            .transpose()?
+            .map(Vec3::from_array);
+        Ok(BodyDrag {
+            area_m2,
+            center_of_pressure_m,
+        })
     }
 }
 

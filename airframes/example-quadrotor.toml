@@ -321,9 +321,10 @@ voltage = { value = 4.03, unit = "V", source = "illustrative" }
 soc = { value = 1, unit = "1", source = "illustrative" }
 voltage = { value = 4.2, unit = "V", source = "illustrative" }
 
-# Drag coefficient times reference area, along each body axis.
+# Drag coefficient times reference area, along each body axis, acting at the center of pressure.
 [drag]
 area = { value = [120, 120, 300], unit = "cm^2", source = "illustrative" }
+center_of_pressure = { value = [0, 0, -10], unit = "mm", source = "illustrative" }
 
 [controller]
 kind = "cascaded-pid"
