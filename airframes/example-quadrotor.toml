@@ -328,9 +328,9 @@ center_of_pressure = { value = [0, 0, -10], unit = "mm", source = "illustrative"
 
 [controller]
 kind = "cascaded-pid"
-gains.roll_rate_p = { value = 0.15, unit = "N m s/rad", source = "illustrative" }
-gains.attitude_p = { value = 6.5, unit = "1/s", source = "illustrative" }
-gains.velocity_p = { value = 1.8, unit = "1/s", source = "illustrative" }
+gains.roll_rate_p = { value = 240, unit = "1/s", source = "illustrative" }
+gains.attitude_p = { value = 12, unit = "1/s", source = "illustrative" }
+gains.velocity_p = { value = 4, unit = "1/s", source = "illustrative" }
 
 [visual]
 body_size = { value = [120, 120, 40], unit = "mm", source = "illustrative" }

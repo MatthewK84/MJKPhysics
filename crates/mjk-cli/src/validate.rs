@@ -13,6 +13,7 @@ use mjk_sim::validation::atmosphere::{self, atmosphere_study};
 use mjk_sim::validation::battery::{self, battery_study};
 use mjk_sim::validation::body_aero::{self, body_aero_study};
 use mjk_sim::validation::determinism::{self, determinism_study};
+use mjk_sim::validation::flight_control::{self, flight_control_study};
 use mjk_sim::validation::integrators::{self, Method, integrator_study};
 use mjk_sim::validation::motor::{self, motor_study};
 use mjk_sim::validation::propeller::{self, propeller_study};
@@ -87,6 +88,11 @@ fn table(study: Study) -> Result<Table, Failure> {
             rotor_tiers::passed,
         ),
         Study::BodyAero => tabulate(body_aero_study(), body_aero::markdown, body_aero::passed),
+        Study::FlightControl => tabulate(
+            flight_control_study(),
+            flight_control::markdown,
+            flight_control::passed,
+        ),
     };
     tabulated.map_err(|error| {
         Failure::simulation(format!("the {} study could not run: {error}", study.name()))

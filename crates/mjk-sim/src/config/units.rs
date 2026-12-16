@@ -340,6 +340,12 @@ pub mod quantities {
     pub const TIME_S: Quantity = quantity("a time", TIME, "s", "s or ms");
     /// Rate, 1/s.
     pub const RATE_PER_S: Quantity = quantity("a rate", FREQUENCY, "1/s", "1/s");
+    /// Rate per second, 1/s², such as an integral gain.
+    pub const RATE_PER_S2: Quantity =
+        quantity("a rate per second", FREQUENCY.power(2), "1/s²", "1/s^2");
+    /// Speed, m/s.
+    pub const SPEED_M_S: Quantity =
+        quantity("a speed", LENGTH.times(FREQUENCY), "m/s", "m/s or km/h");
     /// Angle, rad.
     pub const ANGLE_RAD: Quantity = quantity("an angle", ANGLE, "rad", "deg or rad");
     /// Angular rate, rad/s.

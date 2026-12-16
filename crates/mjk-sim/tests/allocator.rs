@@ -55,17 +55,19 @@ fn hover_commands_hold_a_quarter_of_the_weight_each() -> Result<(), Failure> {
     assert!(!commands.allocation.saturated);
     let (k_t, k_q) = coefficients(&airframe)?;
     let motor = example_motor()?;
-    for (thrust, duty) in commands
+    let rows = commands
         .allocation
         .thrust_n
         .iter()
         .zip(commands.duty)
-        .take(4)
-    {
+        .zip(commands.speed_rad_s)
+        .take(4);
+    for ((thrust, duty), held) in rows {
         assert!(same(*thrust, weight / 4.0, 1e-12), "{thrust}");
         assert!(duty > 0.0 && duty < 1.0, "{duty}");
         let speed = motor.steady_speed_quadratic(duty * BUS_V, k_q);
         assert!(same(k_t * speed * speed, *thrust, 1e-9), "{duty}: {speed}");
+        assert!(same(held, speed, 1e-9 * speed), "{held} vs {speed}");
     }
     assert!(commands.over_current.iter().all(|over| !over));
     Ok(())

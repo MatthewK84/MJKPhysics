@@ -24,7 +24,7 @@ planned pages so IDs never collide.
 | Multirotor body aerodynamics and ground effect | `BODY` | [#24](https://github.com/MatthewK84/MJKPhysics/issues/24), [page](body-aero.md) |
 | Vehicle plant | `VEH` | [#114](https://github.com/MatthewK84/MJKPhysics/issues/114), [page](vehicle.md) |
 | Control allocation | `ALLOC` | [#25](https://github.com/MatthewK84/MJKPhysics/issues/25), [page](allocation.md) |
-| Multirotor controllers | `MRC` | [#26](https://github.com/MatthewK84/MJKPhysics/issues/26), [#27](https://github.com/MatthewK84/MJKPhysics/issues/27) |
+| Multirotor controllers | `MRC` | [#26](https://github.com/MatthewK84/MJKPhysics/issues/26), [#27](https://github.com/MatthewK84/MJKPhysics/issues/27), [page](flight-control.md) |
 | Trajectories | `TRAJ` | [#28](https://github.com/MatthewK84/MJKPhysics/issues/28) |
 | Fixed-wing aerodynamics | `FWA` | [#44](https://github.com/MatthewK84/MJKPhysics/issues/44) |
 | Control-surface actuators | `ACT` | [#45](https://github.com/MatthewK84/MJKPhysics/issues/45) |

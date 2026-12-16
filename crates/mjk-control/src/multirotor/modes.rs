@@ -1,0 +1,136 @@
+//! The flight modes: what the pilot or the mission asks of the cascade.
+
+use mjk_math::{Body, Vec3, World};
+
+/// One mode's setpoint.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Setpoint {
+    /// Acro: body rates and collective thrust, straight to the rate loop.
+    Acro {
+        /// Body rates, rad/s.
+        rates_rad_s: Vec3<Body>,
+        /// Collective thrust, N.
+        thrust_n: f64,
+    },
+    /// Angle: roll and pitch angles, a yaw rate, and collective thrust.
+    Angle {
+        /// Roll, rad.
+        roll_rad: f64,
+        /// Pitch, rad.
+        pitch_rad: f64,
+        /// Yaw rate, rad/s.
+        yaw_rate_rad_s: f64,
+        /// Collective thrust, N.
+        thrust_n: f64,
+    },
+    /// Altitude hold: roll and pitch angles and a yaw rate as in angle mode, and a climb rate
+    /// the vertical velocity loop holds.
+    AltitudeHold {
+        /// Roll, rad.
+        roll_rad: f64,
+        /// Pitch, rad.
+        pitch_rad: f64,
+        /// Yaw rate, rad/s.
+        yaw_rate_rad_s: f64,
+        /// Climb rate, m/s, up.
+        climb_m_s: f64,
+    },
+    /// Velocity: a world velocity and a heading, held by the velocity loop; position mode's
+    /// sticks.
+    Velocity {
+        /// Velocity, world axes, m/s.
+        velocity_m_s: Vec3<World>,
+        /// Heading, rad.
+        yaw_rad: f64,
+    },
+    /// Position hold: a world position and a heading.
+    Position {
+        /// Position, world axes, m.
+        position_m: Vec3<World>,
+        /// Heading, rad.
+        yaw_rad: f64,
+    },
+}
+
+/// A mission's waypoint.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Waypoint {
+    /// Where, world axes, m.
+    pub position_m: Vec3<World>,
+    /// Heading there, rad.
+    pub yaw_rad: f64,
+    /// How near counts as reached, m.
+    pub acceptance_m: f64,
+}
+
+/// Waypoints flown in order, holding the last. Scenario files bring missions with
+/// [#28](https://github.com/MatthewK84/MJKPhysics/issues/28); until then they are built in code.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mission {
+    waypoints: Vec<Waypoint>,
+    next: usize,
+}
+
+impl Mission {
+    /// A mission through `waypoints`, or `None` for none.
+    #[must_use]
+    pub fn new(waypoints: Vec<Waypoint>) -> Option<Self> {
+        if waypoints.is_empty() {
+            return None;
+        }
+        Some(Self { waypoints, next: 0 })
+    }
+
+    /// The waypoint being flown to, counted from 0.
+    #[must_use]
+    pub const fn current(&self) -> usize {
+        self.next
+    }
+
+    /// True once the last waypoint has been reached.
+    #[must_use]
+    pub fn finished(&self) -> bool {
+        self.next >= self.waypoints.len()
+    }
+
+    /// The position setpoint for a vehicle at `position_w`: the next waypoint, moving on once
+    /// within its acceptance distance; the last waypoint once every one is reached.
+    pub fn setpoint(&mut self, position_w: Vec3<World>) -> Setpoint {
+        let reached = self
+            .waypoints
+            .get(self.next)
+            .is_some_and(|point| (point.position_m - position_w).norm() <= point.acceptance_m);
+        if reached {
+            self.next += 1;
+        }
+        let index = self.next.min(self.waypoints.len().saturating_sub(1));
+        let point = self.waypoints.get(index).copied().unwrap_or(Waypoint {
+            position_m: position_w,
+            yaw_rad: 0.0,
+            acceptance_m: 0.0,
+        });
+        Setpoint::Position {
+            position_m: point.position_m,
+            yaw_rad: point.yaw_rad,
+        }
+    }
+}
+
+/// What the cascade flies: one setpoint, or a mission.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Mode {
+    /// A fixed setpoint, in any mode.
+    Hold(Setpoint),
+    /// A mission.
+    Mission(Mission),
+}
+
+impl Mode {
+    /// The setpoint now, for a vehicle at `position_w`.
+    pub fn setpoint(&mut self, position_w: Vec3<World>) -> Setpoint {
+        match self {
+            Self::Hold(setpoint) => *setpoint,
+            Self::Mission(mission) => mission.setpoint(position_w),
+        }
+    }
+}
