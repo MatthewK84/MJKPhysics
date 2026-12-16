@@ -22,6 +22,7 @@ planned pages so IDs never collide.
 | Rotor in edgewise and oblique flow | `ROTF` | [#22](https://github.com/MatthewK84/MJKPhysics/issues/22), [page](rotor-oblique.md) |
 | Rotor fidelity tiers | `ROTT` | [#23](https://github.com/MatthewK84/MJKPhysics/issues/23), [page](rotor-tiers.md) |
 | Multirotor body aerodynamics and ground effect | `BODY` | [#24](https://github.com/MatthewK84/MJKPhysics/issues/24), [page](body-aero.md) |
+| Vehicle plant | `VEH` | [#114](https://github.com/MatthewK84/MJKPhysics/issues/114), [page](vehicle.md) |
 | Control allocation | `ALLOC` | [#25](https://github.com/MatthewK84/MJKPhysics/issues/25), [page](allocation.md) |
 | Multirotor controllers | `MRC` | [#26](https://github.com/MatthewK84/MJKPhysics/issues/26), [#27](https://github.com/MatthewK84/MJKPhysics/issues/27) |
 | Trajectories | `TRAJ` | [#28](https://github.com/MatthewK84/MJKPhysics/issues/28) |
