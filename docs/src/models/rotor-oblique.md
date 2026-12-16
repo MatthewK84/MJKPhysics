@@ -323,7 +323,8 @@ and CI requires the WebAssembly build to print the same bytes.*
   torsion; its two numbers must come from the blade or from identification.
 - **The dynamic inflow is not yet integrated;** the simulation loop and the choice of model per
   airframe are [#23](https://github.com/MatthewK84/MJKPhysics/issues/23). Forces are in rotor axes;
-  the transform to the body is #23 and [#24](https://github.com/MatthewK84/MJKPhysics/issues/24).
+  the [body aerodynamics](body-aero.md) ([#24](https://github.com/MatthewK84/MJKPhysics/issues/24))
+  place them on the body.
 - **No measured edgewise data yet;** see [#31](https://github.com/MatthewK84/MJKPhysics/issues/31).
 
 ## References

@@ -6,6 +6,7 @@
 pub mod analytic;
 pub mod atmosphere;
 pub mod battery;
+pub mod body_aero;
 pub mod check;
 pub mod determinism;
 pub mod integrators;

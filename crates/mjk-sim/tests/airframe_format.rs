@@ -884,7 +884,7 @@ fn the_published_page_matches_the_example_airframe() {
 fn the_page_lists_every_parameter_with_its_source() {
     let loaded = load(EXAMPLE).expect("loads");
     let page = airframe_page(&loaded);
-    assert_eq!(loaded.parameters.len(), 99 + 3 * 18);
+    assert_eq!(loaded.parameters.len(), 99 + 3 * 18 + 1);
     for record in &loaded.parameters {
         let row = format!(
             "| `{}` | {} | `{}` | {} |",
@@ -1006,6 +1006,44 @@ fn a_zero_drag_area_is_allowed() {
         extended("[drag]\narea = { value = [0, 0, 0.03], unit = \"m^2\", source = \"sheet\" }\n");
     let loaded = load(&text).expect("loads");
     assert_eq!(loaded.airframe.drag.map(|drag| drag.area_m2[0]), Some(0.0));
+}
+
+#[test]
+fn the_center_of_pressure_is_optional_and_a_length() {
+    let area = "[drag]\narea = { value = [0, 0, 0.03], unit = \"m^2\", source = \"sheet\" }\n";
+    let without = load(&extended(area)).expect("loads").airframe.drag;
+    let center = without.and_then(|drag| drag.center_of_pressure_m);
+    assert_eq!(center, None, "left out, it acts at the center of mass");
+    let with = |point: &str| {
+        extended(&format!(
+            "{area}center_of_pressure = {{ value = [5, 0, -20], unit = \"{point}\", \
+             source = \"sheet\" }}\n"
+        ))
+    };
+    let drag = load(&with("mm"))
+        .expect("loads")
+        .airframe
+        .drag
+        .expect("drag");
+    let point = drag
+        .center_of_pressure_m
+        .expect("a center of pressure")
+        .to_array();
+    assert_eq!(
+        point.map(f64::to_bits),
+        [0.005, 0.0, -0.02].map(f64::to_bits)
+    );
+    let refused = match load(&with("m^2")) {
+        Err(EngineError::Config { path, reason, .. }) => (path.to_string(), reason),
+        other => (format!("{other:?}"), String::new()),
+    };
+    assert_eq!(
+        refused,
+        (
+            "drag.center_of_pressure.unit".to_owned(),
+            "`m^2` is not a length; use a unit such as m, mm or in".to_owned()
+        )
+    );
 }
 
 #[test]

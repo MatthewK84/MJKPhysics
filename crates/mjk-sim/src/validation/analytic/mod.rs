@@ -9,7 +9,7 @@
 //! [`tolerance_from`] is ten times the estimate, rounded up to a power of ten. Every check states
 //! its estimate in the published table.
 
-mod bodies;
+pub(crate) mod bodies;
 mod elliptic;
 mod motion;
 mod order;

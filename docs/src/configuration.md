@@ -275,15 +275,16 @@ electrical parameter of the battery is per cell.
 
 ### Drag, controller and visual hints
 
-These tables are stored and their units checked. Body aerodynamics
-([#24](https://github.com/MatthewK84/MJKPhysics/issues/24)), the flight controllers
+These tables are stored and their units checked. The [body aerodynamics](models/body-aero.md)
+([#24](https://github.com/MatthewK84/MJKPhysics/issues/24)) read the drag; the flight controllers
 ([#26](https://github.com/MatthewK84/MJKPhysics/issues/26),
-[#27](https://github.com/MatthewK84/MJKPhysics/issues/27)) and the renderer (M3) define how they
-are used.
+[#27](https://github.com/MatthewK84/MJKPhysics/issues/27)) and the renderer (M3) define how the
+rest are used.
 
 | Table | Field | Quantity | Rule |
 |---|---|---|---|
 | `[drag]` | **`area`** | area, vector | Drag coefficient times reference area along each body axis. Not negative. |
+| | `center_of_pressure` | length, vector | Where the drag acts, from the reference point, body axes. Left out, the center of mass. |
 | `[controller]` | **`kind`** | text | Which controller, such as `cascaded-pid`. Not empty. |
 | | `gains.<name>` | any | Each gain in its own unit, such as `N m s/rad` or `1/s`. |
 | `[visual]` | `body_size` | length, vector | Positive. |

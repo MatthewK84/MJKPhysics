@@ -11,6 +11,7 @@ use std::time::Instant;
 use mjk_sim::validation::analytic::{self, analytic_study};
 use mjk_sim::validation::atmosphere::{self, atmosphere_study};
 use mjk_sim::validation::battery::{self, battery_study};
+use mjk_sim::validation::body_aero::{self, body_aero_study};
 use mjk_sim::validation::determinism::{self, determinism_study};
 use mjk_sim::validation::integrators::{self, Method, integrator_study};
 use mjk_sim::validation::motor::{self, motor_study};
@@ -85,6 +86,7 @@ fn table(study: Study) -> Result<Table, Failure> {
             rotor_tiers::markdown,
             rotor_tiers::passed,
         ),
+        Study::BodyAero => tabulate(body_aero_study(), body_aero::markdown, body_aero::passed),
     };
     tabulated.map_err(|error| {
         Failure::simulation(format!("the {} study could not run: {error}", study.name()))

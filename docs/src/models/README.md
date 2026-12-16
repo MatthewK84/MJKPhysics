@@ -21,7 +21,7 @@ planned pages so IDs never collide.
 | Blade element momentum theory | `BEMT` | [#21](https://github.com/MatthewK84/MJKPhysics/issues/21), [page](propeller.md) |
 | Rotor in edgewise and oblique flow | `ROTF` | [#22](https://github.com/MatthewK84/MJKPhysics/issues/22), [page](rotor-oblique.md) |
 | Rotor fidelity tiers | `ROTT` | [#23](https://github.com/MatthewK84/MJKPhysics/issues/23), [page](rotor-tiers.md) |
-| Multirotor body aerodynamics and ground effect | `BODY` | [#24](https://github.com/MatthewK84/MJKPhysics/issues/24) |
+| Multirotor body aerodynamics and ground effect | `BODY` | [#24](https://github.com/MatthewK84/MJKPhysics/issues/24), [page](body-aero.md) |
 | Control allocation | `ALLOC` | [#25](https://github.com/MatthewK84/MJKPhysics/issues/25) |
 | Multirotor controllers | `MRC` | [#26](https://github.com/MatthewK84/MJKPhysics/issues/26), [#27](https://github.com/MatthewK84/MJKPhysics/issues/27) |
 | Trajectories | `TRAJ` | [#28](https://github.com/MatthewK84/MJKPhysics/issues/28) |
