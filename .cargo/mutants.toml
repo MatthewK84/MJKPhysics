@@ -99,6 +99,10 @@ exclude_re = [
     # advance ratio exactly at its limit, which no test can construct from a rotor speed and a
     # radius. Which side of each boundary is flagged is a convention, as in bemt.rs above.
     'rotor/oblique\.rs:.*replace > with >= in Propeller::loads$',
+    # Two rotors with equal directions give (mᵢ − bᵢ + bⱼ)/0. The base passed in is always
+    # feasible (zero, or the roll and pitch already kept), so mᵢ − bᵢ + bⱼ ≥ 0 and the quotient
+    # is +∞ or NaN, both of which the fold over `f64::min` ignores, as it ignores the pair (ALLOC-5).
+    'allocation\.rs:.*replace > with >= in pair_limit$',
 ]
 
 # Release-like timing is unnecessary; tests are fast, so a mutant that makes one loop forever

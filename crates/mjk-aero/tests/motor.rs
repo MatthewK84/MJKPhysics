@@ -384,3 +384,39 @@ fn the_system_rate_is_the_acceleration_and_its_chart_is_addition() {
         1e-15
     ));
 }
+
+#[test]
+fn the_duty_for_a_speed_inverts_the_propeller_steady_state() -> Result<(), MotorError> {
+    let dc = motor()?;
+    let k_q = 1.3e-7;
+    let supply = 11.1;
+    for speed in [50.0, 300.0, 600.0, 900.0] {
+        let duty = dc.duty_for_speed(speed, supply, k_q);
+        let back = dc.steady_speed_quadratic(duty * supply, k_q);
+        assert!(close(back, speed, 1e-12), "{speed}: {back}");
+        let model = MotorModel::Dc(dc).duty_for_speed(speed, supply, k_q);
+        assert_eq!(model.to_bits(), duty.to_bits());
+    }
+    let full = MotorModel::Dc(dc).full_speed_rad_s(supply, k_q);
+    assert!(close(full, dc.steady_speed_quadratic(supply, k_q), 0.0));
+    assert!(close(dc.duty_for_speed(full, supply, k_q), 1.0, 1e-12));
+    let at_rest = dc.duty_for_speed(0.0, supply, k_q);
+    assert!(close(at_rest, R * I0 / supply, 1e-15), "{at_rest}");
+    assert!(
+        dc.duty_for_speed(2.0 * full, supply, k_q) > 1.0,
+        "out of reach"
+    );
+    Ok(())
+}
+
+#[test]
+fn a_lag_motor_commands_its_speed_over_its_maximum() -> Result<(), MotorError> {
+    let lag = MotorModel::Lag(LagMotor::new(0.04, 900.0)?);
+    assert!(close(lag.duty_for_speed(450.0, 11.1, 1.3e-7), 0.5, 1e-15));
+    assert!(
+        close(lag.duty_for_speed(450.0, 5.0, 9.9), 0.5, 1e-15),
+        "the supply is ignored"
+    );
+    assert!(close(lag.full_speed_rad_s(11.1, 1.3e-7), 900.0, 0.0));
+    Ok(())
+}
