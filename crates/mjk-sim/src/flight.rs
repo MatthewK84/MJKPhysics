@@ -6,3 +6,4 @@
 //! [#26](https://github.com/MatthewK84/MJKPhysics/issues/26).
 
 pub mod plant;
+pub mod vehicle;

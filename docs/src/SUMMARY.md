@@ -26,6 +26,7 @@
   - [Body aerodynamics and ground effect](models/body-aero.md)
   - [Vehicle plant](models/vehicle.md)
   - [Control allocation](models/allocation.md)
+  - [Cascaded flight controller](models/flight-control.md)
 - [Validation](validation/README.md)
 - [Airframes](airframes/README.md)
   - [Example quadrotor](airframes/example-quadrotor.md)

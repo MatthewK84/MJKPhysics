@@ -31,7 +31,9 @@ mod sources;
 pub mod units;
 
 pub use airframe::{Airframe, AirframeConfig, LoadedAirframe, load_airframe};
-pub use body::{BodyDrag, Controller, ControllerConfig, DragConfig, Visual, VisualConfig};
+pub use body::{
+    BodyDrag, CASCADED_PID, Controller, ControllerConfig, DragConfig, Visual, VisualConfig,
+};
 pub use document::{DocumentKind, NEWEST_SCHEMA_VERSION, OLDEST_SCHEMA_VERSION, field_path};
 pub use drive::{DriveError, DriveTrain, battery_model, drive_train};
 pub use mass::{ComponentConfig, MassConfig, ShapeKind};

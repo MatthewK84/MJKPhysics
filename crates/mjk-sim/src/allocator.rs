@@ -83,6 +83,8 @@ pub struct Commands {
     pub allocation: Allocation,
     /// Each rotor's ESC command, 0 to 1, holding its allocated thrust in steady state.
     pub duty: Thrusts,
+    /// Each rotor's speed at its allocated thrust, rad/s.
+    pub speed_rad_s: Thrusts,
     /// Each rotor's thrust at full command at this bus voltage, N.
     pub max_thrust_n: Thrusts,
     /// The rotor's steady current at its command is above its motor's or ESC's limit.
@@ -198,15 +200,18 @@ impl Allocator {
             .allocate(request, limits)
             .map_err(AllocatorError::Allocation)?;
         let mut duty = [0.0; MAX_ROTORS];
+        let mut speed_rad_s = [0.0; MAX_ROTORS];
         let mut over_current = [false; MAX_ROTORS];
         let rows = duty
             .iter_mut()
+            .zip(speed_rad_s.iter_mut())
             .zip(over_current.iter_mut())
             .zip(allocation.thrust_n)
             .zip(&self.drives);
-        for (((command, over), thrust), drive) in rows {
+        for ((((command, held), over), thrust), drive) in rows {
             let k_q = drive.coefficients.torque_n_m_s2();
             let speed = (thrust / drive.coefficients.thrust_n_s2()).sqrt();
+            *held = speed;
             *command = drive
                 .motor
                 .duty_for_speed(speed, bus_v, k_q)
@@ -217,6 +222,7 @@ impl Allocator {
         Ok(Commands {
             allocation,
             duty,
+            speed_rad_s,
             max_thrust_n,
             over_current,
         })

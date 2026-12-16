@@ -3,19 +3,24 @@
 //!
 //! The format stores these and checks their units. Body drag, with its center of pressure, is
 //! read by the body aerodynamics ([#24](https://github.com/MatthewK84/MJKPhysics/issues/24),
-//! [`crate::vehicle`]); the controller gains and visual hints arrive with the flight
-//! controllers ([#26](https://github.com/MatthewK84/MJKPhysics/issues/26),
-//! [#27](https://github.com/MatthewK84/MJKPhysics/issues/27)) and the renderer (M3).
+//! [`crate::vehicle`]). The cascaded controller's gains are checked by name and unit here and
+//! flown by [`crate::flight::vehicle`] ([#26](https://github.com/MatthewK84/MJKPhysics/issues/26));
+//! other controllers' gains wait for them ([#27](https://github.com/MatthewK84/MJKPhysics/issues/27)),
+//! and visual hints for the renderer (M3).
 
 use std::collections::BTreeMap;
 
+use mjk_control::multirotor::{GAIN_NAMES, GainKind, gain_kind};
 use mjk_core::{EngineError, FieldPath};
 use mjk_math::{Body, Vec3};
 use serde::{Deserialize, Serialize};
 
 use super::parameter::{Parameter, Resolver};
 use super::rotors::optional;
-use super::units::quantities::{AREA_M2, LENGTH_M};
+use super::units::Quantity;
+use super::units::quantities::{
+    ANGLE_RAD, ANGULAR_RATE_RAD_S, AREA_M2, LENGTH_M, PURE, RATE_PER_S, RATE_PER_S2, SPEED_M_S,
+};
 
 /// Body drag as written.
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
@@ -103,15 +108,51 @@ impl ControllerConfig {
             return Err(resolver.error(path.key("kind"), "must not be empty"));
         }
         let gains_path = path.key("gains");
+        let cascaded = self.kind == CASCADED_PID;
         let gains = self
             .gains
             .iter()
-            .map(|(name, gain)| Ok((name.clone(), resolver.any(&gains_path.key(name), gain)?)))
+            .map(|(name, gain)| {
+                let at = gains_path.key(name);
+                if !cascaded {
+                    return Ok((name.clone(), resolver.any(&at, gain)?));
+                }
+                let Some(kind) = gain_kind(name) else {
+                    let known: Vec<&str> = GAIN_NAMES.iter().map(|(known, _)| *known).collect();
+                    let reason = format!(
+                        "is not a gain of the cascaded controller; it has {}",
+                        known.join(", ")
+                    );
+                    return Err(resolver.error(at, reason));
+                };
+                let value = resolver.si(&at, gain, gain_quantity(kind))?;
+                if value < 0.0 {
+                    return Err(resolver.error(at.key("value"), "must not be negative"));
+                }
+                Ok((name.clone(), value))
+            })
             .collect::<Result<BTreeMap<String, f64>, EngineError>>()?;
         Ok(Controller {
             kind: self.kind.clone(),
             gains,
         })
+    }
+}
+
+/// The kind of the cascaded multirotor controller
+/// ([#26](https://github.com/MatthewK84/MJKPhysics/issues/26)), whose gain names and units are
+/// checked when the file is read.
+pub const CASCADED_PID: &str = "cascaded-pid";
+
+/// The quantity a gain of `kind` is.
+const fn gain_quantity(kind: GainKind) -> Quantity {
+    match kind {
+        GainKind::PerSecond | GainKind::Frequency => RATE_PER_S,
+        GainKind::PerSecondSquared => RATE_PER_S2,
+        GainKind::Pure => PURE,
+        GainKind::Angle => ANGLE_RAD,
+        GainKind::AngularRate => ANGULAR_RATE_RAD_S,
+        GainKind::Speed => SPEED_M_S,
     }
 }
 

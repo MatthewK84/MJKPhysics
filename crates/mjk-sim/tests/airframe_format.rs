@@ -760,7 +760,7 @@ fn escs_batteries_drag_controllers_and_visual_hints_load_in_si() {
     assert!((drag.area_m2[2] - 0.03).abs() < 1e-15);
     let controller = airframe.controller.as_ref().expect("a controller");
     assert_eq!(controller.kind, "cascaded-pid");
-    assert!((controller.gains["attitude_p"] - 6.5).abs() < 1e-15);
+    assert!((controller.gains["attitude_p"] - 12.0).abs() < 1e-15);
     let visual = airframe.visual.as_ref().expect("visual hints");
     assert_eq!(visual.color.as_deref(), Some("#2f6fde"));
     assert_eq!(visual.arm_width_m, Some(0.02));
@@ -1078,4 +1078,60 @@ fn disk_planes_exactly_1_mm_apart_are_one_plane() {
             .then(|| text.replacen(first, "[0.16, 0.16, 0], unit = \"m\"", 1))
     });
     assert_refused(text, "rotors[1]", "its disk overlaps rotors[0]'s");
+}
+
+#[test]
+fn the_cascades_gains_load_in_si_whatever_their_units() {
+    let text = extended(
+        "[controller]\nkind = \"cascaded-pid\"\n\
+         gains.roll_rate_i = { value = 150, unit = \"1/s^2\", source = \"sheet\" }\n\
+         gains.rate_d_cutoff = { value = 30, unit = \"Hz\", source = \"sheet\" }\n\
+         gains.max_tilt = { value = 30, unit = \"deg\", source = \"sheet\" }\n\
+         gains.max_yaw_rate = { value = 60, unit = \"rpm\", source = \"sheet\" }\n\
+         gains.max_speed = { value = 36, unit = \"km/h\", source = \"sheet\" }\n\
+         gains.roll_rate_d = { value = 4.8, unit = \"1\", source = \"sheet\" }\n\
+         gains.velocity_d = { value = 0, unit = \"1\", source = \"sheet\" }\n",
+    );
+    let loaded = load(&text).expect("the gains load");
+    let gains = &loaded
+        .airframe
+        .controller
+        .as_ref()
+        .expect("a controller")
+        .gains;
+    let close = |name: &str, wanted: f64| (gains[name] - wanted).abs() < 1e-12 * wanted;
+    assert!(close("roll_rate_i", 150.0) && close("rate_d_cutoff", 30.0));
+    assert!(close("max_tilt", core::f64::consts::FRAC_PI_6));
+    assert!(close("max_yaw_rate", 2.0 * core::f64::consts::PI));
+    assert!(close("max_speed", 10.0) && close("roll_rate_d", 4.8));
+    assert!(
+        gains["velocity_d"].abs() < 1e-300,
+        "a gain of zero is allowed"
+    );
+}
+
+#[test]
+fn gains_the_cascade_cannot_use_are_refused() {
+    let cases = [
+        (
+            "[controller]\nkind = \"cascaded-pid\"\ngains.attitude_d = { value = 1, unit = \"1\", source = \"sheet\" }\n",
+            "controller.gains.attitude_d",
+            "is not a gain of the cascaded controller; it has roll_rate_p, roll_rate_i",
+        ),
+        (
+            "[controller]\nkind = \"cascaded-pid\"\ngains.roll_rate_i = { value = 1, unit = \"1/s\", source = \"sheet\" }\n",
+            "controller.gains.roll_rate_i.unit",
+            "a rate per second",
+        ),
+        (
+            "[controller]\nkind = \"cascaded-pid\"\ngains.attitude_p = { value = -1, unit = \"1/s\", source = \"sheet\" }\n",
+            "controller.gains.attitude_p.value",
+            "must not be negative",
+        ),
+    ];
+    for (extra, path, reason) in cases {
+        let (found_path, found_reason) = refusal(Some(extended(extra))).expect(path);
+        assert_eq!(found_path, path);
+        assert!(found_reason.contains(reason), "{found_reason}");
+    }
 }
