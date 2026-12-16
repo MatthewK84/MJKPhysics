@@ -1,0 +1,8 @@
+//! Flying a multirotor.
+//!
+//! [`plant`] couples the rigid body, the battery, the motors and the rotors into one system the
+//! world loop advances ([#114](https://github.com/MatthewK84/MJKPhysics/issues/114)). The
+//! cascaded flight controller that closes the loop around it arrives with
+//! [#26](https://github.com/MatthewK84/MJKPhysics/issues/26).
+
+pub mod plant;

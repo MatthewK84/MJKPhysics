@@ -3,9 +3,9 @@
 //! the body, and the airframe's drag, summed about the center of mass.
 //!
 //! [`Multirotor::loads`] is a pure function of the rigid-body state, the rotor speeds and the
-//! air; gravity is left to the caller. The motors, the battery and the simulation loop that
-//! choose the rotor speeds come with the flight controller
-//! ([#26](https://github.com/MatthewK84/MJKPhysics/issues/26)).
+//! air; gravity is left to the caller. The motors and the battery that turn the rotors join it
+//! in the vehicle plant ([`crate::flight::plant`],
+//! [#114](https://github.com/MatthewK84/MJKPhysics/issues/114)).
 
 use std::fmt;
 
@@ -106,6 +106,8 @@ pub struct RotorShare {
     pub force_b: Vec3<Body>,
     /// Its moment about the center of mass, body axes, N·m.
     pub moment_b: Vec3<Body>,
+    /// The torque it takes from its motor in steady state, its aerodynamic torque `Q`, N·m.
+    pub torque_n_m: f64,
     /// Its ground effect.
     pub ground: GroundEffect,
     /// The rotor model's flags.
@@ -325,6 +327,7 @@ impl Hub<'_> {
         Ok(RotorShare {
             force_b,
             moment_b,
+            torque_n_m: loads.torque_n_m,
             ground,
             validity: loads.validity,
         })

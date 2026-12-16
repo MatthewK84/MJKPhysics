@@ -15,6 +15,7 @@
 pub mod airfoils;
 pub mod allocator;
 pub mod config;
+pub mod flight;
 pub mod log;
 pub mod run_log;
 pub mod validation;
