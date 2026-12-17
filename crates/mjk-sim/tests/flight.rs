@@ -162,7 +162,7 @@ fn it_flies_a_mission_to_its_last_waypoint() -> Result<(), Failure> {
     let mission =
         Mission::new(vec![point(2.0, 0.0, 0.0), point(2.0, 2.0, 1.0)]).ok_or("a mission")?;
     let mut flown = hovering(&airframe, hold())?;
-    flown.model_mut().set_mode(Mode::Mission(mission));
+    flown.model_mut().set_mode(Mode::Mission(mission))?;
     run(&mut flown, 8000);
     let finished = matches!(flown.model().mode(), Mode::Mission(flying) if flying.finished());
     assert!(finished, "{:?}", flown.model().mode());
@@ -213,9 +213,12 @@ fn what_the_allocator_cuts_reaches_the_loops() -> Result<(), Failure> {
     run(&mut flown, 4);
     let flight = flown.model();
     assert!(flight.feedback().roll_pitch_cut, "{:?}", flight.feedback());
-    let [roll, _, _] = flight.controller().rate_integrals();
+    let cascade = flight.controller().cascade().ok_or("the cascade")?;
+    assert!(flight.controller().geometric().is_none());
+    let [roll, _, _] = cascade.rate_integrals();
     run(&mut flown, 20);
-    let [held, _, _] = flown.model().controller().rate_integrals();
+    let held_cascade = flown.model().controller().cascade().ok_or("the cascade")?;
+    let [held, _, _] = held_cascade.rate_integrals();
     assert!((held - roll).abs() < 1e-300, "{roll} then {held}");
     let commands = flown.model().commands();
     assert!(

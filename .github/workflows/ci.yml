@@ -251,7 +251,7 @@ jobs:
           for pair in integrators:integrator-study determinism:determinism atmosphere:atmosphere \
             analytic:analytic motor:motor battery:battery propeller:propeller \
             rotor-drag:rotor-drag rotor-tiers:rotor-tiers body-aero:body-aero \
-            flight-control:flight-control; do
+            flight-control:flight-control geometric-control:geometric-control; do
             study=${pair%%:*}
             table="docs/src/validation/${pair#*:}.md"
             target/release/mjk validate "$study" > "$RUNNER_TEMP/$study-native.md"

@@ -110,6 +110,10 @@ exclude_re = [
     # so limiting at `>` or `>=` gives the same tilt rates and the same speed.
     'multirotor/attitude\.rs:.*replace > with >= in attitude_rates$',
     'multirotor/position\.rs:.*replace > with >= in velocity_for_position$',
+    'multirotor/geometric\.rs:.*replace > with >= in correction_rate$',
+    # Cutting a horizontal thrust of exactly the most allowed by most / horizontal = 1 leaves it
+    # unchanged, so capping the tilt at `>` or `>=` gives the same thrust vector.
+    'multirotor/geometric\.rs:.*replace > with >= in tilt_capped$',
     # Not strictly equivalent: at a horizontal acceleration exactly at the most the tilt and
     # thrust allow, the force is unchanged but the mutant flags it as cut and holds the
     # horizontal integrals for a step. Which side of that boundary is flagged is a convention.
@@ -118,8 +122,8 @@ exclude_re = [
     # allowance of 10⁻⁹ of the thrust asked for. A move exactly at it, or between 10⁻⁹/T and
     # 10⁻⁹·T, is far below any cut the allocator makes and far above its rounding; which side of
     # such an allowance counts as cut is a convention. The tests pin a real cut and none.
-    'flight/vehicle\.rs:.*replace > with >= in Flight<N>::control$',
-    'flight/vehicle\.rs:.*replace \* with / in Flight<N>::control$',
+    'flight/vehicle\.rs:.*replace > with >= in Flight<N>::allocate$',
+    'flight/vehicle\.rs:.*replace \* with / in Flight<N>::allocate$',
 ]
 
 # Release-like timing is unnecessary; tests are fast, so a mutant that makes one loop forever

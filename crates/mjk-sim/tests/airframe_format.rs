@@ -1135,3 +1135,41 @@ fn gains_the_cascade_cannot_use_are_refused() {
         assert!(found_reason.contains(reason), "{found_reason}");
     }
 }
+
+#[test]
+fn the_geometric_controllers_gains_load_in_si_and_others_are_refused() {
+    let text = extended(
+        "[controller]\nkind = \"geometric-se3\"\n\
+         gains.position_k = { value = 4, unit = \"1/s^2\", source = \"sheet\" }\n\
+         gains.velocity_k = { value = 3, unit = \"1/s\", source = \"sheet\" }\n\
+         gains.max_tilt = { value = 30, unit = \"deg\", source = \"sheet\" }\n",
+    );
+    let loaded = load(&text).expect("the gains load");
+    let controller = loaded.airframe.controller.as_ref().expect("a controller");
+    assert_eq!(controller.kind, "geometric-se3");
+    let close = |name: &str, wanted: f64| (controller.gains[name] - wanted).abs() < 1e-12 * wanted;
+    assert!(close("position_k", 4.0) && close("velocity_k", 3.0));
+    assert!(close("max_tilt", core::f64::consts::FRAC_PI_6));
+    let cases = [
+        (
+            "[controller]\nkind = \"geometric-se3\"\ngains.attitude_p = { value = 1, unit = \"1/s\", source = \"sheet\" }\n",
+            "controller.gains.attitude_p",
+            "is not a gain of the geometric controller; it has position_k, velocity_k, attitude_k, rate_k, max_tilt, max_rate",
+        ),
+        (
+            "[controller]\nkind = \"geometric-se3\"\ngains.attitude_k = { value = 1, unit = \"1/s\", source = \"sheet\" }\n",
+            "controller.gains.attitude_k.unit",
+            "a rate per second",
+        ),
+        (
+            "[controller]\nkind = \"geometric-se3\"\ngains.rate_k = { value = -1, unit = \"1/s\", source = \"sheet\" }\n",
+            "controller.gains.rate_k.value",
+            "must not be negative",
+        ),
+    ];
+    for (extra, path, reason) in cases {
+        let (found_path, found_reason) = refusal(Some(extended(extra))).expect(path);
+        assert_eq!(found_path, path);
+        assert!(found_reason.contains(reason), "{found_reason}");
+    }
+}

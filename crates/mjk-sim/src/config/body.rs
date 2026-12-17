@@ -10,7 +10,7 @@
 
 use std::collections::BTreeMap;
 
-use mjk_control::multirotor::{GAIN_NAMES, GainKind, gain_kind};
+use mjk_control::multirotor::{GAIN_NAMES, GEOMETRIC_GAIN_NAMES, GainKind};
 use mjk_core::{EngineError, FieldPath};
 use mjk_math::{Body, Vec3};
 use serde::{Deserialize, Serialize};
@@ -108,20 +108,21 @@ impl ControllerConfig {
             return Err(resolver.error(path.key("kind"), "must not be empty"));
         }
         let gains_path = path.key("gains");
-        let cascaded = self.kind == CASCADED_PID;
+        let known = known_gains(&self.kind);
         let gains = self
             .gains
             .iter()
             .map(|(name, gain)| {
                 let at = gains_path.key(name);
-                if !cascaded {
+                let Some((controller, names)) = known else {
                     return Ok((name.clone(), resolver.any(&at, gain)?));
-                }
-                let Some(kind) = gain_kind(name) else {
-                    let known: Vec<&str> = GAIN_NAMES.iter().map(|(known, _)| *known).collect();
+                };
+                let found = names.iter().find(|(listed, _)| listed == name);
+                let Some(&(_, kind)) = found else {
+                    let listed: Vec<&str> = names.iter().map(|(listed, _)| *listed).collect();
                     let reason = format!(
-                        "is not a gain of the cascaded controller; it has {}",
-                        known.join(", ")
+                        "is not a gain of the {controller} controller; it has {}",
+                        listed.join(", ")
                     );
                     return Err(resolver.error(at, reason));
                 };
@@ -143,6 +144,23 @@ impl ControllerConfig {
 /// ([#26](https://github.com/MatthewK84/MJKPhysics/issues/26)), whose gain names and units are
 /// checked when the file is read.
 pub const CASCADED_PID: &str = "cascaded-pid";
+
+/// The kind of the geometric multirotor controller
+/// ([#27](https://github.com/MatthewK84/MJKPhysics/issues/27)), whose gain names and units are
+/// checked when the file is read.
+pub const GEOMETRIC_SE3: &str = "geometric-se3";
+
+/// A controller's gain table: its name in messages, and its gains' names and kinds.
+type GainTable = (&'static str, &'static [(&'static str, GainKind)]);
+
+/// The gain table of the controller of `kind`, for the kinds whose gains are checked.
+fn known_gains(kind: &str) -> Option<GainTable> {
+    match kind {
+        CASCADED_PID => Some(("cascaded", &GAIN_NAMES)),
+        GEOMETRIC_SE3 => Some(("geometric", &GEOMETRIC_GAIN_NAMES)),
+        _ => None,
+    }
+}
 
 /// The quantity a gain of `kind` is.
 const fn gain_quantity(kind: GainKind) -> Quantity {

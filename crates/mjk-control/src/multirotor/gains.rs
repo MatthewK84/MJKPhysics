@@ -166,7 +166,7 @@ pub enum GainError {
 impl fmt::Display for GainError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Unknown(name) => write!(f, "`{name}` is not a gain of the cascaded controller"),
+            Self::Unknown(name) => write!(f, "`{name}` is not a gain of this controller"),
             Self::Value { name, value } => {
                 write!(
                     f,

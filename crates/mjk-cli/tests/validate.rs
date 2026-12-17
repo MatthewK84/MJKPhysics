@@ -16,6 +16,7 @@ const ROTOR_DRAG: &str = include_str!("../../../docs/src/validation/rotor-drag.m
 const ROTOR_TIERS: &str = include_str!("../../../docs/src/validation/rotor-tiers.md");
 const BODY_AERO: &str = include_str!("../../../docs/src/validation/body-aero.md");
 const FLIGHT_CONTROL: &str = include_str!("../../../docs/src/validation/flight-control.md");
+const GEOMETRIC_CONTROL: &str = include_str!("../../../docs/src/validation/geometric-control.md");
 
 fn mjk(args: &[&str]) -> io::Result<Output> {
     Command::new(env!("CARGO_BIN_EXE_mjk")).args(args).output()
@@ -35,6 +36,7 @@ fn each_study_is_byte_identical_and_matches_the_book() {
         ("rotor-tiers", ROTOR_TIERS),
         ("body-aero", BODY_AERO),
         ("flight-control", FLIGHT_CONTROL),
+        ("geometric-control", GEOMETRIC_CONTROL),
     ];
     for (study, published) in studies {
         let first = mjk(&["validate", study]).expect("the mjk binary runs");
@@ -74,12 +76,13 @@ fn validate_writes_every_table_byte_identically_and_as_published() {
         ("rotor-tiers.md", ROTOR_TIERS),
         ("body-aero.md", BODY_AERO),
         ("flight-control.md", FLIGHT_CONTROL),
+        ("geometric-control.md", GEOMETRIC_CONTROL),
     ];
     for dir in [&first, &second] {
         let output = mjk(&["validate", "--out", &dir.to_string_lossy()]).expect("runs");
         assert!(output.status.success(), "{output:?}");
         let listing = String::from_utf8_lossy(&output.stdout);
-        assert_eq!(listing.lines().count(), 11, "{listing}");
+        assert_eq!(listing.lines().count(), 12, "{listing}");
         assert!(
             listing.lines().all(|line| line.starts_with("pass  ")),
             "{listing}"

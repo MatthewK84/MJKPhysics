@@ -178,7 +178,9 @@ fn each_step_asks_for_its_own_setpoint() {
                 position_m,
                 ..hover()
             },
-            Setpoint::AltitudeHold { .. } => panic!("no step flies altitude hold"),
+            Setpoint::AltitudeHold { .. } | Setpoint::Track(_) => {
+                panic!("no step flies altitude hold or a track")
+            }
         };
         let reached = step.response.of(&state);
         assert!(
