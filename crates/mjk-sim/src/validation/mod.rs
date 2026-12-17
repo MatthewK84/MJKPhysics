@@ -10,6 +10,7 @@ pub mod body_aero;
 pub mod check;
 pub mod determinism;
 pub mod flight_control;
+pub mod geometric_control;
 pub mod integrators;
 pub mod motor;
 pub mod propeller;

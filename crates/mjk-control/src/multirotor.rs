@@ -1,6 +1,10 @@
-//! The cascaded multirotor flight controller ([#26](https://github.com/MatthewK84/MJKPhysics/issues/26)),
-//! Eqs. (MRC-1) to (MRC-8), shaped like PX4's multicopter controller: position P → velocity
-//! PID → thrust vector and attitude → tilt-prioritized attitude P → body-rate PID → moment.
+//! The multirotor flight controllers. The cascade
+//! ([#26](https://github.com/MatthewK84/MJKPhysics/issues/26)), Eqs. (MRC-1) to (MRC-8), is
+//! shaped like PX4's multicopter controller: position P → velocity PID → thrust vector and
+//! attitude → tilt-prioritized attitude P → body-rate PID → moment. The geometric controller
+//! ([#27](https://github.com/MatthewK84/MJKPhysics/issues/27)), Eqs. (MRC-9) to (MRC-17), tracks
+//! a trajectory on SE(3) in one loop, with the attitude, body rates and angular acceleration of
+//! its flat outputs fed forward.
 //!
 //! Every loop works in acceleration units, so its gains are bandwidths that carry over between
 //! airframes; the vehicle's mass and inertia turn the result into thrust and moment for the
@@ -9,18 +13,27 @@
 
 mod attitude;
 mod cascade;
+mod flat;
 mod gains;
+mod geometric;
 mod modes;
 mod pid;
 mod position;
 mod rate;
+mod trajectory;
 mod velocity;
 
 pub use attitude::{AttitudeGains, attitude_for_thrust, attitude_rates, split_error};
 pub use cascade::{Cascade, Feedback, VehicleLimits};
+pub use flat::{Axes, FlatOutput, FlatState, axes_for, flat_state};
 pub use gains::{GAIN_NAMES, GainError, GainKind, Gains, gain_kind};
+pub use geometric::{
+    GEOMETRIC_GAIN_NAMES, Geometric, GeometricGains, attitude_error, correction_rate,
+    desired_attitude, geometric_gain_kind, reference_for, tilt_capped, tracks,
+};
 pub use modes::{Mission, Mode, Setpoint, Waypoint};
 pub use pid::{Pid, PidGains};
 pub use position::{PositionGains, velocity_for_position};
 pub use rate::RateLoop;
+pub use trajectory::FigureEight;
 pub use velocity::{MIN_THRUST_FRACTION, ThrustLimits, ThrustVector, VelocityLoop, thrust_vector};

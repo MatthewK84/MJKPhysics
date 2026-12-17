@@ -1,13 +1,16 @@
 //! A multirotor flown by the cascaded controller
-//! ([#26](https://github.com/MatthewK84/MJKPhysics/issues/26)): the vehicle plant, the cascade
-//! at its loop rates, the allocator and the ESCs, as one model for the world loop.
+//! ([#26](https://github.com/MatthewK84/MJKPhysics/issues/26)) or the geometric controller
+//! ([#27](https://github.com/MatthewK84/MJKPhysics/issues/27)): the vehicle plant, the
+//! controller at its loop rates, the allocator and the ESCs, as one model for the world loop.
 //!
 //! On each tick, before the step, reading the true state at its start:
 //!
-//! 1. the outer loops (position, velocity, thrust vector) run if due, at [`OUTER_HZ`];
-//! 2. the attitude loop runs if due, at [`ATTITUDE_HZ`];
-//! 3. the rate loop runs if due, at [`RATE_HZ`], and the allocator turns its wrench into ESC
-//!    commands at the bus voltage; what it had to cut is fed back to the loops;
+//! 1. the cascade's outer loops (position, velocity, thrust vector) run if due, at
+//!    [`OUTER_HZ`];
+//! 2. the cascade's attitude loop runs if due, at [`ATTITUDE_HZ`];
+//! 3. the cascade's rate loop, or the whole geometric controller, runs if due, at [`RATE_HZ`],
+//!    and the allocator turns its wrench into ESC commands at the bus voltage; what it had to
+//!    cut is fed back to the cascade's loops;
 //! 4. every ESC takes its command and gives the duty cycle the plant holds for the step.
 //!
 //! The battery's cutoff is checked after each step.
@@ -17,14 +20,17 @@ use std::fmt;
 use mjk_aero::propulsion::{CutoffEvent, EscState, MotorSpeed};
 use mjk_aero::rotor::RotorTier;
 use mjk_control::allocation::Wrench;
-use mjk_control::multirotor::{Cascade, Feedback, GainError, Gains, Mode, VehicleLimits};
+use mjk_control::multirotor::{
+    Cascade, Feedback, FlatOutput, GainError, Gains, Geometric, GeometricGains, Mode,
+    VehicleLimits, reference_for, tracks,
+};
 use mjk_dynamics::{Clock, Model, Rate, RateError, RigidBodyCoordinates, RigidBodyState};
 use mjk_env::{Air, G0_M_S2};
 use mjk_math::{Rotation, StateHash, StateHasher, Vec3, World};
 
 use super::plant::{PlantError, PlantState, VehiclePlant};
 use crate::allocator::{Allocator, AllocatorError};
-use crate::config::{Airframe, CASCADED_PID};
+use crate::config::{Airframe, CASCADED_PID, GEOMETRIC_SE3};
 
 /// The rate loop's rate, Hz.
 pub const RATE_HZ: u32 = 500;
@@ -43,11 +49,14 @@ pub enum FlightError {
     Plant(PlantError),
     /// The allocator could not be built, or could not find the hover.
     Allocator(AllocatorError),
-    /// The airframe names a controller other than the cascade.
+    /// The airframe names a controller other than the one asked for, or one there is not.
     Controller {
         /// The kind it names.
         kind: String,
     },
+    /// The geometric controller was asked to fly acro, angle or altitude hold, which only the
+    /// cascade flies.
+    Mode,
     /// A gain in the airframe file cannot be used.
     Gain(GainError),
     /// A loop rate does not divide the physics rate.
@@ -61,8 +70,13 @@ impl fmt::Display for FlightError {
             Self::Allocator(error) => write!(f, "{error}"),
             Self::Controller { kind } => write!(
                 f,
-                "the airframe's controller is `{kind}`, not `{CASCADED_PID}`, which is the one \
-                 there is"
+                "the airframe's controller is `{kind}`, not `{CASCADED_PID}` or \
+                 `{GEOMETRIC_SE3}` as asked"
+            ),
+            Self::Mode => write!(
+                f,
+                "the geometric controller flies positions, velocities, missions and \
+                 trajectories; acro, angle and altitude hold need `{CASCADED_PID}`"
             ),
             Self::Gain(error) => write!(f, "{error}"),
             Self::Rate(error) => write!(f, "{error}"),
@@ -97,6 +111,94 @@ pub fn gains_for(airframe: &Airframe) -> Result<Gains, FlightError> {
         .map_err(FlightError::Gain)
 }
 
+/// The geometric controller's gains for `airframe`: the defaults, with every gain its
+/// `[controller]` table names.
+///
+/// # Errors
+///
+/// [`FlightError::Controller`] for a controller other than the geometric one, and
+/// [`FlightError::Gain`] for a gain it does not have or cannot use.
+pub fn geometric_gains_for(airframe: &Airframe) -> Result<GeometricGains, FlightError> {
+    let Some(controller) = &airframe.controller else {
+        return Ok(GeometricGains::default());
+    };
+    if controller.kind != GEOMETRIC_SE3 {
+        return Err(FlightError::Controller {
+            kind: controller.kind.clone(),
+        });
+    }
+    controller
+        .gains
+        .iter()
+        .try_fold(GeometricGains::default(), |gains, (name, value)| {
+            gains.with(name, *value)
+        })
+        .map_err(FlightError::Gain)
+}
+
+/// The controller `airframe` names, with its gains: the cascade if it names none.
+///
+/// # Errors
+///
+/// [`FlightError::Controller`] for a kind that is neither controller, and
+/// [`FlightError::Gain`] for a gain the controller does not have or cannot use.
+pub fn controller_for(airframe: &Airframe) -> Result<FlightController, FlightError> {
+    let kind = airframe
+        .controller
+        .as_ref()
+        .map(|controller| controller.kind.as_str());
+    if kind == Some(GEOMETRIC_SE3) {
+        return Ok(FlightController::Geometric(Geometric::new(
+            geometric_gains_for(airframe)?,
+        )));
+    }
+    Ok(FlightController::Cascade(Cascade::new(gains_for(
+        airframe,
+    )?)))
+}
+
+/// The controller that flies the vehicle.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "one controller per vehicle, held by value and copied with it"
+)]
+pub enum FlightController {
+    /// The cascade, PX4's structure.
+    Cascade(Cascade),
+    /// The geometric controller on SE(3).
+    Geometric(Geometric),
+}
+
+impl FlightController {
+    /// The cascade, if it flies.
+    #[must_use]
+    pub const fn cascade(&self) -> Option<&Cascade> {
+        match self {
+            Self::Cascade(cascade) => Some(cascade),
+            Self::Geometric(_) => None,
+        }
+    }
+
+    /// The geometric controller, if it flies.
+    #[must_use]
+    pub const fn geometric(&self) -> Option<&Geometric> {
+        match self {
+            Self::Geometric(geometric) => Some(geometric),
+            Self::Cascade(_) => None,
+        }
+    }
+
+    /// True if this controller flies `mode`.
+    #[must_use]
+    pub fn flies(&self, mode: &Mode) -> bool {
+        match (self, mode) {
+            (Self::Geometric(_), Mode::Hold(setpoint)) => tracks(setpoint),
+            _ => true,
+        }
+    }
+}
+
 /// The loops' schedules.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Schedule {
@@ -110,7 +212,7 @@ struct Schedule {
 pub struct Flight<const N: usize> {
     plant: VehiclePlant<N>,
     allocator: Allocator,
-    controller: Cascade,
+    controller: FlightController,
     mode: Mode,
     schedule: Schedule,
     escs: Vec<EscState>,
@@ -124,13 +226,13 @@ pub struct Flight<const N: usize> {
 
 impl<const N: usize> Flight<N> {
     /// The airframe flown in `mode`, every rotor at `tier` or at the tier its propeller names,
-    /// in `air`, at `physics_hz`, with its gains from the airframe file. Its rotors are stopped
-    /// until [`Flight::hover_at`] or the first step.
+    /// in `air`, at `physics_hz`, by the controller its file names, with its gains. Its rotors
+    /// are stopped until [`Flight::hover_at`] or the first step.
     ///
     /// # Errors
     ///
-    /// A [`FlightError`] if the plant, the allocator or the gains cannot be built, or a loop
-    /// rate does not divide `physics_hz`.
+    /// A [`FlightError`] if the plant, the allocator or the gains cannot be built, a loop rate
+    /// does not divide `physics_hz`, or the controller does not fly `mode`.
     pub fn from_airframe(
         airframe: &Airframe,
         tier: Option<RotorTier>,
@@ -138,7 +240,28 @@ impl<const N: usize> Flight<N> {
         physics_hz: u32,
         mode: Mode,
     ) -> Result<Self, FlightError> {
-        let gains = gains_for(airframe)?;
+        let controller = controller_for(airframe)?;
+        Self::with_controller(airframe, controller, tier, air, physics_hz, mode)
+    }
+
+    /// The airframe flown by `controller` in `mode`, whatever its file names, as
+    /// [`Flight::from_airframe`] otherwise.
+    ///
+    /// # Errors
+    ///
+    /// A [`FlightError`] if the plant or the allocator cannot be built, a loop rate does not
+    /// divide `physics_hz`, or `controller` does not fly `mode`.
+    pub fn with_controller(
+        airframe: &Airframe,
+        controller: FlightController,
+        tier: Option<RotorTier>,
+        air: Air,
+        physics_hz: u32,
+        mode: Mode,
+    ) -> Result<Self, FlightError> {
+        if !controller.flies(&mode) {
+            return Err(FlightError::Mode);
+        }
         let plant = VehiclePlant::from_airframe(airframe, tier, air, physics_hz)
             .map_err(FlightError::Plant)?;
         let allocator = Allocator::from_airframe(airframe).map_err(FlightError::Allocator)?;
@@ -157,7 +280,7 @@ impl<const N: usize> Flight<N> {
         Ok(Self {
             plant,
             allocator,
-            controller: Cascade::new(gains),
+            controller,
             mode,
             schedule,
             escs,
@@ -236,7 +359,7 @@ impl<const N: usize> Flight<N> {
 
     /// The controller.
     #[must_use]
-    pub const fn controller(&self) -> &Cascade {
+    pub const fn controller(&self) -> &FlightController {
         &self.controller
     }
 
@@ -246,9 +369,17 @@ impl<const N: usize> Flight<N> {
         &self.mode
     }
 
-    /// Flies `mode` from the next outer-loop tick on.
-    pub fn set_mode(&mut self, mode: Mode) {
+    /// Flies `mode` from the controller's next tick on.
+    ///
+    /// # Errors
+    ///
+    /// [`FlightError::Mode`] if the controller does not fly `mode`; the mode before is kept.
+    pub fn set_mode(&mut self, mode: Mode) -> Result<(), FlightError> {
+        if !self.controller.flies(&mode) {
+            return Err(FlightError::Mode);
+        }
         self.mode = mode;
+        Ok(())
     }
 
     /// The wrench the rate loop asked for last.
@@ -281,34 +412,48 @@ impl<const N: usize> Flight<N> {
         self.cutoff
     }
 
-    /// The loops due on `tick` for a vehicle in `state` on a bus at `bus_v`.
-    fn control(&mut self, tick: u64, state: &RigidBodyState, bus_v: f64) {
+    /// The loops due on `tick`, at `time_s`, for a vehicle in `state` on a bus at `bus_v`.
+    fn control(&mut self, tick: u64, time_s: f64, state: &RigidBodyState, bus_v: f64) {
         let ceilings = self.allocator.max_thrust_n(bus_v);
         self.limits.max_thrust_n = ceilings.iter().take(N).sum();
-        if self.schedule.outer.is_due(tick) {
-            let setpoint = self.mode.setpoint(state.position_m);
-            let dt_s = 1.0 / f64::from(OUTER_HZ);
-            self.controller
-                .outer(&setpoint, state, &self.limits, dt_s, self.feedback);
+        let rate_due = self.schedule.rate.is_due(tick);
+        let wrench = match &mut self.controller {
+            FlightController::Cascade(cascade) => {
+                if self.schedule.outer.is_due(tick) {
+                    let setpoint = self.mode.setpoint(state.position_m, time_s);
+                    let dt_s = 1.0 / f64::from(OUTER_HZ);
+                    cascade.outer(&setpoint, state, &self.limits, dt_s, self.feedback);
+                }
+                if self.schedule.attitude.is_due(tick) {
+                    cascade.attitude(state);
+                }
+                let dt_s = 1.0 / f64::from(RATE_HZ);
+                rate_due.then(|| cascade.rate(state, &self.limits, dt_s, self.feedback))
+            }
+            FlightController::Geometric(geometric) => rate_due.then(|| {
+                let setpoint = self.mode.setpoint(state.position_m, time_s);
+                let heading = state.q_wb.to_euler().yaw_rad;
+                let reference = reference_for(&setpoint, state)
+                    .unwrap_or_else(|| FlatOutput::hold(state.position_m, heading));
+                geometric.update(&reference, state, &self.limits)
+            }),
+        };
+        if let Some(wrench) = wrench {
+            self.allocate(wrench, bus_v);
         }
-        if self.schedule.attitude.is_due(tick) {
-            self.controller.attitude(state);
-        }
-        if !self.schedule.rate.is_due(tick) {
-            return;
-        }
-        let dt_s = 1.0 / f64::from(RATE_HZ);
-        self.wrench = self
-            .controller
-            .rate(state, &self.limits, dt_s, self.feedback);
-        match self.allocator.commands(self.wrench, bus_v) {
+    }
+
+    /// The allocator's ESC commands for `wrench` on a bus at `bus_v`, and what it had to cut.
+    fn allocate(&mut self, wrench: Wrench, bus_v: f64) {
+        self.wrench = wrench;
+        match self.allocator.commands(wrench, bus_v) {
             Ok(commands) => {
                 let allocation = commands.allocation;
-                let moved = allocation.achieved.thrust_n - self.wrench.thrust_n;
+                let moved = allocation.achieved.thrust_n - wrench.thrust_n;
                 self.feedback = Feedback {
                     roll_pitch_cut: allocation.roll_pitch_scale < 1.0,
                     yaw_cut: allocation.yaw_scale < 1.0,
-                    thrust_cut: moved.abs() > 1e-9 * self.wrench.thrust_n.abs().max(1.0),
+                    thrust_cut: moved.abs() > 1e-9 * wrench.thrust_n.abs().max(1.0),
                 };
                 for (command, duty) in self.commands.iter_mut().zip(commands.duty) {
                     *command = duty;
@@ -330,7 +475,7 @@ impl<const N: usize> Model for Flight<N> {
     fn update(&mut self, clock: &Clock, y: &PlantState<N>) {
         if let Some(state) = y.body.to_state() {
             let bus_v = self.plant.bus(y).voltage_v;
-            self.control(clock.tick(), &state, bus_v);
+            self.control(clock.tick(), clock.time_s(), &state, bus_v);
         }
         let mut duties = self.commands;
         for ((duty, esc), command) in duties.iter_mut().zip(&mut self.escs).zip(self.commands) {

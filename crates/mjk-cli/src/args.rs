@@ -12,7 +12,7 @@ usage: mjk --version | --help
        mjk validate [--out <dir>]
        mjk validate (integrators [--timing] | determinism | atmosphere | analytic | motor
                      | battery | propeller | rotor-drag | rotor-tiers | body-aero
-                     | flight-control)
+                     | flight-control | geometric-control)
        mjk run reference [--seed <n>] [--log <file.json>] [--csv <file.csv>]
        mjk replay <file.json>
        mjk airframe <file.toml>
@@ -47,11 +47,13 @@ pub enum Study {
     BodyAero,
     /// The cascaded controller's step responses and windup (#26).
     FlightControl,
+    /// The geometric controller's figure-eight and recovery (#27).
+    GeometricControl,
 }
 
 impl Study {
     /// Every study, in the order `mjk validate` runs them.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::Integrators,
         Self::Determinism,
         Self::Atmosphere,
@@ -63,6 +65,7 @@ impl Study {
         Self::RotorTiers,
         Self::BodyAero,
         Self::FlightControl,
+        Self::GeometricControl,
     ];
 
     /// Its name on the command line.
@@ -80,6 +83,7 @@ impl Study {
             Self::RotorTiers => "rotor-tiers",
             Self::BodyAero => "body-aero",
             Self::FlightControl => "flight-control",
+            Self::GeometricControl => "geometric-control",
         }
     }
 
@@ -98,6 +102,7 @@ impl Study {
             Self::RotorTiers => "rotor-tiers.md",
             Self::BodyAero => "body-aero.md",
             Self::FlightControl => "flight-control.md",
+            Self::GeometricControl => "geometric-control.md",
         }
     }
 
@@ -193,8 +198,8 @@ fn validate(words: &[&str]) -> Result<Command, Failure> {
         [name] => Study::named(name).map(Command::Validate).ok_or_else(|| {
             Failure::usage(format!(
                 "unknown study `{name}`: the studies are integrators, determinism, atmosphere, \
-                 analytic, motor, battery, propeller, rotor-drag, rotor-tiers, body-aero and \
-                 flight-control"
+                 analytic, motor, battery, propeller, rotor-drag, rotor-tiers, body-aero, \
+                 flight-control and geometric-control"
             ))
         }),
         _ => Err(Failure::usage(format!(

@@ -2,6 +2,9 @@
 
 use mjk_math::{Body, Vec3, World};
 
+use super::flat::FlatOutput;
+use super::trajectory::FigureEight;
+
 /// One mode's setpoint.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Setpoint {
@@ -50,6 +53,10 @@ pub enum Setpoint {
         /// Heading, rad.
         yaw_rad: f64,
     },
+    /// A point on a trajectory: position, velocity and acceleration, which the cascade feeds
+    /// forward, and jerk, snap and the heading's derivatives, which the geometric controller
+    /// feeds forward too.
+    Track(FlatOutput),
 }
 
 /// A mission's waypoint.
@@ -116,21 +123,31 @@ impl Mission {
     }
 }
 
-/// What the cascade flies: one setpoint, or a mission.
+/// What the controller flies: one setpoint, a mission or a trajectory.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Mode {
     /// A fixed setpoint, in any mode.
     Hold(Setpoint),
     /// A mission.
     Mission(Mission),
+    /// A figure-eight, started at `start_s`; before then, its start.
+    Track {
+        /// The path.
+        path: FigureEight,
+        /// When it starts, s.
+        start_s: f64,
+    },
 }
 
 impl Mode {
-    /// The setpoint now, for a vehicle at `position_w`.
-    pub fn setpoint(&mut self, position_w: Vec3<World>) -> Setpoint {
+    /// The setpoint at `time_s` for a vehicle at `position_w`.
+    pub fn setpoint(&mut self, position_w: Vec3<World>, time_s: f64) -> Setpoint {
         match self {
             Self::Hold(setpoint) => *setpoint,
             Self::Mission(mission) => mission.setpoint(position_w),
+            Self::Track { path, start_s } => {
+                Setpoint::Track(path.sample((time_s - *start_s).max(0.0)))
+            }
         }
     }
 }

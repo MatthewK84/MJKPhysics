@@ -5,6 +5,7 @@ use mjk_dynamics::RigidBodyState;
 use mjk_math::{Body, EulerAngles, Mat3, Rotation, Vec3, World};
 
 use super::attitude::{AttitudeGains, attitude_for_thrust, attitude_rates};
+use super::flat::FlatOutput;
 use super::gains::Gains;
 use super::modes::Setpoint;
 use super::position::{PositionGains, velocity_for_position};
@@ -44,6 +45,17 @@ enum Thrust {
     Fixed(f64),
     /// From a specific force, world axes, m/s², projected on the body's thrust axis.
     Vector(Vec3<World>),
+}
+
+/// What the velocity loop is asked for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Wanted {
+    /// Velocity, world axes, m/s.
+    velocity_w: Vec3<World>,
+    /// Acceleration fed forward, world axes, m/s².
+    acceleration_w: Vec3<World>,
+    /// Heading, rad.
+    yaw_rad: f64,
 }
 
 /// The cascaded multirotor controller.
@@ -143,22 +155,59 @@ impl Cascade {
             Setpoint::Velocity {
                 velocity_m_s,
                 yaw_rad,
-            } => self.fly_velocity(state, limits, velocity_m_s, yaw_rad, dt_s, feedback),
+            } => {
+                let wanted = Wanted {
+                    velocity_w: velocity_m_s,
+                    acceleration_w: Vec3::zero(),
+                    yaw_rad,
+                };
+                self.fly_velocity(state, limits, &wanted, dt_s, feedback);
+            }
             Setpoint::Position {
                 position_m,
                 yaw_rad,
             } => {
-                let gains = PositionGains {
-                    xy_p: self.gains.position_xy_p,
-                    z_p: self.gains.position_z_p,
-                    max_speed_xy_m_s: self.gains.max_speed_xy_m_s,
-                    max_climb_m_s: self.gains.max_climb_m_s,
-                    max_descent_m_s: self.gains.max_descent_m_s,
-                };
-                let velocity =
-                    velocity_for_position(&gains, position_m, state.position_m, Vec3::zero());
-                self.fly_velocity(state, limits, velocity, yaw_rad, dt_s, feedback);
+                let reference = FlatOutput::hold(position_m, yaw_rad);
+                self.fly_track(&reference, state, limits, dt_s, feedback);
             }
+            Setpoint::Track(reference) => {
+                self.fly_track(&reference, state, limits, dt_s, feedback);
+            }
+        }
+    }
+
+    /// The position loop toward `reference`, with its velocity and acceleration fed forward, as
+    /// PX4 does, Eq. (MRC-7).
+    fn fly_track(
+        &mut self,
+        reference: &FlatOutput,
+        state: &RigidBodyState,
+        limits: &VehicleLimits,
+        dt_s: f64,
+        feedback: Feedback,
+    ) {
+        let velocity_w = velocity_for_position(
+            &self.position_gains(),
+            reference.position_m,
+            state.position_m,
+            reference.velocity_m_s,
+        );
+        let wanted = Wanted {
+            velocity_w,
+            acceleration_w: reference.acceleration_m_s2,
+            yaw_rad: reference.yaw_rad,
+        };
+        self.fly_velocity(state, limits, &wanted, dt_s, feedback);
+    }
+
+    /// The position loop's gains.
+    const fn position_gains(&self) -> PositionGains {
+        PositionGains {
+            xy_p: self.gains.position_xy_p,
+            z_p: self.gains.position_z_p,
+            max_speed_xy_m_s: self.gains.max_speed_xy_m_s,
+            max_climb_m_s: self.gains.max_climb_m_s,
+            max_descent_m_s: self.gains.max_descent_m_s,
         }
     }
 
@@ -257,15 +306,14 @@ impl Cascade {
         self.thrust = Thrust::Fixed(thrust_n);
     }
 
-    /// The velocity loop toward `velocity_w` with heading `yaw_rad`, and the attitude and
-    /// thrust it asks for, Eqs. (MRC-5) and (MRC-6). A thrust with no attitude to give it
-    /// keeps the last attitude setpoint.
+    /// The velocity loop toward `wanted`, and the attitude and thrust it asks for, Eqs.
+    /// (MRC-5) and (MRC-6). A thrust with no attitude to give it keeps the last attitude
+    /// setpoint.
     fn fly_velocity(
         &mut self,
         state: &RigidBodyState,
         limits: &VehicleLimits,
-        velocity_w: Vec3<World>,
-        yaw_rad: f64,
+        wanted: &Wanted,
         dt_s: f64,
         feedback: Feedback,
     ) {
@@ -277,14 +325,14 @@ impl Cascade {
         };
         let thrust = self.velocity.update(
             (&self.gains.velocity_xy, &self.gains.velocity_z),
-            velocity_w,
+            wanted.velocity_w,
             state.velocity_m_s,
-            Vec3::zero(),
+            wanted.acceleration_w,
             dt_s,
             &thrust_limits,
             feedback.thrust_cut,
         );
-        if let Some(attitude) = attitude_for_thrust(thrust.specific_force_w, yaw_rad) {
+        if let Some(attitude) = attitude_for_thrust(thrust.specific_force_w, wanted.yaw_rad) {
             self.attitude_setpoint = Some(attitude);
         }
         self.yaw_rate_ff_rad_s = 0.0;

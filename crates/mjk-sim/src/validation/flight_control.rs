@@ -450,7 +450,7 @@ pub fn windup(airframe: &Airframe) -> Result<WindupResult, FlightControlError> {
     flown.model_mut().set_mode(Mode::Hold(Setpoint::Velocity {
         velocity_m_s: Vec3::zero(),
         yaw_rad: 0.0,
-    }));
+    }))?;
     let after = record(&mut flown, WINDUP_AFTER_MS, Response::Climb);
     let lowest = after.iter().copied().fold(f64::INFINITY, f64::min);
     Ok(WindupResult {

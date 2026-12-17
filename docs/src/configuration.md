@@ -277,17 +277,17 @@ electrical parameter of the battery is per cell.
 
 These tables are stored and their units checked. The [body aerodynamics](models/body-aero.md)
 ([#24](https://github.com/MatthewK84/MJKPhysics/issues/24)) read the drag and the
-[cascaded flight controller](models/flight-control.md)
-([#26](https://github.com/MatthewK84/MJKPhysics/issues/26)) the controller. Other controllers
-([#27](https://github.com/MatthewK84/MJKPhysics/issues/27)) and the renderer (M3) define how the
-rest are used.
+[flight controllers](models/flight-control.md)
+([#26](https://github.com/MatthewK84/MJKPhysics/issues/26),
+[#27](https://github.com/MatthewK84/MJKPhysics/issues/27)) the controller. The renderer (M3)
+defines how the rest are used.
 
 | Table | Field | Quantity | Rule |
 |---|---|---|---|
 | `[drag]` | **`area`** | area, vector | Drag coefficient times reference area along each body axis. Not negative. |
 | | `center_of_pressure` | length, vector | Where the drag acts, from the reference point, body axes. Left out, the center of mass. |
-| `[controller]` | **`kind`** | text | Which controller, such as `cascaded-pid`. Not empty. |
-| | `gains.<name>` | per gain | For kind `cascaded-pid`, one of the gains its [parameter table](models/flight-control.md#parameters) names, in acceleration units: `1/s` for a P gain or feedforward, `1/s^2` for an I gain, `1` for a D gain, a frequency, angle, angular rate or speed for the rest. Not negative; another name is refused. For another kind, any unit. |
+| `[controller]` | **`kind`** | text | Which controller: `cascaded-pid` or `geometric-se3`. Not empty; a vehicle cannot be flown with another kind. |
+| | `gains.<name>` | per gain | For kind `cascaded-pid`, one of the gains its [parameter table](models/flight-control.md#parameters) names, in acceleration units: `1/s` for a P gain or feedforward, `1/s^2` for an I gain, `1` for a D gain, a frequency, angle, angular rate or speed for the rest. For kind `geometric-se3`, one of the gains its [parameter table](models/flight-control.md#parameters-1) names: `1/s^2` for `position_k` and `attitude_k`, `1/s` for `velocity_k` and `rate_k`, an angle for `max_tilt`. Not negative; another name is refused. For another kind, any unit. |
 | `[visual]` | `body_size` | length, vector | Positive. |
 | | `arm_width` | length | Positive. |
 | | `color` | text | `#` and six hexadecimal digits. |
