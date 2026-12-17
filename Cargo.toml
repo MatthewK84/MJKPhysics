@@ -76,3 +76,14 @@ shadow_unrelated = "deny"
 # Rule 7: never discard a result that must be used, or an untyped value.
 let_underscore_must_use = "deny"
 let_underscore_untyped = "deny"
+
+# The profile `cargo mutants` builds with (.cargo/mutants.toml): the test profile, optimized. Each
+# mutant runs its crate's whole test suite, and the simulation tests run about five times faster
+# optimized. Debug assertions and overflow checks stay on, so a mutant that overflows or trips an
+# assertion is still caught.
+[profile.mutants]
+inherits = "test"
+opt-level = 3
+debug = "none"
+debug-assertions = true
+overflow-checks = true
