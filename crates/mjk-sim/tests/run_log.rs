@@ -524,6 +524,25 @@ fn an_embedded_file_that_does_not_load_is_refused_naming_it() {
 }
 
 #[test]
+fn recording_errors_explain_themselves() {
+    let mut unplanned = source(SCENARIO);
+    unplanned.scenario_text = SCENARIO.replacen("duration_s = 1.0", "duration_s = 0.5", 1);
+    let config = record_scenario(&unplanned, None)
+        .err()
+        .map(|error| error.to_string());
+    assert!(
+        config
+            .as_deref()
+            .is_some_and(|message| message.starts_with("pushed.toml: duration_s: ")),
+        "{config:?}"
+    );
+    assert_eq!(
+        RecordScenarioError::Fly(FlyError::Rotors { found: 6 }).to_string(),
+        "scenarios fly quadrotors only so far; the airframe has 6 rotors"
+    );
+}
+
+#[test]
 fn a_scenario_that_cannot_be_flown_is_an_error() {
     let mut tricopter = AIRFRAME.to_owned();
     let last_rotor = tricopter.rfind("[[rotors]]").unwrap_or(0);

@@ -325,3 +325,21 @@ fn note(verdict: &mut Verdict, value: f64, time_s: f64) {
         verdict.worst_s = time_s;
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use mjk_dynamics::Rate;
+
+    use super::due_on;
+
+    #[test]
+    fn a_rate_is_due_on_the_first_tick_and_every_divisor_after() {
+        let every_tenth = Rate::new(1000, 100).expect("divides");
+        assert_eq!(due_on(0, every_tenth), 1);
+        assert_eq!(due_on(9, every_tenth), 1);
+        assert_eq!(due_on(10, every_tenth), 2);
+        assert_eq!(due_on(30_000, every_tenth), 3001);
+        let every_tick = Rate::new(1000, 1000).expect("divides");
+        assert_eq!(due_on(7, every_tick), 8);
+    }
+}
