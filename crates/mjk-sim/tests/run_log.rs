@@ -1,13 +1,15 @@
-//! Recorded runs (#17): a record of the reference scenario holds its inputs, fingerprints and
-//! state log; replaying it reproduces every sample to the bit; and any change to the record is
-//! found at the first tick it affects, or rejected with the field at fault.
+//! Recorded runs (#17, #28): a record of the reference scenario holds its inputs, fingerprints
+//! and state log, and a record of a scenario file holds the scenario and airframe it flew;
+//! replaying either reproduces every sample to the bit; and any change to the record is found at
+//! the first tick it affects, or rejected with the field at fault.
 
 use mjk_core::EngineError;
 use mjk_sim::log::{LogError, Sample};
 use mjk_sim::run_log::{
-    Divergence, FORMAT_VERSION, REFERENCE, ReplayError, ReplayReport, RunLog, hex,
-    record_reference, replay_run,
+    Divergence, FORMAT_VERSION, REFERENCE, RecordScenarioError, ReplayError, ReplayReport, RunLog,
+    ScenarioSource, hex, record_reference, record_scenario, replay_run,
 };
+use mjk_sim::scenario::FlyError;
 use mjk_sim::validation::determinism::{
     CHANNELS, MASTER_SEED, PHYSICS_HZ, SAMPLE_HZ, ScenarioError, TICKS, determinism_study,
 };
@@ -229,7 +231,7 @@ fn divergences_explain_themselves() {
 #[test]
 fn a_run_this_build_cannot_fly_is_refused_with_the_field_at_fault() {
     let cases: [(&str, &str, Change); 5] = [
-        ("format_version", "1; found 2", |log| log.format_version = 2),
+        ("format_version", "2; found 3", |log| log.format_version = 3),
         ("scenario", "reference; found hover", |log| {
             log.scenario = "hover".to_owned();
         }),
@@ -251,10 +253,7 @@ fn other_channels_are_refused() {
         refusal_after(|log| {
             log.channels.pop();
         }),
-        Some(refusal(
-            "channels",
-            "the reference scenario logs 14 channels; found 13"
-        ))
+        Some(refusal("channels", "a run logs 14 channels; found 13"))
     );
     assert_eq!(
         refusal_after(|log| log.channels[4].name = "speed".to_owned()),
@@ -342,5 +341,216 @@ fn replay_errors_explain_themselves() {
         scenario.to_string(),
         "the scenario's state log is too small: the log is full at 3 rows; size it for the whole \
          run"
+    );
+}
+
+#[test]
+fn a_version_1_record_is_refused_with_a_way_forward() {
+    assert_eq!(
+        refusal_after(|log| log.format_version = 1),
+        Some(refusal(
+            "format_version",
+            "format version 1 is no longer replayed; record the run again with `mjk run`"
+        ))
+    );
+    assert_eq!(FORMAT_VERSION, 2);
+}
+
+#[test]
+fn a_reference_record_has_no_source() {
+    assert_eq!(recorded().map(|log| log.source).ok(), Some(None));
+}
+
+/// The example quadrotor.
+const AIRFRAME: &str = include_str!("../../../airframes/example-quadrotor.toml");
+
+/// A one-second hold at 5 m, pushed east at half a second.
+const SCENARIO: &str = "\
+schema_version = 1
+kind = \"scenario\"
+name = \"pushed\"
+airframe = \"quad.toml\"
+rotor_model = \"coefficients\"
+duration_s = 1.0
+start_m = [0.0, 0.0, -5.0]
+cruise_m_s = 2.0
+[[mission]]
+hold = { duration_s = 1.0 }
+[[events]]
+push = { time_s = 0.5, velocity_m_s = [0.0, 1.0, 0.0] }
+[[assertions]]
+position = { at_m = [0.0, 0.0, -5.0], max_m = 0.05 }
+";
+
+fn source(scenario_text: &str) -> ScenarioSource {
+    ScenarioSource {
+        scenario_file: "pushed.toml".to_owned(),
+        scenario_text: scenario_text.to_owned(),
+        airframe_file: "quad.toml".to_owned(),
+        airframe_text: AIRFRAME.to_owned(),
+    }
+}
+
+/// The scenario's record, with `change` applied, replayed.
+fn scenario_replay_after(
+    change: impl FnOnce(&mut RunLog),
+) -> Option<Result<ReplayReport, ReplayError>> {
+    let mut log = record_scenario(&source(SCENARIO), None).ok()?.log;
+    change(&mut log);
+    Some(replay_run("run.json", &log))
+}
+
+fn scenario_refusal_after(change: impl FnOnce(&mut RunLog)) -> Option<(String, String)> {
+    match scenario_replay_after(change)? {
+        Err(ReplayError::Log(EngineError::Config { path, reason, .. })) => {
+            Some((path.to_string(), reason))
+        }
+        _ => None,
+    }
+}
+
+#[test]
+fn a_scenario_record_holds_its_source_and_its_verdicts() {
+    let record = record_scenario(&source(SCENARIO), None).expect("records");
+    let log = &record.log;
+    assert_eq!(log.format_version, FORMAT_VERSION);
+    assert_eq!(log.scenario, "pushed");
+    assert_eq!(log.seed, MASTER_SEED);
+    assert_eq!(
+        (log.physics_hz, log.ticks, log.sample_hz),
+        (PHYSICS_HZ, 1000, SAMPLE_HZ)
+    );
+    assert_eq!(log.source, Some(source(SCENARIO)));
+    assert!(log.inputs.is_empty());
+    assert_eq!(log.checkpoints.len(), 2);
+    assert_eq!(log.channels.len(), CHANNELS.len());
+    assert_eq!(record.verdicts.len(), 1);
+    let seeded = record_scenario(&source(SCENARIO), Some(99)).expect("records");
+    assert_eq!(seeded.log.seed, 99);
+    let own = SCENARIO.replacen("duration_s = 1.0", "seed = 5\nduration_s = 1.0", 1);
+    let reseeded = record_scenario(&source(&own), None).expect("records");
+    assert_eq!(reseeded.log.seed, 5);
+}
+
+#[test]
+fn a_scenario_record_replays_to_the_bit_and_a_change_is_found() {
+    let report = scenario_replay_after(|_| {})
+        .expect("records")
+        .expect("replays");
+    assert_eq!(report.divergence, None);
+    assert_eq!(
+        (report.ticks, report.checkpoints, report.samples),
+        (1000, 2, 101 * 14)
+    );
+    let reseeded = scenario_replay_after(|log| log.seed = 99).expect("records");
+    assert_eq!(reseeded.expect("replays").divergence, None);
+    let pushed_harder = scenario_replay_after(|log| {
+        if let Some(source) = &mut log.source {
+            source.scenario_text = source
+                .scenario_text
+                .replace("[0.0, 1.0, 0.0]", "[0.0, 2.0, 0.0]");
+        }
+    })
+    .expect("records")
+    .expect("replays");
+    let divergence = pushed_harder.divergence.expect("diverges");
+    assert_eq!(divergence.tick(), 500, "{divergence}");
+}
+
+#[test]
+fn a_scenario_record_that_does_not_match_its_source_is_refused() {
+    let cases: [(&str, &str, Change); 3] = [
+        (
+            "scenario",
+            "the scenario in the log is named \"pushed\"; found \"hover\"",
+            |log| {
+                log.scenario = "hover".to_owned();
+            },
+        ),
+        (
+            "ticks",
+            "the scenario in the log takes 1000 ticks; found 999",
+            |log| log.ticks = 999,
+        ),
+        (
+            "inputs",
+            "a scenario file's run has no recorded inputs; found 1",
+            |log| {
+                log.inputs = recorded()
+                    .map(|reference| reference.inputs)
+                    .unwrap_or_default();
+                log.inputs.truncate(1);
+            },
+        ),
+    ];
+    for (field, reason, change) in cases {
+        assert_eq!(scenario_refusal_after(change), Some(refusal(field, reason)));
+    }
+}
+
+#[test]
+fn an_embedded_file_that_does_not_load_is_refused_naming_it() {
+    let broken = scenario_replay_after(|log| {
+        if let Some(source) = &mut log.source {
+            source.airframe_text = source
+                .airframe_text
+                .replace("kind = \"airframe\"", "kind = \"x\"");
+        }
+    })
+    .expect("records");
+    let airframe_error = broken.err().map(|error| error.to_string());
+    assert!(
+        airframe_error.as_deref().is_some_and(
+            |message| message.starts_with("quad.toml in run.json: kind: expected \"airframe\"")
+        ),
+        "{airframe_error:?}"
+    );
+    let unplanned = scenario_replay_after(|log| {
+        if let Some(source) = &mut log.source {
+            source.scenario_text =
+                source
+                    .scenario_text
+                    .replacen("duration_s = 1.0", "duration_s = 0.5", 1);
+        }
+    })
+    .expect("records");
+    let scenario_error = unplanned.err().map(|error| error.to_string());
+    assert!(
+        scenario_error
+            .as_deref()
+            .is_some_and(|message| message.starts_with("pushed.toml in run.json: duration_s: ")),
+        "{scenario_error:?}"
+    );
+}
+
+#[test]
+fn a_scenario_that_cannot_be_flown_is_an_error() {
+    let mut tricopter = AIRFRAME.to_owned();
+    let last_rotor = tricopter.rfind("[[rotors]]").unwrap_or(0);
+    let after = tricopter
+        .get(last_rotor..)
+        .and_then(|rest| rest.find("\n\n"))
+        .map_or(last_rotor, |end| last_rotor + end);
+    tricopter.replace_range(last_rotor..after, "");
+    let mut three = source(SCENARIO);
+    three.airframe_text = tricopter;
+    match record_scenario(&three, None) {
+        Err(RecordScenarioError::Fly(FlyError::Rotors { found: 3 })) => {}
+        Err(other) => panic!("refused otherwise: {other}"),
+        Ok(_) => panic!("a tricopter flew"),
+    }
+    let mut log = record_scenario(&source(SCENARIO), None)
+        .expect("records")
+        .log;
+    log.source = Some(three);
+    let replay = replay_run("run.json", &log);
+    assert!(
+        matches!(replay, Err(ReplayError::Fly(FlyError::Rotors { found: 3 }))),
+        "{replay:?}"
+    );
+    let error = replay.err().map(|error| error.to_string());
+    assert_eq!(
+        error.as_deref(),
+        Some("scenarios fly quadrotors only so far; the airframe has 3 rotors")
     );
 }

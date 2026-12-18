@@ -4,11 +4,13 @@
 //! A [`RunLog`] holds what it takes to fly a run again and check it: the scenario, its seed and
 //! rates, each input with the tick it was applied at, the state fingerprint at every
 //! checkpoint, and the state log. Front ends write it as JSON. [`replay_run`] flies the scenario
-//! again with the recorded inputs and reports the first tick at which the two runs differ.
+//! again and reports the first tick at which the two runs differ.
 //!
-//! The only scenario so far is the built-in reference scenario of
-//! [#14](https://github.com/MatthewK84/MJKPhysics/issues/14); scenario files arrive with
-//! [#28](https://github.com/MatthewK84/MJKPhysics/issues/28).
+//! A run is of the built-in reference scenario of
+//! [#14](https://github.com/MatthewK84/MJKPhysics/issues/14), flown with its recorded pilot
+//! inputs, or of a scenario file ([#28](https://github.com/MatthewK84/MJKPhysics/issues/28)),
+//! whose log carries the text of the scenario and of its airframe so that it can be flown again
+//! without either file.
 
 use std::fmt;
 
@@ -17,13 +19,16 @@ use mjk_dynamics::{Checkpoint, InputLog, RecordError};
 use mjk_math::Vec3;
 use serde::{Deserialize, Serialize};
 
+use crate::config::{Airframe, Scenario, load_airframe, load_scenario};
 use crate::log::{ChannelLog, ColumnLog, Sample};
+use crate::scenario::{FlyError, Verdict, fly};
 use crate::validation::determinism::{
     self, CHANNELS, PHYSICS_HZ, PilotCommand, SAMPLE_HZ, ScenarioError, TICKS,
 };
 
-/// The format version this build writes, and the only one it reads.
-pub const FORMAT_VERSION: u32 = 1;
+/// The format version this build writes, and the only one it reads. Version 2 added the
+/// scenario source; version 1 logs, all of the reference scenario, are not read.
+pub const FORMAT_VERSION: u32 = 2;
 
 /// The name of the built-in reference scenario.
 pub const REFERENCE: &str = "reference";
@@ -44,7 +49,11 @@ pub struct RunLog {
     pub ticks: u64,
     /// Rows of the state log per second.
     pub sample_hz: u32,
-    /// The inputs applied, in order.
+    /// The scenario and airframe flown, for a run of a scenario file; absent for the reference
+    /// scenario.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<ScenarioSource>,
+    /// The inputs applied, in order; none for a scenario file.
     pub inputs: Vec<LoggedCommand>,
     /// The state fingerprint at each checkpoint.
     pub checkpoints: Vec<LoggedCheckpoint>,
@@ -52,6 +61,21 @@ pub struct RunLog {
     pub final_hash: String,
     /// The state log, one entry per channel.
     pub channels: Vec<ChannelLog>,
+}
+
+/// The files a scenario run was flown from: the names they were read under, for messages, and
+/// their text.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScenarioSource {
+    /// The scenario file's name.
+    pub scenario_file: String,
+    /// The scenario file's text.
+    pub scenario_text: String,
+    /// The airframe file's name.
+    pub airframe_file: String,
+    /// The airframe file's text.
+    pub airframe_text: String,
 }
 
 /// A pilot command and the tick it was applied at.
@@ -92,14 +116,6 @@ pub fn record_reference(seed: u64) -> Result<RunLog, ScenarioError> {
             thrust_n: event.input.thrust_n,
         })
         .collect();
-    let checkpoints = run
-        .checkpoints
-        .iter()
-        .map(|checkpoint| LoggedCheckpoint {
-            tick: checkpoint.tick,
-            hash: hex(checkpoint.hash),
-        })
-        .collect();
     Ok(RunLog {
         format_version: FORMAT_VERSION,
         scenario: REFERENCE.to_owned(),
@@ -107,11 +123,95 @@ pub fn record_reference(seed: u64) -> Result<RunLog, ScenarioError> {
         physics_hz: PHYSICS_HZ,
         ticks: TICKS,
         sample_hz: SAMPLE_HZ,
+        source: None,
         inputs: commands,
-        checkpoints,
+        checkpoints: logged(&run.checkpoints),
         final_hash: hex(run.final_hash),
         channels: log.channel_logs(),
     })
+}
+
+fn logged(checkpoints: &[Checkpoint]) -> Vec<LoggedCheckpoint> {
+    checkpoints
+        .iter()
+        .map(|checkpoint| LoggedCheckpoint {
+            tick: checkpoint.tick,
+            hash: hex(checkpoint.hash),
+        })
+        .collect()
+}
+
+/// A recorded scenario run, and how its assertions came out.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScenarioRecord {
+    /// The run log.
+    pub log: RunLog,
+    /// One verdict per assertion, in the scenario's order.
+    pub verdicts: Vec<Verdict>,
+}
+
+/// Why a scenario could not be recorded.
+#[derive(Clone, Debug)]
+pub enum RecordScenarioError {
+    /// The scenario or the airframe is malformed or implausible.
+    Config(EngineError),
+    /// The scenario could not be flown.
+    Fly(FlyError),
+}
+
+impl fmt::Display for RecordScenarioError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Config(error) => write!(f, "{error}"),
+            Self::Fly(error) => write!(f, "{error}"),
+        }
+    }
+}
+
+/// Loads the scenario and the airframe in `source` and flies them, seeded with `seed` or else
+/// with the scenario's seed, and records the run with `source` in it.
+///
+/// # Errors
+///
+/// [`RecordScenarioError::Config`] if either text does not load, naming the file and the field
+/// at fault, and [`RecordScenarioError::Fly`] if the scenario cannot be flown.
+pub fn record_scenario(
+    source: &ScenarioSource,
+    seed: Option<u64>,
+) -> Result<ScenarioRecord, RecordScenarioError> {
+    let (mut scenario, airframe) =
+        load_source(source, &source.scenario_file, &source.airframe_file)
+            .map_err(RecordScenarioError::Config)?;
+    scenario.seed = seed.unwrap_or(scenario.seed);
+    let flown = fly(&scenario, &airframe).map_err(RecordScenarioError::Fly)?;
+    let log = RunLog {
+        format_version: FORMAT_VERSION,
+        scenario: scenario.name,
+        seed: scenario.seed,
+        physics_hz: PHYSICS_HZ,
+        ticks: scenario.ticks,
+        sample_hz: SAMPLE_HZ,
+        source: Some(source.clone()),
+        inputs: Vec::new(),
+        checkpoints: logged(&flown.checkpoints),
+        final_hash: hex(flown.final_hash),
+        channels: flown.log.channel_logs(),
+    };
+    Ok(ScenarioRecord {
+        log,
+        verdicts: flown.verdicts,
+    })
+}
+
+/// The scenario and the airframe in `source`, named in errors as given.
+fn load_source(
+    source: &ScenarioSource,
+    scenario_name: &str,
+    airframe_name: &str,
+) -> Result<(Scenario, Airframe), EngineError> {
+    let scenario = load_scenario(scenario_name, &source.scenario_text)?;
+    let airframe = load_airframe(airframe_name, &source.airframe_text)?.airframe;
+    Ok((scenario, airframe))
 }
 
 /// A fingerprint as 16 hexadecimal digits.
@@ -220,8 +320,10 @@ pub struct ReplayReport {
 pub enum ReplayError {
     /// The log is malformed or describes a run this build cannot fly.
     Log(EngineError),
-    /// The scenario could not run, which the reference configuration never causes.
+    /// The reference scenario could not run, which its configuration never causes.
     Scenario(ScenarioError),
+    /// The scenario in the log could not be flown.
+    Fly(FlyError),
 }
 
 impl fmt::Display for ReplayError {
@@ -229,6 +331,7 @@ impl fmt::Display for ReplayError {
         match self {
             Self::Log(error) => write!(f, "{error}"),
             Self::Scenario(error) => write!(f, "{error}"),
+            Self::Fly(error) => write!(f, "{error}"),
         }
     }
 }
@@ -239,14 +342,17 @@ impl From<EngineError> for ReplayError {
     }
 }
 
-/// Flies the run recorded in `log` again with its recorded inputs and compares the two: every
-/// sample, every checkpoint and the final fingerprint. `document` names the log in errors.
+/// Flies the run recorded in `log` again and compares the two: every sample, every checkpoint
+/// and the final fingerprint. The reference scenario is flown with its recorded inputs; a
+/// scenario file, from the scenario and airframe text the log carries. `document` names the
+/// log in errors.
 ///
 /// # Errors
 ///
 /// [`ReplayError::Log`] naming the field at fault if the log is malformed or describes a run
 /// this build cannot fly: another format version, scenario, rate or length, other channels,
-/// inputs out of order, or a fingerprint that is not 16 hexadecimal digits.
+/// inputs out of order, a fingerprint that is not 16 hexadecimal digits, or a scenario or
+/// airframe text that does not load. [`ReplayError::Fly`] if its scenario cannot be flown.
 pub fn replay_run(document: &str, log: &RunLog) -> Result<ReplayReport, ReplayError> {
     check_supported(document, log)?;
     let recorded_checkpoints = checkpoints(document, &log.checkpoints)?;
@@ -255,29 +361,30 @@ pub fn replay_run(document: &str, log: &RunLog) -> Result<ReplayReport, ReplayEr
         FieldPath::root().key("final_hash"),
         &log.final_hash,
     )?;
-    let inputs = input_log(document, &log.inputs)?;
-    let (run, replayed) =
-        determinism::replay_logged(log.seed, &inputs).map_err(ReplayError::Scenario)?;
+    let replayed = match &log.source {
+        None => replay_reference(document, log)?,
+        Some(source) => replay_scenario(document, log, source)?,
+    };
     check_lengths(
         document,
         log,
         &recorded_checkpoints,
-        &run.checkpoints,
-        &replayed,
+        &replayed.checkpoints,
+        &replayed.log,
     )?;
     let candidates = [
-        first_sample_difference(&log.channels, &replayed),
-        first_checkpoint_difference(&recorded_checkpoints, &run.checkpoints),
-        (recorded_final != run.final_hash).then_some(Divergence::Final {
+        first_sample_difference(&log.channels, &replayed.log),
+        first_checkpoint_difference(&recorded_checkpoints, &replayed.checkpoints),
+        (recorded_final != replayed.final_hash).then_some(Divergence::Final {
             tick: log.ticks,
             recorded: recorded_final,
-            replayed: run.final_hash,
+            replayed: replayed.final_hash,
         }),
     ];
     Ok(ReplayReport {
         ticks: log.ticks,
         checkpoints: recorded_checkpoints.len(),
-        samples: replayed.rows() * CHANNELS.len(),
+        samples: replayed.log.rows() * CHANNELS.len(),
         divergence: candidates
             .into_iter()
             .flatten()
@@ -285,35 +392,99 @@ pub fn replay_run(document: &str, log: &RunLog) -> Result<ReplayReport, ReplayEr
     })
 }
 
-/// The header and channels must describe the reference scenario as this build flies it.
+/// A run flown again.
+struct Replayed {
+    checkpoints: Vec<Checkpoint>,
+    final_hash: u64,
+    log: ColumnLog,
+}
+
+/// The reference scenario flown again with the log's inputs.
+fn replay_reference(document: &str, log: &RunLog) -> Result<Replayed, ReplayError> {
+    if log.scenario != REFERENCE {
+        let reason = format!(
+            "this build replays only {REFERENCE}; found {}",
+            log.scenario
+        );
+        return Err(refuse(document, "scenario", reason).into());
+    }
+    if log.ticks != TICKS {
+        let reason = format!("this build replays only {TICKS}; found {}", log.ticks);
+        return Err(refuse(document, "ticks", reason).into());
+    }
+    let inputs = input_log(document, &log.inputs)?;
+    let (run, replayed) =
+        determinism::replay_logged(log.seed, &inputs).map_err(ReplayError::Scenario)?;
+    Ok(Replayed {
+        checkpoints: run.checkpoints,
+        final_hash: run.final_hash,
+        log: replayed,
+    })
+}
+
+/// The scenario in the log flown again, seeded with the log's seed.
+fn replay_scenario(
+    document: &str,
+    log: &RunLog,
+    source: &ScenarioSource,
+) -> Result<Replayed, ReplayError> {
+    let scenario_name = format!("{} in {document}", source.scenario_file);
+    let airframe_name = format!("{} in {document}", source.airframe_file);
+    let (mut scenario, airframe) = load_source(source, &scenario_name, &airframe_name)?;
+    if log.scenario != scenario.name {
+        let reason = format!(
+            "the scenario in the log is named \"{}\"; found \"{}\"",
+            scenario.name, log.scenario
+        );
+        return Err(refuse(document, "scenario", reason).into());
+    }
+    if log.ticks != scenario.ticks {
+        let reason = format!(
+            "the scenario in the log takes {} ticks; found {}",
+            scenario.ticks, log.ticks
+        );
+        return Err(refuse(document, "ticks", reason).into());
+    }
+    if !log.inputs.is_empty() {
+        let reason = format!(
+            "a scenario file's run has no recorded inputs; found {}",
+            log.inputs.len()
+        );
+        return Err(refuse(document, "inputs", reason).into());
+    }
+    scenario.seed = log.seed;
+    let flown = fly(&scenario, &airframe).map_err(ReplayError::Fly)?;
+    Ok(Replayed {
+        checkpoints: flown.checkpoints,
+        final_hash: flown.final_hash,
+        log: flown.log,
+    })
+}
+
+/// A refusal of the log's `field`, saying why.
+fn refuse(document: &str, field: &str, reason: String) -> EngineError {
+    EngineError::config(document, FieldPath::root().key(field), reason)
+}
+
+/// The format and rates must be this build's, and the channels the run's.
 fn check_supported(document: &str, log: &RunLog) -> Result<(), EngineError> {
-    let expected = [
-        (
-            "format_version",
-            log.format_version.to_string(),
-            FORMAT_VERSION.to_string(),
-        ),
-        ("scenario", log.scenario.clone(), REFERENCE.to_owned()),
-        (
-            "physics_hz",
-            log.physics_hz.to_string(),
-            PHYSICS_HZ.to_string(),
-        ),
-        ("ticks", log.ticks.to_string(), TICKS.to_string()),
-        (
-            "sample_hz",
-            log.sample_hz.to_string(),
-            SAMPLE_HZ.to_string(),
-        ),
+    let version = log.format_version;
+    if version != FORMAT_VERSION {
+        let reason = if version == 1 {
+            "format version 1 is no longer replayed; record the run again with `mjk run`".to_owned()
+        } else {
+            format!("this build replays only {FORMAT_VERSION}; found {version}")
+        };
+        return Err(refuse(document, "format_version", reason));
+    }
+    let rates = [
+        ("physics_hz", log.physics_hz, PHYSICS_HZ),
+        ("sample_hz", log.sample_hz, SAMPLE_HZ),
     ];
-    for (field, found, wanted) in expected {
+    for (field, found, wanted) in rates {
         if found != wanted {
             let reason = format!("this build replays only {wanted}; found {found}");
-            return Err(EngineError::config(
-                document,
-                FieldPath::root().key(field),
-                reason,
-            ));
+            return Err(refuse(document, field, reason));
         }
     }
     check_channels(document, &log.channels)
@@ -323,7 +494,7 @@ fn check_channels(document: &str, channels: &[ChannelLog]) -> Result<(), EngineE
     let path = FieldPath::root().key("channels");
     if channels.len() != CHANNELS.len() {
         let reason = format!(
-            "the reference scenario logs {} channels; found {}",
+            "a run logs {} channels; found {}",
             CHANNELS.len(),
             channels.len()
         );

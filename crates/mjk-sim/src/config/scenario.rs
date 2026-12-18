@@ -9,6 +9,7 @@
 
 use std::fmt;
 
+use mjk_aero::rotor::RotorTier;
 use mjk_control::multirotor::{Primitive, Trajectory, TrajectoryError};
 use mjk_core::{EngineError, FieldPath};
 use mjk_math::{Body, Vec3, World};
@@ -39,6 +40,9 @@ pub struct ScenarioConfig {
     pub name: String,
     /// The airframe file, relative to the scenario file.
     pub airframe: String,
+    /// The rotor model every rotor flies with, named as an airframe file names a tier; the
+    /// model each propeller names if absent.
+    pub rotor_model: Option<String>,
     /// The master seed of every random stream; [`MASTER_SEED`] if absent.
     pub seed: Option<u64>,
     /// How long the run lasts, s.
@@ -220,6 +224,8 @@ pub struct Scenario {
     pub name: String,
     /// The airframe file, relative to the scenario file, as written.
     pub airframe: String,
+    /// The rotor model every rotor flies with, or `None` for the model each propeller names.
+    pub rotor_tier: Option<RotorTier>,
     /// The master seed of every random stream.
     pub seed: u64,
     /// How long the run lasts, s.
@@ -369,6 +375,7 @@ impl ScenarioConfig {
         Ok(Scenario {
             name: self.name.clone(),
             airframe: self.airframe.clone(),
+            rotor_tier: rotor_tier(document, self.rotor_model.as_deref())?,
             seed: self.seed.unwrap_or(MASTER_SEED),
             duration_s: self.duration_s,
             ticks,
@@ -386,6 +393,17 @@ fn check_named(document: &str, field: &str, value: &str) -> Result<(), EngineErr
         return Err(EngineError::config(document, path, "must not be empty"));
     }
     Ok(())
+}
+
+fn rotor_tier(document: &str, name: Option<&str>) -> Result<Option<RotorTier>, EngineError> {
+    let Some(name) = name else {
+        return Ok(None);
+    };
+    RotorTier::named(name).map(Some).ok_or_else(|| {
+        let names: Vec<&str> = RotorTier::ALL.iter().map(|tier| tier.name()).collect();
+        let reason = format!("unknown model `{name}`; expected {}", names.join(", "));
+        EngineError::config(document, FieldPath::root().key("rotor_model"), reason)
+    })
 }
 
 fn run_ticks(document: &str, duration_s: f64) -> Result<u64, EngineError> {

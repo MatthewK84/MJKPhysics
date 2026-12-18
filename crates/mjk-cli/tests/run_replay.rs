@@ -1,6 +1,7 @@
-//! `mjk run` and `mjk replay` (#17): a recorded run replays to the bit, through files or the
-//! standard streams; a changed record diverges at the tick it affects; and every failure exits
-//! with its documented code and a message naming what is wrong.
+//! `mjk run` and `mjk replay` (#17, #28): a recorded run, of the reference scenario or of a
+//! scenario file, replays to the bit, through files or the standard streams; a changed record
+//! diverges at the tick it affects; a scenario's failed assertion exits with code 1; and every
+//! failure exits with its documented code and a message naming what is wrong.
 
 use std::io::{self, Write};
 use std::path::PathBuf;
@@ -102,7 +103,12 @@ fn logs_go_to_standard_output_and_replay_reads_standard_input() {
         "the summary moves aside"
     );
     let log: Value = serde_json::from_slice(&first.stdout).expect("one JSON document");
-    assert_eq!(log["format_version"], 1);
+    assert_eq!(log["format_version"], 2);
+    assert_eq!(
+        log.get("source"),
+        None,
+        "only a scenario file's log carries its source"
+    );
     assert_eq!(log["checkpoints"][10]["hash"], "ba6762fb8571ca0f");
     let replay = mjk_reading(&["replay", "-"], &first.stdout).expect("runs");
     assert!(replay.status.success(), "{replay:?}");
@@ -136,7 +142,8 @@ fn a_changed_record_diverges_with_exit_code_1() {
 #[test]
 fn a_malformed_or_unsupported_record_exits_with_code_3_naming_the_field() {
     let unknown = changed_log(|log| log["inputs"][2]["tikc"] = Value::from(1));
-    let version = changed_log(|log| log["format_version"] = Value::from(2));
+    let version = changed_log(|log| log["format_version"] = Value::from(3));
+    let old = changed_log(|log| log["format_version"] = Value::from(1));
     let mut trailing = reference_log();
     trailing.extend_from_slice(b"{}");
     let cases = [
@@ -146,7 +153,12 @@ fn a_malformed_or_unsupported_record_exits_with_code_3_naming_the_field() {
         ),
         (
             version,
-            "error: standard input: format_version: this build replays only 1; found 2",
+            "error: standard input: format_version: this build replays only 2; found 3",
+        ),
+        (
+            old,
+            "error: standard input: format_version: format version 1 is no longer replayed; \
+             record the run again with `mjk run`",
         ),
         (
             trailing,
@@ -175,16 +187,19 @@ fn files_that_cannot_be_read_or_written_exit_with_code_5() {
     let run = mjk(&["run", "reference", "--log", &target.to_string_lossy()]).expect("runs");
     assert_eq!(run.status.code(), Some(5));
     assert!(text(&run.stderr).starts_with("error: cannot write "));
+    let absent = dir.join("hover.toml");
+    let unread = mjk(&["run", &absent.to_string_lossy()]).expect("runs");
+    assert_eq!(unread.status.code(), Some(5));
+    assert!(text(&unread.stderr).starts_with("error: cannot read "));
     fs::remove_dir_all(dir).expect("cleaned up");
 }
 
 #[test]
 fn command_line_mistakes_exit_with_code_2() {
-    let cases: [(&[&str], &str); 8] = [
-        (&["run"], "name a scenario: `reference`"),
+    let cases: [(&[&str], &str); 7] = [
         (
-            &["run", "hover.toml"],
-            "cannot run `hover.toml`: scenario files arrive with #28",
+            &["run"],
+            "name a scenario file, or `reference` for the built-in scenario",
         ),
         (
             &["run", "reference", "--seed", "-1"],
@@ -243,4 +258,177 @@ fn json_numbers_read_back_to_the_same_bits() {
         let back: f64 = serde_json::from_str(&text).unwrap_or(f64::NAN);
         assert_eq!(back.to_bits(), value.to_bits(), "{text}");
     }
+}
+
+/// The example quadrotor, from the repository.
+const AIRFRAME: &str = include_str!("../../../airframes/example-quadrotor.toml");
+
+/// A two-second hover at 5 m on the example quadrotor in `quad.toml` beside it, pushed east
+/// at one second, with `assertion` appended.
+fn short_scenario(assertion: &str) -> String {
+    format!(
+        "schema_version = 1\n\
+         kind = \"scenario\"\n\
+         name = \"short\"\n\
+         airframe = \"quad.toml\"\n\
+         rotor_model = \"coefficients\"\n\
+         duration_s = 2.0\n\
+         start_m = [0.0, 0.0, -5.0]\n\
+         cruise_m_s = 2.0\n\
+         [[mission]]\n\
+         hold = {{ duration_s = 2.0 }}\n\
+         [[events]]\n\
+         push = {{ time_s = 1.0, velocity_m_s = [0.0, 0.5, 0.0] }}\n\
+         {assertion}"
+    )
+}
+
+/// A scratch directory holding `scenario.toml` with `contents`, and the example quadrotor beside
+/// it as `quad.toml`.
+fn scenario_dir(test: &str, contents: &str) -> io::Result<PathBuf> {
+    let dir = scratch(test)?;
+    fs::write(dir.join("scenario.toml"), contents)?;
+    fs::write(dir.join("quad.toml"), AIRFRAME)?;
+    Ok(dir)
+}
+
+#[test]
+fn a_scenario_file_flies_its_airframe_reports_its_assertions_and_replays() {
+    let assertion =
+        "[[assertions]]\nposition = { at_m = [0.0, 0.0, -5.0], max_m = 0.05, to_s = 1.0 }\n";
+    let dir = scenario_dir("scenario", &short_scenario(assertion)).expect("a scratch directory");
+    let scenario = dir.join("scenario.toml");
+    let log = dir.join("run.json");
+    let run = mjk(&[
+        "run",
+        &scenario.to_string_lossy(),
+        "--log",
+        &log.to_string_lossy(),
+    ])
+    .expect("runs");
+    assert_eq!(run.status.code(), Some(0), "{}", text(&run.stderr));
+    let report = text(&run.stdout);
+    assert!(
+        report.starts_with("short run, seed 14: 2000 ticks at 1000 Hz, 0 inputs, 3 checkpoints"),
+        "{report}"
+    );
+    assert!(
+        report.contains(
+            "\npass: position within 0.05 m of (0, 0, -5) m from 0 s to 1 s: worst 0.000 m at "
+        ),
+        "{report}"
+    );
+    assert!(report.ends_with("\n1 of 1 assertions passed\n"), "{report}");
+    let replay = mjk(&["replay", &log.to_string_lossy()]).expect("runs");
+    assert_eq!(replay.status.code(), Some(0), "{}", text(&replay.stderr));
+    assert_eq!(
+        text(&replay.stdout),
+        "replay matches its record: 2000 ticks, 3 checkpoints and 2814 samples, bit for bit\n"
+    );
+    fs::remove_dir_all(dir).expect("cleaned up");
+}
+
+#[test]
+fn a_failed_assertion_exits_with_code_1_after_writing_the_log() {
+    let assertion = "[[assertions]]\nposition = { at_m = [0.0, 0.0, -5.0], max_m = 0.05 }\n";
+    let dir = scenario_dir("failed", &short_scenario(assertion)).expect("a scratch directory");
+    let scenario = dir.join("scenario.toml");
+    let run = mjk(&["run", &scenario.to_string_lossy(), "--log", "-"]).expect("runs");
+    assert_eq!(run.status.code(), Some(1));
+    let report = text(&run.stderr);
+    assert!(
+        report.contains("\nFAIL: position within 0.05 m of (0, 0, -5) m from 0 s to 2 s: worst "),
+        "{report}"
+    );
+    assert!(report.ends_with("\n0 of 1 assertions passed\n"), "{report}");
+    let log: Value = serde_json::from_slice(&run.stdout).unwrap_or(Value::Null);
+    assert_eq!(log["scenario"], Value::from("short"));
+    assert_eq!(log["source"]["airframe_text"], Value::from(AIRFRAME));
+    fs::remove_dir_all(dir).expect("cleaned up");
+}
+
+#[test]
+fn the_seed_option_replaces_the_scenarios_seed() {
+    let seeded = short_scenario("").replacen("duration_s = 2.0", "seed = 3\nduration_s = 2.0", 1);
+    let dir = scenario_dir("seed", &seeded).expect("a scratch directory");
+    let scenario = dir.join("scenario.toml");
+    let own = mjk(&["run", &scenario.to_string_lossy()]).expect("runs");
+    assert!(
+        text(&own.stdout).starts_with("short run, seed 3:"),
+        "{}",
+        text(&own.stderr)
+    );
+    let run = mjk(&[
+        "run",
+        &scenario.to_string_lossy(),
+        "--seed",
+        "99",
+        "--log",
+        "-",
+    ])
+    .expect("runs");
+    assert!(text(&run.stderr).starts_with("short run, seed 99:"));
+    let replay = mjk_reading(&["replay", "-"], &run.stdout).expect("runs");
+    assert_eq!(replay.status.code(), Some(0), "{}", text(&replay.stderr));
+    fs::remove_dir_all(dir).expect("cleaned up");
+}
+
+#[test]
+fn a_scenario_read_from_standard_input_finds_its_airframe_from_the_working_directory() {
+    let dir = scenario_dir("stdin", &short_scenario("")).expect("a scratch directory");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mjk"))
+        .args(["run", "-"])
+        .current_dir(&dir)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("runs");
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin
+            .write_all(short_scenario("").as_bytes())
+            .expect("written");
+    }
+    let run = child.wait_with_output().expect("runs");
+    assert_eq!(run.status.code(), Some(0), "{}", text(&run.stderr));
+    assert!(text(&run.stdout).starts_with("short run, seed 14:"));
+    fs::remove_dir_all(dir).expect("cleaned up");
+}
+
+#[test]
+fn scenario_file_failures_exit_with_their_codes() {
+    let dir = scratch("scenario-failures").expect("a scratch directory");
+    let malformed = dir.join("malformed.toml");
+    fs::write(
+        &malformed,
+        short_scenario("").replace("duration_s = 2.0", "duration_s = 0.0"),
+    )
+    .expect("written");
+    let refused = mjk(&["run", &malformed.to_string_lossy()]).expect("runs");
+    assert_eq!(refused.status.code(), Some(3));
+    let refusal = text(&refused.stderr);
+    assert!(
+        refusal.contains("malformed.toml: duration_s: must be more than 0 s"),
+        "{refusal}"
+    );
+    let orphan = dir.join("orphan.toml");
+    fs::write(&orphan, short_scenario("")).expect("written");
+    let unread = mjk(&["run", &orphan.to_string_lossy()]).expect("runs");
+    assert_eq!(unread.status.code(), Some(5));
+    let missing = text(&unread.stderr);
+    assert!(missing.starts_with("error: cannot read "), "{missing}");
+    assert!(missing.contains("quad.toml"), "{missing}");
+    fs::write(
+        dir.join("quad.toml"),
+        AIRFRAME.replace(
+            "mass = { value = 12, unit = \"g\"",
+            "mass = { value = -12, unit = \"g\"",
+        ),
+    )
+    .expect("written");
+    let implausible = mjk(&["run", &orphan.to_string_lossy()]).expect("runs");
+    let complaint = text(&implausible.stderr);
+    assert_eq!(implausible.status.code(), Some(3), "{complaint}");
+    assert!(complaint.contains("quad.toml: "), "{complaint}");
+    fs::remove_dir_all(dir).expect("cleaned up");
 }

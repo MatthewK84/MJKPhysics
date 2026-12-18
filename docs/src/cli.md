@@ -1,8 +1,9 @@
 # Command-line tool
 
 `mjk` runs the engine without a window. It writes the validation tables this book includes, flies
-the reference scenario and writes its log, and replays a log to check it to the bit
-([#17](https://github.com/MatthewK84/MJKPhysics/issues/17)). Engine crates do no I/O, so `mjk`
+the reference scenario or a [scenario file](scenarios.md) and writes its log, and replays a log
+to check it to the bit ([#17](https://github.com/MatthewK84/MJKPhysics/issues/17),
+[#28](https://github.com/MatthewK84/MJKPhysics/issues/28)). Engine crates do no I/O, so `mjk`
 reads and writes every file and turns engine errors into messages and exit codes.
 
 ## Commands
@@ -12,14 +13,13 @@ reads and writes every file and turns engine errors into messages and exit codes
 | `mjk validate [--out <dir>]` | Runs every validation study and writes each table into `<dir>`, by default `docs/src/validation`, the book's copy. Lists each table with `pass` or `FAIL`. |
 | `mjk validate <study>` | Prints one study's table: `integrators`, `determinism`, `atmosphere`, `analytic`, `motor`, `battery`, `propeller`, `rotor-drag`, `rotor-tiers`, `body-aero`, `flight-control` or `geometric-control`. |
 | `mjk validate integrators --timing` | Prints the wall-clock time per step of each integration method. These numbers depend on the machine. |
-| `mjk run reference [--seed <n>] [--log <file.json>] [--csv <file.csv>]` | Flies the [reference scenario](determinism.md#the-reference-run) for 10 s and prints a summary. Writes the run log as JSON and the state log as CSV. |
-| `mjk replay <file.json>` | Flies a recorded run again with its recorded inputs and checks every sample and fingerprint. |
+| `mjk run (reference \| <scenario.toml>) [--seed <n>] [--log <file.json>] [--csv <file.csv>]` | Flies the [reference scenario](determinism.md#the-reference-run) for 10 s, or a [scenario file](scenarios.md), and prints a summary and each assertion's verdict. `--seed` replaces the scenario's seed. Writes the run log as JSON and the state log as CSV. |
+| `mjk replay <file.json>` | Flies a recorded run again, the reference scenario with its recorded inputs or a scenario file from the text its log carries, and checks every sample and fingerprint. |
 | `mjk airframe <file.toml>` | Loads an airframe file and prints its page: every parameter with its unit, SI value, uncertainty and source ([Configuration files](configuration.md#the-airframe-format)). Warnings go to standard error. |
 | `mjk random <seed> <name>... --bytes <n>` | Writes named random streams for statistical test suites ([Determinism](determinism.md#random-numbers)). |
 
 A file named `-` is standard input or standard output. When a log goes to standard output, the
-summary moves to standard error. Scenario files, and with them `mjk run <scenario.toml>`, arrive
-with [#28](https://github.com/MatthewK84/MJKPhysics/issues/28).
+summary moves to standard error. A scenario file names its airframe relative to itself.
 
 Record the reference run, then replay it:
 
@@ -29,6 +29,12 @@ cargo run -p mjk-cli --release -- run reference --log run.json --csv run.csv
 
 ```bash
 cargo run -p mjk-cli --release -- replay run.json
+```
+
+Fly an example scenario and keep its log:
+
+```bash
+cargo run -p mjk-cli --release -- run scenarios/square.toml --log square.json
 ```
 
 Regenerate the book's validation tables from the repository root:
@@ -42,9 +48,9 @@ cargo run -p mjk-cli --release -- validate
 | Code | Meaning |
 |---:|---|
 | 0 | Done: every check passed, or the replay matched its record. |
-| 1 | Done, but a validation check failed or the replay diverged. The table or report is still written. |
+| 1 | Done, but a validation check or a scenario's assertion failed, or the replay diverged. The table, report or log is still written. |
 | 2 | The command line is wrong. The usage follows the message. |
-| 3 | An input file is malformed, unsupported or physically implausible: an `EngineError::Config`. The message names the file and the field, for example `run.json: inputs[2].tick`. |
+| 3 | An input file is malformed, unsupported or physically implausible: an `EngineError::Config`. The message names the file and the field, for example `run.json: inputs[2].tick`. A scenario whose airframe is not a quadrotor exits with this code too. |
 | 4 | The simulation failed: a numerical or convergence error, or a built-in scenario that could not run. |
 | 5 | A file could not be read or written. |
 
@@ -56,17 +62,19 @@ A run log is one JSON document holding what it takes to fly the run again and ch
 
 | Field | Contents |
 |---|---|
-| `format_version` | `1` |
-| `scenario` | `"reference"` |
+| `format_version` | `2` |
+| `scenario` | `"reference"`, or the scenario file's `name` |
 | `seed` | The master seed of every random stream |
-| `physics_hz`, `ticks` | The physics rate and the run's length in steps: 1000 Hz and 10 000 |
+| `physics_hz`, `ticks` | The physics rate and the run's length in steps: 1000 Hz, and 10 000 for the reference run |
 | `sample_hz` | Rows of the state log per second: 100 |
-| `inputs` | Each pilot command, in order: `tick`, `rate_rad_s` and `thrust_n` |
+| `source` | A scenario file's run only: `scenario_file`, `scenario_text`, `airframe_file` and `airframe_text`, the names and text of the files it was flown from |
+| `inputs` | Each pilot command of the reference run, in order: `tick`, `rate_rad_s` and `thrust_n`. A scenario file's run has none: its events are in its text. |
 | `checkpoints` | The state fingerprint once a second: `tick` and `hash` |
 | `final_hash` | The fingerprint after the last step |
 | `channels` | The state log, one entry per channel: `name`, `unit` and `values` |
 
-The state log has 14 channels and 1001 rows, at tick 0 and every 10 ticks to the end:
+The state log has 14 channels and a row at tick 0 and every 10 ticks to the end, 1001 rows for
+the reference run:
 
 | Channels | Unit | Quantity |
 |---|---|---|
@@ -87,6 +95,9 @@ The state log has 14 channels and 1001 rows, at tick 0 and every 10 ticks to the
 - **Fingerprints:** these are 16 hexadecimal digits, because many JSON readers lose integers
   above 2⁵³.
 
+Version 2 added `source`. A version 1 log, written before scenario files, is refused with a
+message to record the run again.
+
 The CSV export has a header of `name (unit)` fields and one line per row. It uses the same
 shortest decimals, with an exponent for very small and very large values, and `NaN`, `inf` and
 `-inf`.
@@ -94,13 +105,17 @@ shortest decimals, with an exponent for very small and very large values, and `N
 ## How a replay decides
 
 1. **Refuse what it cannot fly.** Each of these exits with code 3 and names the field:
-   - another format version, scenario, rate or length;
+   - another format version or rate;
+   - for the reference run, another scenario or length;
+   - for a scenario file, a name or length other than its embedded scenario's, recorded inputs,
+     or an embedded file that does not load, named as `hover.toml in run.json`;
    - other channels;
    - inputs out of order;
    - a fingerprint that is not 16 hexadecimal digits;
    - a record with fewer checkpoints or samples than the run produces. That is a truncated
      file, not a divergence.
-2. **Fly it again** from the recorded seed, applying each recorded input on its tick.
+2. **Fly it again** from the recorded seed: the reference scenario applying each recorded input
+   on its tick, or a scenario file from its embedded text.
 3. **Compare everything:** every sample bit for bit (NaN equals NaN), every checkpoint, and the
    final fingerprint.
 4. **Report the earliest difference.** If a sample and a fingerprint differ at the same tick, the
@@ -133,11 +148,10 @@ The state log is a `ColumnLog` in `mjk_sim::log`.
 
 ## Limitations
 
-- **Logs live in memory until the run ends.** The reference run's log is 261 KB. Streaming
-  long runs to disk, in MCAP with typed channels, is
-  [#79](https://github.com/MatthewK84/MJKPhysics/issues/79).
-- **One scenario.** `run` and `replay` know only the built-in reference scenario until scenario
-  files arrive with [#28](https://github.com/MatthewK84/MJKPhysics/issues/28), which also widens
-  the log's inputs beyond pilot commands.
+- **Logs live in memory until the run ends.** The reference run's log is 261 KB, and a
+  scenario's about 24 KB per second of flight. Streaming long runs to disk, in MCAP with typed
+  channels, is [#79](https://github.com/MatthewK84/MJKPhysics/issues/79).
+- **Recorded inputs are pilot commands.** Only the reference run records inputs; a scenario's
+  events are part of its text.
 - **A log does not record the build that wrote it.** A build with different physics replays it
   and reports a divergence, as it should, but cannot say which build recorded the log.

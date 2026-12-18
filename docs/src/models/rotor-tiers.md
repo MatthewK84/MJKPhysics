@@ -144,8 +144,8 @@ rounding.
 - **In the airframe file** a propeller names its tier with `model`, and may give
   `coefficients`, a `table`, a `blade` with a built-in `airfoil` and its `stations`, and a
   `flap` hinge; the [configuration page](../configuration.md#rotor-models) lists the fields. A
-  run overrides the tier through `rotor_model(airframe, rotor, Some(tier))`; the command-line
-  flag comes with [#28](https://github.com/MatthewK84/MJKPhysics/issues/28).
+  run overrides the tier through `rotor_model(airframe, rotor, Some(tier))`, and a
+  [scenario file](../scenarios.md) overrides it for every rotor with `rotor_model`.
 
 ## Validation
 

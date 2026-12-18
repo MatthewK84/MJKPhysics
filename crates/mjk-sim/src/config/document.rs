@@ -132,8 +132,20 @@ fn line_column(text: &str, offset: usize) -> (usize, usize) {
     (line, column)
 }
 
+/// The start of toml's message for a table that must hold exactly one key, naming its kind,
+/// as a scenario's steps, events and assertions do.
+const ONE_KEY: &str = "wanted exactly 1 element";
+
+/// What that message means in a document.
+const ONE_KIND: &str = "must hold exactly one key, naming its kind";
+
 fn located(text: &str, error: &toml::de::Error) -> String {
-    let message = error.message().trim();
+    let found = error.message().trim();
+    let message = if found.starts_with(ONE_KEY) {
+        ONE_KIND
+    } else {
+        found
+    };
     error.span().map_or_else(
         || message.to_owned(),
         |span| {

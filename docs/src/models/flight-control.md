@@ -220,8 +220,8 @@ velocity. The velocity loop's derivative filter is at 5 Hz.
   steady hover.
 - **Two kinds of mission.** `Mode::Mission` flies waypoints as position setpoints: a waypoint is
   reached within its acceptance distance, and the last one is held. `Mode::Follow` flies a
-  [minimum-snap trajectory](trajectory.md) planned before the flight. Scenario files that name
-  them arrive with [#28](https://github.com/MatthewK84/MJKPhysics/issues/28).
+  [minimum-snap trajectory](trajectory.md) planned before the flight;
+  [scenario files](../scenarios.md) fly their missions this way.
 
 ## Validation
 

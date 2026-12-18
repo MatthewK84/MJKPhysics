@@ -1,7 +1,8 @@
 # Configuration files
 
-Airframes, and later scenarios, are written as TOML documents. This page covers the rules every
-document follows, the airframe format, units and sources, and what error messages look like.
+Airframes and scenarios are written as TOML documents. This page covers the rules every
+document follows, the airframe format, units and sources, and what error messages look like. The
+scenario format has its own page, [Scenario files](scenarios.md).
 [ADR 0006](adr/0006-errors-and-configuration.md) records why it works this way.
 
 ## Who reads the file
