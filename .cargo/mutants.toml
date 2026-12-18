@@ -126,6 +126,9 @@ exclude_re = [
     'flight/vehicle\.rs:.*replace \* with / in Flight<N>::allocate$',
 ]
 
-# Release-like timing is unnecessary; tests are fast, so a mutant that makes one loop forever
-# is cut off quickly.
+# Tests are fast, so a mutant that makes one loop forever is cut off quickly.
 timeout_multiplier = 3.0
+
+# Build with the optimized test profile in Cargo.toml: debug builds spend most of each mutant's
+# time in the simulation tests.
+profile = "mutants"
