@@ -1,0 +1,87 @@
+//! A multirotor's loads on its body allocate nothing (#24), nor do its allocator's commands
+//! (#25): 100 loads of the example quadrotor at each rotor tier, near the ground, moving and
+//! turning, and 1000 commands, many of them saturated, under a counting global allocator.
+//!
+//! This test runs without the test harness (`harness = false`), so no other thread allocates
+//! while it measures; `main` panics through an assertion on any allocation.
+
+use mjk_aero::rotor::RotorTier;
+use mjk_alloc_counter::{CountingAllocator, allocations};
+use mjk_control::allocation::Wrench;
+use mjk_dynamics::RigidBodyState;
+use mjk_math::{EulerAngles, Rotation, Vec3};
+use mjk_sim::allocator::Allocator;
+use mjk_sim::config::{hover_calibration, load_airframe, sea_level};
+use mjk_sim::vehicle::Multirotor;
+
+#[global_allocator]
+static ALLOCATOR: CountingAllocator = CountingAllocator;
+
+const EXAMPLE: &str = include_str!("../../../airframes/example-quadrotor.toml");
+
+const LOADS: u32 = 100;
+
+fn main() {
+    let loaded = load_airframe("example-quadrotor.toml", EXAMPLE);
+    assert!(loaded.is_ok(), "the example airframe loads");
+    let Ok(loaded) = loaded else { return };
+    let airframe = loaded.airframe;
+    let calibration = airframe
+        .rotors
+        .first()
+        .and_then(|rotor| hover_calibration(&airframe, rotor).ok().flatten());
+    assert!(calibration.is_some(), "the example calibrates");
+    let speed = calibration.map_or(0.0, |calibration| calibration.speed_rad_s);
+    let speeds = [speed, 1.05 * speed, 0.95 * speed, speed];
+    let air = sea_level();
+    for tier in RotorTier::ALL {
+        let vehicle = Multirotor::from_airframe(&airframe, Some(tier));
+        assert!(vehicle.is_ok(), "{tier:?}");
+        let Ok(vehicle) = vehicle else { return };
+        let before = allocations();
+        for step in 0..LOADS {
+            let t = f64::from(step) * 0.01;
+            let state = RigidBodyState {
+                position_m: Vec3::new(0.0, 0.0, -0.1 - t),
+                velocity_m_s: Vec3::new(3.0, 1.0, -0.5),
+                q_wb: Rotation::from_euler(EulerAngles {
+                    yaw_rad: t,
+                    pitch_rad: -0.1,
+                    roll_rad: 0.05,
+                }),
+                omega_rad_s: Vec3::new(0.2, -0.1, 0.3),
+            };
+            let loads = vehicle.loads(&state, &speeds, &air);
+            assert!(loads.is_ok(), "{tier:?}: {loads:?}");
+        }
+        let during = allocations() - before;
+        assert_eq!(
+            during, 0,
+            "{LOADS} loads at {tier:?} allocated {during} times"
+        );
+    }
+    println!("vehicle_allocations: {LOADS} loads at each tier with no allocation");
+    commands(&airframe);
+}
+
+const COMMANDS: u32 = 1000;
+
+/// 1000 allocations and their commands, from hover to well past saturation.
+fn commands(airframe: &mjk_sim::config::Airframe) {
+    let allocator = Allocator::from_airframe(airframe);
+    assert!(allocator.is_ok(), "{allocator:?}");
+    let Ok(allocator) = allocator else { return };
+    let before = allocations();
+    for step in 0..COMMANDS {
+        let t = f64::from(step) * 1e-3;
+        let request = Wrench {
+            thrust_n: 5.0 + 40.0 * t,
+            moment_b: Vec3::new(2.0 * t, -t, 0.5 * t),
+        };
+        let commands = allocator.commands(request, 11.1 - t);
+        assert!(commands.is_ok(), "{commands:?}");
+    }
+    let during = allocations() - before;
+    assert_eq!(during, 0, "{COMMANDS} commands allocated {during} times");
+    println!("vehicle_allocations: {COMMANDS} commands with no allocation");
+}

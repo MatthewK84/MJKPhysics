@@ -14,13 +14,14 @@
 //! the study's result; the wind-tunnel points are reported beside them, a known gap (see
 //! [`passed`]).
 
-pub mod e63;
 pub mod uiuc;
 
 use core::f64::consts::PI;
 
 use mjk_aero::rotor::{Blade, Losses, Performance, Polar, Propeller, RotorError, Station};
 use mjk_env::{Air, Atmosphere};
+
+use crate::airfoils::e63;
 
 use uiuc::{BLADES, DIAMETER_M, GEOMETRY, RUNS, STATIC};
 

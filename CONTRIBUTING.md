@@ -183,7 +183,9 @@ anything but those two lints.
 A mutant is a small change to the code, such as `<` to `<=` or `+` to `-`. If every test still
 passes, the tests do not pin that behavior. Mutation testing runs on the lines each change
 touches, and every week on the whole engine; xtask and the two front-end crates are excluded
-(`.cargo/mutants.toml`).
+(`.cargo/mutants.toml`). Mutants build with the `mutants` profile in `Cargo.toml`: the test
+profile, optimized, with debug assertions and overflow checks still on. Each mutant runs its
+crate's whole test suite, and the simulation tests run about five times faster optimized.
 
 Fix a surviving mutant with a test that fails on it. A mutant that no test can distinguish,
 because both versions compute the same result for every input (for example, the switch point

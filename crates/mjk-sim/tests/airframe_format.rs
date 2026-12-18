@@ -760,7 +760,7 @@ fn escs_batteries_drag_controllers_and_visual_hints_load_in_si() {
     assert!((drag.area_m2[2] - 0.03).abs() < 1e-15);
     let controller = airframe.controller.as_ref().expect("a controller");
     assert_eq!(controller.kind, "cascaded-pid");
-    assert!((controller.gains["attitude_p"] - 6.5).abs() < 1e-15);
+    assert!((controller.gains["attitude_p"] - 12.0).abs() < 1e-15);
     let visual = airframe.visual.as_ref().expect("visual hints");
     assert_eq!(visual.color.as_deref(), Some("#2f6fde"));
     assert_eq!(visual.arm_width_m, Some(0.02));
@@ -884,7 +884,7 @@ fn the_published_page_matches_the_example_airframe() {
 fn the_page_lists_every_parameter_with_its_source() {
     let loaded = load(EXAMPLE).expect("loads");
     let page = airframe_page(&loaded);
-    assert_eq!(loaded.parameters.len(), 99);
+    assert_eq!(loaded.parameters.len(), 99 + 3 * 18 + 1);
     for record in &loaded.parameters {
         let row = format!(
             "| `{}` | {} | `{}` | {} |",
@@ -892,13 +892,23 @@ fn the_page_lists_every_parameter_with_its_source() {
         );
         assert!(page.contains(&row), "{row}");
     }
-    assert!(
-        loaded
-            .parameters
-            .iter()
-            .all(|record| record.source.as_deref() == Some("illustrative"))
-    );
-    assert!(page.contains("| 2 | front left | [0.1591, -0.1591, -0.035] m | [0, 0, -1] | cw | `10x4.5` | `2212-920` | `20a` |"));
+    for record in &loaded.parameters {
+        let measured = record
+            .path
+            .to_string()
+            .starts_with("propellers.\"10x4.7\".blade")
+            || ["diameter", "pitch", "blades"]
+                .iter()
+                .any(|field| record.path.to_string() == format!("propellers.\"10x4.7\".{field}"));
+        let expected = if measured {
+            "uiuc-geometry"
+        } else {
+            "illustrative"
+        };
+        assert_eq!(record.source.as_deref(), Some(expected), "{}", record.path);
+    }
+    assert!(page.contains("| `10x4.7` | 0.254 m | 2 | `bemt` (tier 2) | `e63`, 18 stations | — |"));
+    assert!(page.contains("| 2 | front left | [0.1591, -0.1591, -0.035] m | [0, 0, -1] | cw | `10x4.7` | `2212-920` | `20a` |"));
     assert!(page.contains("| 7 | front right motor and propeller | cylinder |"));
     assert!(!page.contains("## Warnings"));
 }
@@ -999,6 +1009,44 @@ fn a_zero_drag_area_is_allowed() {
 }
 
 #[test]
+fn the_center_of_pressure_is_optional_and_a_length() {
+    let area = "[drag]\narea = { value = [0, 0, 0.03], unit = \"m^2\", source = \"sheet\" }\n";
+    let without = load(&extended(area)).expect("loads").airframe.drag;
+    let center = without.and_then(|drag| drag.center_of_pressure_m);
+    assert_eq!(center, None, "left out, it acts at the center of mass");
+    let with = |point: &str| {
+        extended(&format!(
+            "{area}center_of_pressure = {{ value = [5, 0, -20], unit = \"{point}\", \
+             source = \"sheet\" }}\n"
+        ))
+    };
+    let drag = load(&with("mm"))
+        .expect("loads")
+        .airframe
+        .drag
+        .expect("drag");
+    let point = drag
+        .center_of_pressure_m
+        .expect("a center of pressure")
+        .to_array();
+    assert_eq!(
+        point.map(f64::to_bits),
+        [0.005, 0.0, -0.02].map(f64::to_bits)
+    );
+    let refused = match load(&with("m^2")) {
+        Err(EngineError::Config { path, reason, .. }) => (path.to_string(), reason),
+        other => (format!("{other:?}"), String::new()),
+    };
+    assert_eq!(
+        refused,
+        (
+            "drag.center_of_pressure.unit".to_owned(),
+            "`m^2` is not a length; use a unit such as m, mm or in".to_owned()
+        )
+    );
+}
+
+#[test]
 fn every_pair_of_rotors_is_checked() {
     let third = "
 [[rotors]]
@@ -1030,4 +1078,98 @@ fn disk_planes_exactly_1_mm_apart_are_one_plane() {
             .then(|| text.replacen(first, "[0.16, 0.16, 0], unit = \"m\"", 1))
     });
     assert_refused(text, "rotors[1]", "its disk overlaps rotors[0]'s");
+}
+
+#[test]
+fn the_cascades_gains_load_in_si_whatever_their_units() {
+    let text = extended(
+        "[controller]\nkind = \"cascaded-pid\"\n\
+         gains.roll_rate_i = { value = 150, unit = \"1/s^2\", source = \"sheet\" }\n\
+         gains.rate_d_cutoff = { value = 30, unit = \"Hz\", source = \"sheet\" }\n\
+         gains.max_tilt = { value = 30, unit = \"deg\", source = \"sheet\" }\n\
+         gains.max_yaw_rate = { value = 60, unit = \"rpm\", source = \"sheet\" }\n\
+         gains.max_speed = { value = 36, unit = \"km/h\", source = \"sheet\" }\n\
+         gains.roll_rate_d = { value = 4.8, unit = \"1\", source = \"sheet\" }\n\
+         gains.velocity_d = { value = 0, unit = \"1\", source = \"sheet\" }\n",
+    );
+    let loaded = load(&text).expect("the gains load");
+    let gains = &loaded
+        .airframe
+        .controller
+        .as_ref()
+        .expect("a controller")
+        .gains;
+    let close = |name: &str, wanted: f64| (gains[name] - wanted).abs() < 1e-12 * wanted;
+    assert!(close("roll_rate_i", 150.0) && close("rate_d_cutoff", 30.0));
+    assert!(close("max_tilt", core::f64::consts::FRAC_PI_6));
+    assert!(close("max_yaw_rate", 2.0 * core::f64::consts::PI));
+    assert!(close("max_speed", 10.0) && close("roll_rate_d", 4.8));
+    assert!(
+        gains["velocity_d"].abs() < 1e-300,
+        "a gain of zero is allowed"
+    );
+}
+
+#[test]
+fn gains_the_cascade_cannot_use_are_refused() {
+    let cases = [
+        (
+            "[controller]\nkind = \"cascaded-pid\"\ngains.attitude_d = { value = 1, unit = \"1\", source = \"sheet\" }\n",
+            "controller.gains.attitude_d",
+            "is not a gain of the cascaded controller; it has roll_rate_p, roll_rate_i",
+        ),
+        (
+            "[controller]\nkind = \"cascaded-pid\"\ngains.roll_rate_i = { value = 1, unit = \"1/s\", source = \"sheet\" }\n",
+            "controller.gains.roll_rate_i.unit",
+            "a rate per second",
+        ),
+        (
+            "[controller]\nkind = \"cascaded-pid\"\ngains.attitude_p = { value = -1, unit = \"1/s\", source = \"sheet\" }\n",
+            "controller.gains.attitude_p.value",
+            "must not be negative",
+        ),
+    ];
+    for (extra, path, reason) in cases {
+        let (found_path, found_reason) = refusal(Some(extended(extra))).expect(path);
+        assert_eq!(found_path, path);
+        assert!(found_reason.contains(reason), "{found_reason}");
+    }
+}
+
+#[test]
+fn the_geometric_controllers_gains_load_in_si_and_others_are_refused() {
+    let text = extended(
+        "[controller]\nkind = \"geometric-se3\"\n\
+         gains.position_k = { value = 4, unit = \"1/s^2\", source = \"sheet\" }\n\
+         gains.velocity_k = { value = 3, unit = \"1/s\", source = \"sheet\" }\n\
+         gains.max_tilt = { value = 30, unit = \"deg\", source = \"sheet\" }\n",
+    );
+    let loaded = load(&text).expect("the gains load");
+    let controller = loaded.airframe.controller.as_ref().expect("a controller");
+    assert_eq!(controller.kind, "geometric-se3");
+    let close = |name: &str, wanted: f64| (controller.gains[name] - wanted).abs() < 1e-12 * wanted;
+    assert!(close("position_k", 4.0) && close("velocity_k", 3.0));
+    assert!(close("max_tilt", core::f64::consts::FRAC_PI_6));
+    let cases = [
+        (
+            "[controller]\nkind = \"geometric-se3\"\ngains.attitude_p = { value = 1, unit = \"1/s\", source = \"sheet\" }\n",
+            "controller.gains.attitude_p",
+            "is not a gain of the geometric controller; it has position_k, velocity_k, attitude_k, rate_k, max_tilt, max_rate",
+        ),
+        (
+            "[controller]\nkind = \"geometric-se3\"\ngains.attitude_k = { value = 1, unit = \"1/s\", source = \"sheet\" }\n",
+            "controller.gains.attitude_k.unit",
+            "a rate per second",
+        ),
+        (
+            "[controller]\nkind = \"geometric-se3\"\ngains.rate_k = { value = -1, unit = \"1/s\", source = \"sheet\" }\n",
+            "controller.gains.rate_k.value",
+            "must not be negative",
+        ),
+    ];
+    for (extra, path, reason) in cases {
+        let (found_path, found_reason) = refusal(Some(extended(extra))).expect(path);
+        assert_eq!(found_path, path);
+        assert!(found_reason.contains(reason), "{found_reason}");
+    }
 }

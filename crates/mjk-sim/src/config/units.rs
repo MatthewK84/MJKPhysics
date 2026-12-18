@@ -340,6 +340,12 @@ pub mod quantities {
     pub const TIME_S: Quantity = quantity("a time", TIME, "s", "s or ms");
     /// Rate, 1/s.
     pub const RATE_PER_S: Quantity = quantity("a rate", FREQUENCY, "1/s", "1/s");
+    /// Rate per second, 1/s², such as an integral gain.
+    pub const RATE_PER_S2: Quantity =
+        quantity("a rate per second", FREQUENCY.power(2), "1/s²", "1/s^2");
+    /// Speed, m/s.
+    pub const SPEED_M_S: Quantity =
+        quantity("a speed", LENGTH.times(FREQUENCY), "m/s", "m/s or km/h");
     /// Angle, rad.
     pub const ANGLE_RAD: Quantity = quantity("an angle", ANGLE, "rad", "deg or rad");
     /// Angular rate, rad/s.
@@ -361,6 +367,20 @@ pub mod quantities {
         ANGULAR_RATE.times(VOLTAGE.power(-1)),
         "rad/(s·V)",
         "rpm/V",
+    );
+    /// A rotor's thrust coefficient `k_T`, thrust over speed squared, N·s²/rad².
+    pub const THRUST_COEFFICIENT: Quantity = quantity(
+        "a thrust coefficient",
+        FORCE.times(ANGULAR_RATE.power(-2)),
+        "N·s²/rad²",
+        "N s^2/rad^2 or N/rpm^2",
+    );
+    /// A rotor's torque coefficient `k_Q`, torque over speed squared, N·m·s²/rad².
+    pub const TORQUE_COEFFICIENT: Quantity = quantity(
+        "a torque coefficient",
+        FORCE.times(LENGTH).times(ANGULAR_RATE.power(-2)),
+        "N·m·s²/rad²",
+        "N m s^2/rad^2 or N m/rpm^2",
     );
     /// A pure number.
     pub const PURE: Quantity = quantity("a pure number", Dimension::NONE, "1", "1");

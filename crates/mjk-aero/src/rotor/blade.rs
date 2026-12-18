@@ -50,6 +50,7 @@ pub struct Blade {
     radius_m: f64,
     blades: u32,
     root_ratio: f64,
+    chord_three_quarters_m: f64,
     losses: Losses,
     annuli: [Annulus; MAX_ANNULI],
     len: usize,
@@ -137,6 +138,7 @@ impl Blade {
             radius_m,
             blades,
             root_ratio,
+            chord_three_quarters_m: interpolate(stations, 0.75).0 * radius_m,
             losses,
             annuli: divide(stations, radius_m, root_ratio, annuli),
             len: annuli,
@@ -159,6 +161,13 @@ impl Blade {
     #[must_use]
     pub const fn root_ratio(&self) -> f64 {
         self.root_ratio
+    }
+
+    /// The chord at three quarters of the tip radius, m: the reference chord of the Lock number,
+    /// Eq. (ROTF-9).
+    #[must_use]
+    pub const fn chord_three_quarters_m(&self) -> f64 {
+        self.chord_three_quarters_m
     }
 
     /// Which losses apply.

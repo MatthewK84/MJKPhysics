@@ -92,11 +92,43 @@ exclude_re = [
     # sits far above every root of a blade that lifts. Ω + r and Ω / r raise that top for any
     # radius under 1 m, and Ωr + 100 or 100 Ωr + V move it by less than it clears the roots, so
     # the bracket still holds the same root and the 60 halvings still reach it (BEMT-14).
-    'rotor/bemt\.rs:.*replace \* with [+/] in Propeller::annulus$',
+    'rotor/bemt\.rs:.*replace \* with [+/] in root$',
     'rotor/bemt\.rs:.*replace \* with \+ in steepest$',
     'rotor/bemt\.rs:.*replace - with \+ in steepest$',
+    # Not strictly equivalent: `>` and `>=` differ only for an advancing-tip Mach number or an
+    # advance ratio exactly at its limit, which no test can construct from a rotor speed and a
+    # radius. Which side of each boundary is flagged is a convention, as in bemt.rs above.
+    'rotor/oblique\.rs:.*replace > with >= in Propeller::loads$',
+    # Two rotors with equal directions give (mᵢ − bᵢ + bⱼ)/0. The base passed in is always
+    # feasible (zero, or the roll and pitch already kept), so mᵢ − bᵢ + bⱼ ≥ 0 and the quotient
+    # is +∞ or NaN, both of which the fold over `f64::min` ignores, as it ignores the pair (ALLOC-5).
+    'allocation\.rs:.*replace > with >= in pair_limit$',
+    # A quaternion with w = 0 exactly is a half turn: q and −q are the same rotation, and turning
+    # either way is as short, so taking the error's sign at `<` or `<=` zero gives the same body.
+    'multirotor/attitude\.rs:.*replace < with <= in attitude_rates$',
+    # Scaling a vector of exactly the largest length by largest / length = 1 leaves it unchanged,
+    # so limiting at `>` or `>=` gives the same tilt rates and the same speed.
+    'multirotor/attitude\.rs:.*replace > with >= in attitude_rates$',
+    'multirotor/position\.rs:.*replace > with >= in velocity_for_position$',
+    'multirotor/geometric\.rs:.*replace > with >= in correction_rate$',
+    # Cutting a horizontal thrust of exactly the most allowed by most / horizontal = 1 leaves it
+    # unchanged, so capping the tilt at `>` or `>=` gives the same thrust vector.
+    'multirotor/geometric\.rs:.*replace > with >= in tilt_capped$',
+    # Not strictly equivalent: at a horizontal acceleration exactly at the most the tilt and
+    # thrust allow, the force is unchanged but the mutant flags it as cut and holds the
+    # horizontal integrals for a step. Which side of that boundary is flagged is a convention.
+    'multirotor/velocity\.rs:.*replace > with >= in thrust_vector$',
+    # Not strictly equivalent: the allocator's collective counts as moved beyond a rounding
+    # allowance of 10⁻⁹ of the thrust asked for. A move exactly at it, or between 10⁻⁹/T and
+    # 10⁻⁹·T, is far below any cut the allocator makes and far above its rounding; which side of
+    # such an allowance counts as cut is a convention. The tests pin a real cut and none.
+    'flight/vehicle\.rs:.*replace > with >= in Flight<N>::allocate$',
+    'flight/vehicle\.rs:.*replace \* with / in Flight<N>::allocate$',
 ]
 
-# Release-like timing is unnecessary; tests are fast, so a mutant that makes one loop forever
-# is cut off quickly.
+# Tests are fast, so a mutant that makes one loop forever is cut off quickly.
 timeout_multiplier = 3.0
+
+# Build with the optimized test profile in Cargo.toml: debug builds spend most of each mutant's
+# time in the simulation tests.
+profile = "mutants"

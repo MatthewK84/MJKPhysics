@@ -12,6 +12,7 @@ publish.workspace = true
 [dependencies]
 mjk-math.workspace = true
 mjk-dynamics.workspace = true
+libm.workspace = true
 
 [lints]
 workspace = true

@@ -226,6 +226,7 @@ dependencies = [
 name = "mjk-control"
 version = "0.0.0"
 dependencies = [
+ "libm",
  "mjk-dynamics",
  "mjk-math",
 ]
