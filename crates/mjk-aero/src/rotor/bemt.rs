@@ -13,6 +13,7 @@ use mjk_env::Air;
 use super::RotorError;
 use super::airfoil::Polar;
 use super::blade::{Annulus, Blade};
+use super::flapping::FlapHinge;
 
 /// Halvings of each annulus's bracket, Eq. (BEMT-14): they narrow the widest bracket of a
 /// subsonic blade, under 4·10⁴ m/s, to under 4·10⁻¹⁴ m/s.
@@ -77,32 +78,53 @@ pub struct Performance {
 /// A propeller: its blades and their airfoil.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Propeller {
-    blade: Blade,
-    polar: Polar,
+    pub(super) blade: Blade,
+    pub(super) polar: Polar,
+    pub(super) hinge: Option<FlapHinge>,
 }
 
 /// The flow at one solve: what every annulus shares.
 #[derive(Clone, Copy, Debug)]
-struct Flow {
-    speed_rad_s: f64,
-    axial_m_s: f64,
-    density_kg_m3: f64,
-    viscosity_pa_s: f64,
+pub(super) struct Flow {
+    pub(super) speed_rad_s: f64,
+    pub(super) axial_m_s: f64,
+    pub(super) density_kg_m3: f64,
+    pub(super) viscosity_pa_s: f64,
 }
 
 /// One annulus's loads, and what it flagged.
 #[derive(Clone, Copy, Debug, Default)]
-struct Loads {
-    thrust_n: f64,
-    torque_n_m: f64,
-    reynolds_out_of_range: bool,
+pub(super) struct Loads {
+    pub(super) thrust_n: f64,
+    pub(super) torque_n_m: f64,
+    pub(super) reynolds_out_of_range: bool,
 }
 
 impl Propeller {
     /// A propeller of `blade` with airfoil `polar` at every station.
     #[must_use]
     pub const fn new(blade: Blade, polar: Polar) -> Self {
-        Self { blade, polar }
+        Self {
+            blade,
+            polar,
+            hinge: None,
+        }
+    }
+
+    /// The same propeller with blades that flap about an equivalent spring hinge, Eqs. (ROTF-8)
+    /// to (ROTF-11); without one the blades are rigid.
+    #[must_use]
+    pub const fn with_flap_hinge(self, hinge: FlapHinge) -> Self {
+        Self {
+            hinge: Some(hinge),
+            ..self
+        }
+    }
+
+    /// The flap hinge, if the blades flap.
+    #[must_use]
+    pub const fn flap_hinge(&self) -> Option<FlapHinge> {
+        self.hinge
     }
 
     /// The blades.
@@ -204,23 +226,12 @@ impl Propeller {
 
     /// One annulus's loads at its solved induced velocity, and whether its bracket held,
     /// Eq. (BEMT-14).
-    fn annulus(&self, annulus: &Annulus, flow: &Flow) -> (Loads, bool) {
+    pub(super) fn annulus(&self, annulus: &Annulus, flow: &Flow) -> (Loads, bool) {
         let residual = |induced_m_s: f64| {
             let (loads, momentum_n) = self.balance(annulus, flow, induced_m_s);
             loads.thrust_n - momentum_n
         };
-        let tangential_m_s = flow.speed_rad_s * annulus.radius_m;
-        let (low_m_s, high_m_s) = bracket(tangential_m_s, flow.axial_m_s, &residual);
-        let at_low = residual(low_m_s);
-        let at_high = residual(high_m_s);
-        let bracketed = at_low >= 0.0 && at_high <= 0.0;
-        let induced_m_s = if bracketed {
-            bisect(&residual, low_m_s, high_m_s)
-        } else if at_low.abs() <= at_high.abs() {
-            low_m_s
-        } else {
-            high_m_s
-        };
+        let (induced_m_s, bracketed) = root(&residual, annulus.radius_m, flow);
         (self.balance(annulus, flow, induced_m_s).0, bracketed)
     }
 
@@ -262,7 +273,7 @@ impl Propeller {
 
     /// Prandtl's tip and root loss factor at radius `radius_m` and inflow `sin φ`,
     /// Eqs. (BEMT-5) and (BEMT-6).
-    fn loss(&self, radius_m: f64, sin_inflow: f64) -> f64 {
+    pub(super) fn loss(&self, radius_m: f64, sin_inflow: f64) -> f64 {
         let losses = self.blade.losses();
         let half_blades = 0.5 * f64::from(self.blade.blades());
         let sin = sin_inflow.abs().max(MIN_SIN_INFLOW);
@@ -285,6 +296,25 @@ impl Propeller {
 /// Prandtl's factor `(2/π)·acos(e^(−f))`, Eq. (BEMT-5).
 fn prandtl(exponent: f64) -> f64 {
     2.0 / PI * libm::acos(libm::exp(-exponent.max(0.0)))
+}
+
+/// The induced velocity at which `residual` vanishes on the annulus at `radius_m` in `flow`,
+/// and whether its bracket held, Eq. (BEMT-14). Unbracketed, the end with the smaller residual
+/// is used.
+pub(super) fn root(residual: &impl Fn(f64) -> f64, radius_m: f64, flow: &Flow) -> (f64, bool) {
+    let tangential_m_s = flow.speed_rad_s * radius_m;
+    let (low_m_s, high_m_s) = bracket(tangential_m_s, flow.axial_m_s, residual);
+    let at_low = residual(low_m_s);
+    let at_high = residual(high_m_s);
+    let bracketed = at_low >= 0.0 && at_high <= 0.0;
+    let induced_m_s = if bracketed {
+        bisect(residual, low_m_s, high_m_s)
+    } else if at_low.abs() <= at_high.abs() {
+        low_m_s
+    } else {
+        high_m_s
+    };
+    (induced_m_s, bracketed)
 }
 
 /// The bracket on the induced velocity of an annulus whose blade speed is `tangential_m_s`,

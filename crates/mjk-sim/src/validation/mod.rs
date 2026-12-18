@@ -6,8 +6,13 @@
 pub mod analytic;
 pub mod atmosphere;
 pub mod battery;
+pub mod body_aero;
 pub mod check;
 pub mod determinism;
+pub mod flight_control;
+pub mod geometric_control;
 pub mod integrators;
 pub mod motor;
 pub mod propeller;
+pub mod rotor_drag;
+pub mod rotor_tiers;

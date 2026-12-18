@@ -231,6 +231,17 @@ impl DcMotor {
         2.0 * drive / (damping + discriminant.sqrt())
     }
 
+    /// The duty cycle that holds `speed_rad_s` steady against a propeller-like load
+    /// `coefficient·ω²` from a supply of `supply_v`, the inverse of Eq. (MOT-7) used by control
+    /// allocation, Eq. (ALLOC-7): `(ω/K_v + R·(I₀ + coefficient·ω²·K_v)) / V`. It may be above 1,
+    /// where the speed is out of reach, and it ignores any current limit.
+    #[must_use]
+    pub fn duty_for_speed(&self, speed_rad_s: f64, supply_v: f64, coefficient_n_m_s2: f64) -> f64 {
+        let current = self.no_load_current_a
+            + coefficient_n_m_s2 * speed_rad_s * speed_rad_s * self.kv_rad_s_v;
+        (speed_rad_s / self.kv_rad_s_v + self.resistance_ohm * current) / supply_v
+    }
+
     /// The small-signal time constant of the rotor's speed, Eq. (MOT-6), where the load's
     /// torque grows by `load_slope` per rad/s of speed.
     #[must_use]
@@ -295,6 +306,27 @@ pub enum MotorModel {
 }
 
 impl MotorModel {
+    /// The duty cycle that holds `speed_rad_s` steady against a propeller-like load
+    /// `coefficient·ω²` from a supply of `supply_v`, Eq. (ALLOC-7): the inverse of Eq. (MOT-7)
+    /// for the DC model, and `ω/ω_max` for the lag tier, Eq. (MOT-8).
+    #[must_use]
+    pub fn duty_for_speed(&self, speed_rad_s: f64, supply_v: f64, coefficient_n_m_s2: f64) -> f64 {
+        match self {
+            Self::Dc(motor) => motor.duty_for_speed(speed_rad_s, supply_v, coefficient_n_m_s2),
+            Self::Lag(motor) => speed_rad_s / motor.max_speed_rad_s(),
+        }
+    }
+
+    /// The steady speed at full duty from a supply of `supply_v` against a propeller-like load
+    /// `coefficient·ω²`: Eq. (MOT-7) for the DC model, `ω_max` for the lag tier.
+    #[must_use]
+    pub fn full_speed_rad_s(&self, supply_v: f64, coefficient_n_m_s2: f64) -> f64 {
+        match self {
+            Self::Dc(motor) => motor.steady_speed_quadratic(supply_v, coefficient_n_m_s2),
+            Self::Lag(motor) => motor.max_speed_rad_s(),
+        }
+    }
+
     /// The rotor's angular acceleration at `speed_rad_s` with `input` applied and load torque
     /// `load_n_m`. The lag tier's time constant already includes its load.
     #[must_use]

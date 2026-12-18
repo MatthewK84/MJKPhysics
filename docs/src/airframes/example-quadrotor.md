@@ -16,10 +16,18 @@ Spin is seen from the side the thrust points to.
 
 | # | Name | Hub | Thrust axis | Spin | Propeller | Motor | ESC |
 |---:|---|---|---|---|---|---|---|
-| 0 | front right | [0.1591, 0.1591, -0.035] m | [0, 0, -1] | ccw | `10x4.5` | `2212-920` | `20a` |
-| 1 | rear left | [-0.1591, -0.1591, -0.035] m | [0, 0, -1] | ccw | `10x4.5` | `2212-920` | `20a` |
-| 2 | front left | [0.1591, -0.1591, -0.035] m | [0, 0, -1] | cw | `10x4.5` | `2212-920` | `20a` |
-| 3 | rear right | [-0.1591, 0.1591, -0.035] m | [0, 0, -1] | cw | `10x4.5` | `2212-920` | `20a` |
+| 0 | front right | [0.1591, 0.1591, -0.035] m | [0, 0, -1] | ccw | `10x4.7` | `2212-920` | `20a` |
+| 1 | rear left | [-0.1591, -0.1591, -0.035] m | [0, 0, -1] | ccw | `10x4.7` | `2212-920` | `20a` |
+| 2 | front left | [0.1591, -0.1591, -0.035] m | [0, 0, -1] | cw | `10x4.7` | `2212-920` | `20a` |
+| 3 | rear right | [-0.1591, 0.1591, -0.035] m | [0, 0, -1] | cw | `10x4.7` | `2212-920` | `20a` |
+
+## Propellers
+
+The rotor model's tier, as the file names it; a run may choose another.
+
+| Propeller | Diameter | Blades | Model | Blade | Also given |
+|---|---:|---:|---|---|---|
+| `10x4.7` | 0.254 m | 2 | `bemt` (tier 2) | `e63`, 18 stations | — |
 
 ## Parts
 
@@ -91,12 +99,66 @@ The mass properties are built up from these parts: `mass.components[#]` below.
 | `rotors[2].axis` | [0, 0, -1] | `1` | [0, 0, -1] | — | `illustrative` |
 | `rotors[3].position` | [-159.1, 159.1, -35] | `mm` | [-0.1591, 0.1591, -0.035] m | — | `illustrative` |
 | `rotors[3].axis` | [0, 0, -1] | `1` | [0, 0, -1] | — | `illustrative` |
-| `propellers."10x4.5".diameter` | 10 | `in` | 0.254 m | — | `illustrative` |
-| `propellers."10x4.5".pitch` | 4.5 | `in` | 0.1143 m | — | `illustrative` |
-| `propellers."10x4.5".blades` | 2 | `1` | 2 | — | `illustrative` |
-| `propellers."10x4.5".max_thrust` | 1000 | `gf` | 9.80665 N | ±50 | `illustrative` |
-| `propellers."10x4.5".mass` | 12 | `g` | 0.012 kg | — | `illustrative` |
-| `propellers."10x4.5".inertia` | 645 | `g cm^2` | 6.45e-5 kg·m² | — | `illustrative` |
+| `propellers."10x4.7".diameter` | 10 | `in` | 0.254 m | — | `uiuc-geometry` |
+| `propellers."10x4.7".pitch` | 4.7 | `in` | 0.11938 m | — | `uiuc-geometry` |
+| `propellers."10x4.7".blades` | 2 | `1` | 2 | — | `uiuc-geometry` |
+| `propellers."10x4.7".max_thrust` | 1000 | `gf` | 9.80665 N | ±50 | `illustrative` |
+| `propellers."10x4.7".mass` | 12 | `g` | 0.012 kg | — | `illustrative` |
+| `propellers."10x4.7".inertia` | 645 | `g cm^2` | 6.45e-5 kg·m² | — | `illustrative` |
+| `propellers."10x4.7".blade.stations[0].radius_ratio` | 0.15 | `1` | 0.15 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[0].chord_ratio` | 0.109 | `1` | 0.109 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[0].twist` | 21.11 | `deg` | 0.368439 rad | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[1].radius_ratio` | 0.2 | `1` | 0.2 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[1].chord_ratio` | 0.132 | `1` | 0.132 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[1].twist` | 23.9 | `deg` | 0.417134 rad | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[2].radius_ratio` | 0.25 | `1` | 0.25 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[2].chord_ratio` | 0.156 | `1` | 0.156 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[2].twist` | 24.65 | `deg` | 0.430224 rad | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[3].radius_ratio` | 0.3 | `1` | 0.3 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[3].chord_ratio` | 0.176 | `1` | 0.176 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[3].twist` | 24.11 | `deg` | 0.420799 rad | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[4].radius_ratio` | 0.35 | `1` | 0.35 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[4].chord_ratio` | 0.193 | `1` | 0.193 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[4].twist` | 22.78 | `deg` | 0.397586 rad | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[5].radius_ratio` | 0.4 | `1` | 0.4 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[5].chord_ratio` | 0.206 | `1` | 0.206 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[5].twist` | 21.01 | `deg` | 0.366694 rad | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[6].radius_ratio` | 0.45 | `1` | 0.45 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[6].chord_ratio` | 0.216 | `1` | 0.216 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[6].twist` | 19 | `deg` | 0.331613 rad | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[7].radius_ratio` | 0.5 | `1` | 0.5 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[7].chord_ratio` | 0.223 | `1` | 0.223 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[7].twist` | 17.06 | `deg` | 0.297753 rad | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[8].radius_ratio` | 0.55 | `1` | 0.55 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[8].chord_ratio` | 0.226 | `1` | 0.226 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[8].twist` | 15.33 | `deg` | 0.267559 rad | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[9].radius_ratio` | 0.6 | `1` | 0.6 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[9].chord_ratio` | 0.225 | `1` | 0.225 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[9].twist` | 13.82 | `deg` | 0.241205 rad | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[10].radius_ratio` | 0.65 | `1` | 0.65 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[10].chord_ratio` | 0.219 | `1` | 0.219 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[10].twist` | 12.51 | `deg` | 0.218341 rad | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[11].radius_ratio` | 0.7 | `1` | 0.7 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[11].chord_ratio` | 0.21 | `1` | 0.21 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[11].twist` | 11.36 | `deg` | 0.198269 rad | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[12].radius_ratio` | 0.75 | `1` | 0.75 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[12].chord_ratio` | 0.197 | `1` | 0.197 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[12].twist` | 10.27 | `deg` | 0.179245 rad | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[13].radius_ratio` | 0.8 | `1` | 0.8 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[13].chord_ratio` | 0.179 | `1` | 0.179 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[13].twist` | 9.32 | `deg` | 0.162665 rad | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[14].radius_ratio` | 0.85 | `1` | 0.85 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[14].chord_ratio` | 0.157 | `1` | 0.157 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[14].twist` | 8.36 | `deg` | 0.14591 rad | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[15].radius_ratio` | 0.9 | `1` | 0.9 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[15].chord_ratio` | 0.13 | `1` | 0.13 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[15].twist` | 7.27 | `deg` | 0.126885 rad | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[16].radius_ratio` | 0.95 | `1` | 0.95 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[16].chord_ratio` | 0.087 | `1` | 0.087 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[16].twist` | 6.15 | `deg` | 0.107338 rad | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[17].radius_ratio` | 1 | `1` | 1 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[17].chord_ratio` | 0.042 | `1` | 0.042 | — | `uiuc-geometry` |
+| `propellers."10x4.7".blade.stations[17].twist` | 5.04 | `deg` | 0.0879646 rad | — | `uiuc-geometry` |
 | `motors.2212-920.kv` | 920 | `rpm/V` | 96.3422 rad/(s·V) | — | `illustrative` |
 | `motors.2212-920.resistance` | 117 | `mohm` | 0.117 Ω | — | `illustrative` |
 | `motors.2212-920.no_load_current` | 0.4 | `A` | 0.4 A | — | `illustrative` |
@@ -137,9 +199,10 @@ The mass properties are built up from these parts: `mass.components[#]` below.
 | `battery.ocv[11].soc` | 1 | `1` | 1 | — | `illustrative` |
 | `battery.ocv[11].voltage` | 4.2 | `V` | 4.2 V | — | `illustrative` |
 | `drag.area` | [120, 120, 300] | `cm^2` | [0.012, 0.012, 0.03] m² | — | `illustrative` |
-| `controller.gains.attitude_p` | 6.5 | `1/s` | 6.5 s⁻¹ | — | `illustrative` |
-| `controller.gains.roll_rate_p` | 0.15 | `N m s/rad` | 0.15 kg·m²·s⁻¹·rad⁻¹ | — | `illustrative` |
-| `controller.gains.velocity_p` | 1.8 | `1/s` | 1.8 s⁻¹ | — | `illustrative` |
+| `drag.center_of_pressure` | [0, 0, -10] | `mm` | [0, 0, -0.01] m | — | `illustrative` |
+| `controller.gains.attitude_p` | 12 | `1/s` | 12 1/s | — | `illustrative` |
+| `controller.gains.roll_rate_p` | 240 | `1/s` | 240 1/s | — | `illustrative` |
+| `controller.gains.velocity_p` | 4 | `1/s` | 4 1/s | — | `illustrative` |
 | `visual.body_size` | [120, 120, 40] | `mm` | [0.12, 0.12, 0.04] m | — | `illustrative` |
 | `visual.arm_width` | 20 | `mm` | 0.02 m | — | `illustrative` |
 
@@ -148,3 +211,4 @@ The mass properties are built up from these parts: `mass.components[#]` below.
 | Key | Source |
 |---|---|
 | `illustrative` | Illustrative values for the airframe format's documentation. Not a real aircraft. Real airframes, with every value cited, arrive with #29 and #30. |
+| `uiuc-geometry` | UIUC Propeller Data Site, volume 1: APC Slow Flyer 10x4.7 geometry, J. B. Brandt and M. S. Selig, 2011, <https://m-selig.ae.illinois.edu/props/propDB.html>. File apcsf_10x4.7_geom.txt: r/R, c/R and twist in degrees; diameter and pitch from the name. |

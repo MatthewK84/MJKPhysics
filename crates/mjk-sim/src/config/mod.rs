@@ -25,12 +25,16 @@ mod page;
 mod parameter;
 mod plausibility;
 mod propulsion;
+mod rotor_model;
 mod rotors;
 mod sources;
 pub mod units;
 
 pub use airframe::{Airframe, AirframeConfig, LoadedAirframe, load_airframe};
-pub use body::{BodyDrag, Controller, ControllerConfig, DragConfig, Visual, VisualConfig};
+pub use body::{
+    BodyDrag, CASCADED_PID, Controller, ControllerConfig, DragConfig, GEOMETRIC_SE3, Visual,
+    VisualConfig,
+};
 pub use document::{DocumentKind, NEWEST_SCHEMA_VERSION, OLDEST_SCHEMA_VERSION, field_path};
 pub use drive::{DriveError, DriveTrain, battery_model, drive_train};
 pub use mass::{ComponentConfig, MassConfig, ShapeKind};
@@ -42,6 +46,11 @@ pub use parameter::{
 pub use plausibility::{COPLANAR_M, check_rotors, thrust_to_weight};
 pub use propulsion::{
     Battery, BatteryConfig, Braking, Esc, EscConfig, Motor, MotorConfig, OcvPointConfig,
+};
+pub use rotor_model::{
+    AdvancePointConfig, BLADE_ANNULI, BladeConfig, BladeGeometry, CoefficientsConfig, FlapConfig,
+    GENERATED_MAX_ADVANCE_RATIO, GENERATED_TABLE_POINTS, ModelData, RotorModelError, StationConfig,
+    bladed_propeller, hover_calibration, hover_thrust_n, rotor_model, sea_level,
 };
 pub use rotors::{Propeller, PropellerConfig, Rotor, RotorConfig, Spin};
 pub use sources::Source;

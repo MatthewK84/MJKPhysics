@@ -14,6 +14,8 @@ extend-ignore-re = ["(?s)typos: off.*?typos: on", "\\b[0-9a-f]{16}\\b"]
 NED = "NED"
 # Software in the loop.
 SITL = "SITL"
+# Vertica, the rotorcraft journal that published Pitt and Peters (1981).
+Vertica = "Vertica"
 
 [default.extend-identifiers]
 # Shepperd's method for converting a rotation matrix to a quaternion (Shepperd, 1978).

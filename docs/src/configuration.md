@@ -126,7 +126,7 @@ warning.
 ## The airframe format
 
 [`airframes/example-quadrotor.toml`](https://github.com/MatthewK84/MJKPhysics/blob/main/airframes/example-quadrotor.toml)
-uses every table below, and [its page](airframes/example-quadrotor.md) is what
+uses every table below except a propeller's `coefficients`, `table` and `flap`, and [its page](airframes/example-quadrotor.md) is what
 `mjk airframe` generates from it. Required fields are in bold.
 
 **Top level:**
@@ -191,6 +191,8 @@ Each `[propellers.<key>]` entry:
 | `mass` | mass | Positive. |
 | `inertia` | moment of inertia | About the spin axis. Positive. |
 | `data` | text | Where its measured performance is, such as a UIUC propeller database entry. |
+| `model` | text | The rotor model's tier: `coefficients`, `table`, `bemt` or `bemt-oblique`. See below. |
+| `coefficients`, `table`, `blade`, `flap` | tables | The data the rotor models use. See below. |
 
 Two checks cover the whole airframe:
 - **Thrust-to-weight.** The rotors' summed `max_thrust`, divided by the weight at standard
@@ -200,6 +202,37 @@ Two checks cover the whole airframe:
   - **Parallel rotors** whose disk planes are more than 1 mm apart are stacked, as in a coaxial
     pair, and pass. In the same plane, their disks overlap, which is an error.
   - **Tilted rotors** are an error, because this version cannot verify their clearance.
+
+### Rotor models
+
+A propeller's `model` chooses its [fidelity tier](models/rotor-tiers.md); left out, the rotor has
+no model until a run chooses one. Each tier needs data:
+- **`bemt` and `bemt-oblique`** need the `blade`.
+- **`coefficients`** uses the written `coefficients`; without them, it needs the `blade`, and
+  tier 0 is generated from it at the hover calibration point.
+- **`table`** uses the written `table` the same way, or the `blade`.
+- **A `flap` hinge** needs the `blade`; only `bemt-oblique` flaps.
+
+A model without its data is an error naming the missing field. A run may choose another tier;
+the [example quadrotor](airframes/example-quadrotor.md) names `bemt` and gives only the blade.
+
+| Table | Field | Quantity | Rule |
+|---|---|---|---|
+| `[propellers.<key>.coefficients]` | **`thrust`** | thrust coefficient, such as `N s^2/rad^2` or `N/rpm^2` | $`k_T`$ of $`T = k_T\Omega^2`$. Positive. |
+| | **`torque`** | torque coefficient, such as `N m s^2/rad^2` | $`k_Q`$ of $`Q = k_Q\Omega^2`$. Positive. |
+| `[[propellers.<key>.table]]` | **`advance_ratio`** | pure number, `1` | $`J = V/(nD)`$, rising strictly from point to point. 2 to 64 points. |
+| | **`thrust_coefficient`** | pure number, `1` | $`C_T = T/(\rho n^2 D^4)`$. |
+| | **`power_coefficient`** | pure number, `1` | $`C_P = P/(\rho n^3 D^5)`$. |
+| `[propellers.<key>.blade]` | **`airfoil`** | text | A built-in airfoil, used at every station: `e63`. |
+| `[[propellers.<key>.blade.stations]]` | **`radius_ratio`** | pure number, `1` | $`r/R`$, rising strictly within $`(0, 1]`$. 2 to 64 stations, root to tip. |
+| | **`chord_ratio`** | pure number, `1` | $`c/R`$. Positive. |
+| | **`twist`** | angle | The chord line's angle to the plane of rotation. |
+| `[propellers.<key>.flap]` | **`lock_number`** | pure number, `1` | Of the equivalent hinge. Positive. |
+| | **`frequency_ratio`** | pure number, `1` | Rotating flap frequency over rotor speed. At least 1. |
+
+The blade is divided into 40 equal annuli with Prandtl's tip and root losses, as in the
+[propeller model](models/propeller.md); the airfoil's polars come with MJKPhysics, with their
+provenance.
 
 ### Motors, ESCs and the battery
 
@@ -242,17 +275,19 @@ electrical parameter of the battery is per cell.
 
 ### Drag, controller and visual hints
 
-These tables are stored and their units checked. Body aerodynamics
-([#24](https://github.com/MatthewK84/MJKPhysics/issues/24)), the flight controllers
+These tables are stored and their units checked. The [body aerodynamics](models/body-aero.md)
+([#24](https://github.com/MatthewK84/MJKPhysics/issues/24)) read the drag and the
+[flight controllers](models/flight-control.md)
 ([#26](https://github.com/MatthewK84/MJKPhysics/issues/26),
-[#27](https://github.com/MatthewK84/MJKPhysics/issues/27)) and the renderer (M3) define how they
-are used.
+[#27](https://github.com/MatthewK84/MJKPhysics/issues/27)) the controller. The renderer (M3)
+defines how the rest are used.
 
 | Table | Field | Quantity | Rule |
 |---|---|---|---|
 | `[drag]` | **`area`** | area, vector | Drag coefficient times reference area along each body axis. Not negative. |
-| `[controller]` | **`kind`** | text | Which controller, such as `cascaded-pid`. Not empty. |
-| | `gains.<name>` | any | Each gain in its own unit, such as `N m s/rad` or `1/s`. |
+| | `center_of_pressure` | length, vector | Where the drag acts, from the reference point, body axes. Left out, the center of mass. |
+| `[controller]` | **`kind`** | text | Which controller: `cascaded-pid` or `geometric-se3`. Not empty; a vehicle cannot be flown with another kind. |
+| | `gains.<name>` | per gain | For kind `cascaded-pid`, one of the gains its [parameter table](models/flight-control.md#parameters) names, in acceleration units: `1/s` for a P gain or feedforward, `1/s^2` for an I gain, `1` for a D gain, a frequency, angle, angular rate or speed for the rest. For kind `geometric-se3`, one of the gains its [parameter table](models/flight-control.md#parameters-1) names: `1/s^2` for `position_k` and `attitude_k`, `1/s` for `velocity_k` and `rate_k`, an angle for `max_tilt`. Not negative; another name is refused. For another kind, any unit. |
 | `[visual]` | `body_size` | length, vector | Positive. |
 | | `arm_width` | length | Positive. |
 | | `color` | text | `#` and six hexadecimal digits. |
@@ -269,7 +304,7 @@ generated page lists them. A warning is given for:
 
 Every error reads `document: field: reason` and names the exact field, using the same path
 syntax as the file. A key that is not a bare TOML key is quoted, as in
-`propellers."10x4.5".diameter`. These are real messages from the test fixtures in
+`propellers."10x4.7".diameter`. These are real messages from the test fixtures in
 `crates/mjk-sim/tests/fixtures/airframe/`:
 
 ```text
