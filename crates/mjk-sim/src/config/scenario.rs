@@ -634,3 +634,23 @@ fn whole(value: f64) -> Option<u64> {
     let significand = (bits & 0x000f_ffff_ffff_ffff) | 0x0010_0000_0000_0000;
     Some(significand >> 52_u64.checked_sub(exponent)?)
 }
+
+#[cfg(test)]
+mod tests {
+    use mjk_aero::rotor::RotorTier;
+
+    use super::rotor_tier;
+
+    /// Also checked in `tests/scenario_format.rs`. Checking it here as well means a change that
+    /// drops the override fails in the library's own tests, which run first, rather than leaving
+    /// the flight tests to fly the airframe's blade-element model, about fifty times slower.
+    #[test]
+    fn a_named_rotor_model_overrides_the_airframes() {
+        assert_eq!(
+            rotor_tier("s.toml", Some("table")).ok(),
+            Some(Some(RotorTier::Table))
+        );
+        assert_eq!(rotor_tier("s.toml", None).ok(), Some(None));
+        assert!(rotor_tier("s.toml", Some("blades")).is_err());
+    }
+}

@@ -132,6 +132,9 @@ exclude_re = [
     # A rest of zero duration is never sampled: the piece after it starts at the same instant and
     # the binary search picks the later piece, and at the end the trajectory's end is returned.
     'trajectory/plan\.rs:.*replace > with >= in dwell$',
+    # The significand's mask clears bit 52, so setting the implicit bit there with `|` or `^`
+    # gives the same integer.
+    'config/scenario\.rs:.*replace \| with \^ in whole$',
 ]
 
 # Tests are fast, so a mutant that makes one loop forever is cut off quickly.
