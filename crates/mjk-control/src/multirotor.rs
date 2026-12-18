@@ -35,5 +35,9 @@ pub use modes::{Mission, Mode, Setpoint, Waypoint};
 pub use pid::{Pid, PidGains};
 pub use position::{PositionGains, velocity_for_position};
 pub use rate::RateLoop;
-pub use trajectory::FigureEight;
+pub use trajectory::{
+    AxisRun, FigureEight, HERMITE, MAX_POINTS, MAX_TURNS, MIN_SEGMENT_S, ORBIT_STEP_RAD,
+    Polynomial7, Primitive, SNAP_COST, STOP_FACTOR, SnapError, Trajectory, TrajectoryError,
+    YAW_RATE_RAD_S, minimum_snap,
+};
 pub use velocity::{MIN_THRUST_FRACTION, ThrustLimits, ThrustVector, VelocityLoop, thrust_vector};

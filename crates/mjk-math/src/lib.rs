@@ -18,8 +18,10 @@
 //! The SO(3) maps are in [`so3`]; Euler angles, for input and output only, are [`EulerAngles`].
 //!
 //! For reproducible runs, [`Xoshiro256StarStar`] gives seeded random numbers in named streams, and
-//! [`StateHasher`] fingerprints a state's exact bits.
+//! [`StateHasher`] fingerprints a state's exact bits. [`Cholesky`] solves the small symmetric
+//! positive definite systems set up before a run, such as a minimum-snap trajectory's.
 
+mod dense;
 mod eigen;
 mod euler;
 mod frame;
@@ -31,6 +33,7 @@ mod rotation;
 pub mod so3;
 mod vec3;
 
+pub use dense::{Cholesky, DenseError};
 pub use eigen::{JACOBI_TOLERANCE, MAX_JACOBI_SWEEPS, SymmetricEigen};
 pub use euler::{EulerAngles, GIMBAL_LOCK_COS};
 pub use frame::{Body, Frame, Part, Stability, Wind, World};

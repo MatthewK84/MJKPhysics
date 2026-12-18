@@ -218,9 +218,10 @@ velocity. The velocity loop's derivative filter is at 5 Hz.
 - **Hover start.** `Flight::hover_at` finds the duty cycles that hold the weight at the bus
   voltage they draw, sets the rotor speeds and charges the battery's RC pair, so a run starts in
   steady hover.
-- **Missions are in code** until scenario files arrive with
-  [#28](https://github.com/MatthewK84/MJKPhysics/issues/28). A waypoint is reached within its
-  acceptance distance; the last one is held.
+- **Two kinds of mission.** `Mode::Mission` flies waypoints as position setpoints: a waypoint is
+  reached within its acceptance distance, and the last one is held. `Mode::Follow` flies a
+  [minimum-snap trajectory](trajectory.md) planned before the flight. Scenario files that name
+  them arrive with [#28](https://github.com/MatthewK84/MJKPhysics/issues/28).
 
 ## Validation
 
@@ -506,8 +507,8 @@ code, and CI requires the WebAssembly build to print the same bytes.*
 - **No integral action,** so steady disturbances leave a steady error.
 - **No motor-lag compensation,** which bounds the attitude gains and the rate cap, and so how
   fast it can right itself: about 3 s from upside down on the example.
-- **The figure-eight is closed-form.** Polynomial trajectories and scenario files arrive with
-  [#28](https://github.com/MatthewK84/MJKPhysics/issues/28).
+- **The figure-eight is closed-form.** Missions flown as polynomial trajectories are on the
+  [trajectories](trajectory.md) page.
 
 ## References
 

@@ -14,5 +14,14 @@ mjk-math.workspace = true
 mjk-dynamics.workspace = true
 libm.workspace = true
 
+[dev-dependencies]
+mjk-alloc-counter.workspace = true
+
+# Measures allocations with a counting global allocator; without the test harness, no other
+# thread allocates while it measures.
+[[test]]
+name = "trajectory_allocations"
+harness = false
+
 [lints]
 workspace = true

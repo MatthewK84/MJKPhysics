@@ -27,6 +27,7 @@
   - [Vehicle plant](models/vehicle.md)
   - [Control allocation](models/allocation.md)
   - [Multirotor flight controllers](models/flight-control.md)
+  - [Trajectories](models/trajectory.md)
 - [Validation](validation/README.md)
 - [Airframes](airframes/README.md)
   - [Example quadrotor](airframes/example-quadrotor.md)
