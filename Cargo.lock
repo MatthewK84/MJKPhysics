@@ -227,6 +227,7 @@ name = "mjk-control"
 version = "0.0.0"
 dependencies = [
  "libm",
+ "mjk-alloc-counter",
  "mjk-dynamics",
  "mjk-math",
 ]

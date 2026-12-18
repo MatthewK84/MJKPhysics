@@ -3,7 +3,7 @@
 use mjk_math::{Body, Vec3, World};
 
 use super::flat::FlatOutput;
-use super::trajectory::FigureEight;
+use super::trajectory::{FigureEight, Trajectory};
 
 /// One mode's setpoint.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -70,8 +70,8 @@ pub struct Waypoint {
     pub acceptance_m: f64,
 }
 
-/// Waypoints flown in order, holding the last. Scenario files bring missions with
-/// [#28](https://github.com/MatthewK84/MJKPhysics/issues/28); until then they are built in code.
+/// Waypoints flown in order as position setpoints, holding the last. A mission flown as one
+/// smooth trajectory is a [`Trajectory`], which [`Mode::Follow`] flies.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Mission {
     waypoints: Vec<Waypoint>,
@@ -137,6 +137,14 @@ pub enum Mode {
         /// When it starts, s.
         start_s: f64,
     },
+    /// A planned trajectory, started at `start_s`; before then, its start, and after its end,
+    /// its end.
+    Follow {
+        /// The trajectory.
+        trajectory: Trajectory,
+        /// When it starts, s.
+        start_s: f64,
+    },
 }
 
 impl Mode {
@@ -148,6 +156,10 @@ impl Mode {
             Self::Track { path, start_s } => {
                 Setpoint::Track(path.sample((time_s - *start_s).max(0.0)))
             }
+            Self::Follow {
+                trajectory,
+                start_s,
+            } => Setpoint::Track(trajectory.sample(time_s - *start_s)),
         }
     }
 }
