@@ -1,7 +1,6 @@
 //! The command line, parsed into a [`Command`].
 
 use mjk_sim::run_log::REFERENCE;
-use mjk_sim::validation::determinism::MASTER_SEED;
 
 use crate::exit::Failure;
 use crate::files::STDIO;
@@ -13,7 +12,7 @@ usage: mjk --version | --help
        mjk validate (integrators [--timing] | determinism | atmosphere | analytic | motor
                      | battery | propeller | rotor-drag | rotor-tiers | body-aero
                      | flight-control | geometric-control)
-       mjk run reference [--seed <n>] [--log <file.json>] [--csv <file.csv>]
+       mjk run (reference | <scenario.toml>) [--seed <n>] [--log <file.json>] [--csv <file.csv>]
        mjk replay <file.json>
        mjk airframe <file.toml>
        mjk random <seed> <name>... --bytes <n>
@@ -114,10 +113,10 @@ impl Study {
 /// Options of `mjk run`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RunOptions {
-    /// The scenario: only `reference` so far.
+    /// The scenario: `reference`, or a scenario file.
     pub scenario: String,
-    /// The master seed.
-    pub seed: u64,
+    /// The master seed, if given: it replaces the scenario's.
+    pub seed: Option<u64>,
     /// Where to write the run log as JSON.
     pub log: Option<String>,
     /// Where to write the state log as CSV.
@@ -211,17 +210,19 @@ fn validate(words: &[&str]) -> Result<Command, Failure> {
 
 fn run(words: &[&str]) -> Result<RunOptions, Failure> {
     let Some((scenario, rest)) = words.split_first() else {
-        return Err(Failure::usage(format!("name a scenario: `{REFERENCE}`")));
+        return Err(Failure::usage(format!(
+            "name a scenario file, or `{REFERENCE}` for the built-in scenario"
+        )));
     };
     let mut options = RunOptions {
         scenario: (*scenario).to_owned(),
-        seed: MASTER_SEED,
+        seed: None,
         log: None,
         csv: None,
     };
     for pair in rest.chunks(2) {
         match pair {
-            ["--seed", value] => options.seed = seed(value)?,
+            ["--seed", value] => options.seed = Some(seed(value)?),
             ["--log", path] => options.log = Some((*path).to_owned()),
             ["--csv", path] => options.csv = Some((*path).to_owned()),
             _ => {

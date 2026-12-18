@@ -6,8 +6,9 @@
 //!
 //! - `mjk validate` runs every validation study and writes the tables the book includes;
 //!   `mjk validate <study>` prints one.
-//! - `mjk run reference` flies the reference scenario and writes its log; scenario files arrive
-//!   with [#28](https://github.com/MatthewK84/MJKPhysics/issues/28).
+//! - `mjk run` flies the reference scenario or a scenario file
+//!   ([#28](https://github.com/MatthewK84/MJKPhysics/issues/28)), writes its log, and reports
+//!   the scenario's assertions.
 //! - `mjk replay <log>` flies a recorded run again and checks it, to the bit.
 //! - `mjk airframe <file>` loads an airframe file and prints its page, every parameter with its
 //!   source.

@@ -1,0 +1,207 @@
+# Scenario files
+
+A scenario file says what to fly and what the run must show
+([#28](https://github.com/MatthewK84/MJKPhysics/issues/28)):
+- **The vehicle:** an airframe file.
+- **Where it starts:** in trimmed hover at a point.
+- **The mission:** steps the planner turns into one minimum-snap trajectory.
+- **Events:** pushes and knocks at set times.
+- **Assertions:** limits the run must stay within.
+
+`mjk run <file>` flies it, reports each assertion, and exits with code 1 if any fails
+([Command-line tool](cli.md)). The file follows the rules every configuration document follows
+([Configuration files](configuration.md)): a header, no unknown fields, and errors that name the
+field at fault. Unlike an airframe, its numbers are plain SI values with the unit in the key's
+name, such as `altitude_m` and `yaw_deg`, because they are settings rather than measured
+parameters.
+
+## An example
+
+`scenarios/hover.toml` takes off, holds a point through a push and a knock, and lands:
+
+```toml
+schema_version = 1
+kind = "scenario"
+name = "hover"
+airframe = "../airframes/example-quadrotor.toml"
+rotor_model = "coefficients"
+duration_s = 30.0
+start_m = [0.0, 0.0, 0.0]
+cruise_m_s = 2.0
+
+[[mission]]
+takeoff = { altitude_m = 5.0 }
+
+[[mission]]
+hold = { duration_s = 15.0 }
+
+[[mission]]
+land = {}
+
+[[events]]
+push = { time_s = 9.0, velocity_m_s = [0.0, 1.0, 0.0] }
+
+[[events]]
+knock = { time_s = 15.0, axis = [1.0, 0.0, 0.0], angle_deg = 30.0 }
+
+[[assertions]]
+position = { at_m = [0.0, 0.0, -5.0], max_m = 0.03, from_s = 7.0, to_s = 9.0 }
+
+[[assertions]]
+tilt = { max_deg = 35.0 }
+```
+
+The file in the repository has three more position assertions.
+
+## The top level
+
+| Field | | Meaning |
+|---|---|---|
+| `schema_version`, `kind` | required | `1` and `"scenario"` |
+| `name` | required | The scenario's name, which its run log carries |
+| `airframe` | required | The airframe file, relative to the scenario file; relative to the working directory when the scenario is read from standard input |
+| `rotor_model` | optional | The rotor model every rotor flies with: `coefficients`, `table`, `bemt` or `bemt-oblique` ([Rotor fidelity tiers](models/rotor-tiers.md)). Without it, each rotor flies the model its propeller names. |
+| `seed` | optional | The master seed of every random stream, 14 if absent. `mjk run --seed` replaces it. |
+| `duration_s` | required | How long the run lasts, s: more than 0, at most 600, and at least as long as the mission |
+| `start_m` | required | Where the vehicle starts, `[north, east, down]`, m: in trimmed hover, level and facing north |
+| `cruise_m_s` | required | The speed the planner sizes each leg for, m/s |
+| `[[mission]]` | required | The mission's steps, in order; `mission = []` holds the start |
+| `[[events]]` | optional | What happens to the vehicle on the way, in time order |
+| `[[assertions]]` | optional | What the run must show |
+
+The trimmed hover is [`Flight::hover_at`](models/flight-control.md): each rotor turns at the
+speed that carries its share of the weight, so the run starts without a transient.
+
+**Choosing a rotor model.** The example quadrotor's propeller names blade element momentum
+theory (tier 2). On the machine these pages were written on, an optimized build flies tier 2 at
+about a fifth of real time, and tiers 0 and 1 at about ten times real time. The examples choose
+`coefficients`, tier 0 generated from the same blades at hover, as the flight-control studies do.
+
+## The mission
+
+Each `[[mission]]` table holds exactly one key, naming the step:
+
+| Step | Fields | What it does |
+|---|---|---|
+| `takeoff` | `altitude_m` | Climbs straight up to the height above the ground, and stops |
+| `waypoint` | `position_m`, optional `yaw_deg` and `stop` | Flies to `[north, east, down]`, m. It passes through unless `stop = true`, and turns to `yaw_deg`, clockwise from north, if given. |
+| `hold` | `duration_s` | Stops where it is and stays |
+| `orbit` | `center_m`, `radius_m`, `turns` | Circles the center at its height; positive turns go clockwise from above |
+| `land` | none: `land = {}` | Descends straight down to the ground, down = 0, and stops |
+
+The mission is planned when the file loads, as described in
+[Trajectories](models/trajectory.md). Each leg's duration comes from the cruise speed and a rule,
+and the whole mission is solved as one minimum-snap trajectory through the points. A step that
+cannot be planned is refused naming it, for example `mission[3]`. The vehicle follows the
+trajectory with `Mode::Follow`, under whichever controller the airframe's `[controller]` table
+names. After the mission ends, it holds the last point.
+
+## Events
+
+Each `[[events]]` table holds exactly one key:
+
+| Event | Fields | What it does |
+|---|---|---|
+| `push` | `time_s`, `velocity_m_s` | Adds `[north, east, down]` m/s to the velocity, as a gust or a collision would |
+| `knock` | `time_s`, `axis`, `angle_deg` | Turns the vehicle by the angle, right-handed, about the axis in body axes (any length but zero), as the [recovery study](validation/geometric-control.md) does |
+
+- **When.** An event applies at the first tick at or after its time. It changes the state at
+  that tick before the state is logged or checked, and the controller sees it on the same tick.
+  An event at 0 s changes the start.
+- **Order.** Events are listed in time order. Events on the same tick apply in the order
+  written, so two knocks compose: each turns about the body's axes as the one before left them.
+- **The fingerprint counts them.** Events change the state between steps, so the model's state
+  fingerprint includes how many have been applied. A push of zero changes no state but still
+  changes the fingerprint.
+
+## Assertions
+
+Each `[[assertions]]` table holds exactly one key:
+
+| Assertion | Fields | The value it limits |
+|---|---|---|
+| `tracking` | `max_m` | Distance from where the planned trajectory is at the same time, m |
+| `tilt` | `max_deg` | Angle between the thrust axis and the vertical, degrees, at most 180 |
+| `position` | `at_m`, `max_m` | Distance from a point, m |
+
+Each also takes optional `from_s` and `to_s`, which default to the start and end of the run.
+- **Checked on every tick.** Every physics tick in the window is checked, with both ends
+  included; each end is the first tick at or after its time. A window may be one tick:
+  `from_s = 4.0, to_s = 4.0`.
+- **A verdict.** Each assertion's verdict holds the worst value in its window and when it first
+  came. A state that is not finite counts as infinitely bad.
+- **Checks only read.** Checking reads the state and cannot change the run or its
+  fingerprints.
+
+## Running and replaying
+
+```bash
+cargo run -p mjk-cli --release -- run scenarios/hover.toml --log hover.json
+```
+
+```text
+hover run, seed 14: 30000 ticks at 1000 Hz, 0 inputs, 31 checkpoints, final fingerprint b9bdb03c13f28e57
+pass: position within 0.03 m of (0, 0, -5) m from 7 s to 9 s: worst 0.006 m at 7.000 s
+pass: position within 0.05 m of (0, 0, -5) m from 13 s to 15 s: worst 0.018 m at 13.000 s
+pass: position within 0.05 m of (0, 0, -5) m from 19 s to 21 s: worst 0.022 m at 19.000 s
+pass: tilt within 35° from 0 s to 30 s: worst 29.999° at 15.000 s
+pass: position within 0.1 m of (0, 0, 0) m from 29 s to 30 s: worst 0.066 m at 29.000 s
+5 of 5 assertions passed
+```
+
+- **Exit code.** A run with a failed assertion still writes its logs, then exits with code 1.
+- **The log carries the files.** It holds the text of the scenario and of the airframe, so
+  `mjk replay hover.json` flies the run again without either file and checks it to the bit.
+- **Same rates as the reference run.** A scenario run takes a checkpoint every second and logs
+  the 14 state channels every hundredth of a second, as the reference run does
+  ([Run logs](cli.md#run-logs)).
+
+## The examples
+
+The `scenarios/` directory holds three examples. Each flies the example quadrotor with the
+coefficient rotor model and the cascaded PID controller its file names. The worst values below are
+from the runs; the acceptance test flies all three and requires every assertion to pass.
+
+| Scenario | Flies | Assertion | Limit | Worst |
+|---|---|---|---:|---:|
+| `hover.toml` (30 s) | Takes off to 5 m, holds 15 s, lands; pushed east at 1 m/s at 9 s, knocked 30° in roll at 15 s | position before the push, 7–9 s | 0.03 m | 0.006 m |
+| | | position after the push, 13–15 s | 0.05 m | 0.018 m |
+| | | position after the knock, 19–21 s | 0.05 m | 0.022 m |
+| | | tilt, whole run | 35° | 30.0°, the knock |
+| | | landing point, last second | 0.1 m | 0.066 m |
+| `square.toml` (60 s) | Takes off to 5 m, flies a 10 m square stopping at each corner, lands | tracking in level flight, 6–49 s | 0.05 m | 0.012 m |
+| | | tracking, whole run | 0.75 m | 0.529 m, landing |
+| | | tilt, whole run | 5° | 3.7° |
+| | | landing point, last second | 0.1 m | 0.061 m |
+| `figure-eight.toml` (45 s) | Takes off to 5 m, flies a figure-eight through eight points without stopping, lands | tracking in level flight, 6–22 s | 0.1 m | 0.032 m |
+| | | tracking, whole run | 0.75 m | 0.528 m, landing |
+| | | tilt, whole run | 20° | 14.2° |
+| | | landing point, last second | 0.1 m | 0.038 m |
+
+**Descents track worst.** Level flight tracks the plan within a few centimeters. The largest
+errors, about 0.53 m, come in each final descent as it slows from its peak of 2 m/s. After
+touchdown height, the vehicle settles toward the landing point over several seconds and is still
+4 to 7 cm away at the end. The whole-run tracking limits are set to cover the descents; the
+level-flight windows hold the tight limits.
+
+## Times and ticks
+
+Every time becomes a tick of the 1000 Hz physics clock: the first tick at or after it. A time
+counts as on a tick if it is within a millionth of a tick of it, so the rounding of a time like
+0.1 s cannot push it to the next tick: 0.1 s is tick 100, and 0.0011 s is tick 2. A run of
+`duration_s` takes the same number of ticks as an event at `duration_s` would fall on.
+
+## Limitations
+
+- **Quadrotors only.** The runner flies four-rotor vehicles; any other airframe is refused with
+  its rotor count.
+- **No ground, wind, sensors or faults.** Landing descends to down = 0 and hovers there:
+  touchdown, arming and disarming wait for contact
+  ([#55](https://github.com/MatthewK84/MJKPhysics/issues/55)–[#61](https://github.com/MatthewK84/MJKPhysics/issues/61)).
+  Wind ([#53](https://github.com/MatthewK84/MJKPhysics/issues/53),
+  [#54](https://github.com/MatthewK84/MJKPhysics/issues/54)), sensor noise and fault injection
+  will add events and, with them, uses for the seed, which nothing draws from yet.
+- **No feasibility check.** Leg durations come from a rule, not from the airframe's limits. A
+  mission too aggressive for the vehicle loads and flies, and fails its assertions.
+- **Runs live in memory.** A run's log is held until the run ends: about 24 KB per second of
+  flight as JSON, so a 600 s run's log is about 14 MB.

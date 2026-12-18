@@ -253,9 +253,8 @@ M3 is the first milestone where you can fly a validated quadrotor in the browser
 
 ## Getting started
 
-The rigid-body core is in place: you can run the validation studies, and record and replay the
-reference scenario. Vehicles arrive with
-[M2 · Multirotor](https://github.com/MatthewK84/MJKPhysics/milestone/3). You need
+The rigid-body core and the first multirotor are in place: you can run the validation studies,
+fly the example quadrotor through a scenario file, and record and replay runs. You need
 [rustup](https://rustup.rs); the toolchain, components and WebAssembly target are pinned in
 `rust-toolchain.toml`.
 
@@ -282,6 +281,13 @@ cargo run -p mjk-cli --release -- run reference --log run.json
 cargo run -p mjk-cli --release -- replay run.json
 ```
 
+Fly the example quadrotor around a square and check its assertions
+([Scenario files](https://matthewk84.github.io/MJKPhysics/scenarios.html)):
+
+```bash
+cargo run -p mjk-cli --release -- run scenarios/square.toml
+```
+
 Check crate layering, equation citations and the Power of Ten rules:
 
 ```bash
@@ -306,6 +312,8 @@ crates/
   mjk-cli        the `mjk` command-line tool
   mjk-wasm       WebAssembly bindings for the browser viewer
   mjk-alloc-counter  counting allocator for the zero-allocation test (test support only)
+airframes/       airframe files: the example quadrotor
+scenarios/       example scenario files: hover, square, figure-eight
 xtask/           repository automation (`cargo xtask layering | equations | standards`)
 docs/            the engineering book (mdBook)
 viewer/          browser viewer (TypeScript), and the lint policy shared by all scripts

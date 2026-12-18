@@ -21,6 +21,7 @@ pub fn run(path: &str) -> Result<Exit, Failure> {
     let report = replay_run(document, &log).map_err(|error| match error {
         ReplayError::Log(error) => Failure::engine(&error),
         ReplayError::Scenario(error) => Failure::simulation(error),
+        ReplayError::Fly(error) => Failure::simulation(error),
     })?;
     match report.divergence {
         None => {

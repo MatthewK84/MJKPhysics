@@ -1,49 +1,96 @@
-//! `mjk run`: flies a scenario and writes its log.
+//! `mjk run`: flies a scenario, writes its log, and reports its assertions.
 //!
-//! Scenario files arrive with [#28](https://github.com/MatthewK84/MJKPhysics/issues/28); until
-//! then the only scenario is the built-in reference scenario of
-//! [#14](https://github.com/MatthewK84/MJKPhysics/issues/14).
+//! The scenario is the built-in reference scenario of
+//! [#14](https://github.com/MatthewK84/MJKPhysics/issues/14), or a scenario file
+//! ([#28](https://github.com/MatthewK84/MJKPhysics/issues/28)), which names its airframe
+//! relative to itself.
 
+use std::path::Path;
+
+use mjk_sim::config::load_scenario;
 use mjk_sim::log::write_csv;
-use mjk_sim::run_log::{REFERENCE, RunLog, record_reference};
+use mjk_sim::run_log::{
+    REFERENCE, RecordScenarioError, RunLog, ScenarioRecord, ScenarioSource, record_reference,
+    record_scenario,
+};
+use mjk_sim::scenario::{FlyError, Verdict};
+use mjk_sim::validation::determinism::MASTER_SEED;
 
 use crate::args::RunOptions;
 use crate::exit::{Exit, Failure};
 use crate::files::{self, STDIO};
 
-/// Flies the scenario, writes the requested logs, and summarizes the run on standard output, or
-/// on standard error when a log goes to standard output.
+/// Flies the scenario, writes the requested logs, and reports the run and each assertion on
+/// standard output, or on standard error when a log goes to standard output.
 ///
 /// # Errors
 ///
-/// A usage failure for any scenario but `reference`, and an I/O failure if a log cannot be
-/// written.
+/// An input failure if the scenario or its airframe is malformed or the airframe is not a
+/// quadrotor, a simulation failure if it cannot be flown, and an I/O failure if a file cannot
+/// be read or a log cannot be written.
 pub fn run(options: &RunOptions) -> Result<Exit, Failure> {
-    if options.scenario != REFERENCE {
-        return Err(Failure::usage(format!(
-            "cannot run `{}`: scenario files arrive with #28 \
-             (https://github.com/MatthewK84/MJKPhysics/issues/28); the only built-in scenario is \
-             `{REFERENCE}`",
-            options.scenario
-        )));
-    }
-    let log = record_reference(options.seed).map_err(Failure::simulation)?;
+    let record = if options.scenario == REFERENCE {
+        let seed = options.seed.unwrap_or(MASTER_SEED);
+        let log = record_reference(seed).map_err(Failure::simulation)?;
+        ScenarioRecord {
+            log,
+            verdicts: Vec::new(),
+        }
+    } else {
+        fly_file(&options.scenario, options.seed)?
+    };
     if let Some(path) = &options.log {
-        files::write(path, &json(&log)?)?;
+        files::write(path, &json(&record.log)?)?;
     }
     if let Some(path) = &options.csv {
-        files::write(path, &csv(&log)?)?;
+        files::write(path, &csv(&record.log)?)?;
     }
-    let summary = summary(&log);
+    let report = report(&record);
     let stdout_taken = [&options.log, &options.csv]
         .into_iter()
         .any(|path| path.as_deref() == Some(STDIO));
     if stdout_taken {
-        eprint!("{summary}");
+        eprint!("{report}");
     } else {
-        print!("{summary}");
+        print!("{report}");
     }
-    Ok(Exit::Success)
+    if record.verdicts.iter().all(Verdict::passed) {
+        Ok(Exit::Success)
+    } else {
+        Ok(Exit::Failed)
+    }
+}
+
+/// Reads the scenario file at `path` and the airframe it names, and flies them.
+fn fly_file(path: &str, seed: Option<u64>) -> Result<ScenarioRecord, Failure> {
+    let document = files::input_name(path);
+    let scenario_text = files::read(path)?;
+    let scenario =
+        load_scenario(document, &scenario_text).map_err(|error| Failure::engine(&error))?;
+    let airframe_file = beside(path, &scenario.airframe);
+    let airframe_text = files::read(&airframe_file)?;
+    let source = ScenarioSource {
+        scenario_file: document.to_owned(),
+        scenario_text,
+        airframe_file,
+        airframe_text,
+    };
+    record_scenario(&source, seed).map_err(|error| match error {
+        RecordScenarioError::Config(error) => Failure::engine(&error),
+        RecordScenarioError::Fly(error @ FlyError::Rotors { .. }) => {
+            Failure::new(Exit::Input, error.to_string())
+        }
+        RecordScenarioError::Fly(error) => Failure::simulation(error),
+    })
+}
+
+/// The path of `file`, named relative to the scenario file at `scenario`: relative to the
+/// working directory when the scenario is read from standard input, whose path has no parent.
+fn beside(scenario: &str, file: &str) -> String {
+    let directory = Path::new(scenario)
+        .parent()
+        .unwrap_or_else(|| Path::new(""));
+    directory.join(file).display().to_string()
 }
 
 /// The run log as one line of JSON.
@@ -63,8 +110,10 @@ fn csv(log: &RunLog) -> Result<String, Failure> {
     Ok(text)
 }
 
-fn summary(log: &RunLog) -> String {
-    format!(
+/// The run's summary, then one line per assertion and a count, if it has any.
+fn report(record: &ScenarioRecord) -> String {
+    let log = &record.log;
+    let summary = format!(
         "{} run, seed {}: {} ticks at {} Hz, {} inputs, {} checkpoints, final fingerprint {}\n",
         log.scenario,
         log.seed,
@@ -73,5 +122,26 @@ fn summary(log: &RunLog) -> String {
         log.inputs.len(),
         log.checkpoints.len(),
         log.final_hash
+    );
+    if record.verdicts.is_empty() {
+        return summary;
+    }
+    let lines: Vec<String> = record
+        .verdicts
+        .iter()
+        .map(|verdict| {
+            let mark = if verdict.passed() { "pass" } else { "FAIL" };
+            format!("{mark}: {verdict}\n")
+        })
+        .collect();
+    let passed = record
+        .verdicts
+        .iter()
+        .filter(|verdict| verdict.passed())
+        .count();
+    format!(
+        "{summary}{}{passed} of {} assertions passed\n",
+        lines.concat(),
+        record.verdicts.len()
     )
 }

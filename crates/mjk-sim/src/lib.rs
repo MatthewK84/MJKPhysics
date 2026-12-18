@@ -6,11 +6,11 @@
 //! ([`log`]), recorded runs and their replay ([`run_log`]), the built-in airfoil polars
 //! ([`airfoils`]), a multirotor's aerodynamic loads on its body ([`vehicle`],
 //! [#24](https://github.com/MatthewK84/MJKPhysics/issues/24)), its control allocation from the
-//! airframe file ([`allocator`], [#25](https://github.com/MatthewK84/MJKPhysics/issues/25)), and
-//! the validation studies
+//! airframe file ([`allocator`], [#25](https://github.com/MatthewK84/MJKPhysics/issues/25)),
+//! scenario files and their runner ([`config::load_scenario`], [`scenario`],
+//! [#28](https://github.com/MatthewK84/MJKPhysics/issues/28)), and the validation studies
 //! ([`validation`]). It will hold fixed-wing airframe definitions
-//! ([#43](https://github.com/MatthewK84/MJKPhysics/issues/43)) and scenario files
-//! ([#28](https://github.com/MatthewK84/MJKPhysics/issues/28)).
+//! ([#43](https://github.com/MatthewK84/MJKPhysics/issues/43)).
 
 pub mod airfoils;
 pub mod allocator;
