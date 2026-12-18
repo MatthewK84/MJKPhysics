@@ -1,0 +1,39 @@
+# Take off, hold a point through a push and a knock, and land.
+#
+#   mjk run scenarios/hover.toml
+#
+# The scenario format is described in the book's Scenario files page.
+schema_version = 1
+kind = "scenario"
+name = "hover"
+airframe = "../airframes/example-quadrotor.toml"
+duration_s = 30.0
+start_m = [0.0, 0.0, 0.0]
+cruise_m_s = 2.0
+
+[[mission]]
+takeoff = { altitude_m = 5.0 }
+
+[[mission]]
+hold = { duration_s = 15.0 }
+
+[[mission]]
+land = {}
+
+[[events]]
+push = { time_s = 9.0, velocity_m_s = [0.0, 1.0, 0.0] }
+
+[[events]]
+knock = { time_s = 15.0, axis = [1.0, 0.0, 0.0], angle_deg = 30.0 }
+
+[[assertions]]
+position = { at_m = [0.0, 0.0, -5.0], max_m = 0.05, from_s = 7.0, to_s = 9.0 }
+
+[[assertions]]
+position = { at_m = [0.0, 0.0, -5.0], max_m = 0.05, from_s = 13.0, to_s = 15.0 }
+
+[[assertions]]
+tilt = { max_deg = 35.0 }
+
+[[assertions]]
+position = { at_m = [0.0, 0.0, 0.0], max_m = 0.05, from_s = 29.0 }

@@ -305,7 +305,7 @@ pub fn settled_after(samples: &[f64], dt_s: f64, limit: f64) -> Option<f64> {
 }
 
 /// The tilt of `state`'s thrust axis from the vertical, degrees.
-fn tilt_deg(state: &RigidBodyState) -> f64 {
+pub(crate) fn tilt_deg(state: &RigidBodyState) -> f64 {
     let down = state.q_wb.rotate(Vec3::<Body>::new(0.0, 0.0, 1.0));
     libm::acos(down.z.clamp(-1.0, 1.0)).to_degrees()
 }

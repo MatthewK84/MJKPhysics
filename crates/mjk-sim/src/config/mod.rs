@@ -27,6 +27,7 @@ mod plausibility;
 mod propulsion;
 mod rotor_model;
 mod rotors;
+mod scenario;
 mod sources;
 pub mod units;
 
@@ -53,4 +54,8 @@ pub use rotor_model::{
     bladed_propeller, hover_calibration, hover_thrust_n, rotor_model, sea_level,
 };
 pub use rotors::{Propeller, PropellerConfig, Rotor, RotorConfig, Spin};
+pub use scenario::{
+    Action, Assertion, AssertionConfig, Check, Event, EventConfig, MAX_DURATION_S, Scenario,
+    ScenarioConfig, StepConfig, load_scenario, tick_at_or_after,
+};
 pub use sources::Source;

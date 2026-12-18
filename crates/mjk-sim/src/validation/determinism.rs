@@ -390,25 +390,17 @@ fn sample(world: &ReferenceWorld, sampler: Rate, log: &mut ColumnLog) -> Result<
     if !sampler.is_due(world.clock().tick()) {
         return Ok(());
     }
-    let state = world.current();
+    log.push(&state_row(world.clock().time_s(), world.current()))
+}
+
+/// The state at `time_s` as a row of the state log, in [`CHANNELS`] order.
+pub(crate) fn state_row(time_s: f64, state: &RigidBodyCoordinates) -> [f64; 14] {
     let (position, velocity) = (state.position, state.velocity);
     let (attitude, rate) = (state.attitude, state.angular_velocity);
-    log.push(&[
-        world.clock().time_s(),
-        position.x,
-        position.y,
-        position.z,
-        velocity.x,
-        velocity.y,
-        velocity.z,
-        attitude.w,
-        attitude.x,
-        attitude.y,
-        attitude.z,
-        rate.x,
-        rate.y,
-        rate.z,
-    ])
+    [
+        time_s, position.x, position.y, position.z, velocity.x, velocity.y, velocity.z, attitude.w,
+        attitude.x, attitude.y, attitude.z, rate.x, rate.y, rate.z,
+    ]
 }
 
 /// Flies the scenario seeded with `seed`, with a random pilot command from the `pilot` stream

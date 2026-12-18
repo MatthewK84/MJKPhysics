@@ -13,6 +13,8 @@ pub const NEWEST_SCHEMA_VERSION: i64 = 1;
 pub enum DocumentKind {
     /// An aircraft definition.
     Airframe,
+    /// A scenario: an airframe, a mission, events and assertions.
+    Scenario,
 }
 
 impl DocumentKind {
@@ -21,6 +23,7 @@ impl DocumentKind {
     pub fn name(self) -> &'static str {
         match self {
             Self::Airframe => "airframe",
+            Self::Scenario => "scenario",
         }
     }
 }
