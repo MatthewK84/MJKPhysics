@@ -1,0 +1,618 @@
+//! Scenario documents ([#28](https://github.com/MatthewK84/MJKPhysics/issues/28)): the airframe
+//! to fly, where it starts, the mission, what happens to it on the way, and what the run must
+//! show.
+//!
+//! The mission is planned into a minimum-snap trajectory when the document loads, so a mission
+//! that cannot be flown is an error naming its step. Times become ticks of the
+//! [`PHYSICS_HZ`] clock: an event, or the edge of an assertion's window, falls on the first
+//! tick at or after its time.
+
+use std::fmt;
+
+use mjk_control::multirotor::{Primitive, Trajectory, TrajectoryError};
+use mjk_core::{EngineError, FieldPath};
+use mjk_math::{Body, Vec3, World};
+use serde::Deserialize;
+
+use super::document::{DocumentKind, parse_document};
+use crate::validation::determinism::{MASTER_SEED, PHYSICS_HZ};
+
+/// The longest run a scenario may ask for, s.
+pub const MAX_DURATION_S: f64 = 600.0;
+
+/// How far past a tick a time may land and still count as on it, in ticks: far above the
+/// rounding error of a time times the rate, and far below a tick.
+const TICK_TOLERANCE: f64 = 1e-6;
+
+/// The largest whole number of ticks a time may become.
+const MAX_TICKS: f64 = 1e12;
+
+/// A scenario document as written.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScenarioConfig {
+    /// The schema version, checked before the rest is read.
+    pub schema_version: i64,
+    /// `"scenario"`, checked before the rest is read.
+    pub kind: String,
+    /// The scenario's name, which run logs carry.
+    pub name: String,
+    /// The airframe file, relative to the scenario file.
+    pub airframe: String,
+    /// The master seed of every random stream; [`MASTER_SEED`] if absent.
+    pub seed: Option<u64>,
+    /// How long the run lasts, s.
+    pub duration_s: f64,
+    /// Where the vehicle starts, hovering level and facing north: north, east, down, m.
+    pub start_m: [f64; 3],
+    /// The speed the planner sizes each leg for, m/s.
+    pub cruise_m_s: f64,
+    /// The mission's steps, in order.
+    pub mission: Vec<StepConfig>,
+    /// What happens to the vehicle on the way, in time order.
+    #[serde(default)]
+    pub events: Vec<EventConfig>,
+    /// What the run must show.
+    #[serde(default)]
+    pub assertions: Vec<AssertionConfig>,
+}
+
+/// A step of the mission: one key naming its kind.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum StepConfig {
+    /// Climb straight up to a height above the ground.
+    Takeoff {
+        /// The height, m.
+        altitude_m: f64,
+    },
+    /// Fly to a point.
+    Waypoint {
+        /// The point: north, east, down, m.
+        position_m: [f64; 3],
+        /// The heading there, degrees clockwise from north; the heading is kept if absent.
+        yaw_deg: Option<f64>,
+        /// True to come to rest there; the vehicle passes through if absent.
+        #[serde(default)]
+        stop: bool,
+    },
+    /// Stop and stay.
+    Hold {
+        /// How long, s.
+        duration_s: f64,
+    },
+    /// Circle a center at its height.
+    Orbit {
+        /// The center: north, east, down, m.
+        center_m: [f64; 3],
+        /// The radius, m.
+        radius_m: f64,
+        /// Turns, clockwise from above when positive.
+        turns: f64,
+    },
+    /// Descend straight down to the ground and stop there.
+    Land {},
+}
+
+impl StepConfig {
+    /// The mission primitive this step asks for.
+    fn primitive(&self) -> Primitive {
+        match *self {
+            Self::Takeoff { altitude_m } => Primitive::Takeoff { altitude_m },
+            Self::Waypoint {
+                position_m,
+                yaw_deg,
+                stop,
+            } => Primitive::Waypoint {
+                position_m: Vec3::from_array(position_m),
+                yaw_rad: yaw_deg.map(f64::to_radians),
+                stop,
+            },
+            Self::Hold { duration_s } => Primitive::Hold { duration_s },
+            Self::Orbit {
+                center_m,
+                radius_m,
+                turns,
+            } => Primitive::Orbit {
+                center_m: Vec3::from_array(center_m),
+                radius_m,
+                turns,
+            },
+            Self::Land {} => Primitive::Land,
+        }
+    }
+}
+
+/// Something done to the vehicle at a time: one key naming its kind.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum EventConfig {
+    /// Add a velocity, as a gust or a collision would.
+    Push {
+        /// When, s.
+        time_s: f64,
+        /// The velocity added: north, east, down, m/s.
+        velocity_m_s: [f64; 3],
+    },
+    /// Turn the vehicle about one of its own axes.
+    Knock {
+        /// When, s.
+        time_s: f64,
+        /// The axis, body axes; any length but zero.
+        axis: [f64; 3],
+        /// The angle, degrees, right-handed about the axis.
+        angle_deg: f64,
+    },
+}
+
+impl EventConfig {
+    fn name(&self) -> &'static str {
+        match self {
+            Self::Push { .. } => "push",
+            Self::Knock { .. } => "knock",
+        }
+    }
+
+    fn time_s(&self) -> f64 {
+        match *self {
+            Self::Push { time_s, .. } | Self::Knock { time_s, .. } => time_s,
+        }
+    }
+}
+
+/// A check on every tick of a window of the run: one key naming its kind.
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum AssertionConfig {
+    /// The vehicle stays near where the planned trajectory is at the same time.
+    Tracking {
+        /// The largest distance allowed, m.
+        max_m: f64,
+        /// The window's start, s; the run's start if absent.
+        from_s: Option<f64>,
+        /// The window's end, s; the run's end if absent.
+        to_s: Option<f64>,
+    },
+    /// The vehicle's thrust axis stays near the vertical.
+    Tilt {
+        /// The largest tilt allowed, degrees.
+        max_deg: f64,
+        /// The window's start, s; the run's start if absent.
+        from_s: Option<f64>,
+        /// The window's end, s; the run's end if absent.
+        to_s: Option<f64>,
+    },
+    /// The vehicle stays near a point.
+    Position {
+        /// The point: north, east, down, m.
+        at_m: [f64; 3],
+        /// The largest distance allowed, m.
+        max_m: f64,
+        /// The window's start, s; the run's start if absent.
+        from_s: Option<f64>,
+        /// The window's end, s; the run's end if absent.
+        to_s: Option<f64>,
+    },
+}
+
+impl AssertionConfig {
+    fn name(&self) -> &'static str {
+        match self {
+            Self::Tracking { .. } => "tracking",
+            Self::Tilt { .. } => "tilt",
+            Self::Position { .. } => "position",
+        }
+    }
+
+    fn window(&self) -> (Option<f64>, Option<f64>) {
+        match *self {
+            Self::Tracking { from_s, to_s, .. }
+            | Self::Tilt { from_s, to_s, .. }
+            | Self::Position { from_s, to_s, .. } => (from_s, to_s),
+        }
+    }
+}
+
+/// A scenario, checked, with its mission planned.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Scenario {
+    /// The scenario's name.
+    pub name: String,
+    /// The airframe file, relative to the scenario file, as written.
+    pub airframe: String,
+    /// The master seed of every random stream.
+    pub seed: u64,
+    /// How long the run lasts, s.
+    pub duration_s: f64,
+    /// Physics steps in the run, at [`PHYSICS_HZ`].
+    pub ticks: u64,
+    /// Where the vehicle starts, world axes, m.
+    pub start_m: Vec3<World>,
+    /// The mission, planned.
+    pub trajectory: Trajectory,
+    /// The events, in time order.
+    pub events: Vec<Event>,
+    /// The assertions, in the order written.
+    pub assertions: Vec<Assertion>,
+}
+
+/// Something done to the vehicle at a tick.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Event {
+    /// When it was asked for, s.
+    pub time_s: f64,
+    /// The tick it is applied at: the first at or after its time.
+    pub tick: u64,
+    /// What is done.
+    pub action: Action,
+}
+
+/// What an event does to the vehicle's state.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Action {
+    /// Adds a velocity.
+    Push {
+        /// The velocity added, world axes, m/s.
+        velocity_m_s: Vec3<World>,
+    },
+    /// Turns the vehicle about one of its own axes.
+    Knock {
+        /// The rotation vector, body axes: the unit axis times the angle, rad.
+        turn_rad: Vec3<Body>,
+    },
+}
+
+/// A check on every tick of a window of the run.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Assertion {
+    /// What is checked.
+    pub check: Check,
+    /// The window's start, s.
+    pub from_s: f64,
+    /// The window's end, s.
+    pub to_s: f64,
+    /// The first tick checked.
+    pub from_tick: u64,
+    /// The last tick checked.
+    pub to_tick: u64,
+}
+
+/// What an assertion checks.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Check {
+    /// Distance from the planned trajectory at the same time, at most `max_m`.
+    Tracking {
+        /// The limit, m.
+        max_m: f64,
+    },
+    /// Tilt of the thrust axis from the vertical, at most `max_deg`.
+    Tilt {
+        /// The limit, degrees.
+        max_deg: f64,
+    },
+    /// Distance from a point, at most `max_m`.
+    Position {
+        /// The point, world axes, m.
+        at_m: Vec3<World>,
+        /// The limit, m.
+        max_m: f64,
+    },
+}
+
+impl Check {
+    /// The largest value that passes, in [`Check::unit`].
+    #[must_use]
+    pub const fn limit(&self) -> f64 {
+        match *self {
+            Self::Tracking { max_m } | Self::Position { max_m, .. } => max_m,
+            Self::Tilt { max_deg } => max_deg,
+        }
+    }
+
+    /// The unit of the checked value.
+    #[must_use]
+    pub const fn unit(&self) -> &'static str {
+        match self {
+            Self::Tracking { .. } | Self::Position { .. } => "m",
+            Self::Tilt { .. } => "°",
+        }
+    }
+}
+
+impl fmt::Display for Check {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match *self {
+            Self::Tracking { max_m } => write!(f, "tracking within {max_m} m"),
+            Self::Tilt { max_deg } => write!(f, "tilt within {max_deg}°"),
+            Self::Position { at_m, max_m } => write!(
+                f,
+                "position within {max_m} m of ({}, {}, {}) m",
+                at_m.x, at_m.y, at_m.z
+            ),
+        }
+    }
+}
+
+/// Parses, checks and plans a scenario document.
+///
+/// `document` names the source in error messages, usually its file path; `text` is its
+/// contents. The airframe it names is not read: front ends read it, relative to the scenario
+/// file.
+///
+/// # Errors
+///
+/// Returns [`EngineError::Config`] naming the exact field for invalid TOML, an unsupported or
+/// missing header, a missing, unknown or mistyped field, a step with no kind or two, an empty
+/// name, a duration that is not positive or exceeds [`MAX_DURATION_S`], a mission that cannot
+/// be planned or takes longer than the run, events out of time order or outside the run, an
+/// unusable event, or an assertion with an unusable limit or window.
+pub fn load_scenario(document: &str, text: &str) -> Result<Scenario, EngineError> {
+    let config: ScenarioConfig = parse_document(document, text, DocumentKind::Scenario)?;
+    config.resolve(document)
+}
+
+impl ScenarioConfig {
+    /// The scenario, checked, with its mission planned.
+    ///
+    /// # Errors
+    ///
+    /// As [`load_scenario`], after parsing.
+    pub fn resolve(&self, document: &str) -> Result<Scenario, EngineError> {
+        check_named(document, "name", &self.name)?;
+        check_named(document, "airframe", &self.airframe)?;
+        let ticks = run_ticks(document, self.duration_s)?;
+        let start_m = Vec3::from_array(self.start_m);
+        let steps: Vec<Primitive> = self.mission.iter().map(StepConfig::primitive).collect();
+        let trajectory = Trajectory::plan(start_m, 0.0, &steps, self.cruise_m_s)
+            .map_err(|error| plan_error(document, &error))?;
+        check_long_enough(document, self.duration_s, trajectory.duration_s())?;
+        Ok(Scenario {
+            name: self.name.clone(),
+            airframe: self.airframe.clone(),
+            seed: self.seed.unwrap_or(MASTER_SEED),
+            duration_s: self.duration_s,
+            ticks,
+            start_m,
+            trajectory,
+            events: events(document, &self.events, self.duration_s)?,
+            assertions: assertions(document, &self.assertions, self.duration_s)?,
+        })
+    }
+}
+
+fn check_named(document: &str, field: &str, value: &str) -> Result<(), EngineError> {
+    if value.trim().is_empty() {
+        let path = FieldPath::root().key(field);
+        return Err(EngineError::config(document, path, "must not be empty"));
+    }
+    Ok(())
+}
+
+fn run_ticks(document: &str, duration_s: f64) -> Result<u64, EngineError> {
+    let usable = duration_s > 0.0 && duration_s <= MAX_DURATION_S;
+    tick_at_or_after(duration_s)
+        .filter(|_| usable)
+        .ok_or_else(|| {
+            let reason =
+                format!("must be more than 0 s and at most {MAX_DURATION_S} s; found {duration_s}");
+            EngineError::config(document, FieldPath::root().key("duration_s"), reason)
+        })
+}
+
+fn check_long_enough(document: &str, duration_s: f64, mission_s: f64) -> Result<(), EngineError> {
+    if duration_s < mission_s {
+        let reason = format!(
+            "the mission takes {mission_s:.3} s, so the run must last at least that long; \
+             found {duration_s} s"
+        );
+        return Err(EngineError::config(
+            document,
+            FieldPath::root().key("duration_s"),
+            reason,
+        ));
+    }
+    Ok(())
+}
+
+fn plan_error(document: &str, error: &TrajectoryError) -> EngineError {
+    let root = FieldPath::root();
+    match error {
+        TrajectoryError::Start => {
+            EngineError::config(document, root.key("start_m"), "must be finite")
+        }
+        TrajectoryError::Cruise { .. } => {
+            EngineError::config(document, root.key("cruise_m_s"), error.to_string())
+        }
+        TrajectoryError::Primitive { index, reason } => {
+            EngineError::config(document, root.key("mission").index(*index), *reason)
+        }
+        TrajectoryError::TooManyPoints | TrajectoryError::Snap(_) => {
+            EngineError::config(document, root.key("mission"), error.to_string())
+        }
+    }
+}
+
+fn events(
+    document: &str,
+    configs: &[EventConfig],
+    duration_s: f64,
+) -> Result<Vec<Event>, EngineError> {
+    let mut resolved: Vec<Event> = Vec::with_capacity(configs.len());
+    for (index, config) in configs.iter().enumerate() {
+        let path = FieldPath::root()
+            .key("events")
+            .index(index)
+            .key(config.name());
+        let event = event(document, &path, config, duration_s)?;
+        let earlier = resolved.last().map_or(0.0, |last| last.time_s);
+        if event.time_s < earlier {
+            let reason = format!(
+                "events are listed in time order; this one is at {} s, after one at {earlier} s",
+                event.time_s
+            );
+            return Err(EngineError::config(document, path.key("time_s"), reason));
+        }
+        resolved.push(event);
+    }
+    Ok(resolved)
+}
+
+fn event(
+    document: &str,
+    path: &FieldPath,
+    config: &EventConfig,
+    duration_s: f64,
+) -> Result<Event, EngineError> {
+    let time_s = config.time_s();
+    let tick = tick_within(document, &path.key("time_s"), time_s, duration_s)?;
+    let action = match *config {
+        EventConfig::Push { velocity_m_s, .. } => {
+            let velocity = Vec3::from_array(velocity_m_s);
+            if !velocity.is_finite() {
+                let at = path.key("velocity_m_s");
+                return Err(EngineError::config(document, at, "must be finite"));
+            }
+            Action::Push {
+                velocity_m_s: velocity,
+            }
+        }
+        EventConfig::Knock {
+            axis, angle_deg, ..
+        } => knock(document, path, axis, angle_deg)?,
+    };
+    Ok(Event {
+        time_s,
+        tick,
+        action,
+    })
+}
+
+fn knock(
+    document: &str,
+    path: &FieldPath,
+    axis: [f64; 3],
+    angle_deg: f64,
+) -> Result<Action, EngineError> {
+    let direction = Vec3::<Body>::from_array(axis);
+    let length = direction.norm();
+    if !(length.is_finite() && length > 0.0) {
+        let reason = "must be finite and not zero";
+        return Err(EngineError::config(document, path.key("axis"), reason));
+    }
+    if !(angle_deg.is_finite() && angle_deg.abs() <= 180.0) {
+        let reason = format!("must be from −180° to 180°; found {angle_deg}");
+        return Err(EngineError::config(document, path.key("angle_deg"), reason));
+    }
+    Ok(Action::Knock {
+        turn_rad: direction * (angle_deg.to_radians() / length),
+    })
+}
+
+fn assertions(
+    document: &str,
+    configs: &[AssertionConfig],
+    duration_s: f64,
+) -> Result<Vec<Assertion>, EngineError> {
+    configs
+        .iter()
+        .enumerate()
+        .map(|(index, config)| {
+            let path = FieldPath::root()
+                .key("assertions")
+                .index(index)
+                .key(config.name());
+            assertion(document, &path, config, duration_s)
+        })
+        .collect()
+}
+
+fn assertion(
+    document: &str,
+    path: &FieldPath,
+    config: &AssertionConfig,
+    duration_s: f64,
+) -> Result<Assertion, EngineError> {
+    let (from, to) = config.window();
+    let from_s = from.unwrap_or(0.0);
+    let to_s = to.unwrap_or(duration_s);
+    let from_tick = tick_within(document, &path.key("from_s"), from_s, duration_s)?;
+    let to_tick = tick_within(document, &path.key("to_s"), to_s, duration_s)?;
+    if to_s < from_s {
+        let reason = format!("must not be before from_s, {from_s} s; found {to_s}");
+        return Err(EngineError::config(document, path.key("to_s"), reason));
+    }
+    Ok(Assertion {
+        check: check(document, path, config)?,
+        from_s,
+        to_s,
+        from_tick,
+        to_tick,
+    })
+}
+
+fn check(document: &str, path: &FieldPath, config: &AssertionConfig) -> Result<Check, EngineError> {
+    let positive = |field: &str, value: f64, most: f64| {
+        if value > 0.0 && value <= most {
+            return Ok(value);
+        }
+        let reason = format!("must be more than 0 and at most {most}; found {value}");
+        Err(EngineError::config(document, path.key(field), reason))
+    };
+    match *config {
+        AssertionConfig::Tracking { max_m, .. } => Ok(Check::Tracking {
+            max_m: positive("max_m", max_m, f64::MAX)?,
+        }),
+        AssertionConfig::Tilt { max_deg, .. } => Ok(Check::Tilt {
+            max_deg: positive("max_deg", max_deg, 180.0)?,
+        }),
+        AssertionConfig::Position { at_m, max_m, .. } => {
+            let point = Vec3::from_array(at_m);
+            if !point.is_finite() {
+                return Err(EngineError::config(
+                    document,
+                    path.key("at_m"),
+                    "must be finite",
+                ));
+            }
+            Ok(Check::Position {
+                at_m: point,
+                max_m: positive("max_m", max_m, f64::MAX)?,
+            })
+        }
+    }
+}
+
+/// The tick of `time_s`, which must fall within the run.
+fn tick_within(
+    document: &str,
+    path: &FieldPath,
+    time_s: f64,
+    duration_s: f64,
+) -> Result<u64, EngineError> {
+    tick_at_or_after(time_s)
+        .filter(|_| (0.0..=duration_s).contains(&time_s))
+        .ok_or_else(|| {
+            let reason = format!("must be from 0 s to the run's {duration_s} s; found {time_s}");
+            EngineError::config(document, path.clone(), reason)
+        })
+}
+
+/// The first tick at or after `time_s`, or `None` if it is negative, not finite or too late.
+#[must_use]
+pub fn tick_at_or_after(time_s: f64) -> Option<u64> {
+    whole(libm::ceil(time_s * f64::from(PHYSICS_HZ) - TICK_TOLERANCE))
+}
+
+/// `value`, a whole number from 0 to [`MAX_TICKS`], as an integer.
+fn whole(value: f64) -> Option<u64> {
+    if !(0.0..=MAX_TICKS).contains(&value) {
+        return None;
+    }
+    if value < 1.0 {
+        return Some(0);
+    }
+    let bits = value.to_bits();
+    let exponent = ((bits >> 52) & 0x7ff).checked_sub(1023)?;
+    let significand = (bits & 0x000f_ffff_ffff_ffff) | 0x0010_0000_0000_0000;
+    Some(significand >> 52_u64.checked_sub(exponent)?)
+}

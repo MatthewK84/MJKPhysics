@@ -1,0 +1,52 @@
+# Take off, fly a figure-eight through eight points without stopping, and land where it
+# started. The mission is planned as one minimum-snap trajectory through the points.
+#
+#   mjk run scenarios/figure-eight.toml
+#
+# The scenario format is described in the book's Scenario files page.
+schema_version = 1
+kind = "scenario"
+name = "figure-eight"
+airframe = "../airframes/example-quadrotor.toml"
+duration_s = 45.0
+start_m = [0.0, 0.0, 0.0]
+cruise_m_s = 2.0
+
+[[mission]]
+takeoff = { altitude_m = 5.0 }
+
+[[mission]]
+waypoint = { position_m = [3.5, 2.5, -5.0] }
+
+[[mission]]
+waypoint = { position_m = [5.0, 0.0, -5.0] }
+
+[[mission]]
+waypoint = { position_m = [3.5, -2.5, -5.0] }
+
+[[mission]]
+waypoint = { position_m = [0.0, 0.0, -5.0] }
+
+[[mission]]
+waypoint = { position_m = [-3.5, 2.5, -5.0] }
+
+[[mission]]
+waypoint = { position_m = [-5.0, 0.0, -5.0] }
+
+[[mission]]
+waypoint = { position_m = [-3.5, -2.5, -5.0] }
+
+[[mission]]
+waypoint = { position_m = [0.0, 0.0, -5.0], stop = true }
+
+[[mission]]
+land = {}
+
+[[assertions]]
+tracking = { max_m = 0.3 }
+
+[[assertions]]
+tilt = { max_deg = 15.0 }
+
+[[assertions]]
+position = { at_m = [0.0, 0.0, 0.0], max_m = 0.05, from_s = 44.0 }
