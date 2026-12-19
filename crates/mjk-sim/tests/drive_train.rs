@@ -100,6 +100,34 @@ fn the_lag_tier_and_the_ideal_esc() {
 }
 
 #[test]
+fn the_lag_tier_follows_its_speed_map() {
+    let map = "time_constant = { value = 30, unit = \"ms\", source = \"sheet\" }
+[[motors.m.speed_map]]
+duty = { value = 0, unit = \"1\", source = \"sheet\" }
+speed = { value = 100, unit = \"rad/s\", source = \"sheet\" }
+[[motors.m.speed_map]]
+duty = { value = 0.5, unit = \"1\", source = \"sheet\" }
+speed = { value = 600, unit = \"rad/s\", source = \"sheet\" }
+[[motors.m.speed_map]]
+duty = { value = 1, unit = \"1\", source = \"sheet\" }
+speed = { value = 800, unit = \"rad/s\", source = \"sheet\" }
+";
+    let train = first(&with_drive(map, None), 1000)
+        .expect("loads")
+        .expect("builds")
+        .expect("a motor");
+    let MotorModel::Lag(lag) = train.motor else {
+        panic!("the lag tier");
+    };
+    assert!((lag.max_speed_rad_s() - 800.0).abs() < 1e-12);
+    assert!((lag.duty_for_speed(350.0) - 0.25).abs() < 1e-15);
+    assert!(
+        (train.motor.duty_for_speed(700.0, 11.1, 1.3e-7) - 0.75).abs() < 1e-15,
+        "the allocator's inverse is the map's"
+    );
+}
+
+#[test]
 fn an_escs_braking_and_limit_carry_over() {
     let esc = "braking = \"none\"\nmax_current = { value = 8, unit = \"A\", source = \"sheet\" }\n";
     let train = first(&with_drive(LAG, Some(esc)), 1000)

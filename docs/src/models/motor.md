@@ -36,8 +36,9 @@ speeds and those forces to the rigid body comes with the rotor tiers
    gives the direction. A rotor at rest is held there rather than driven backward.
 5. **The ESC updates once per physics step.** Its latency is a whole number of steps, and its
    duty cycle is held for the step.
-6. **The lag tier's speed follows the duty cycle times a top speed,** with one time constant
-   that already includes its load and supply voltage.
+6. **The lag tier's speed follows a map of steady speed against duty cycle,** with one time
+   constant that already includes its load and supply voltage. The map is the duty cycle times a
+   top speed unless the airframe gives the points of a measured one.
 
 ## Equations
 
@@ -96,12 +97,17 @@ c = \frac{V/R - i_0}{K_v}
 \qquad\text{(MOT-7)}
 ```
 
-**Lag tier.** With duty cycle $`d`$, top speed $`\omega_{\max}`$ and time constant $`\tau_m`$:
+**Lag tier.** With duty cycle $`d`$, steady speed $`S(d)`$ and time constant $`\tau_m`$:
 
 ```math
-\tau_m\,\dot\omega = d\,\omega_{\max} - \omega
+\tau_m\,\dot\omega = S(d) - \omega
 \qquad\text{(MOT-8)}
 ```
+
+Given a top speed $`\omega_{\max}`$, $`S(d) = d\,\omega_{\max}`$. Given a speed map instead,
+$`S`$ is linear between its points $`(d_i, \omega_i)`$, which rise strictly from $`d = 0`$ to
+$`d = 1`$, so it can be inverted for the command that holds a speed. The top speed is then
+$`S(1)`$.
 
 **ESC.**
 - **Saturation:** the command $`u_k`$ at tick $`k`$ is held to $`[0, 1]`$; a command that is
@@ -182,6 +188,7 @@ The duty cycle saturates at 0 and 1, so the voltage never exceeds the supply.
 | $`i_{\max}`$ | Current limit | A | the smaller of `motors.<key>.max_current` and `escs.<key>.max_current` | Airframe file |
 | $`\tau_m`$ | Lag tier's time constant | s | `motors.<key>.time_constant` | Airframe file |
 | $`\omega_{\max}`$ | Lag tier's top speed | rad/s | `motors.<key>.max_speed` | Airframe file |
+| $`(d_i, \omega_i)`$ | Lag tier's speed map, in place of $`\omega_{\max}`$ | 1, rad/s | `motors.<key>.speed_map` | Airframe file |
 | $`L`$ | ESC latency | ticks | `escs.<key>.latency`, rounded at the run's rate | Airframe file |
 | $`s`$ | ESC slew rate | 1/s | `escs.<key>.slew_rate` | Airframe file |
 | — | Braking | `active` or `none` | `escs.<key>.braking` | Airframe file |
@@ -241,8 +248,10 @@ Two are excluded as strictly equivalent, with their reasons in `.cargo/mutants.t
 - **No motor dynamics beyond the DC equivalent:** no torque ripple, cogging, demagnetization or
   heating.
 - **No reverse rotation:** reversing motors, as in 3D flight modes, are not modeled.
-- **The lag tier ignores supply voltage and load.** Its time constant and top speed are what was
+- **The lag tier ignores supply voltage and load.** Its time constant and speed map are what was
   measured for one propeller and one battery.
+- **The lag tier's speed map is piecewise linear.** A smooth measured curve is followed to within
+  the error of its chords, so the points should be closest where it bends most.
 - **The ESC's latency is quantized to whole physics steps.** At 1 kHz that is up to half a
   millisecond of difference.
 

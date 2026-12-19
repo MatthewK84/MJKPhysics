@@ -134,7 +134,8 @@ pub fn drive_train(
     Ok(Some(DriveTrain { motor: model, esc }))
 }
 
-/// The DC-equivalent model when the electrical constants are given, otherwise the lag tier.
+/// The DC-equivalent model when the electrical constants are given, otherwise the lag tier: with
+/// its speed map if one is given, or else its top speed.
 fn motor_model(motor: &Motor, inertia_kg_m2: f64) -> Result<MotorModel, MotorError> {
     let electrical = (
         motor.kv_rad_s_v,
@@ -145,6 +146,9 @@ fn motor_model(motor: &Motor, inertia_kg_m2: f64) -> Result<MotorModel, MotorErr
         return DcMotor::new(kv, resistance, no_load, inertia_kg_m2).map(MotorModel::Dc);
     }
     let time_constant = motor.time_constant_s.unwrap_or(f64::NAN);
+    if let Some(speeds) = motor.speed_map {
+        return LagMotor::with_speed_map(time_constant, speeds).map(MotorModel::Lag);
+    }
     let max_speed = motor.max_speed_rad_s.unwrap_or(f64::NAN);
     LagMotor::new(time_constant, max_speed).map(MotorModel::Lag)
 }

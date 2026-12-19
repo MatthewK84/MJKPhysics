@@ -255,25 +255,196 @@ impl DcMotor {
     }
 }
 
-/// A motor known only by its speed's time constant, Eq. (MOT-8): for airframes where that is all
-/// that is published.
+/// The most points a lag motor's speed map holds. The map is stored inline, so it never
+/// allocates.
+pub const MAX_SPEED_MAP_POINTS: usize = 64;
+
+/// Why a speed map is not usable.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum SpeedMapError {
+    /// Too few or too many points.
+    Length {
+        /// The number of points given.
+        points: usize,
+    },
+    /// A duty cycle out of order: they rise strictly from exactly 0 to exactly 1.
+    Duty {
+        /// The point, counted from 0.
+        index: usize,
+        /// Its duty cycle.
+        duty: f64,
+    },
+    /// A speed that is negative, not finite, or not above the one before it.
+    Speed {
+        /// The point, counted from 0.
+        index: usize,
+        /// Its speed, rad/s.
+        speed_rad_s: f64,
+    },
+}
+
+impl fmt::Display for SpeedMapError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Length { points } => write!(
+                f,
+                "a speed map needs 2 to {MAX_SPEED_MAP_POINTS} points; found {points}"
+            ),
+            Self::Duty { index, duty } => write!(
+                f,
+                "a speed map's duty cycles rise strictly from 0 to 1; point {index} has {duty}"
+            ),
+            Self::Speed { index, speed_rad_s } => write!(
+                f,
+                "a speed map's speeds are finite, not negative and rising strictly; point {index} \
+                 has {speed_rad_s} rad/s"
+            ),
+        }
+    }
+}
+
+/// A lag motor's steady speed against its duty cycle, `S(d)` of Eq. (MOT-8): linear between the
+/// points, and along the end segments beyond them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SpeedMap {
+    duty: [f64; MAX_SPEED_MAP_POINTS],
+    speed_rad_s: [f64; MAX_SPEED_MAP_POINTS],
+    len: usize,
+}
+
+impl SpeedMap {
+    /// A map through `points`, each a duty cycle and a speed, rad/s.
+    ///
+    /// # Errors
+    ///
+    /// A [`SpeedMapError`] for fewer than 2 or more than [`MAX_SPEED_MAP_POINTS`] points, duty
+    /// cycles that do not rise strictly from exactly 0 to exactly 1, or speeds that are negative,
+    /// not finite or not rising strictly.
+    pub fn new(points: &[(f64, f64)]) -> Result<Self, SpeedMapError> {
+        let len = points.len();
+        if !(2..=MAX_SPEED_MAP_POINTS).contains(&len) {
+            return Err(SpeedMapError::Length { points: len });
+        }
+        let mut map = Self {
+            duty: [0.0; MAX_SPEED_MAP_POINTS],
+            speed_rad_s: [0.0; MAX_SPEED_MAP_POINTS],
+            len,
+        };
+        let mut previous = (f64::NEG_INFINITY, f64::NEG_INFINITY);
+        let slots = map.duty.iter_mut().zip(map.speed_rad_s.iter_mut());
+        for (index, ((duty, speed), slot)) in points.iter().copied().zip(slots).enumerate() {
+            let end = if index == 0 { Some(0.0) } else { None };
+            let end = if index + 1 == len { Some(1.0) } else { end };
+            let rising = (0.0..=1.0).contains(&duty) && duty > previous.0;
+            if !rising || end.is_some_and(|at| duty.to_bits() != f64::to_bits(at)) {
+                return Err(SpeedMapError::Duty { index, duty });
+            }
+            if !(speed.is_finite() && speed >= 0.0 && speed > previous.1) {
+                return Err(SpeedMapError::Speed {
+                    index,
+                    speed_rad_s: speed,
+                });
+            }
+            *slot.0 = duty;
+            *slot.1 = speed;
+            previous = (duty, speed);
+        }
+        Ok(map)
+    }
+
+    /// The points, as given: duty cycle and speed, rad/s.
+    pub fn points(&self) -> impl Iterator<Item = (f64, f64)> + '_ {
+        self.duty
+            .iter()
+            .copied()
+            .zip(self.speed_rad_s.iter().copied())
+            .take(self.len)
+    }
+
+    /// The steady speed at `duty`, rad/s, `S(d)` of Eq. (MOT-8).
+    #[must_use]
+    pub fn speed_rad_s(&self, duty: f64) -> f64 {
+        let (duties, speeds) = self.columns();
+        interpolate(duties, speeds, duty)
+    }
+
+    /// The duty cycle whose steady speed is `speed_rad_s`, the inverse of
+    /// [`SpeedMap::speed_rad_s`].
+    #[must_use]
+    pub fn duty(&self, speed_rad_s: f64) -> f64 {
+        let (duties, speeds) = self.columns();
+        interpolate(speeds, duties, speed_rad_s)
+    }
+
+    /// The speed at full duty, rad/s.
+    #[must_use]
+    pub fn top_speed_rad_s(&self) -> f64 {
+        self.speed_rad_s(1.0)
+    }
+
+    fn columns(&self) -> (&[f64], &[f64]) {
+        let duties = self.duty.get(..self.len).unwrap_or_default();
+        let speeds = self.speed_rad_s.get(..self.len).unwrap_or_default();
+        (duties, speeds)
+    }
+}
+
+/// `ys` at `x`: linear between the points of the strictly rising `xs`, and along the end segments
+/// beyond them. Both columns hold at least two points.
+fn interpolate(xs: &[f64], ys: &[f64], x: f64) -> f64 {
+    let last_segment = xs.len().saturating_sub(2);
+    let segment = xs
+        .partition_point(|upper| *upper <= x)
+        .saturating_sub(1)
+        .min(last_segment);
+    let at = |index: usize| {
+        let x_k = xs.get(index).copied().unwrap_or(f64::NAN);
+        let y_k = ys.get(index).copied().unwrap_or(f64::NAN);
+        (x_k, y_k)
+    };
+    let (x0, y0) = at(segment);
+    let (x1, y1) = at(segment + 1);
+    y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+}
+
+/// A motor known only by its speed's time constant and its steady speed against duty cycle,
+/// Eq. (MOT-8): for airframes where that is all that is published.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct LagMotor {
     time_constant_s: f64,
-    max_speed_rad_s: f64,
+    speeds: SpeedMap,
 }
 
 impl LagMotor {
     /// A motor whose speed follows `duty · max_speed_rad_s` with time constant
-    /// `time_constant_s`.
+    /// `time_constant_s`: a speed map from no speed at no duty to `max_speed_rad_s` at full duty.
     ///
     /// # Errors
     ///
     /// A [`MotorError`] if either is not positive and finite.
     pub fn new(time_constant_s: f64, max_speed_rad_s: f64) -> Result<Self, MotorError> {
+        let time_constant_s = check("the time constant", time_constant_s, false)?;
+        let top = check("the largest speed", max_speed_rad_s, false)?;
+        let speeds = SpeedMap::new(&[(0.0, 0.0), (1.0, top)]).map_err(|_| MotorError {
+            name: "the largest speed",
+            value: top,
+            zero_allowed: false,
+        })?;
+        Ok(Self {
+            time_constant_s,
+            speeds,
+        })
+    }
+
+    /// A motor whose speed follows `speeds` with time constant `time_constant_s`.
+    ///
+    /// # Errors
+    ///
+    /// A [`MotorError`] if the time constant is not positive and finite.
+    pub fn with_speed_map(time_constant_s: f64, speeds: SpeedMap) -> Result<Self, MotorError> {
         Ok(Self {
             time_constant_s: check("the time constant", time_constant_s, false)?,
-            max_speed_rad_s: check("the largest speed", max_speed_rad_s, false)?,
+            speeds,
         })
     }
 
@@ -283,16 +454,28 @@ impl LagMotor {
         self.time_constant_s
     }
 
+    /// The steady speed against duty cycle.
+    #[must_use]
+    pub const fn speed_map(&self) -> &SpeedMap {
+        &self.speeds
+    }
+
     /// The speed at full duty, rad/s.
     #[must_use]
-    pub const fn max_speed_rad_s(&self) -> f64 {
-        self.max_speed_rad_s
+    pub fn max_speed_rad_s(&self) -> f64 {
+        self.speeds.top_speed_rad_s()
+    }
+
+    /// The duty cycle whose steady speed is `speed_rad_s`.
+    #[must_use]
+    pub fn duty_for_speed(&self, speed_rad_s: f64) -> f64 {
+        self.speeds.duty(speed_rad_s)
     }
 
     /// The rotor's angular acceleration, Eq. (MOT-8).
     #[must_use]
     pub fn acceleration(&self, speed_rad_s: f64, duty: f64) -> f64 {
-        (duty * self.max_speed_rad_s - speed_rad_s) / self.time_constant_s
+        (self.speeds.speed_rad_s(duty) - speed_rad_s) / self.time_constant_s
     }
 }
 
@@ -308,17 +491,17 @@ pub enum MotorModel {
 impl MotorModel {
     /// The duty cycle that holds `speed_rad_s` steady against a propeller-like load
     /// `coefficient·ω²` from a supply of `supply_v`, Eq. (ALLOC-7): the inverse of Eq. (MOT-7)
-    /// for the DC model, and `ω/ω_max` for the lag tier, Eq. (MOT-8).
+    /// for the DC model, and of the speed map `S(d)` for the lag tier, Eq. (MOT-8).
     #[must_use]
     pub fn duty_for_speed(&self, speed_rad_s: f64, supply_v: f64, coefficient_n_m_s2: f64) -> f64 {
         match self {
             Self::Dc(motor) => motor.duty_for_speed(speed_rad_s, supply_v, coefficient_n_m_s2),
-            Self::Lag(motor) => speed_rad_s / motor.max_speed_rad_s(),
+            Self::Lag(motor) => motor.duty_for_speed(speed_rad_s),
         }
     }
 
     /// The steady speed at full duty from a supply of `supply_v` against a propeller-like load
-    /// `coefficient·ω²`: Eq. (MOT-7) for the DC model, `ω_max` for the lag tier.
+    /// `coefficient·ω²`: Eq. (MOT-7) for the DC model, `S(1)` for the lag tier.
     #[must_use]
     pub fn full_speed_rad_s(&self, supply_v: f64, coefficient_n_m_s2: f64) -> f64 {
         match self {

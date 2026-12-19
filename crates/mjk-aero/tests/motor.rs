@@ -2,8 +2,8 @@
 //! system the integrators step.
 
 use mjk_aero::propulsion::{
-    Braking, ConstantLoad, DcMotor, Drive, DriveInput, LagMotor, LoadTorque, MotorError,
-    MotorModel, MotorSpeed, MotorSystem, PropellerLoad,
+    Braking, ConstantLoad, DcMotor, Drive, DriveInput, LagMotor, LoadTorque, MAX_SPEED_MAP_POINTS,
+    MotorError, MotorModel, MotorSpeed, MotorSystem, PropellerLoad, SpeedMap, SpeedMapError,
 };
 use mjk_dynamics::{Coordinates, LieSystem, System};
 use mjk_math::{StateHash, StateHasher};
@@ -418,5 +418,184 @@ fn a_lag_motor_commands_its_speed_over_its_maximum() -> Result<(), MotorError> {
         "the supply is ignored"
     );
     assert!(close(lag.full_speed_rad_s(11.1, 1.3e-7), 900.0, 0.0));
+    Ok(())
+}
+
+/// A map that bends at half duty: 100 rad/s at rest, 600 at half duty and 800 at full.
+fn bent() -> Result<SpeedMap, SpeedMapError> {
+    SpeedMap::new(&[(0.0, 100.0), (0.5, 600.0), (1.0, 800.0)])
+}
+
+#[test]
+fn a_speed_map_is_linear_between_its_points_and_along_its_end_segments_beyond() {
+    let map = bent().expect("a usable map");
+    // Eq. (MOT-8)'s S(d), with the duty cycles below 0 and above 1 a lag motor never sees.
+    let speeds = [
+        (-0.2, -100.0),
+        (0.0, 100.0),
+        (0.25, 350.0),
+        (0.5, 600.0),
+        (0.75, 700.0),
+        (1.0, 800.0),
+        (1.25, 900.0),
+    ];
+    for (duty, speed) in speeds {
+        assert!(close(map.speed_rad_s(duty), speed, 1e-15), "S({duty})");
+        assert!(close(map.duty(speed), duty, 1e-15), "S⁻¹({speed})");
+    }
+    assert!(close(map.top_speed_rad_s(), 800.0, 0.0));
+    let points: Vec<(f64, f64)> = map.points().collect();
+    assert_eq!(points, [(0.0, 100.0), (0.5, 600.0), (1.0, 800.0)]);
+    // bound: 21 duty cycles.
+    for step in 0..=20_u32 {
+        let duty = f64::from(step) / 20.0;
+        assert!(
+            close(map.duty(map.speed_rad_s(duty)), duty, 1e-14),
+            "{duty}"
+        );
+    }
+}
+
+#[test]
+fn a_speed_map_has_2_to_the_most_points() {
+    let last = f64::from(u32::try_from(MAX_SPEED_MAP_POINTS - 1).unwrap_or(1));
+    let longest: Vec<(f64, f64)> = (0..MAX_SPEED_MAP_POINTS)
+        .map(|index| {
+            let duty = f64::from(u32::try_from(index).unwrap_or(0)) / last;
+            (duty, 10.0 * duty)
+        })
+        .collect();
+    assert!(SpeedMap::new(&longest).is_ok(), "the most points");
+    let mut too_long = longest.clone();
+    too_long.insert(1, (1e-6, 1e-6));
+    let cases: [&[(f64, f64)]; 3] = [&[], &[(0.0, 0.0)], &too_long];
+    for points in cases {
+        let length = SpeedMapError::Length {
+            points: points.len(),
+        };
+        assert_eq!(SpeedMap::new(points), Err(length));
+    }
+    assert_eq!(too_long.len(), MAX_SPEED_MAP_POINTS + 1);
+}
+
+#[test]
+fn a_speed_maps_duty_cycles_rise_strictly_from_exactly_0_to_exactly_1() {
+    let duty = |index: usize, duty: f64| SpeedMapError::Duty { index, duty };
+    let cases: [(&[(f64, f64)], SpeedMapError); 5] = [
+        (&[(0.1, 0.0), (1.0, 1.0)], duty(0, 0.1)),
+        (&[(-0.0, 0.0), (1.0, 1.0)], duty(0, -0.0)),
+        (&[(0.0, 0.0), (0.9, 1.0)], duty(1, 0.9)),
+        (
+            &[(0.0, 0.0), (0.5, 1.0), (0.5, 2.0), (1.0, 3.0)],
+            duty(2, 0.5),
+        ),
+        (&[(0.0, 0.0), (1.5, 1.0), (1.0, 2.0)], duty(1, 1.5)),
+    ];
+    for (points, error) in cases {
+        assert_eq!(SpeedMap::new(points), Err(error), "{points:?}");
+    }
+    let not_a_duty = SpeedMap::new(&[(0.0, 0.0), (f64::NAN, 1.0), (1.0, 2.0)]);
+    assert!(
+        matches!(not_a_duty, Err(SpeedMapError::Duty { index: 1, .. })),
+        "{not_a_duty:?}"
+    );
+}
+
+#[test]
+fn a_speed_maps_speeds_are_finite_not_negative_and_rise_strictly() {
+    let speed = |index: usize, speed_rad_s: f64| SpeedMapError::Speed { index, speed_rad_s };
+    let cases: [(&[(f64, f64)], SpeedMapError); 5] = [
+        (&[(0.0, -1.0), (1.0, 1.0)], speed(0, -1.0)),
+        (&[(0.0, 0.0), (1.0, f64::INFINITY)], speed(1, f64::INFINITY)),
+        (&[(0.0, 5.0), (1.0, 5.0)], speed(1, 5.0)),
+        (&[(0.0, 5.0), (0.5, 4.0), (1.0, 6.0)], speed(1, 4.0)),
+        (&[(0.0, 0.0), (0.5, 0.0), (1.0, 6.0)], speed(1, 0.0)),
+    ];
+    for (points, error) in cases {
+        assert_eq!(SpeedMap::new(points), Err(error), "{points:?}");
+    }
+    let not_a_speed = SpeedMap::new(&[(0.0, f64::NAN), (1.0, 2.0)]);
+    assert!(
+        matches!(not_a_speed, Err(SpeedMapError::Speed { index: 0, .. })),
+        "{not_a_speed:?}"
+    );
+}
+
+#[test]
+fn speed_map_errors_explain_themselves() {
+    let cases = [
+        (
+            SpeedMapError::Length { points: 1 },
+            "a speed map needs 2 to 64 points; found 1",
+        ),
+        (
+            SpeedMapError::Duty {
+                index: 2,
+                duty: 0.5,
+            },
+            "a speed map's duty cycles rise strictly from 0 to 1; point 2 has 0.5",
+        ),
+        (
+            SpeedMapError::Speed {
+                index: 1,
+                speed_rad_s: -3.0,
+            },
+            "a speed map's speeds are finite, not negative and rising strictly; point 1 has -3 \
+             rad/s",
+        ),
+    ];
+    for (error, message) in cases {
+        assert_eq!(error.to_string(), message);
+    }
+}
+
+#[test]
+fn a_lag_motor_follows_its_speed_map() {
+    let map = bent().expect("a usable map");
+    let lag = LagMotor::with_speed_map(0.05, map).expect("a usable motor");
+    assert_eq!(*lag.speed_map(), map);
+    assert!(close(lag.time_constant_s(), 0.05, 0.0));
+    assert!(close(lag.max_speed_rad_s(), 800.0, 0.0));
+    // Eq. (MOT-8): τ·ω̇ = S(d) − ω.
+    assert!(close(
+        lag.acceleration(200.0, 0.25),
+        (350.0 - 200.0) / 0.05,
+        1e-15
+    ));
+    assert!(close(lag.acceleration(700.0, 0.75), 0.0, 0.0), "steady");
+    assert!(close(lag.duty_for_speed(700.0), 0.75, 1e-15));
+    let model = MotorModel::Lag(lag);
+    assert!(close(
+        model.duty_for_speed(350.0, 11.1, 1.3e-7),
+        0.25,
+        1e-15
+    ));
+    assert!(close(model.full_speed_rad_s(11.1, 1.3e-7), 800.0, 0.0));
+    assert_eq!(
+        LagMotor::with_speed_map(0.0, map),
+        Err(MotorError {
+            name: "the time constant",
+            value: 0.0,
+            zero_allowed: false
+        })
+    );
+}
+
+#[test]
+fn a_top_speed_is_the_map_from_rest_to_it() -> Result<(), MotorError> {
+    let lag = LagMotor::new(0.03, 2500.0)?;
+    let points: Vec<(f64, f64)> = lag.speed_map().points().collect();
+    assert_eq!(points, [(0.0, 0.0), (1.0, 2500.0)]);
+    // bound: 4 duty cycles.
+    for duty in [0.0, 0.37, 0.5, 1.0] {
+        // Exactly d·ω_max, so runs from before the speed map are unchanged.
+        let expected = (duty * 2500.0 - 400.0) / 0.03;
+        assert_eq!(lag.acceleration(400.0, duty).to_bits(), expected.to_bits());
+        let speed = duty * 2500.0;
+        assert_eq!(
+            lag.duty_for_speed(speed).to_bits(),
+            (speed / 2500.0).to_bits()
+        );
+    }
     Ok(())
 }

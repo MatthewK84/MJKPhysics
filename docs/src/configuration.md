@@ -127,7 +127,8 @@ warning.
 ## The airframe format
 
 [`airframes/example-quadrotor.toml`](https://github.com/MatthewK84/MJKPhysics/blob/main/airframes/example-quadrotor.toml)
-uses every table below except a propeller's `coefficients`, `table` and `flap`, and [its page](airframes/example-quadrotor.md) is what
+uses every table below except a propeller's `coefficients`, `table` and `flap` and a motor's
+`speed_map`, and [its page](airframes/example-quadrotor.md) is what
 `mjk airframe` generates from it. Required fields are in bold.
 
 **Top level:**
@@ -237,8 +238,8 @@ provenance.
 
 ### Motors, ESCs and the battery
 
-A motor is described by its electrical constants, or by a time constant and a top speed for
-airframes where only those are published. The [Motor and ESC](models/motor.md) page gives the
+A motor is described by its electrical constants, or by a time constant and either a top speed
+or a map of speed against duty cycle, for airframes where only those are published. The [Motor and ESC](models/motor.md) page gives the
 models that use them, and the [Battery](models/battery.md) page the battery's. Every
 electrical parameter of the battery is per cell.
 
@@ -253,14 +254,16 @@ electrical parameter of the battery is per cell.
 
 | Table | Field | Quantity | Rule |
 |---|---|---|---|
-| `[motors.<key>]` | `kv` | speed constant, such as `rpm/V` | `kv`, `resistance` and `no_load_current` together, or `time_constant` and `max_speed` together, or both. All positive. |
+| `[motors.<key>]` | `kv` | speed constant, such as `rpm/V` | `kv`, `resistance` and `no_load_current` together, or `time_constant` with `max_speed` or `speed_map`, or both. All positive. |
 | | `resistance` | resistance | |
 | | `no_load_current` | current | |
 | | `time_constant` | time | |
-| | `max_speed` | angular rate, such as `rpm` | Speed at full duty: the time-constant tier's speed follows the duty cycle times this. |
+| | `max_speed` | angular rate, such as `rpm` | Speed at full duty: the time-constant tier's speed follows the duty cycle times this. Not with `speed_map`. |
 | | `max_current` | current | Positive. |
 | | `inertia` | moment of inertia | Rotor, about the spin axis. Positive. |
 | | `mass` | mass | Positive. |
+| `[[motors.<key>.speed_map]]` | **`duty`** | pure number, `1` | Duty cycle, rising strictly from exactly 0 at the first point to exactly 1 at the last. |
+| | **`speed`** | angular rate, such as `rpm` | Steady speed at that duty cycle. Not negative, rising strictly. 2 to 64 points; the speed is linear between them. |
 | `[escs.<key>]` | **`braking`** | `active` or `none` | What the motor does when the command drops. |
 | | `latency` | time | Positive. |
 | | `slew_rate` | rate, `1/s` | Fastest change, in full scale per second. Positive. |

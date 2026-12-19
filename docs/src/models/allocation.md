@@ -129,7 +129,8 @@ d = \frac{1}{V}\left(\frac{\Omega}{K_v} + R\left(I_0 + k_Q\,\Omega^2 K_v\right)\
 \qquad\text{(ALLOC-7)}
 ```
 
-For the lag tier, Eq. (MOT-8), $`d = \Omega/\Omega_{\max}`$. Each rotor's limit is its thrust at
+For the lag tier, Eq. (MOT-8), $`d = S^{-1}(\Omega)`$, which is $`\Omega/\Omega_{\max}`$ for a
+top speed alone, and its limit is at $`\Omega = S(1)`$. Each rotor's limit is its thrust at
 full command, from Eq. (MOT-7) at $`d = 1`$:
 
 ```math

@@ -1,14 +1,14 @@
 //! Motors, ESCs and the battery ([#18](https://github.com/MatthewK84/MJKPhysics/issues/18)).
 //!
 //! A motor is described either by its electrical constants (speed constant, winding resistance
-//! and no-load current, all three) or only by its time constant, for airframes where only that
-//! is published. The battery's electrical parameters are per cell. The models that use them are
+//! and no-load current, all three) or only by its time constant and its steady speed (a top
+//! speed, or a speed map against duty cycle), for airframes where only those are published. The battery's electrical parameters are per cell. The models that use them are
 //! [#19](https://github.com/MatthewK84/MJKPhysics/issues/19) and
 //! [#20](https://github.com/MatthewK84/MJKPhysics/issues/20).
 
 use std::collections::BTreeMap;
 
-use mjk_aero::propulsion::MAX_OCV_POINTS;
+use mjk_aero::propulsion::{MAX_OCV_POINTS, MAX_SPEED_MAP_POINTS, SpeedMap};
 use mjk_core::{EngineError, FieldPath};
 use serde::{Deserialize, Serialize};
 
@@ -33,12 +33,25 @@ pub struct MotorConfig {
     pub time_constant: Option<Parameter<f64>>,
     /// Speed at full duty, for the time-constant tier: speed follows duty times this.
     pub max_speed: Option<Parameter<f64>>,
+    /// Steady speed against duty cycle, for the time-constant tier, in place of `max_speed`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub speed_map: Vec<SpeedPointConfig>,
     /// Largest continuous current.
     pub max_current: Option<Parameter<f64>>,
     /// Moment of inertia of its rotor about the spin axis.
     pub inertia: Option<Parameter<f64>>,
     /// Mass.
     pub mass: Option<Parameter<f64>>,
+}
+
+/// One point of a motor's speed map, as written.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct SpeedPointConfig {
+    /// Duty cycle, from 0 to 1.
+    pub duty: Parameter<f64>,
+    /// Steady speed at that duty cycle.
+    pub speed: Parameter<f64>,
 }
 
 /// A motor, in SI units.
@@ -54,6 +67,8 @@ pub struct Motor {
     pub time_constant_s: Option<f64>,
     /// Speed at full duty, for the time-constant tier, rad/s.
     pub max_speed_rad_s: Option<f64>,
+    /// Steady speed against duty cycle, for the time-constant tier.
+    pub speed_map: Option<SpeedMap>,
     /// Largest continuous current, A.
     pub max_current_a: Option<f64>,
     /// Rotor inertia, kg·m².
@@ -68,27 +83,14 @@ impl MotorConfig {
     /// # Errors
     ///
     /// [`EngineError::Config`] naming the field at fault: only some of the electrical
-    /// constants, neither description, or a bad parameter.
+    /// constants, neither description, a time constant without its steady speed, or a bad
+    /// parameter.
     pub fn resolve(
         &self,
         resolver: &mut Resolver<'_>,
         path: &FieldPath,
     ) -> Result<Motor, EngineError> {
-        let electrical = [
-            self.kv.is_some(),
-            self.resistance.is_some(),
-            self.no_load_current.is_some(),
-        ];
-        if electrical.contains(&true) && electrical.contains(&false) {
-            let reason = "give kv, resistance and no_load_current together";
-            return Err(resolver.error(path.clone(), reason));
-        }
-        if self.time_constant.is_some() != self.max_speed.is_some() {
-            let reason = "give time_constant and max_speed together";
-            return Err(resolver.error(path.clone(), reason));
-        }
-        if !electrical.contains(&true) && self.time_constant.is_none() {
-            let reason = "give kv, resistance and no_load_current, or time_constant and max_speed";
+        if let Some(reason) = self.missing() {
             return Err(resolver.error(path.clone(), reason));
         }
         let mut motor = self.values(resolver, path)?;
@@ -99,12 +101,77 @@ impl MotorConfig {
             self.max_speed.as_ref(),
             ANGULAR_RATE_RAD_S,
         )?;
+        motor.speed_map = self.speed_map(resolver, path)?;
         Ok(motor)
+    }
+
+    /// What is missing from either description, or given twice.
+    fn missing(&self) -> Option<&'static str> {
+        let electrical = [
+            self.kv.is_some(),
+            self.resistance.is_some(),
+            self.no_load_current.is_some(),
+        ];
+        let speed = [self.max_speed.is_some(), !self.speed_map.is_empty()];
+        if electrical.contains(&true) && electrical.contains(&false) {
+            return Some("give kv, resistance and no_load_current together");
+        }
+        if !speed.contains(&false) {
+            return Some("give max_speed or speed_map, not both");
+        }
+        if self.time_constant.is_some() != speed.contains(&true) {
+            return Some("give time_constant with max_speed or speed_map");
+        }
+        if !electrical.contains(&true) && self.time_constant.is_none() {
+            return Some(
+                "give kv, resistance and no_load_current, or time_constant with max_speed or \
+                 speed_map",
+            );
+        }
+        None
+    }
+
+    /// The speed map, if one is given: 2 to [`MAX_SPEED_MAP_POINTS`] points, duty cycles rising
+    /// strictly from 0 to 1, speeds not negative and rising strictly.
+    fn speed_map(
+        &self,
+        resolver: &mut Resolver<'_>,
+        path: &FieldPath,
+    ) -> Result<Option<SpeedMap>, EngineError> {
+        if self.speed_map.is_empty() {
+            return Ok(None);
+        }
+        let table = path.key("speed_map");
+        let len = self.speed_map.len();
+        if !(2..=MAX_SPEED_MAP_POINTS).contains(&len) {
+            let reason =
+                format!("a speed map needs 2 to {MAX_SPEED_MAP_POINTS} points; found {len}");
+            return Err(resolver.error(table, reason));
+        }
+        let mut previous = (f64::NEG_INFINITY, f64::NEG_INFINITY);
+        let mut points = Vec::with_capacity(len);
+        for (index, point) in self.speed_map.iter().enumerate() {
+            let at = table.index(index);
+            let duty = resolver.si(&at.key("duty"), &point.duty, PURE)?;
+            if let Some(reason) = duty_problem(index, len, duty, previous.0) {
+                return Err(resolver.error(at.key("duty").key("value"), reason));
+            }
+            let speed = resolver.si(&at.key("speed"), &point.speed, ANGULAR_RATE_RAD_S)?;
+            if let Some(reason) = speed_problem(speed, previous.1) {
+                return Err(resolver.error(at.key("speed").key("value"), reason));
+            }
+            points.push((duty, speed));
+            previous = (duty, speed);
+        }
+        SpeedMap::new(&points)
+            .map(Some)
+            .map_err(|error| resolver.error(table, error.to_string()))
     }
 
     fn values(&self, resolver: &mut Resolver<'_>, path: &FieldPath) -> Result<Motor, EngineError> {
         Ok(Motor {
             max_speed_rad_s: None,
+            speed_map: None,
             kv_rad_s_v: optional(resolver, path, "kv", self.kv.as_ref(), SPEED_CONSTANT)?,
             resistance_ohm: optional(
                 resolver,
@@ -144,6 +211,39 @@ impl MotorConfig {
             mass_kg: optional(resolver, path, "mass", self.mass.as_ref(), MASS_KG)?,
         })
     }
+}
+
+/// Why the duty cycle of point `index` of `len` does not belong after `previous`, if it does not:
+/// the first is 0, the last is 1, and they rise strictly between.
+fn duty_problem(index: usize, len: usize, duty: f64, previous: f64) -> Option<String> {
+    if index == 0 && duty.to_bits() != 0.0_f64.to_bits() {
+        return Some(format!("the first point's duty cycle is 0; found {duty}"));
+    }
+    if index + 1 == len && duty.to_bits() != 1.0_f64.to_bits() {
+        return Some(format!("the last point's duty cycle is 1; found {duty}"));
+    }
+    if (0.0..=1.0).contains(&duty) && duty > previous {
+        return None;
+    }
+    Some(format!(
+        "duty cycles rise strictly from 0 to 1; found {duty} after {previous}"
+    ))
+}
+
+/// Why `speed_rad_s` does not belong after `previous`, if it does not: speeds are finite, not
+/// negative, and rise strictly.
+fn speed_problem(speed_rad_s: f64, previous: f64) -> Option<String> {
+    if !(speed_rad_s.is_finite() && speed_rad_s >= 0.0) {
+        return Some(format!(
+            "must be finite and not negative; found {speed_rad_s} rad/s"
+        ));
+    }
+    if speed_rad_s > previous {
+        return None;
+    }
+    Some(format!(
+        "speeds rise strictly; found {speed_rad_s} rad/s after {previous} rad/s"
+    ))
 }
 
 /// What an ESC does to a motor when the command drops.

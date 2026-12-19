@@ -682,15 +682,16 @@ fn motors_are_electrical_or_a_time_constant_with_a_top_speed() {
         ),
         (
             "mass = { value = 50, unit = \"g\", source = \"sheet\" }\n",
-            "give kv, resistance and no_load_current, or time_constant and max_speed",
+            "give kv, resistance and no_load_current, or time_constant with max_speed or \
+             speed_map",
         ),
         (
             "time_constant = { value = 30, unit = \"ms\", source = \"sheet\" }\n",
-            "give time_constant and max_speed together",
+            "give time_constant with max_speed or speed_map",
         ),
         (
             "max_speed = { value = 24000, unit = \"rpm\", source = \"sheet\" }\n",
-            "give time_constant and max_speed together",
+            "give time_constant with max_speed or speed_map",
         ),
     ];
     for (body, reason) in cases {
@@ -706,6 +707,161 @@ fn motors_are_electrical_or_a_time_constant_with_a_top_speed() {
         ),
         "motors.m.max_speed.unit",
         "`Hz` is not an angular rate; use a unit such as rpm or rad/s",
+    );
+}
+
+/// A lag motor with time constant 30 ms and a speed map of `points`, each `(duty, rpm)`.
+fn with_speed_map(points: &[(f64, f64)]) -> Option<String> {
+    let rows: Vec<String> = points
+        .iter()
+        .map(|(duty, rpm)| {
+            format!(
+                "[[motors.m.speed_map]]\nduty = {{ value = {duty}, unit = \"1\", source = \"sheet\" }}\n\
+                 speed = {{ value = {rpm}, unit = \"rpm\", source = \"sheet\" }}\n"
+            )
+        })
+        .collect();
+    let time_constant = "time_constant = { value = 30, unit = \"ms\", source = \"sheet\" }\n";
+    with_motor(&format!("{time_constant}{}", rows.concat()))
+}
+
+#[test]
+fn a_speed_map_replaces_the_top_speed() {
+    let text = with_speed_map(&[(0.0, 0.0), (0.5, 9000.0), (1.0, 15000.0)]).expect("edits");
+    let loaded = load(&text).expect("loads");
+    let motor = loaded.airframe.motors["m"];
+    assert_eq!(motor.max_speed_rad_s, None);
+    let rpm = 2.0 * core::f64::consts::PI / 60.0;
+    let points: Vec<(f64, f64)> = motor.speed_map.expect("a map").points().collect();
+    let expected = [(0.0, 0.0), (0.5, 9000.0 * rpm), (1.0, 15000.0 * rpm)];
+    assert_eq!(points.len(), expected.len());
+    for ((duty, speed), (want_duty, want_speed)) in points.into_iter().zip(expected) {
+        assert_eq!(duty.to_bits(), f64::to_bits(want_duty));
+        assert!((speed - want_speed).abs() < 1e-9, "{speed}");
+    }
+    let recorded = loaded
+        .parameters
+        .iter()
+        .any(|record| record.path.to_string() == "motors.m.speed_map[2].speed");
+    assert!(recorded, "the map's points are parameters");
+}
+
+#[test]
+fn a_speed_map_goes_with_a_time_constant_and_not_with_a_top_speed() {
+    let map = with_speed_map(&[(0.0, 0.0), (1.0, 15000.0)]).expect("edits");
+    let both = map.replace(
+        "time_constant = {",
+        "max_speed = { value = 24000, unit = \"rpm\", source = \"sheet\" }\ntime_constant = {",
+    );
+    assert_eq!(
+        refusal(Some(both)),
+        Some(refused("motors.m", "give max_speed or speed_map, not both"))
+    );
+    let alone = map.replace(
+        "time_constant = { value = 30, unit = \"ms\", source = \"sheet\" }\n",
+        "",
+    );
+    assert_eq!(
+        refusal(Some(alone)),
+        Some(refused(
+            "motors.m",
+            "give time_constant with max_speed or speed_map"
+        ))
+    );
+}
+
+#[test]
+fn a_speed_map_has_2_to_64_points() {
+    let point = |index: usize| {
+        let duty = f64::from(u32::try_from(index).unwrap_or(0)) / 63.0;
+        (duty, 100.0 * (duty + 0.01))
+    };
+    let most: Vec<(f64, f64)> = (0..64).map(point).collect();
+    assert!(
+        load(&with_speed_map(&most).expect("edits")).is_ok(),
+        "64 points load"
+    );
+    let mut too_many = most.clone();
+    too_many.insert(1, (0.001, 0.5));
+    for (points, found) in [(too_many, 65), (vec![(0.0, 0.0)], 1)] {
+        assert_eq!(
+            refusal(with_speed_map(&points)),
+            Some(refused(
+                "motors.m.speed_map",
+                &format!("a speed map needs 2 to 64 points; found {found}")
+            ))
+        );
+    }
+}
+
+#[test]
+fn a_speed_maps_duty_cycles_rise_from_0_to_1_and_its_speeds_rise() {
+    let cases: [(&[(f64, f64)], &str, &str); 7] = [
+        (
+            &[(0.1, 0.0), (1.0, 100.0)],
+            "motors.m.speed_map[0].duty.value",
+            "the first point's duty cycle is 0; found 0.1",
+        ),
+        (
+            &[(0.0, 0.0), (0.9, 100.0)],
+            "motors.m.speed_map[1].duty.value",
+            "the last point's duty cycle is 1; found 0.9",
+        ),
+        (
+            &[(0.0, 0.0), (0.5, 50.0), (0.5, 60.0), (1.0, 100.0)],
+            "motors.m.speed_map[2].duty.value",
+            "duty cycles rise strictly from 0 to 1; found 0.5 after 0.5",
+        ),
+        (
+            &[(0.0, 0.0), (1.5, 50.0), (1.0, 100.0)],
+            "motors.m.speed_map[1].duty.value",
+            "duty cycles rise strictly from 0 to 1; found 1.5 after 0",
+        ),
+        (
+            &[(0.0, -60.0), (1.0, 100.0)],
+            "motors.m.speed_map[0].speed.value",
+            "must be finite and not negative; found -6.283185307179586 rad/s",
+        ),
+        (
+            &[(0.0, 0.0), (0.5, 60.0), (1.0, 60.0)],
+            "motors.m.speed_map[2].speed.value",
+            "speeds rise strictly; found 6.283185307179586 rad/s after 6.283185307179586 rad/s",
+        ),
+        (
+            &[(0.0, 0.0), (0.5, 0.0), (1.0, 60.0)],
+            "motors.m.speed_map[1].speed.value",
+            "speeds rise strictly; found 0 rad/s after 0 rad/s",
+        ),
+    ];
+    for (points, path, reason) in cases {
+        assert_eq!(
+            refusal(with_speed_map(points)),
+            Some(refused(path, reason)),
+            "{points:?}"
+        );
+    }
+}
+
+#[test]
+fn a_speed_maps_points_have_a_duty_cycle_and_an_angular_rate() {
+    let map = with_speed_map(&[(0.0, 0.0), (1.0, 15000.0)]).expect("edits");
+    assert_refused(
+        Some(map.replacen("unit = \"rpm\"", "unit = \"Hz\"", 1)),
+        "motors.m.speed_map[0].speed.unit",
+        "`Hz` is not an angular rate; use a unit such as rpm or rad/s",
+    );
+    assert_refused(
+        Some(map.replace(
+            "duty = { value = 0, unit = \"1\"",
+            "duty = { value = 0, unit = \"ms\"",
+        )),
+        "motors.m.speed_map[0].duty.unit",
+        "`ms` is not",
+    );
+    assert_refused(
+        Some(map.replacen("duty = {", "duty_cycle = {", 1)),
+        "motors.m.speed_map[0].duty_cycle",
+        "unknown field `duty_cycle`, expected `duty` or `speed`",
     );
 }
 
