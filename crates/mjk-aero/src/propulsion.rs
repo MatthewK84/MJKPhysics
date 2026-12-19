@@ -15,7 +15,8 @@ pub use battery::{
 
 pub use esc::{Esc, EscError, EscState};
 pub use motor::{
-    Braking, DcMotor, Drive, DriveInput, LagMotor, MotorError, MotorModel, OperatingPoint,
+    Braking, DcMotor, Drive, DriveInput, LagMotor, MAX_SPEED_MAP_POINTS, MotorError, MotorModel,
+    OperatingPoint, SpeedMap, SpeedMapError,
 };
 pub use power::{Bus, BusRotor, CutoffEvent, PowerState, PowerSystem};
 pub use system::{ConstantLoad, LoadTorque, MotorSpeed, MotorSystem, PropellerLoad};
