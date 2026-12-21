@@ -74,8 +74,10 @@ speed that carries its share of the weight, so the run starts without a transien
 
 **Choosing a rotor model.** The example quadrotor's propeller names blade element momentum
 theory (tier 2). On the machine these pages were written on, an optimized build flies tier 2 at
-about a fifth of real time, and tiers 0 and 1 at about ten times real time. The examples choose
-`coefficients`, tier 0 generated from the same blades at hover, as the flight-control studies do.
+about a fifth of real time, and tiers 0 and 1 at about ten times real time. The Holybro X500 V2's
+names tier 3, in oblique flow, which takes about a minute for each second flown. The examples
+choose `coefficients`, tier 0 generated from the same blades at hover, as the flight-control
+studies do.
 
 ## The mission
 
@@ -158,10 +160,11 @@ pass: position within 0.1 m of (0, 0, 0) m from 29 s to 30 s: worst 0.066 m at 2
 
 ## The examples
 
-The `scenarios/` directory holds four examples. Three fly the example quadrotor with the
-coefficient rotor model and the cascaded PID controller its file names; the fourth flies the
-[Crazyflie 2.x](validation/crazyflie.md) with its firmware's gains. The worst values below are
-from the runs; the acceptance tests fly all four and require every assertion to pass.
+The `scenarios/` directory holds five examples. Three fly the example quadrotor with the
+coefficient rotor model and the cascaded PID controller its file names; the others fly the
+[Crazyflie 2.x](validation/crazyflie.md) with its firmware's gains and the
+[Holybro X500 V2](validation/x500.md) with PX4's. The worst values below are
+from the runs; the acceptance tests fly all five and require every assertion to pass.
 
 | Scenario | Flies | Assertion | Limit | Worst |
 |---|---|---|---:|---:|
@@ -183,6 +186,11 @@ from the runs; the acceptance tests fly all four and require every assertion to 
 | | | position after the knock, 13–14 s | 0.02 m | 0.005 m |
 | | | tilt, whole run | 20° | 15.0°, the knock |
 | | | landing point, last second | 0.05 m | 0.024 m |
+| `x500-hover.toml` (36 s) | Takes off to 2.5 m, holds 20 s, lands; pushed east at 0.5 m/s at 9 s, knocked 20° in roll at 17 s | position before the push, 7–9 s | 0.05 m | 0.006 m |
+| | | position after the push, 15–17 s | 0.05 m | 0.016 m |
+| | | position after the knock, 23–24 s | 0.05 m | 0.024 m |
+| | | tilt, whole run | 25° | 20.0°, the knock |
+| | | landing point, last second | 0.1 m | 0.049 m |
 
 **Descents track worst.** For the example quadrotor, level flight tracks the plan within a few centimeters. The largest
 errors, about 0.53 m, come in each final descent as it slows from its peak of 2 m/s. After
