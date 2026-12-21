@@ -158,9 +158,10 @@ pass: position within 0.1 m of (0, 0, 0) m from 29 s to 30 s: worst 0.066 m at 2
 
 ## The examples
 
-The `scenarios/` directory holds three examples. Each flies the example quadrotor with the
-coefficient rotor model and the cascaded PID controller its file names. The worst values below are
-from the runs; the acceptance test flies all three and requires every assertion to pass.
+The `scenarios/` directory holds four examples. Three fly the example quadrotor with the
+coefficient rotor model and the cascaded PID controller its file names; the fourth flies the
+[Crazyflie 2.x](validation/crazyflie.md) with its firmware's gains. The worst values below are
+from the runs; the acceptance tests fly all four and require every assertion to pass.
 
 | Scenario | Flies | Assertion | Limit | Worst |
 |---|---|---|---:|---:|
@@ -177,8 +178,13 @@ from the runs; the acceptance test flies all three and requires every assertion 
 | | | tracking, whole run | 0.75 m | 0.528 m, landing |
 | | | tilt, whole run | 20° | 14.2° |
 | | | landing point, last second | 0.1 m | 0.038 m |
+| `crazyflie-hover.toml` (20 s) | Takes off to 1 m, holds 10 s, lands; pushed east at 0.3 m/s at 6 s, knocked 15° in roll at 10 s | position before the push, 4–6 s | 0.02 m | 0.008 m |
+| | | position after the push, 9–10 s | 0.02 m | 0.002 m |
+| | | position after the knock, 13–14 s | 0.02 m | 0.005 m |
+| | | tilt, whole run | 20° | 15.0°, the knock |
+| | | landing point, last second | 0.05 m | 0.024 m |
 
-**Descents track worst.** Level flight tracks the plan within a few centimeters. The largest
+**Descents track worst.** For the example quadrotor, level flight tracks the plan within a few centimeters. The largest
 errors, about 0.53 m, come in each final descent as it slows from its peak of 2 m/s. After
 touchdown height, the vehicle settles toward the landing point over several seconds and is still
 4 to 7 cm away at the end. The whole-run tracking limits are set to cover the descents; the

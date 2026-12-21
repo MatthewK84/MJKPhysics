@@ -25,6 +25,7 @@ planned pages so IDs never collide.
 | Vehicle plant | `VEH` | [#114](https://github.com/MatthewK84/MJKPhysics/issues/114), [page](vehicle.md) |
 | Control allocation | `ALLOC` | [#25](https://github.com/MatthewK84/MJKPhysics/issues/25), [page](allocation.md) |
 | Multirotor controllers | `MRC` | [#26](https://github.com/MatthewK84/MJKPhysics/issues/26), [#27](https://github.com/MatthewK84/MJKPhysics/issues/27), [page](flight-control.md) |
+| Crazyflie 2.x identification | `CF` | [#29](https://github.com/MatthewK84/MJKPhysics/issues/29), [page](../validation/crazyflie.md) |
 | Trajectories | `TRAJ` | [#28](https://github.com/MatthewK84/MJKPhysics/issues/28), [page](trajectory.md) |
 | Fixed-wing aerodynamics | `FWA` | [#44](https://github.com/MatthewK84/MJKPhysics/issues/44) |
 | Control-surface actuators | `ACT` | [#45](https://github.com/MatthewK84/MJKPhysics/issues/45) |

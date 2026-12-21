@@ -14,10 +14,12 @@ every parameter, and how the implementation was checked.
 > [determinism and replay](determinism.md), [gravity and the standard
 > atmosphere](models/atmosphere.md), the [analytic validation
 > suite](validation/README.md#analytic-checks) and the [command-line tool](cli.md). Milestone M2,
-> the multirotor, is under way: the [airframe format](configuration.md#the-airframe-format) and
-> the [motor and ESC model](models/motor.md) and the [battery model](models/battery.md) are
-> done, and the rotor models ([#21](https://github.com/MatthewK84/MJKPhysics/issues/21)) are
-> next. The book grows with the
+> the multirotor, is under way: the [airframe format](configuration.md#the-airframe-format), the
+> [motor and ESC](models/motor.md) and [battery](models/battery.md) models, the
+> [rotor tiers](models/rotor-tiers.md), [control allocation](models/allocation.md), the
+> [flight controllers](models/flight-control.md), [scenario files](scenarios.md) and the first
+> real airframe, the [Crazyflie 2.x](airframes/crazyflie-2.md), are done, and the Holybro X500 V2
+> ([#30](https://github.com/MatthewK84/MJKPhysics/issues/30)) is next. The book grows with the
 > [roadmap](https://github.com/MatthewK84/MJKPhysics/issues/1); pages for models that don't exist
 > yet are listed with the issue that will add them.
 
@@ -28,8 +30,8 @@ every parameter, and how the implementation was checked.
   the crates, their layering and the rules the engine follows.
 - **Physics.** [Models](models/README.md) has one page per physical model.
   [Validation](validation/README.md) collects the evidence that each model is implemented
-  correctly. [Airframes](airframes/README.md) documents the four modeled aircraft and the source
-  of every parameter.
+  correctly. [Airframes](airframes/README.md) documents the modeled aircraft and the source of
+  every parameter.
 - **Project.** [Decision records](adr/README.md) explain significant design choices and the
   alternatives that were rejected. [Engineering standards](engineering-standards.md) gives the
   rules the code follows, how CI enforces each one, and how the tests themselves are tested.
