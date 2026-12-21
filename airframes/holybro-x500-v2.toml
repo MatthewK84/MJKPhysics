@@ -1,0 +1,339 @@
+# The Holybro X500 V2 (#30): PX4's 500 mm reference quadrotor, with the motors and propellers
+# Holybro ships and the mass and inertia of PX4's Gazebo model.
+#
+# Body axes are FRD: x forward, y right, z down, from the origin of the Gazebo model. The X500 page
+# of the book's Validation section checks this file against Holybro's bench test and the Gazebo
+# model, and derives the fitted and converted values: the blades' twist, the motor's resistance
+# and the gains.
+# `mjk airframe airframes/holybro-x500-v2.toml` prints the page the book shows.
+schema_version = 1
+kind = "airframe"
+name = "Holybro X500 V2"
+
+[sources.gazebo-x500]
+title = "PX4-gazebo-models, commit e5997f4: x500_base and x500"
+author = "PX4 Autopilot"
+url = "https://github.com/PX4/PX4-gazebo-models/blob/e5997f455e33ec071c7c677fc59a65781de496a4/models/x500_base/model.sdf"
+note = "BSD 3-Clause. Mass 2.0 kg plus four rotors of 16.0769 g, 60 mm above the origin. The body's inertia, (0.0216667, 0.0216667, 0.04) kg m^2, is exactly a uniform box's of this size, so an estimate."
+
+[sources.holybro-kit]
+title = "PX4 Development Kit X500 v2"
+author = "Holybro"
+url = "https://docs.holybro.com/drone-development-kit/px4-development-kit-x500v2"
+note = "Wheelbase 500 mm, so hubs 250 mm out at 45 degrees; their height is the Gazebo model's. Plates 144 x 144 x 2 mm, 28 mm apart; 16 mm arms. Battery: tested with 5000 mAh, 4 cells."
+
+[sources.holybro-bench]
+title = "X500 motor specification: AIR2216II KV920 with T1045II propeller"
+author = "Holybro"
+url = "https://cdn.shopify.com/s/files/1/0604/5905/7341/files/X500MotorSpec.png?v=1678791632"
+note = "Specifications of the motor, the BLHeli_S 20 A ESC and the propeller, and a test of 15 throttle settings at 16 V. Largest thrust: the 100 % row; the propeller's own limit is 1.2 kg."
+
+[sources.uiuc-geometry]
+title = "UIUC Propeller Data Site, volume 1: APC Slow Flyer 10x4.7 geometry"
+author = "J. B. Brandt and M. S. Selig"
+year = 2011
+url = "https://m-selig.ae.illinois.edu/props/propDB.html"
+note = "File apcsf_10x4.7_geom.txt: r/R and c/R. The T1045II's shape is not published; at its 260 mm this planform is 29.4 mm wide at most, against its 30 mm."
+
+[sources.bench-fits]
+title = "Fits to Holybro's bench test"
+author = "Holybro"
+url = "https://cdn.shopify.com/s/files/1/0604/5905/7341/files/X500MotorSpec.png?v=1678791632"
+note = "Twist: the APC Slow Flyer's less 3.2 degrees at every station, which fits the test's thrust and torque. Resistance: fits its current and throttle; it takes in the ESC and wiring. The motor alone is given as 115 mohm."
+
+[sources.px4-x500]
+title = "PX4-Autopilot v1.18.0: airframe 4019, Holybro X500 V2"
+author = "PX4 Autopilot"
+url = "https://github.com/PX4/PX4-Autopilot/blob/v1.18.0/ROMFS/px4fmu_common/init.d/airframes/4019_x500_v2"
+note = "Order and spin of the motors: CA_ROTOR0 to CA_ROTOR3, a positive CA_ROTORn_KM turning counterclockwise."
+
+[sources.px4-gains]
+title = "PX4-Autopilot v1.18.0: airframe 4019 and the multicopter defaults, converted"
+author = "PX4 Autopilot"
+url = "https://github.com/PX4/PX4-Autopilot/blob/v1.18.0/ROMFS/px4fmu_common/init.d/airframes/4019_x500_v2"
+note = "Rate gains from normalized torque to angular acceleration, through PX4's mixer and the slope of Holybro's bench test at hover. The outer loops' are in these units already."
+
+[sources.px4-battery]
+title = "PX4 user guide v1.18: Battery Estimation Tuning"
+author = "PX4 Autopilot"
+url = "https://github.com/PX4/PX4-Autopilot/blob/v1.18.0/docs/en/config/battery.md"
+note = "A typical 5 mohm per LiPo cell. Holybro names no pack."
+
+[sources.bitcraze-cell]
+title = "crazyflie-firmware, release 2026.08: LiPo charge curve"
+author = "Bitcraze AB"
+year = 2026
+url = "https://github.com/bitcraze/crazyflie-firmware/blob/2026.08/src/hal/src/pm_stm32f4.c"
+note = "LiPoTypicalChargeCurve, a typical cell's; cutoff at its lowest point."
+
+[sources.estimates]
+title = "Estimates for MJKPhysics"
+note = "Propeller inertia: 12.5 g along the blades as the chord squared. Motor: half its 64 g at 12.5 mm. Braking: BLHeli_S's damped light mode."
+
+# The Gazebo model's body, as the box its inertia is computed from, and its four rotors.
+[[mass.components]]
+name = "body"
+mass = { value = 2.0, unit = "kg", source = "gazebo-x500" }
+position = { value = [0, 0, 0], unit = "mm", source = "gazebo-x500" }
+shape = "box"
+size = { value = [346.41016, 346.41016, 100], unit = "mm", source = "gazebo-x500" }
+
+[[mass.components]]
+name = "propeller 1 front right"
+mass = { value = 16.0769, unit = "g", source = "gazebo-x500" }
+position = { value = [176.777, 176.777, -60], unit = "mm", source = "holybro-kit" }
+shape = "point"
+
+[[mass.components]]
+name = "propeller 2 rear left"
+mass = { value = 16.0769, unit = "g", source = "gazebo-x500" }
+position = { value = [-176.777, -176.777, -60], unit = "mm", source = "holybro-kit" }
+shape = "point"
+
+[[mass.components]]
+name = "propeller 3 front left"
+mass = { value = 16.0769, unit = "g", source = "gazebo-x500" }
+position = { value = [176.777, -176.777, -60], unit = "mm", source = "holybro-kit" }
+shape = "point"
+
+[[mass.components]]
+name = "propeller 4 rear right"
+mass = { value = 16.0769, unit = "g", source = "gazebo-x500" }
+position = { value = [-176.777, 176.777, -60], unit = "mm", source = "holybro-kit" }
+shape = "point"
+
+# PX4's motors 1 to 4.
+[[rotors]]
+name = "1 front right"
+position = { value = [176.777, 176.777, -60], unit = "mm", source = "holybro-kit" }
+axis = { value = [0, 0, -1], unit = "1", source = "px4-x500" }
+spin = "ccw"
+propeller = "t1045"
+motor = "air2216"
+esc = "blheli-20a"
+
+[[rotors]]
+name = "2 rear left"
+position = { value = [-176.777, -176.777, -60], unit = "mm", source = "holybro-kit" }
+axis = { value = [0, 0, -1], unit = "1", source = "px4-x500" }
+spin = "ccw"
+propeller = "t1045"
+motor = "air2216"
+esc = "blheli-20a"
+
+[[rotors]]
+name = "3 front left"
+position = { value = [176.777, -176.777, -60], unit = "mm", source = "holybro-kit" }
+axis = { value = [0, 0, -1], unit = "1", source = "px4-x500" }
+spin = "cw"
+propeller = "t1045"
+motor = "air2216"
+esc = "blheli-20a"
+
+[[rotors]]
+name = "4 rear right"
+position = { value = [-176.777, 176.777, -60], unit = "mm", source = "holybro-kit" }
+axis = { value = [0, 0, -1], unit = "1", source = "px4-x500" }
+spin = "cw"
+propeller = "t1045"
+motor = "air2216"
+esc = "blheli-20a"
+
+# The rotor model is blade element momentum theory in oblique flow (tier 3), over the E63 polars
+# built into MJKPhysics. A run may choose another tier; tiers 0 and 1 are generated from these
+# blades at hover.
+[propellers.t1045]
+diameter = { value = 260, unit = "mm", source = "holybro-bench" }
+pitch = { value = 4.5, unit = "in", source = "holybro-bench" }
+blades = { value = 2, unit = "1", source = "holybro-kit" }
+max_thrust = { value = 1332, unit = "gf", source = "holybro-bench" }
+mass = { value = 12.5, unit = "g", source = "holybro-bench" }
+inertia = { value = 725, unit = "g cm^2", source = "estimates" }
+data = "Holybro's bench test, compared on the book's X500 validation page"
+model = "bemt-oblique"
+
+[propellers.t1045.blade]
+airfoil = "e63"
+
+[[propellers.t1045.blade.stations]]
+radius_ratio = { value = 0.15, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.109, unit = "1", source = "uiuc-geometry" }
+twist = { value = 17.91, unit = "deg", source = "bench-fits" }
+
+[[propellers.t1045.blade.stations]]
+radius_ratio = { value = 0.2, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.132, unit = "1", source = "uiuc-geometry" }
+twist = { value = 20.7, unit = "deg", source = "bench-fits" }
+
+[[propellers.t1045.blade.stations]]
+radius_ratio = { value = 0.25, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.156, unit = "1", source = "uiuc-geometry" }
+twist = { value = 21.45, unit = "deg", source = "bench-fits" }
+
+[[propellers.t1045.blade.stations]]
+radius_ratio = { value = 0.3, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.176, unit = "1", source = "uiuc-geometry" }
+twist = { value = 20.91, unit = "deg", source = "bench-fits" }
+
+[[propellers.t1045.blade.stations]]
+radius_ratio = { value = 0.35, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.193, unit = "1", source = "uiuc-geometry" }
+twist = { value = 19.58, unit = "deg", source = "bench-fits" }
+
+[[propellers.t1045.blade.stations]]
+radius_ratio = { value = 0.4, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.206, unit = "1", source = "uiuc-geometry" }
+twist = { value = 17.81, unit = "deg", source = "bench-fits" }
+
+[[propellers.t1045.blade.stations]]
+radius_ratio = { value = 0.45, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.216, unit = "1", source = "uiuc-geometry" }
+twist = { value = 15.8, unit = "deg", source = "bench-fits" }
+
+[[propellers.t1045.blade.stations]]
+radius_ratio = { value = 0.5, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.223, unit = "1", source = "uiuc-geometry" }
+twist = { value = 13.86, unit = "deg", source = "bench-fits" }
+
+[[propellers.t1045.blade.stations]]
+radius_ratio = { value = 0.55, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.226, unit = "1", source = "uiuc-geometry" }
+twist = { value = 12.13, unit = "deg", source = "bench-fits" }
+
+[[propellers.t1045.blade.stations]]
+radius_ratio = { value = 0.6, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.225, unit = "1", source = "uiuc-geometry" }
+twist = { value = 10.62, unit = "deg", source = "bench-fits" }
+
+[[propellers.t1045.blade.stations]]
+radius_ratio = { value = 0.65, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.219, unit = "1", source = "uiuc-geometry" }
+twist = { value = 9.31, unit = "deg", source = "bench-fits" }
+
+[[propellers.t1045.blade.stations]]
+radius_ratio = { value = 0.7, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.21, unit = "1", source = "uiuc-geometry" }
+twist = { value = 8.16, unit = "deg", source = "bench-fits" }
+
+[[propellers.t1045.blade.stations]]
+radius_ratio = { value = 0.75, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.197, unit = "1", source = "uiuc-geometry" }
+twist = { value = 7.07, unit = "deg", source = "bench-fits" }
+
+[[propellers.t1045.blade.stations]]
+radius_ratio = { value = 0.8, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.179, unit = "1", source = "uiuc-geometry" }
+twist = { value = 6.12, unit = "deg", source = "bench-fits" }
+
+[[propellers.t1045.blade.stations]]
+radius_ratio = { value = 0.85, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.157, unit = "1", source = "uiuc-geometry" }
+twist = { value = 5.16, unit = "deg", source = "bench-fits" }
+
+[[propellers.t1045.blade.stations]]
+radius_ratio = { value = 0.9, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.13, unit = "1", source = "uiuc-geometry" }
+twist = { value = 4.07, unit = "deg", source = "bench-fits" }
+
+[[propellers.t1045.blade.stations]]
+radius_ratio = { value = 0.95, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.087, unit = "1", source = "uiuc-geometry" }
+twist = { value = 2.95, unit = "deg", source = "bench-fits" }
+
+[[propellers.t1045.blade.stations]]
+radius_ratio = { value = 1.0, unit = "1", source = "uiuc-geometry" }
+chord_ratio = { value = 0.042, unit = "1", source = "uiuc-geometry" }
+twist = { value = 1.84, unit = "deg", source = "bench-fits" }
+
+[motors.air2216]
+kv = { value = 920, unit = "rpm/V", source = "holybro-bench" }
+resistance = { value = 250, unit = "mohm", source = "bench-fits" }
+no_load_current = { value = 0.8, unit = "A", source = "holybro-bench" }
+max_current = { value = 17, unit = "A", source = "holybro-bench" }
+inertia = { value = 50, unit = "g cm^2", source = "estimates" }
+mass = { value = 64, unit = "g", source = "holybro-bench" }
+
+# The ESC's latency and slew limit are not published, so it has none.
+[escs.blheli-20a]
+braking = "active"
+max_current = { value = 20, unit = "A", source = "holybro-bench" }
+
+[battery]
+cells = { value = 4, unit = "1", source = "holybro-kit" }
+capacity = { value = 5000, unit = "mAh", source = "holybro-kit" }
+cell_resistance = { value = 5, unit = "mohm", source = "px4-battery" }
+cutoff_voltage = { value = 3.0, unit = "V", source = "bitcraze-cell" }
+
+[[battery.ocv]]
+soc = { value = 0, unit = "1", source = "bitcraze-cell" }
+voltage = { value = 3.00, unit = "V", source = "bitcraze-cell" }
+
+[[battery.ocv]]
+soc = { value = 0.1, unit = "1", source = "bitcraze-cell" }
+voltage = { value = 3.78, unit = "V", source = "bitcraze-cell" }
+
+[[battery.ocv]]
+soc = { value = 0.2, unit = "1", source = "bitcraze-cell" }
+voltage = { value = 3.83, unit = "V", source = "bitcraze-cell" }
+
+[[battery.ocv]]
+soc = { value = 0.3, unit = "1", source = "bitcraze-cell" }
+voltage = { value = 3.87, unit = "V", source = "bitcraze-cell" }
+
+[[battery.ocv]]
+soc = { value = 0.4, unit = "1", source = "bitcraze-cell" }
+voltage = { value = 3.89, unit = "V", source = "bitcraze-cell" }
+
+[[battery.ocv]]
+soc = { value = 0.5, unit = "1", source = "bitcraze-cell" }
+voltage = { value = 3.92, unit = "V", source = "bitcraze-cell" }
+
+[[battery.ocv]]
+soc = { value = 0.6, unit = "1", source = "bitcraze-cell" }
+voltage = { value = 3.96, unit = "V", source = "bitcraze-cell" }
+
+[[battery.ocv]]
+soc = { value = 0.7, unit = "1", source = "bitcraze-cell" }
+voltage = { value = 4.00, unit = "V", source = "bitcraze-cell" }
+
+[[battery.ocv]]
+soc = { value = 0.8, unit = "1", source = "bitcraze-cell" }
+voltage = { value = 4.04, unit = "V", source = "bitcraze-cell" }
+
+[[battery.ocv]]
+soc = { value = 0.9, unit = "1", source = "bitcraze-cell" }
+voltage = { value = 4.10, unit = "V", source = "bitcraze-cell" }
+
+# PX4's gains for this airframe, in this controller's units.
+[controller]
+kind = "cascaded-pid"
+gains.roll_rate_p = { value = 51.12, unit = "1/s", source = "px4-gains" }
+gains.roll_rate_i = { value = 109.6, unit = "1/s^2", source = "px4-gains" }
+gains.roll_rate_d = { value = 1.461, unit = "1", source = "px4-gains" }
+gains.pitch_rate_p = { value = 51.12, unit = "1/s", source = "px4-gains" }
+gains.pitch_rate_i = { value = 109.6, unit = "1/s^2", source = "px4-gains" }
+gains.pitch_rate_d = { value = 1.461, unit = "1", source = "px4-gains" }
+gains.yaw_rate_p = { value = 4.425, unit = "1/s", source = "px4-gains" }
+gains.yaw_rate_i = { value = 2.213, unit = "1/s^2", source = "px4-gains" }
+gains.yaw_rate_d = { value = 0, unit = "1", source = "px4-gains" }
+gains.attitude_p = { value = 4, unit = "1/s", source = "px4-gains" }
+gains.yaw_p = { value = 2.8, unit = "1/s", source = "px4-gains" }
+gains.max_tilt_rate = { value = 220, unit = "deg/s", source = "px4-gains" }
+gains.max_yaw_rate = { value = 200, unit = "deg/s", source = "px4-gains" }
+gains.velocity_p = { value = 1.8, unit = "1/s", source = "px4-gains" }
+gains.velocity_i = { value = 0.4, unit = "1/s^2", source = "px4-gains" }
+gains.velocity_d = { value = 0.2, unit = "1", source = "px4-gains" }
+gains.velocity_z_p = { value = 4, unit = "1/s", source = "px4-gains" }
+gains.velocity_z_i = { value = 2, unit = "1/s^2", source = "px4-gains" }
+gains.velocity_z_d = { value = 0, unit = "1", source = "px4-gains" }
+gains.position_p = { value = 0.95, unit = "1/s", source = "px4-gains" }
+gains.position_z_p = { value = 1, unit = "1/s", source = "px4-gains" }
+gains.max_tilt = { value = 45, unit = "deg", source = "px4-gains" }
+gains.max_speed = { value = 12, unit = "m/s", source = "px4-gains" }
+gains.max_climb = { value = 3, unit = "m/s", source = "px4-gains" }
+gains.max_descent = { value = 1.5, unit = "m/s", source = "px4-gains" }
+
+[visual]
+body_size = { value = [144, 144, 32], unit = "mm", source = "holybro-kit" }
+arm_width = { value = 16, unit = "mm", source = "holybro-kit" }
+color = "#2b2b2b"

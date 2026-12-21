@@ -227,8 +227,8 @@ CI requires the WebAssembly build to print the same bytes.*
 - **Ground effect on thrust only,** quasi-steady, with no change of power or torque and no
   interaction between the rotors' wakes. Recirculation near the ground is not modeled.
 - **No measured drag or ground-effect data yet.** The example's drag areas and center of pressure
-  are illustrative, and the [Crazyflie 2.x](../validation/crazyflie.md) has none; the next real
-  airframe arrives with [#30](https://github.com/MatthewK84/MJKPhysics/issues/30).
+  are illustrative, and the [Crazyflie 2.x](../validation/crazyflie.md) and the
+  [Holybro X500 V2](../validation/x500.md) have none.
 
 ## References
 

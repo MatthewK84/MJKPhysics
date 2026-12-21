@@ -1,0 +1,46 @@
+# The Holybro X500 V2 takes off, holds a point through a push and a knock, and lands.
+#
+#   mjk run scenarios/x500-hover.toml
+#
+# It flies PX4's gains for this airframe. The scenario format is described in the book's Scenario
+# files page.
+schema_version = 1
+kind = "scenario"
+name = "x500-hover"
+airframe = "../airframes/holybro-x500-v2.toml"
+# Tier 0, generated from the propeller's blades at hover. The blade-element model the airframe
+# names flies the same scenario, slower than real time.
+rotor_model = "coefficients"
+duration_s = 36.0
+start_m = [0.0, 0.0, 0.0]
+cruise_m_s = 1.0
+
+[[mission]]
+takeoff = { altitude_m = 2.5 }
+
+[[mission]]
+hold = { duration_s = 20.0 }
+
+[[mission]]
+land = {}
+
+[[events]]
+push = { time_s = 9.0, velocity_m_s = [0.0, 0.5, 0.0] }
+
+[[events]]
+knock = { time_s = 17.0, axis = [1.0, 0.0, 0.0], angle_deg = 20.0 }
+
+[[assertions]]
+position = { at_m = [0.0, 0.0, -2.5], max_m = 0.05, from_s = 7.0, to_s = 9.0 }
+
+[[assertions]]
+position = { at_m = [0.0, 0.0, -2.5], max_m = 0.05, from_s = 15.0, to_s = 17.0 }
+
+[[assertions]]
+position = { at_m = [0.0, 0.0, -2.5], max_m = 0.05, from_s = 23.0, to_s = 24.0 }
+
+[[assertions]]
+tilt = { max_deg = 25.0 }
+
+[[assertions]]
+position = { at_m = [0.0, 0.0, 0.0], max_m = 0.1, from_s = 35.0 }

@@ -1,7 +1,7 @@
 # An example quadrotor for the airframe format's documentation (#18). Most of its numbers are
 # illustrative, as their source says; its propeller is the APC Slow Flyer 10x4.7 measured by the
-# UIUC Propeller Data Site (#23). For a real airframe with every value cited, see
-# crazyflie-2.toml (#29); the Holybro X500 V2 arrives with #30.
+# UIUC Propeller Data Site (#23). For real airframes with every value cited, see
+# crazyflie-2.toml (#29) and holybro-x500-v2.toml (#30).
 #
 # Body axes are FRD: x forward, y right, z down. Every number is a table with its unit and its
 # source; `mjk airframe airframes/example-quadrotor.toml` prints the page the book shows.
@@ -11,7 +11,7 @@ name = "Example quadrotor"
 
 [sources.illustrative]
 title = "Illustrative values for the airframe format's documentation"
-note = "Not a real aircraft. The Bitcraze Crazyflie 2.x is one, with every value cited."
+note = "Not a real aircraft. The Bitcraze Crazyflie 2.x and the Holybro X500 V2 are, with every value cited."
 
 [sources.uiuc-geometry]
 title = "UIUC Propeller Data Site, volume 1: APC Slow Flyer 10x4.7 geometry"

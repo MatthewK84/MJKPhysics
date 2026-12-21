@@ -31,8 +31,10 @@
   - [Trajectories](models/trajectory.md)
 - [Validation](validation/README.md)
   - [Crazyflie 2.x](validation/crazyflie.md)
+  - [Holybro X500 V2](validation/x500.md)
 - [Airframes](airframes/README.md)
   - [Bitcraze Crazyflie 2.x](airframes/crazyflie-2.md)
+  - [Holybro X500 V2](airframes/holybro-x500-v2.md)
   - [Example quadrotor](airframes/example-quadrotor.md)
 
 # Project
