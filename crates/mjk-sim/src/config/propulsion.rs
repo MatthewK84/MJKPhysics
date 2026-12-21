@@ -2,7 +2,8 @@
 //!
 //! A motor is described either by its electrical constants (speed constant, winding resistance
 //! and no-load current, all three) or only by its time constant and its steady speed (a top
-//! speed, or a speed map against duty cycle), for airframes where only those are published. The battery's electrical parameters are per cell. The models that use them are
+//! speed, or a speed map against duty cycle), for airframes where only those are published. The
+//! battery's electrical parameters are per cell. The models that use them are
 //! [#19](https://github.com/MatthewK84/MJKPhysics/issues/19) and
 //! [#20](https://github.com/MatthewK84/MJKPhysics/issues/20).
 

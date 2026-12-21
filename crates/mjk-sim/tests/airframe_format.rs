@@ -719,7 +719,8 @@ fn with_speed_map(points: &[(f64, f64)]) -> Option<String> {
         .iter()
         .map(|(duty, rpm)| {
             format!(
-                "[[motors.m.speed_map]]\nduty = {{ value = {duty}, unit = \"1\", source = \"sheet\" }}\n\
+                "[[motors.m.speed_map]]\n\
+                 duty = {{ value = {duty}, unit = \"1\", source = \"sheet\" }}\n\
                  speed = {{ value = {rpm}, unit = \"rpm\", source = \"sheet\" }}\n"
             )
         })
