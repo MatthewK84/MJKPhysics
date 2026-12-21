@@ -268,8 +268,8 @@ roll and pitch rows meet their 30 ms target by about 1 ms.
 - **True state.** No sensors, noise or estimator until M7.
 - **No rotor-speed or thrust feedback.** The motors' lag is left to the outer feedback, so the
   rate loop's bandwidth is near its limit on the example.
-- **Tuned on one airframe.** Real airframes and their tuning arrive with
-  [#29](https://github.com/MatthewK84/MJKPhysics/issues/29) and
+- **Tuned on one airframe.** The [Crazyflie 2.x](../validation/crazyflie.md#gains) flies its
+  firmware's gains, converted; the next real airframe and its tuning arrive with
   [#30](https://github.com/MatthewK84/MJKPhysics/issues/30); the fixed-wing autopilot with
   [#49](https://github.com/MatthewK84/MJKPhysics/issues/49).
 - **No wind, no ground.** A vehicle that reaches the ground keeps falling until contact arrives

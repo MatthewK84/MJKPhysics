@@ -210,5 +210,5 @@ The mass properties are built up from these parts: `mass.components[#]` below.
 
 | Key | Source |
 |---|---|
-| `illustrative` | Illustrative values for the airframe format's documentation. Not a real aircraft. Real airframes, with every value cited, arrive with #29 and #30. |
+| `illustrative` | Illustrative values for the airframe format's documentation. Not a real aircraft. The Bitcraze Crazyflie 2.x is one, with every value cited. |
 | `uiuc-geometry` | UIUC Propeller Data Site, volume 1: APC Slow Flyer 10x4.7 geometry, J. B. Brandt and M. S. Selig, 2011, <https://m-selig.ae.illinois.edu/props/propDB.html>. File apcsf_10x4.7_geom.txt: r/R, c/R and twist in degrees; diameter and pitch from the name. |

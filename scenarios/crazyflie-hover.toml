@@ -1,0 +1,43 @@
+# The Crazyflie 2.x takes off, holds a point through a push and a knock, and lands.
+#
+#   mjk run scenarios/crazyflie-hover.toml
+#
+# It flies its firmware's gains, which limit it to 1.1 m/s and 20 degrees of commanded tilt. The
+# scenario format is described in the book's Scenario files page.
+schema_version = 1
+kind = "scenario"
+name = "crazyflie-hover"
+airframe = "../airframes/crazyflie-2.toml"
+duration_s = 20.0
+start_m = [0.0, 0.0, 0.0]
+cruise_m_s = 0.5
+
+[[mission]]
+takeoff = { altitude_m = 1.0 }
+
+[[mission]]
+hold = { duration_s = 10.0 }
+
+[[mission]]
+land = {}
+
+[[events]]
+push = { time_s = 6.0, velocity_m_s = [0.0, 0.3, 0.0] }
+
+[[events]]
+knock = { time_s = 10.0, axis = [1.0, 0.0, 0.0], angle_deg = 15.0 }
+
+[[assertions]]
+position = { at_m = [0.0, 0.0, -1.0], max_m = 0.02, from_s = 4.0, to_s = 6.0 }
+
+[[assertions]]
+position = { at_m = [0.0, 0.0, -1.0], max_m = 0.02, from_s = 9.0, to_s = 10.0 }
+
+[[assertions]]
+position = { at_m = [0.0, 0.0, -1.0], max_m = 0.02, from_s = 13.0, to_s = 14.0 }
+
+[[assertions]]
+tilt = { max_deg = 20.0 }
+
+[[assertions]]
+position = { at_m = [0.0, 0.0, 0.0], max_m = 0.05, from_s = 19.0 }

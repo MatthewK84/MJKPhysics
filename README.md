@@ -42,9 +42,9 @@ fixed-wing aircraft.
 > (including the Lie-group method), the fixed-step world loop, determinism and replay, gravity
 > and the standard atmosphere, the analytic validation suite, and the `mjk` command-line tool.
 > [M2 · Multirotor](https://github.com/MatthewK84/MJKPhysics/milestone/3) is under way: the
-> airframe format, with a unit and a source on every number, the brushless motor and ESC model,
-> the battery model and axial blade element momentum theory are done, and forward flight and
-> the rotor tiers are next.
+> airframe format, with a unit and a source on every number, the motor, ESC and battery models,
+> the rotor tiers up to forward flight, allocation, two controllers, scenario files and the first
+> real airframe, the Crazyflie 2.x, are done, and the Holybro X500 V2 is next.
 > The banner above is a concept illustration generated from code in [`assets/readme/`](assets/readme/):
 > a true perspective projection whose frames, vectors and rotor spin directions follow the project's
 > conventions. Screenshots from the engine will replace it once the renderer milestone lands.
@@ -130,7 +130,7 @@ uncertainty. A docs page is generated from each file, so the provenance of every
 
 | Airframe | Class | Why it is here | Primary sources | Roadmap |
 |---|---|---|---|---|
-| **Bitcraze Crazyflie 2.x** | Nano quadrotor | Open hardware with a published system-identification study | Förster (2015); Eschmann, Albani & Loianno (2024) | [#29](https://github.com/MatthewK84/MJKPhysics/issues/29) |
+| [**Bitcraze Crazyflie 2.x**](https://matthewk84.github.io/MJKPhysics/airframes/crazyflie-2.html) | Nano quadrotor | Open hardware with a published system-identification study | Förster (2015); Eschmann, Albani & Loianno (2024) | [#29](https://github.com/MatthewK84/MJKPhysics/issues/29) |
 | **Holybro X500 V2** | 500 mm quadrotor | PX4's reference airframe; links the sim to PX4's Gazebo model and SITL | PX4 Gazebo `x500` model; Holybro specifications | [#30](https://github.com/MatthewK84/MJKPhysics/issues/30) |
 | **Aerosonde** | Small fixed-wing | The standard textbook small-UAS model, with a public reference implementation to cross-check against | Beard & McLain (2012); BYU `mavsim_public` | [#50](https://github.com/MatthewK84/MJKPhysics/issues/50) |
 | **Skywalker X8** | Flying wing | Wind-tunnel, CFD and flight-test-identified models published by NTNU | Gryte et al. (2018); Reinhardt et al. (2022); Løw-Hansen et al. (2025) | [#51](https://github.com/MatthewK84/MJKPhysics/issues/51) |
@@ -233,8 +233,8 @@ The viewer aims for the look of a modern game engine while staying honest to the
 
 ## Roadmap
 
-67 issues remain open, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1): the
-66 of milestones M2 to M8, and the roadmap issue itself. Each issue lists its scope, acceptance
+59 issues remain open, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1): the
+58 of milestones M2 to M8, and the roadmap issue itself. Each issue lists its scope, acceptance
 criteria, references and dependencies.
 
 | Milestone | Delivers | Issues in total |
@@ -254,7 +254,7 @@ M3 is the first milestone where you can fly a validated quadrotor in the browser
 ## Getting started
 
 The rigid-body core and the first multirotor are in place: you can run the validation studies,
-fly the example quadrotor through a scenario file, and record and replay runs. You need
+fly the Crazyflie 2.x or the example quadrotor through a scenario file, and record and replay runs. You need
 [rustup](https://rustup.rs); the toolchain, components and WebAssembly target are pinned in
 `rust-toolchain.toml`.
 
@@ -286,6 +286,13 @@ Fly the example quadrotor around a square and check its assertions
 
 ```bash
 cargo run -p mjk-cli --release -- run scenarios/square.toml
+```
+
+Hover the Crazyflie 2.x through a push and a knock
+([how it was identified](https://matthewk84.github.io/MJKPhysics/validation/crazyflie.html)):
+
+```bash
+cargo run -p mjk-cli --release -- run scenarios/crazyflie-hover.toml
 ```
 
 Check crate layering, equation citations and the Power of Ten rules:

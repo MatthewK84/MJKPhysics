@@ -30,7 +30,9 @@
   - [Multirotor flight controllers](models/flight-control.md)
   - [Trajectories](models/trajectory.md)
 - [Validation](validation/README.md)
+  - [Crazyflie 2.x](validation/crazyflie.md)
 - [Airframes](airframes/README.md)
+  - [Bitcraze Crazyflie 2.x](airframes/crazyflie-2.md)
   - [Example quadrotor](airframes/example-quadrotor.md)
 
 # Project
