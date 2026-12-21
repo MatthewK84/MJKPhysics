@@ -263,7 +263,7 @@ electrical parameter of the battery is per cell.
 | | `inertia` | moment of inertia | Rotor, about the spin axis. Positive. |
 | | `mass` | mass | Positive. |
 | `[[motors.<key>.speed_map]]` | **`duty`** | pure number, `1` | Duty cycle, rising strictly from exactly 0 at the first point to exactly 1 at the last. |
-| | **`speed`** | angular rate, such as `rpm` | Steady speed at that duty cycle. Not negative, rising strictly. 2 to 64 points; the speed is linear between them. |
+| | **`speed`** | angular rate, such as `rpm` | Steady speed at that duty cycle. Not negative, rising strictly. 2 to 12 points; the speed is linear between them. |
 | `[escs.<key>]` | **`braking`** | `active` or `none` | What the motor does when the command drops. |
 | | `latency` | time | Positive. |
 | | `slew_rate` | rate, `1/s` | Fastest change, in full scale per second. Positive. |

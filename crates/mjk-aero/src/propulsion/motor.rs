@@ -256,8 +256,9 @@ impl DcMotor {
 }
 
 /// The most points a lag motor's speed map holds. The map is stored inline, so it never
-/// allocates.
-pub const MAX_SPEED_MAP_POINTS: usize = 64;
+/// allocates; twelve keeps a lag motor small enough to copy with each rotor, and holds a thrust
+/// stand's table at 10% steps of the command.
+pub const MAX_SPEED_MAP_POINTS: usize = 12;
 
 /// Why a speed map is not usable.
 #[derive(Clone, Copy, Debug, PartialEq)]

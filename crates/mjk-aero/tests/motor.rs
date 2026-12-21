@@ -526,7 +526,7 @@ fn speed_map_errors_explain_themselves() {
     let cases = [
         (
             SpeedMapError::Length { points: 1 },
-            "a speed map needs 2 to 64 points; found 1",
+            "a speed map needs 2 to 12 points; found 1",
         ),
         (
             SpeedMapError::Duty {
