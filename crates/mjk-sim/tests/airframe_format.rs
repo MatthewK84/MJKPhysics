@@ -710,6 +710,9 @@ fn motors_are_electrical_or_a_time_constant_with_a_top_speed() {
     );
 }
 
+/// A speed map's points, each `(duty, rpm)`.
+type Points<'a> = &'a [(f64, f64)];
+
 /// A lag motor with time constant 30 ms and a speed map of `points`, each `(duty, rpm)`.
 fn with_speed_map(points: &[(f64, f64)]) -> Option<String> {
     let rows: Vec<String> = points
@@ -771,24 +774,24 @@ fn a_speed_map_goes_with_a_time_constant_and_not_with_a_top_speed() {
 }
 
 #[test]
-fn a_speed_map_has_2_to_64_points() {
-    let point = |index: usize| {
-        let duty = f64::from(u32::try_from(index).unwrap_or(0)) / 63.0;
+fn a_speed_map_has_2_to_12_points() {
+    let point = |index: u32| {
+        let duty = f64::from(index) / 11.0;
         (duty, 100.0 * (duty + 0.01))
     };
-    let most: Vec<(f64, f64)> = (0..64).map(point).collect();
+    let most: Vec<(f64, f64)> = (0..12).map(point).collect();
     assert!(
         load(&with_speed_map(&most).expect("edits")).is_ok(),
-        "64 points load"
+        "12 points load"
     );
     let mut too_many = most.clone();
-    too_many.insert(1, (0.001, 0.5));
-    for (points, found) in [(too_many, 65), (vec![(0.0, 0.0)], 1)] {
+    too_many.insert(1, (0.001, 1.05));
+    for (points, found) in [(too_many, 13), (vec![(0.0, 0.0)], 1)] {
         assert_eq!(
             refusal(with_speed_map(&points)),
             Some(refused(
                 "motors.m.speed_map",
-                &format!("a speed map needs 2 to 64 points; found {found}")
+                &format!("a speed map needs 2 to 12 points; found {found}")
             ))
         );
     }
@@ -796,7 +799,7 @@ fn a_speed_map_has_2_to_64_points() {
 
 #[test]
 fn a_speed_maps_duty_cycles_rise_from_0_to_1_and_its_speeds_rise() {
-    let cases: [(&[(f64, f64)], &str, &str); 7] = [
+    let cases: [(Points<'_>, &str, &str); 7] = [
         (
             &[(0.1, 0.0), (1.0, 100.0)],
             "motors.m.speed_map[0].duty.value",
