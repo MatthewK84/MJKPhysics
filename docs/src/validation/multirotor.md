@@ -302,4 +302,4 @@ The rise is from 10 % to 90 % of the step.
 | The Crazyflie's blades are not described, so its induced velocity, climb and rotor drag are not checked. | 3 of 7 topics |
 | No flight log is compared: climb power, step responses and the roll at full thrust have only theory beside them. | Not measured |
 | Descent is not checked. The rotor models flag the vortex-ring state and do not model it. | Not measured |
-| Vehicles fly at tier 0. One mission at all four tiers is [#108](https://github.com/MatthewK84/MJKPhysics/issues/108). | Not measured |
+| Vehicles fly at tier 0 here. The example flies one mission at all four tiers under [Rotor fidelity tiers](../models/rotor-tiers.md#one-mission-at-every-tier). | Compared there |
