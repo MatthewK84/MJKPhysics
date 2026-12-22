@@ -10,7 +10,7 @@ use mjk_sim::validation::multirotor::drag::{MEASURED, measured_airspeed_m_s};
 use mjk_sim::validation::multirotor::endurance::endurance;
 use mjk_sim::validation::multirotor::inflow::momentum_theory_m_s;
 use mjk_sim::validation::multirotor::linear::RateLoop;
-use mjk_sim::validation::multirotor::saturation::saturation;
+use mjk_sim::validation::multirotor::saturation::{saturation, thrust_ratio};
 use mjk_sim::validation::multirotor::vehicles::{BladedRotor, Vehicle, all, motor_response};
 use mjk_sim::validation::multirotor::{
     MultirotorError, MultirotorStudy, Row, markdown, multirotor_study, passed, rows,
@@ -176,6 +176,15 @@ fn the_rotors_turn_no_faster_than_the_current_limit_allows() -> Result<(), Multi
     assert!(limited.thrust_peak > 0.99 && limited.thrust_peak <= 1.0 + 1e-9);
     assert!((limited.roll_end - 1.0).abs() < 0.01, "{limited:?}");
     Ok(())
+}
+
+#[test]
+fn the_thrust_ratio_is_the_worst_rotors() {
+    // Three halves of its top speed is 9/4 of its thrust.
+    let ratio = thrust_ratio(&[90.0, 300.0, 50.0, 0.0], &[100.0, 200.0, 100.0, 100.0]);
+    assert!((ratio - 2.25).abs() < 1e-12, "{ratio}");
+    let below = thrust_ratio(&[50.0; 4], &[100.0; 4]);
+    assert!((below - 0.25).abs() < 1e-12, "{below}");
 }
 
 #[test]

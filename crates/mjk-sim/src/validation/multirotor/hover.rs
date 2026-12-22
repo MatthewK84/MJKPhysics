@@ -21,9 +21,6 @@ pub const DRIFT_LIMIT_M: f64 = 1e-3;
 /// How long the hover is flown, s.
 pub const DURATION_S: u32 = 10;
 
-/// The physics steps in [`DURATION_S`].
-const TICKS: u32 = DURATION_S * PHYSICS_HZ;
-
 /// A vehicle's hover.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Hover {
@@ -66,14 +63,16 @@ fn drift_m(vehicle: &Vehicle) -> Result<f64, MultirotorError> {
     };
     let mut flown = hovering(&vehicle.airframe, hold).map_err(MultirotorError::Flight)?;
     let mut farthest: f64 = 0.0;
-    for _ in 0..TICKS {
-        flown.step();
-        let away = flown
-            .current()
-            .body
-            .to_state()
-            .map_or(f64::INFINITY, |state| (state.position_m - start).norm());
-        farthest = farthest.max(away);
+    for _ in 0..DURATION_S {
+        for _ in 0..PHYSICS_HZ {
+            flown.step();
+            let away = flown
+                .current()
+                .body
+                .to_state()
+                .map_or(f64::INFINITY, |state| (state.position_m - start).norm());
+            farthest = farthest.max(away);
+        }
     }
     Ok(farthest)
 }
