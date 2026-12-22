@@ -17,10 +17,10 @@ every parameter, and how the implementation was checked.
 > the multirotor, is under way: the [airframe format](configuration.md#the-airframe-format), the
 > [motor and ESC](models/motor.md) and [battery](models/battery.md) models, the
 > [rotor tiers](models/rotor-tiers.md), [control allocation](models/allocation.md), the
-> [flight controllers](models/flight-control.md), [scenario files](scenarios.md) and the first
+> [flight controllers](models/flight-control.md), [scenario files](scenarios.md), the first
 > two real airframes, the [Crazyflie 2.x](airframes/crazyflie-2.md) and the
-> [Holybro X500 V2](airframes/holybro-x500-v2.md), are done, and the multirotor validation report
-> ([#31](https://github.com/MatthewK84/MJKPhysics/issues/31)) is next. The book grows with the
+> [Holybro X500 V2](airframes/holybro-x500-v2.md), and the [multirotor validation
+> report](validation/multirotor-report.md) are done. The book grows with the
 > [roadmap](https://github.com/MatthewK84/MJKPhysics/issues/1); pages for models that don't exist
 > yet are listed with the issue that will add them.
 

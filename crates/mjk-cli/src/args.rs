@@ -12,6 +12,7 @@ usage: mjk --version | --help
        mjk validate (integrators [--timing] | determinism | atmosphere | analytic | motor
                      | battery | propeller | rotor-drag | rotor-tiers | body-aero
                      | flight-control | geometric-control)
+       mjk validate --suite multirotor
        mjk run (reference | <scenario.toml>) [--seed <n>] [--log <file.json>] [--csv <file.csv>]
        mjk replay <file.json>
        mjk airframe <file.toml>
@@ -48,11 +49,13 @@ pub enum Study {
     FlightControl,
     /// The geometric controller's figure-eight and recovery (#27).
     GeometricControl,
+    /// The multirotor validation report, a suite (#31).
+    Multirotor,
 }
 
 impl Study {
     /// Every study, in the order `mjk validate` runs them.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Integrators,
         Self::Determinism,
         Self::Atmosphere,
@@ -65,6 +68,7 @@ impl Study {
         Self::BodyAero,
         Self::FlightControl,
         Self::GeometricControl,
+        Self::Multirotor,
     ];
 
     /// Its name on the command line.
@@ -83,6 +87,7 @@ impl Study {
             Self::BodyAero => "body-aero",
             Self::FlightControl => "flight-control",
             Self::GeometricControl => "geometric-control",
+            Self::Multirotor => "multirotor",
         }
     }
 
@@ -102,11 +107,20 @@ impl Study {
             Self::BodyAero => "body-aero.md",
             Self::FlightControl => "flight-control.md",
             Self::GeometricControl => "geometric-control.md",
+            Self::Multirotor => "multirotor.md",
         }
     }
 
-    fn named(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|study| study.name() == name)
+    /// True for a suite, a report over many checks, which `--suite` names.
+    const fn is_suite(self) -> bool {
+        matches!(self, Self::Multirotor)
+    }
+
+    /// The study, or the suite if `suite`, called `name`.
+    fn named(name: &str, suite: bool) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|study| study.is_suite() == suite && study.name() == name)
     }
 }
 
@@ -193,14 +207,22 @@ fn validate(words: &[&str]) -> Result<Command, Failure> {
             out: (*dir).to_owned(),
         }),
         ["--out"] => Err(Failure::usage("--out takes a directory")),
+        ["--suite", name] => Study::named(name, true)
+            .map(Command::Validate)
+            .ok_or_else(|| {
+                Failure::usage(format!("unknown suite `{name}`: the suite is multirotor"))
+            }),
+        ["--suite"] => Err(Failure::usage("--suite takes a suite: multirotor")),
         ["integrators", "--timing"] => Ok(Command::Timing),
-        [name] => Study::named(name).map(Command::Validate).ok_or_else(|| {
-            Failure::usage(format!(
-                "unknown study `{name}`: the studies are integrators, determinism, atmosphere, \
+        [name] => Study::named(name, false)
+            .map(Command::Validate)
+            .ok_or_else(|| {
+                Failure::usage(format!(
+                    "unknown study `{name}`: the studies are integrators, determinism, atmosphere, \
                  analytic, motor, battery, propeller, rotor-drag, rotor-tiers, body-aero, \
                  flight-control and geometric-control"
-            ))
-        }),
+                ))
+            }),
         _ => Err(Failure::usage(format!(
             "unknown arguments to validate: `{}`",
             words.join(" ")

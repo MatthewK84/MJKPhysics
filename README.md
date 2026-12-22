@@ -43,9 +43,10 @@ fixed-wing aircraft.
 > and the standard atmosphere, the analytic validation suite, and the `mjk` command-line tool.
 > [M2 · Multirotor](https://github.com/MatthewK84/MJKPhysics/milestone/3) is under way: the
 > airframe format, with a unit and a source on every number, the motor, ESC and battery models,
-> the rotor tiers up to forward flight, allocation, two controllers, scenario files and the first
-> two real airframes, the Crazyflie 2.x and the Holybro X500 V2, are done, and the multirotor
-> validation report is next.
+> the rotor tiers up to forward flight, allocation, two controllers, scenario files, the first
+> two real airframes, the Crazyflie 2.x and the Holybro X500 V2, and the
+> [multirotor validation report](https://matthewk84.github.io/MJKPhysics/validation/multirotor-report.html)
+> are done.
 > The banner above is a concept illustration generated from code in [`assets/readme/`](assets/readme/):
 > a true perspective projection whose frames, vectors and rotor spin directions follow the project's
 > conventions. Screenshots from the engine will replace it once the renderer milestone lands.
@@ -234,8 +235,8 @@ The viewer aims for the look of a modern game engine while staying honest to the
 
 ## Roadmap
 
-59 issues remain open, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1): the
-58 of milestones M2 to M8, and the roadmap issue itself. Each issue lists its scope, acceptance
+58 issues remain open, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1): the
+57 of milestones M2 to M8, and the roadmap issue itself. Each issue lists its scope, acceptance
 criteria, references and dependencies.
 
 | Milestone | Delivers | Issues in total |
