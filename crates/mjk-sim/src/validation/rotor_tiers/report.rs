@@ -7,9 +7,7 @@ use super::{
     RotorTiersStudy, SERIES_NAMES, Sweep, SweepPoint, TOLERANCE, divergence, hover_differences,
     passed,
 };
-
-/// The plot's series colors: the first five categorical slots of the book's palette, in order.
-const COLORS: [&str; 5] = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac"];
+use crate::validation::plot::{Axes, COLORS, Figure, Panel, Style, TEXT, legend};
 
 /// Dashes that let a series show over another it matches: tiers 0 and 2 over tiers 1 and 3.
 const DASHES: [&str; 5] = ["6 4", "", "2 3", "", "9 3 2 3"];
@@ -25,9 +23,7 @@ const PANEL_WIDTH: f64 = 190.0;
 const PANEL_TOP: f64 = 60.0;
 const PANEL_HEIGHT: f64 = 190.0;
 const MAX_RATIO: f64 = 2.0;
-const TEXT: &str = "#191919";
-const SECONDARY: &str = "#666666";
-const GRID: &str = "#e0e0e0";
+const LEGEND_STEP: f64 = 140.0;
 
 fn percent(fraction: f64) -> String {
     format!("{:+.4} %", 100.0 * fraction)
@@ -148,119 +144,73 @@ pub fn markdown(study: &RotorTiersStudy) -> String {
     )
 }
 
-/// The `x` pixel of `value` within `range` in panel `panel`.
-fn x_pixel(panel: f64, value: f64, range: (f64, f64)) -> f64 {
-    PANEL_LEFT + PANEL_STEP * panel + PANEL_WIDTH * (value - range.0) / (range.1 - range.0)
-}
-
-/// The `y` pixel of a thrust ratio.
-fn y_pixel(ratio: f64) -> f64 {
-    PANEL_TOP + PANEL_HEIGHT * (1.0 - ratio.clamp(0.0, MAX_RATIO) / MAX_RATIO)
-}
-
-fn axes(out: &mut Vec<String>, panel: f64, sweep: Sweep, range: (f64, f64)) {
-    let left = PANEL_LEFT + PANEL_STEP * panel;
-    let bottom = PANEL_TOP + PANEL_HEIGHT;
-    for tick in 0..=4_u32 {
-        let ratio = 0.5 * f64::from(tick);
-        let y = y_pixel(ratio);
-        out.push(format!(
-            "<line x1=\"{left:.1}\" y1=\"{y:.1}\" x2=\"{:.1}\" y2=\"{y:.1}\" stroke=\"{GRID}\"/>\n\
-             <text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"end\" fill=\"{SECONDARY}\">{ratio:.1}</text>",
-            left + PANEL_WIDTH,
-            left - 6.0,
-            y + 4.0
-        ));
-        out.push("\n".to_owned());
+/// Panel `index` of the plot, over `range` of its sweep.
+fn panel(index: u32, range: (f64, f64)) -> Panel {
+    Panel {
+        left: PANEL_LEFT + PANEL_STEP * f64::from(index),
+        top: PANEL_TOP,
+        width: PANEL_WIDTH,
+        height: PANEL_HEIGHT,
+        x: range,
+        y: (0.0, MAX_RATIO),
     }
-    for tick in [range.0, 0.5 * (range.0 + range.1), range.1] {
-        out.push(format!(
-            "<text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{SECONDARY}\">{tick:.1}</text>",
-            x_pixel(panel, tick, range),
-            bottom + 16.0
-        ));
-        out.push("\n".to_owned());
-    }
-    out.push(format!(
-        "<line x1=\"{left:.1}\" y1=\"{bottom:.1}\" x2=\"{:.1}\" y2=\"{bottom:.1}\" stroke=\"{SECONDARY}\"/>\n\
-         <text x=\"{:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{TEXT}\">{}</text>",
-        left + PANEL_WIDTH,
-        left + 0.5 * PANEL_WIDTH,
-        bottom + 34.0,
-        sweep.label()
-    ));
-    out.push("\n".to_owned());
 }
 
-fn lines(out: &mut Vec<String>, panel: f64, points: &[SweepPoint], scale: (f64, (f64, f64))) {
-    let (hover, range) = scale;
-    for series in DRAW_ORDER {
-        let path: Vec<String> = points
+/// How series `index` is drawn.
+fn style(index: usize) -> Style {
+    Style {
+        color: COLORS.get(index).copied().unwrap_or(TEXT),
+        dash: DASHES.get(index).copied().unwrap_or_default(),
+    }
+}
+
+/// One sweep: its axes and every series' thrust over `hover`, the calibration thrust.
+fn sweep_panel(panel: &Panel, sweep: Sweep, points: &[SweepPoint], hover: f64) -> String {
+    let (start, end) = panel.x;
+    let axes = panel.axes(&Axes {
+        label: sweep.label(),
+        x_ticks: &[start, 0.5 * (start + end), end],
+        y_ticks: &[0.0, 0.5, 1.0, 1.5, MAX_RATIO],
+        decimals: (1, 1),
+    });
+    let lines = DRAW_ORDER.iter().map(|series| {
+        let ratios: Vec<(f64, f64)> = points
             .iter()
             .map(|point| {
-                let thrust = point.thrust_n.get(series).copied().unwrap_or(f64::NAN);
-                format!(
-                    "{:.1},{:.1}",
-                    x_pixel(panel, point.value, range),
-                    y_pixel(thrust / hover)
-                )
+                let thrust = point.thrust_n.get(*series).copied().unwrap_or(f64::NAN);
+                (point.value, thrust / hover)
             })
             .collect();
-        let color = COLORS.get(series).copied().unwrap_or(TEXT);
-        let dash = DASHES.get(series).copied().unwrap_or_default();
-        let dashes = if dash.is_empty() {
-            String::new()
-        } else {
-            format!(" stroke-dasharray=\"{dash}\"")
-        };
-        out.push(format!(
-            "<polyline points=\"{}\" fill=\"none\" stroke=\"{color}\" stroke-width=\"2\"{dashes}/>",
-            path.join(" ")
-        ));
-        out.push("\n".to_owned());
-    }
-}
-
-fn legend(out: &mut Vec<String>) {
-    for (index, ((name, color), dash)) in SERIES_NAMES.iter().zip(COLORS).zip(DASHES).enumerate() {
-        let x = PANEL_LEFT + 140.0 * f64::from(u32::try_from(index).unwrap_or(0));
-        let dashes = if dash.is_empty() {
-            String::new()
-        } else {
-            format!(" stroke-dasharray=\"{dash}\"")
-        };
-        out.push(format!(
-            "<line x1=\"{x:.1}\" y1=\"20.0\" x2=\"{:.1}\" y2=\"20.0\" stroke=\"{color}\" \
-             stroke-width=\"2\"{dashes}/>\n\
-             <text x=\"{:.1}\" y=\"24.0\" fill=\"{TEXT}\">{name}</text>",
-            x + 24.0,
-            x + 30.0
-        ));
-        out.push("\n".to_owned());
-    }
+        panel.line(&ratios, style(*series))
+    });
+    [axes].into_iter().chain(lines).collect()
 }
 
 /// The three sweeps as an SVG plot: each series' thrust over the calibration thrust.
 #[must_use]
 pub fn svg(study: &RotorTiersStudy) -> String {
     let hover = study.calibration.performance.thrust_n;
-    let mut out = vec![format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {WIDTH:.0} {HEIGHT:.0}\" \
-         width=\"{WIDTH:.0}\" font-family=\"sans-serif\" font-size=\"11\" role=\"img\" \
-         aria-label=\"Thrust over the calibration thrust against climb speed, edgewise speed and \
-         rotor speed, for each tier\">\n\
-         <rect width=\"{WIDTH:.0}\" height=\"{HEIGHT:.0}\" fill=\"#ffffff\"/>\n\
-         <text x=\"14.0\" y=\"{:.1}\" fill=\"{TEXT}\" transform=\"rotate(-90 14.0 {:.1})\" \
-         text-anchor=\"middle\">Thrust / calibration</text>\n",
-        PANEL_TOP + 0.5 * PANEL_HEIGHT,
-        PANEL_TOP + 0.5 * PANEL_HEIGHT,
-    )];
-    legend(&mut out);
-    for (panel, (sweep, points)) in (0_u32..).zip(&study.sweeps) {
-        let range = (sweep.value(0), sweep.value(super::STEPS));
-        axes(&mut out, f64::from(panel), *sweep, range);
-        lines(&mut out, f64::from(panel), points, (hover, range));
+    let entries: Vec<(&str, Style)> = SERIES_NAMES
+        .iter()
+        .enumerate()
+        .map(|(index, name)| (*name, style(index)))
+        .collect();
+    let panels = (0_u32..)
+        .zip(&study.sweeps)
+        .map(|(index, (sweep, points))| {
+            let range = (sweep.value(0), sweep.value(super::STEPS));
+            sweep_panel(&panel(index, range), *sweep, points, hover)
+        });
+    let body: String = [legend(&entries, PANEL_LEFT, LEGEND_STEP)]
+        .into_iter()
+        .chain(panels)
+        .collect();
+    Figure {
+        size: (WIDTH, HEIGHT),
+        description: "Thrust over the calibration thrust against climb speed, edgewise speed and \
+                      rotor speed, for each tier",
+        y_label: "Thrust / calibration",
+        y_label_row: PANEL_TOP + 0.5 * PANEL_HEIGHT,
     }
-    out.push("</svg>\n".to_owned());
-    out.concat()
+    .svg(&body)
 }

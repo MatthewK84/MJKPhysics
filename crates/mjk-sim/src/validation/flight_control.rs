@@ -61,7 +61,7 @@ pub const WINDUP_LIMIT_M_S: f64 = 0.5;
 const FULL_DUTY_ROUNDING: f64 = 1e-12;
 
 /// The flown vehicle.
-type Flown = World<Flight<ROTORS>, Rkmk4>;
+pub type Flown = World<Flight<ROTORS>, Rkmk4>;
 
 /// Why the study could not run. None of these happen with the example airframe.
 #[derive(Clone, Debug)]
@@ -367,7 +367,8 @@ pub fn hovering(airframe: &Airframe, setpoint: Setpoint) -> Result<Flown, Flight
 
 /// `response` after each tick of the next `duration_ms` of flight; NaN where the state is not
 /// finite.
-fn record(flown: &mut Flown, duration_ms: u32, response: Response) -> Vec<f64> {
+#[must_use]
+pub fn record(flown: &mut Flown, duration_ms: u32, response: Response) -> Vec<f64> {
     let ticks = duration_ms.saturating_mul(TICKS_PER_MS);
     (0..ticks)
         .map(|_| {
