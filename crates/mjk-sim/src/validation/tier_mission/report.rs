@@ -149,8 +149,8 @@ pub fn markdown(study: &TierMissionStudy) -> String {
     };
     format!(
         "The mission: climb {CLIMB_M:.1} m at up to {CLIMB_M_S:.1} m/s ({:.2} s), hover \
-         ({:.2} s), then fly {LEG_M:.0} m north at up to {LEG_M_S:.0} m/s and stop ({:.2} s, \
-         with the settling after it).\n\n\
+         ({:.2} s), fly {LEG_M:.0} m north at up to {LEG_M_S:.0} m/s and stop ({:.2} s), and \
+         settle ({:.2} s).\n\n\
          {}\n\
          Every tier finishes the mission and agrees with tier 3 in the hover: {}.\n\n\
          {}\n\
@@ -160,6 +160,7 @@ pub fn markdown(study: &TierMissionStudy) -> String {
         seconds(Phase::Climb),
         seconds(Phase::Hover),
         seconds(Phase::Leg),
+        seconds(Phase::Settle),
         checks_table(study),
         verdict(passed(study)),
         phase_table(study),
@@ -296,8 +297,8 @@ pub fn svg(study: &TierMissionStudy) -> String {
     Figure {
         size: (WIDTH, HEIGHT),
         description: "Distance from the path, mean motor command and battery power over the \
-                      mission, for each tier; dotted lines mark the ends of the climb and the \
-                      hover",
+                      mission, for each tier; dotted lines mark the ends of the climb, the \
+                      hover and the leg",
         y_label: "",
         y_label_row: 0.5 * HEIGHT,
     }

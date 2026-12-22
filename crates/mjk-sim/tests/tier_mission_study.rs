@@ -24,26 +24,22 @@ fn the_mission_climbs_hovers_and_flies_north_without_a_gap() {
     let phases: Vec<Phase> = stages.iter().map(|stage| stage.phase).collect();
     assert_eq!(phases, Phase::ALL);
     let top = Vec3::new(0.0, 0.0, -ALTITUDE_M - CLIMB_M);
-    let starts = [Vec3::new(0.0, 0.0, -ALTITUDE_M), top, top];
-    let ends = [top, top, Vec3::new(LEG_M, 0.0, top.z)];
-    for (stage, (start, end)) in stages.iter().zip(starts.into_iter().zip(ends)) {
-        assert_eq!(
-            stage.path.sample(0.0).position_m,
-            start,
-            "{:?}",
-            stage.phase
-        );
-        assert!((stage.path.end().position_m - end).norm() < 1e-9);
+    let end = Vec3::new(LEG_M, 0.0, top.z);
+    let starts = [Vec3::new(0.0, 0.0, -ALTITUDE_M), top, top, end];
+    let ends = [top, top, end, end];
+    for (stage, (from, to)) in stages.iter().zip(starts.into_iter().zip(ends)) {
+        assert_eq!(stage.path.sample(0.0).position_m, from, "{:?}", stage.phase);
+        assert!((stage.path.end().position_m - to).norm() < 1e-9);
     }
-    let [climb, hover, leg] = &stages;
     // A segment from rest to rest peaks at 35/16 of its mean speed, Eq. (TRAJ-5).
     let segment_s = |length_m: f64, peak_m_s: f64| 35.0 / 16.0 * length_m / peak_m_s;
     let seconds = [
         segment_s(CLIMB_M, CLIMB_M_S),
         HOVER_S,
-        segment_s(LEG_M, LEG_M_S) + SETTLE_S,
+        segment_s(LEG_M, LEG_M_S),
+        SETTLE_S,
     ];
-    for (stage, expected) in [climb, hover, leg].into_iter().zip(seconds) {
+    for (stage, expected) in stages.iter().zip(seconds) {
         assert!((stage.path.duration_s() - expected).abs() < 1e-9);
         let flown = f64::from(u32::try_from(stage.ticks).expect("short")) / 1000.0;
         assert!((0.0..0.001_01).contains(&(flown - expected)), "{flown}");
@@ -51,7 +47,7 @@ fn the_mission_climbs_hovers_and_flies_north_without_a_gap() {
 }
 
 /// The mission's stages, each cut to `ticks`.
-fn cut(ticks: u64) -> Result<[Stage; 3], TrajectoryError> {
+fn cut(ticks: u64) -> Result<[Stage; 4], TrajectoryError> {
     let stages = mission()?;
     Ok(stages.map(|stage| Stage { ticks, ..stage }))
 }
@@ -82,7 +78,7 @@ fn every_tier_flies_the_same_mission_from_the_same_start() {
             .flat_map(|flown| &flown.samples)
             .map(|sample| (sample.time_s * 1000.0).round())
             .collect();
-        assert_eq!(times, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]);
+        assert_eq!(times, [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]);
         let first = flight.phases[0].samples[0];
         assert!(first.error_m < 1e-6, "{first:?}");
         assert!((first.speed_rad_s - 433.0).abs() < 0.1, "{first:?}");
@@ -163,8 +159,9 @@ fn flight(tier: RotorTier, speed_rad_s: f64, end_m: f64) -> TierFlight {
             phase(Phase::Hover, hover),
             phase(
                 Phase::Leg,
-                vec![made(0.007, 0.2, 440.0), made(0.008, end_m, 440.0)],
+                vec![made(0.007, 0.2, 440.0), made(0.008, 0.1, 440.0)],
             ),
+            phase(Phase::Settle, vec![made(0.009, end_m, 433.0)]),
         ],
     }
 }
@@ -231,9 +228,9 @@ fn a_phases_figures_follow_their_definitions() {
     assert!(empty.end_error_m().is_infinite());
     let mut lost_flight = flight(RotorTier::Table, 400.0, f64::NAN);
     assert!(lost_flight.end_error_m().is_infinite());
-    assert!((lost_flight.energy_j() - 0.8).abs() < 1e-12);
+    assert!((lost_flight.energy_j() - 0.9).abs() < 1e-12);
     lost_flight.phases.pop();
-    assert!((lost_flight.end_error_m() - 0.01).abs() < 1e-15);
+    assert!((lost_flight.end_error_m() - 0.1).abs() < 1e-15);
 }
 
 #[test]
@@ -270,7 +267,8 @@ fn each_criterion_decides_the_result() {
 fn the_report_writes_every_figure() {
     let report = markdown(&made_up(402.0, 0.05));
     let lines = [
-        "climb 3.0 m at up to 2.5 m/s (0.00 s), hover (0.00 s), then fly 35 m north at up to 11 m/s",
+        "climb 3.0 m at up to 2.5 m/s (0.00 s), hover (0.00 s), fly 35 m north at up to 11 m/s \
+         and stop (0.00 s), and settle (0.00 s).",
         "| Tier | Distance from the end (≤ 10 cm) | Hover rotor speed, from tier 3's (± 1 %) |",
         "| Tier 1 | 5.0 cm | +0.50 % | Pass |",
         "| Tier 3 | 5.0 cm | +0.00 % | Pass |",
@@ -278,6 +276,7 @@ fn the_report_writes_every_figure() {
         "| Climb | Tier 0 | 30.0 | -30.0 | 460.0 | 40.0 | 0 | 0.100 |",
         "| Hover | Tier 1 | 2.0 | -2.0 | 451.0 | 40.0 | 0 | 0.100 |",
         "| Leg | Tier 3 | 20.0 | -20.0 | 440.0 | 40.0 | 0 | 0.100 |",
+        "| Settling | Tier 0 | 5.0 | -5.0 | 433.0 | 40.0 | 0 | 0.100 |",
         "| Tier 2 | 1 | +0.0 % |",
     ];
     for line in lines {
@@ -317,8 +316,8 @@ fn the_plot_draws_every_tier_in_every_panel() {
         !plot.contains("\n\n"),
         "a blank line would end the HTML block"
     );
-    // Three panels, each with four tiers and two phase ends.
-    assert_eq!(plot.matches("<polyline").count(), 3 * (4 + 2));
+    // Three panels, each with four tiers and three phase ends.
+    assert_eq!(plot.matches("<polyline").count(), 3 * (4 + 3));
     for title in [
         "Distance from the path (cm)",
         "Mean motor command (%)",

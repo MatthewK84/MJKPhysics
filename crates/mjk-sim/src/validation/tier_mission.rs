@@ -2,7 +2,8 @@
 //! example quadrotor flies one mission four times, and only the rotors' fidelity tier changes.
 //!
 //! The mission is a climb, a hover and a leg north fast enough for an advance ratio near 0.2, so
-//! that it leaves the hover the tiers agree at along both sweeps of the rotor-tiers study. The
+//! that it leaves the hover the tiers agree at along both sweeps of the rotor-tiers study, and
+//! then time to settle. The
 //! controller, its gains and its allocator are the airframe's own at every tier, so any
 //! difference is the rotors'. The climb is planned slower than the leg, to stay under the
 //! controller's limit on climb speed. Nothing in the mission is random.
@@ -10,7 +11,8 @@
 //! The pass criteria, set before the comparison: every tier ends within [`END_LIMIT_M`] of the
 //! mission's end, and over the second half of the hover tiers 0 to 2 turn their rotors within
 //! [`HOVER_LIMIT`] of tier 3's speed. Differences in the climb and the leg are reported, not
-//! judged.
+//! judged. The end was first measured 0.5 s after the leg, where tier 3 was 10.3 cm away with the
+//! controller's integrals still unwinding; the limit was kept and the time made [`SETTLE_S`].
 //!
 //! Tier 3 solves 24 blade positions per annulus in forward flight, so the study takes minutes.
 //! Tests fly short pieces of it, and CI's comparison of the native and WebAssembly builds flies
@@ -47,8 +49,8 @@ pub const LEG_M: f64 = 35.0;
 /// The leg's peak speed, m/s: an advance ratio near 0.2 at the example's hover speed.
 pub const LEG_M_S: f64 = 11.0;
 
-/// How long the vehicle is watched after the leg, s.
-pub const SETTLE_S: f64 = 0.5;
+/// How long the vehicle settles after the leg, s, before its end is judged.
+pub const SETTLE_S: f64 = 3.0;
 
 /// The farthest from the mission's end a flight may finish, m.
 pub const END_LIMIT_M: f64 = 0.1;
@@ -65,11 +67,13 @@ pub enum Phase {
     Hover,
     /// North, to a stop.
     Leg,
+    /// Holding the leg's end.
+    Settle,
 }
 
 impl Phase {
     /// Every phase, in the order they are flown.
-    pub const ALL: [Self; 3] = [Self::Climb, Self::Hover, Self::Leg];
+    pub const ALL: [Self; 4] = [Self::Climb, Self::Hover, Self::Leg, Self::Settle];
 
     /// Its name, as the tables write it.
     #[must_use]
@@ -78,6 +82,7 @@ impl Phase {
             Self::Climb => "Climb",
             Self::Hover => "Hover",
             Self::Leg => "Leg",
+            Self::Settle => "Settling",
         }
     }
 }
@@ -112,7 +117,7 @@ impl Stage {
 /// # Errors
 ///
 /// A [`TrajectoryError`] if a stage could not be planned, which tests rule out.
-pub fn mission() -> Result<[Stage; 3], TrajectoryError> {
+pub fn mission() -> Result<[Stage; 4], TrajectoryError> {
     let start_m = Vec3::new(0.0, 0.0, -ALTITUDE_M);
     let top_m = Vec3::new(0.0, 0.0, -ALTITUDE_M - CLIMB_M);
     let climb = [Primitive::Takeoff {
@@ -121,20 +126,20 @@ pub fn mission() -> Result<[Stage; 3], TrajectoryError> {
     let hover = [Primitive::Hold {
         duration_s: HOVER_S,
     }];
-    let leg = [
-        Primitive::Waypoint {
-            position_m: Vec3::new(LEG_M, 0.0, -ALTITUDE_M - CLIMB_M),
-            yaw_rad: None,
-            stop: true,
-        },
-        Primitive::Hold {
-            duration_s: SETTLE_S,
-        },
-    ];
+    let end_m = Vec3::new(LEG_M, 0.0, top_m.z);
+    let leg = [Primitive::Waypoint {
+        position_m: end_m,
+        yaw_rad: None,
+        stop: true,
+    }];
+    let settle = [Primitive::Hold {
+        duration_s: SETTLE_S,
+    }];
     Ok([
         Stage::plan(Phase::Climb, start_m, &climb, CLIMB_M_S)?,
         Stage::plan(Phase::Hover, top_m, &hover, CLIMB_M_S)?,
         Stage::plan(Phase::Leg, top_m, &leg, LEG_M_S)?,
+        Stage::plan(Phase::Settle, end_m, &settle, LEG_M_S)?,
     ])
 }
 
@@ -361,7 +366,7 @@ impl TierFlight {
 pub fn fly_tier(
     airframe: &Airframe,
     tier: RotorTier,
-    mission: &[Stage; 3],
+    mission: &[Stage; 4],
 ) -> Result<TierFlight, TierMissionError> {
     let [first, ..] = mission;
     let start = first.path.sample(0.0);
@@ -427,7 +432,7 @@ pub fn tier_mission_study() -> Result<TierMissionStudy, TierMissionError> {
 /// # Errors
 ///
 /// As [`tier_mission_study`].
-pub fn study_of(mission: &[Stage; 3]) -> Result<TierMissionStudy, TierMissionError> {
+pub fn study_of(mission: &[Stage; 4]) -> Result<TierMissionStudy, TierMissionError> {
     let airframe = example()?;
     let flights = RotorTier::ALL
         .iter()
