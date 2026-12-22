@@ -196,10 +196,8 @@ pub struct Figure<'a> {
     pub size: (f64, f64),
     /// What it shows, for screen readers.
     pub description: &'a str,
-    /// The label of the vertical axis.
-    pub y_label: &'a str,
-    /// The pixel row the vertical label is centered on.
-    pub y_label_row: f64,
+    /// The vertical label at the left, if any, and the pixel row it is centered on.
+    pub y_label: Option<(&'a str, f64)>,
 }
 
 impl Figure<'_> {
@@ -207,16 +205,19 @@ impl Figure<'_> {
     #[must_use]
     pub fn svg(&self, body: &str) -> String {
         let (width, height) = self.size;
-        let row = self.y_label_row;
+        let y_label = self.y_label.map_or_else(String::new, |(label, row)| {
+            format!(
+                "<text x=\"14.0\" y=\"{row:.1}\" fill=\"{TEXT}\" \
+                 transform=\"rotate(-90 14.0 {row:.1})\" text-anchor=\"middle\">{label}</text>\n"
+            )
+        });
         format!(
             "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {width:.0} {height:.0}\" \
              width=\"{width:.0}\" font-family=\"sans-serif\" font-size=\"11\" role=\"img\" \
              aria-label=\"{}\">\n\
              <rect width=\"{width:.0}\" height=\"{height:.0}\" fill=\"#ffffff\"/>\n\
-             <text x=\"14.0\" y=\"{row:.1}\" fill=\"{TEXT}\" transform=\"rotate(-90 14.0 {row:.1})\" \
-             text-anchor=\"middle\">{}</text>\n\
-             {body}</svg>\n",
-            self.description, self.y_label
+             {y_label}{body}</svg>\n",
+            self.description
         )
     }
 }

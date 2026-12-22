@@ -103,8 +103,7 @@ pub(super) fn climb(climbs: &[Climb]) -> String {
         size: (WIDTH, 285.0),
         description: "Power of one rotor against climb speed for the example and the X500, each \
                       above momentum theory's least",
-        y_label: "Shaft power of one rotor (W)",
-        y_label_row: TOP + 0.5 * PANEL_HEIGHT,
+        y_label: Some(("Shaft power of one rotor (W)", TOP + 0.5 * PANEL_HEIGHT)),
     }
     .svg(&[key, panels].concat())
 }
@@ -166,8 +165,7 @@ pub(super) fn drag(drags: &[Drag]) -> String {
         size: (WIDTH, 285.0),
         description: "Drag of one rotor against airspeed, close to a line, and against rotor \
                       speed beside NASA's measurements of another rotor, which rise faster",
-        y_label: "Rotor drag (N)",
-        y_label_row: TOP + 0.5 * PANEL_HEIGHT,
+        y_label: Some(("Rotor drag (N)", TOP + 0.5 * PANEL_HEIGHT)),
     }
     .svg(&body.concat())
 }
@@ -241,8 +239,7 @@ pub(super) fn steps(steps: &[Steps]) -> String {
         size: (WIDTH, 535.0),
         description: "Responses of the Crazyflie and the X500 to steps of roll rate, roll, north \
                       speed and north position, as fractions of the step",
-        y_label: "Response / step",
-        y_label_row: 0.5 * (TOP + SECOND_ROW + PANEL_HEIGHT),
+        y_label: Some(("Response / step", 0.5 * (TOP + SECOND_ROW + PANEL_HEIGHT))),
     }
     .svg(&body.concat())
 }

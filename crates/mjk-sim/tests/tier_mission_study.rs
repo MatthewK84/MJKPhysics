@@ -327,6 +327,7 @@ fn the_plot_draws_every_tier_in_every_panel() {
         !plot.contains("\n\n"),
         "a blank line would end the HTML block"
     );
+    assert!(!plot.contains("></text>"), "an empty label");
     // Three panels, each with four tiers and three phase ends.
     assert_eq!(plot.matches("<polyline").count(), 3 * (4 + 3));
     for title in [

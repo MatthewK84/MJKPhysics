@@ -209,8 +209,7 @@ pub fn svg(study: &RotorTiersStudy) -> String {
         size: (WIDTH, HEIGHT),
         description: "Thrust over the calibration thrust against climb speed, edgewise speed and \
                       rotor speed, for each tier",
-        y_label: "Thrust / calibration",
-        y_label_row: PANEL_TOP + 0.5 * PANEL_HEIGHT,
+        y_label: Some(("Thrust / calibration", PANEL_TOP + 0.5 * PANEL_HEIGHT)),
     }
     .svg(&body)
 }
