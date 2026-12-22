@@ -17,8 +17,8 @@ use crate::config::{Airframe, drive_train, hover_thrust_n, load_airframe, rotor_
 /// Halvings of the bracket on a rotor's speed: more than a double's 53 bits need.
 const HALVINGS: u32 = 60;
 
-/// The bracket on a trimmed rotor's speed, as fractions of its hover speed.
-const BRACKET: (f64, f64) = (0.5, 2.0);
+/// The most a trimmed rotor turns, over its hover speed.
+const FASTEST: f64 = 2.0;
 
 /// A bus voltage for the allocator, V. The speed that gives a thrust does not depend on it.
 const ANY_BUS_V: f64 = 10.0;
@@ -220,8 +220,8 @@ impl BladedRotor {
     ///
     /// A [`RotorError`] if the solver refuses a condition.
     pub fn trimmed_rad_s(&self, climb_m_s: f64) -> Result<f64, RotorError> {
-        let mut low = BRACKET.0 * self.hover_rad_s;
-        let mut high = BRACKET.1 * self.hover_rad_s;
+        let mut low = 0.0;
+        let mut high = FASTEST * self.hover_rad_s;
         for _ in 0..HALVINGS {
             let middle = 0.5 * (low + high);
             if self.loads(middle, climb_m_s, 0.0)?.thrust_n < self.thrust_n {

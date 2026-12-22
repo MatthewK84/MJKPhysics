@@ -24,11 +24,11 @@ pub const END_LIMIT: f64 = 0.10;
 /// The largest rotor thrust over its limit, with room for rounding.
 pub const THRUST_LIMIT: f64 = 1.0 + 1e-9;
 
-/// How long the vehicle climbs at full thrust before the roll, ms.
-const CLIMB_MS: u32 = 1000;
+/// How long the vehicle climbs at full thrust before the roll, s.
+const CLIMB_S: u32 = 1;
 
-/// How long the roll is watched, ms.
-const ROLL_MS: u32 = 2000;
+/// How long the roll is watched, s.
+const ROLL_S: u32 = 2;
 
 /// The thrust asked for, over the weight: more than any of the vehicles has.
 const DEMAND: f64 = 10.0;
@@ -57,6 +57,11 @@ fn full_thrust(vehicle: &Vehicle, roll_deg: f64) -> Setpoint {
     }
 }
 
+/// Each rotor's speed now, rad/s.
+fn speeds_rad_s(flown: &Flown) -> [f64; ROTORS] {
+    flown.current().power.speeds.map(|speed| speed.speed_rad_s)
+}
+
 /// Each rotor's speed at the most thrust it can hold from a full battery at rest, rad/s, found
 /// from its speed and thrust in hover.
 fn top_speeds_rad_s(vehicle: &Vehicle, start: &Flown) -> Result<[f64; ROTORS], MultirotorError> {
@@ -65,32 +70,32 @@ fn top_speeds_rad_s(vehicle: &Vehicle, start: &Flown) -> Result<[f64; ROTORS], M
     let pack = start.model().plant().power().pack();
     let ceilings = allocator.max_thrust_n(pack.source_v(&BatteryState::default()));
     let hover_n = vehicle.airframe.mass.mass_kg() * G0_M_S2 / 4.0;
-    let mut top = start.current().power.speeds.map(|speed| speed.speed_rad_s);
+    let mut top = speeds_rad_s(start);
     for (speed, ceiling) in top.iter_mut().zip(ceilings) {
         *speed *= libm::sqrt(ceiling / hover_n);
     }
     Ok(top)
 }
 
-/// The largest rotor speed over its top speed, squared: the thrust over its limit.
-fn thrust_ratio(flown: &Flown, top_rad_s: &[f64; ROTORS]) -> f64 {
-    flown
-        .current()
-        .power
-        .speeds
+/// The largest of `speeds_rad_s` over its rotor's top speed, squared: the thrust over its limit.
+#[must_use]
+pub fn thrust_ratio(speeds_rad_s: &[f64; ROTORS], top_rad_s: &[f64; ROTORS]) -> f64 {
+    speeds_rad_s
         .iter()
         .zip(top_rad_s)
-        .map(|(speed, top)| speed.speed_rad_s / top)
+        .map(|(speed, top)| speed / top)
         .map(|ratio| ratio * ratio)
         .fold(0.0, f64::max)
 }
 
-/// Flies `duration_ms`, and returns the largest [`thrust_ratio`] seen.
-fn fly(flown: &mut Flown, duration_ms: u32, top_rad_s: &[f64; ROTORS]) -> f64 {
+/// Flies `duration_s`, and returns the largest [`thrust_ratio`] seen.
+fn fly(flown: &mut Flown, duration_s: u32, top_rad_s: &[f64; ROTORS]) -> f64 {
     let mut peak: f64 = 0.0;
-    for _ in 0..duration_ms * (PHYSICS_HZ / 1000) {
-        flown.step();
-        peak = peak.max(thrust_ratio(flown, top_rad_s));
+    for _ in 0..duration_s {
+        for _ in 0..PHYSICS_HZ {
+            flown.step();
+            peak = peak.max(thrust_ratio(&speeds_rad_s(flown), top_rad_s));
+        }
     }
     peak
 }
@@ -104,13 +109,13 @@ pub fn saturation(vehicle: &Vehicle) -> Result<Saturation, MultirotorError> {
     let mut flown =
         hovering(&vehicle.airframe, full_thrust(vehicle, 0.0)).map_err(MultirotorError::Flight)?;
     let top = top_speeds_rad_s(vehicle, &flown)?;
-    let climbing = fly(&mut flown, CLIMB_MS, &top);
+    let climbing = fly(&mut flown, CLIMB_S, &top);
     let at_full = flown.model().at_full_thrust();
     flown
         .model_mut()
         .set_mode(Mode::Hold(full_thrust(vehicle, ROLL_DEG)))
         .map_err(|error| MultirotorError::Flight(FlightControlError::Flight(error)))?;
-    let rolling = fly(&mut flown, ROLL_MS, &top);
+    let rolling = fly(&mut flown, ROLL_S, &top);
     let roll_rad = flown
         .current()
         .body
