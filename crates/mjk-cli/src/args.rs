@@ -155,7 +155,7 @@ pub enum Command {
     Help,
     /// Print the version.
     Version,
-    /// Run every study and write each table into a directory.
+    /// Run every study but the slow ones and write each table into a directory.
     ValidateAll {
         /// The directory.
         out: String,

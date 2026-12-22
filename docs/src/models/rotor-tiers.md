@@ -217,8 +217,8 @@ in WebAssembly, and requires both to match this page byte for byte.*
 - **Hover:** the tiers agree, as they do at the calibration point.
 - **Climb:** tier 0 ignores the climb and stays within 6 cm. At tiers 1 to 3 the inflow takes
   thrust away, as in the climb sweep, so the vehicle sinks 13 to 15 cm below its path until the
-  controller has turned the rotors up, and spends 9 to 10 % more energy than tier 0. Tiers 2 and 3 are the same
-  here: there is no edgewise flow.
+  controller has turned the rotors up, and spends 9 to 10 % more energy than tier 0. Tiers 2 and 3
+  are the same here: there is no edgewise flow.
 - **Speeding up, to about 8.8 s:** the vehicle leans forward by up to 30°, so part of its forward
   speed is a climb along the rotors' axes, of about 4 m/s. At the same rotor speed tiers 1 and 2
   lose a quarter of their thrust and sink 35 and 32 cm. Tier 3 loses only a sixth, because its
@@ -239,9 +239,9 @@ in WebAssembly, and requires both to match this page byte for byte.*
 comes up through the disks at up to about 3 m/s, less than twice the hover's induced velocity, where
 momentum theory does not hold. Tiers 2 and 3 flag `vortex_ring_state` there, tier 1 flags
 `outside_table`, and for 1.6 s tier 3 also has annuli whose inflow it cannot bracket. Tier 0 has no
-flags to raise. The same flags show briefly in the hover, as the vehicle settles down onto its
-path at a few centimeters per second, where they matter little. How far each tier rises while braking, and how much energy it saves, therefore
-shows how the models differ, not what the vehicle would do.
+flags to raise. How far each tier rises while braking, and how much energy it saves, therefore
+shows how the models differ, not what the vehicle would do. The same flags show late in the hover,
+as the vehicle settles onto its path at under 1 cm/s, where they matter little.
 
 ## Limitations
 
