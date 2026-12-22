@@ -1,7 +1,8 @@
 //! A multirotor's control allocation from its airframe file
-//! ([#25](https://github.com/MatthewK84/MJKPhysics/issues/25)), Eqs. (ALLOC-7) and (ALLOC-8):
+//! ([#25](https://github.com/MatthewK84/MJKPhysics/issues/25)), Eqs. (ALLOC-7) to (ALLOC-9):
 //! the effectiveness from the rotors' geometry and tier 0 coefficients, and ESC commands linear
-//! in thrust through the inverse of the steady motor and propeller curve at the bus voltage.
+//! in thrust through the inverse of the steady motor and propeller curve at the bus voltage, up to
+//! the thrust that the voltage and the current limit allow.
 //!
 //! The allocation itself is [`mjk_control::allocation`]. The allocator knows the rotors as tier 0
 //! does, `k_T·ω²` and `k_Q·ω²`, generated at the hover calibration when the file gives blades
@@ -76,6 +77,33 @@ struct Drive {
     current_limit_a: Option<f64>,
 }
 
+impl Drive {
+    /// The steady speed at full command from a bus at `bus_v`, Eq. (MOT-7) at `d = 1`, rad/s.
+    fn voltage_speed_rad_s(&self, bus_v: f64) -> f64 {
+        let k_q = self.coefficients.torque_n_m_s2();
+        self.motor.full_speed_rad_s(bus_v, k_q).max(0.0)
+    }
+
+    /// The steady speed at the current limit, rad/s, Eq. (ALLOC-9): zero if the limit is not
+    /// above the no-load current. Without a limit, or for the lag tier, which has no current,
+    /// there is no such speed and this is infinite.
+    fn current_speed_rad_s(&self) -> f64 {
+        let (MotorModel::Dc(motor), Some(limit_a)) = (&self.motor, self.current_limit_a) else {
+            return f64::INFINITY;
+        };
+        let per_square = self.coefficients.torque_n_m_s2() * motor.kv_rad_s_v();
+        ((limit_a - motor.no_load_current_a()).max(0.0) / per_square).sqrt()
+    }
+
+    /// The most thrust held from a bus at `bus_v`, N, Eq. (ALLOC-8).
+    fn max_thrust_n(&self, bus_v: f64) -> f64 {
+        let speed = self
+            .voltage_speed_rad_s(bus_v)
+            .min(self.current_speed_rad_s());
+        self.coefficients.thrust_n_s2() * speed * speed
+    }
+}
+
 /// ESC commands for one request.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Commands {
@@ -85,10 +113,11 @@ pub struct Commands {
     pub duty: Thrusts,
     /// Each rotor's speed at its allocated thrust, rad/s.
     pub speed_rad_s: Thrusts,
-    /// Each rotor's thrust at full command at this bus voltage, N.
+    /// The most thrust each rotor holds at this bus voltage within its current limit, N.
     pub max_thrust_n: Thrusts,
-    /// The rotor's steady current at its command is above its motor's or ESC's limit.
-    pub over_current: [bool; MAX_ROTORS],
+    /// The rotor's largest thrust is set by its motor's or ESC's current limit, not by the bus
+    /// voltage.
+    pub current_limited: [bool; MAX_ROTORS],
 }
 
 /// A multirotor's control allocation.
@@ -170,20 +199,19 @@ impl Allocator {
         &self.effectiveness
     }
 
-    /// Each rotor's thrust at full command from a bus at `bus_v`, Eq. (ALLOC-8).
+    /// The most thrust each rotor holds from a bus at `bus_v` within its current limit,
+    /// Eq. (ALLOC-8).
     #[must_use]
     pub fn max_thrust_n(&self, bus_v: f64) -> Thrusts {
         let mut limits = [0.0; MAX_ROTORS];
         for (limit, drive) in limits.iter_mut().zip(&self.drives) {
-            let k_q = drive.coefficients.torque_n_m_s2();
-            let speed = drive.motor.full_speed_rad_s(bus_v, k_q).max(0.0);
-            *limit = drive.coefficients.thrust_n_s2() * speed * speed;
+            *limit = drive.max_thrust_n(bus_v);
         }
         limits
     }
 
     /// The ESC commands for `request` from a bus at `bus_v`: the allocation within each rotor's
-    /// thrust at full command, then each thrust's command, Eqs. (ALLOC-7) and (ALLOC-8).
+    /// largest thrust, then each thrust's command, Eqs. (ALLOC-7) to (ALLOC-9).
     ///
     /// # Errors
     ///
@@ -201,14 +229,14 @@ impl Allocator {
             .map_err(AllocatorError::Allocation)?;
         let mut duty = [0.0; MAX_ROTORS];
         let mut speed_rad_s = [0.0; MAX_ROTORS];
-        let mut over_current = [false; MAX_ROTORS];
+        let mut current_limited = [false; MAX_ROTORS];
         let rows = duty
             .iter_mut()
             .zip(speed_rad_s.iter_mut())
-            .zip(over_current.iter_mut())
+            .zip(current_limited.iter_mut())
             .zip(allocation.thrust_n)
             .zip(&self.drives);
-        for ((((command, held), over), thrust), drive) in rows {
+        for ((((command, held), limited), thrust), drive) in rows {
             let k_q = drive.coefficients.torque_n_m_s2();
             let speed = (thrust / drive.coefficients.thrust_n_s2()).sqrt();
             *held = speed;
@@ -216,26 +244,14 @@ impl Allocator {
                 .motor
                 .duty_for_speed(speed, bus_v, k_q)
                 .clamp(0.0, 1.0);
-            *over = steady_current_a(&drive.motor, speed, k_q)
-                > drive.current_limit_a.unwrap_or(f64::INFINITY);
+            *limited = drive.current_speed_rad_s() < drive.voltage_speed_rad_s(bus_v);
         }
         Ok(Commands {
             allocation,
             duty,
             speed_rad_s,
             max_thrust_n,
-            over_current,
+            current_limited,
         })
-    }
-}
-
-/// The motor's current holding `speed_rad_s` against `k_q·ω²`: `I₀ + k_Q·ω²·K_v` for the DC
-/// model, zero for the lag tier, which has no current.
-fn steady_current_a(motor: &MotorModel, speed_rad_s: f64, k_q: f64) -> f64 {
-    match motor {
-        MotorModel::Dc(dc) => {
-            dc.no_load_current_a() + k_q * speed_rad_s * speed_rad_s * dc.kv_rad_s_v()
-        }
-        MotorModel::Lag(_) => 0.0,
     }
 }

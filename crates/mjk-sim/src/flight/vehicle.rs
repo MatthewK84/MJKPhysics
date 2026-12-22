@@ -42,6 +42,9 @@ pub const OUTER_HZ: u32 = 50;
 /// Fixed-point passes that settle the hover's duty cycle against the bus voltage it draws.
 const HOVER_PASSES: u32 = 60;
 
+/// How far below its most a thrust the allocator rounds to full may fall, as a fraction.
+const FULL_ROUNDING: f64 = 1e-12;
+
 /// Why a flight could not be built.
 #[derive(Clone, Debug, PartialEq)]
 pub enum FlightError {
@@ -220,6 +223,7 @@ pub struct Flight<const N: usize> {
     limits: VehicleLimits,
     feedback: Feedback,
     wrench: Wrench,
+    full_thrust: bool,
     refused: Option<AllocatorError>,
     cutoff: Option<CutoffEvent>,
 }
@@ -291,6 +295,7 @@ impl<const N: usize> Flight<N> {
                 thrust_n: 0.0,
                 moment_b: Vec3::zero(),
             },
+            full_thrust: false,
             refused: None,
             cutoff: None,
         })
@@ -394,6 +399,12 @@ impl<const N: usize> Flight<N> {
         self.feedback
     }
 
+    /// True if the allocator's last call gave every rotor the most thrust it can hold.
+    #[must_use]
+    pub const fn at_full_thrust(&self) -> bool {
+        self.full_thrust
+    }
+
     /// The ESC commands, 0 to 1.
     #[must_use]
     pub const fn commands(&self) -> [f64; N] {
@@ -455,6 +466,12 @@ impl<const N: usize> Flight<N> {
                     yaw_cut: allocation.yaw_scale < 1.0,
                     thrust_cut: moved.abs() > 1e-9 * wrench.thrust_n.abs().max(1.0),
                 };
+                self.full_thrust = allocation
+                    .thrust_n
+                    .iter()
+                    .zip(commands.max_thrust_n)
+                    .take(N)
+                    .all(|(thrust, most)| *thrust >= most * (1.0 - FULL_ROUNDING));
                 for (command, duty) in self.commands.iter_mut().zip(commands.duty) {
                     *command = duty;
                 }

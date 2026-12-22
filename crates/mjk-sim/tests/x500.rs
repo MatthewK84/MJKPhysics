@@ -10,6 +10,7 @@ use mjk_aero::propulsion::{
 };
 use mjk_aero::rotor::{RelativeWind, RotorTier};
 use mjk_control::allocation::Wrench;
+use mjk_control::multirotor::{Mode, Setpoint};
 use mjk_dynamics::DEFAULT_PHYSICS_HZ;
 use mjk_env::G0_M_S2;
 use mjk_math::Vec3;
@@ -19,6 +20,7 @@ use mjk_sim::config::{
     rotor_model, sea_level,
 };
 use mjk_sim::scenario::fly;
+use mjk_sim::validation::flight_control::{Response, hovering, record};
 
 const X500: &str = include_str!("../../../airframes/holybro-x500-v2.toml");
 const PAGE: &str = include_str!("../../../docs/src/airframes/holybro-x500-v2.md");
@@ -299,7 +301,7 @@ fn endurance_min(airframe: &Airframe, power_w: f64) -> Result<f64, Failure> {
 fn hover_matches_holybros_figures() -> Result<(), Failure> {
     let airframe = loaded()?.airframe;
     let commands = hover(&airframe)?;
-    assert!(!commands.over_current.contains(&true));
+    assert!(!commands.allocation.saturated);
     let thrust = airframe.mass.mass_kg() * G0_M_S2 / 4.0;
     let thrust_g = grams(thrust);
     let load = hover_load(&airframe)?;
@@ -484,6 +486,31 @@ fn it_holds_its_hover_on_the_tier_3_model_it_names() -> Result<(), Failure> {
     assert_eq!(flown.verdicts.len(), 2);
     for verdict in &flown.verdicts {
         assert!(verdict.passed(), "{verdict}");
+    }
+    Ok(())
+}
+
+/// Its motors reach their current limit before full command. The allocator knows the limit, so
+/// the vehicle keeps its roll with every rotor at its largest thrust.
+#[test]
+fn it_holds_a_roll_at_full_thrust() -> Result<(), Failure> {
+    let airframe = loaded()?.airframe;
+    let demand = |roll_deg: f64| Setpoint::Angle {
+        roll_rad: roll_deg * PI / 180.0,
+        pitch_rad: 0.0,
+        yaw_rate_rad_s: 0.0,
+        thrust_n: 100.0,
+    };
+    let mut flown = hovering(&airframe, demand(0.0))?;
+    assert!(!flown.model().at_full_thrust());
+    record(&mut flown, 1000, Response::Roll);
+    assert!(flown.model().at_full_thrust());
+    assert!(flown.model().commands().iter().all(|duty| *duty < 1.0));
+    flown.model_mut().set_mode(Mode::Hold(demand(20.0)))?;
+    let rolls = record(&mut flown, 4000, Response::Roll);
+    for roll in rolls.iter().skip(2000) {
+        let degrees = roll * 180.0 / PI;
+        assert!((degrees - 20.0).abs() < 0.5, "{degrees}");
     }
     Ok(())
 }

@@ -1,7 +1,7 @@
 //! The allocator from the airframe file (#25): the example quadrotor's effectiveness comes from
 //! its geometry and tier 0 coefficients, its commands hold the allocated thrusts in steady state
-//! at the bus voltage, its full-command thrust follows the voltage, a current above the limit is
-//! flagged, and every refusal is named.
+//! at the bus voltage, its largest thrust follows the voltage and the current limit, and every
+//! refusal is named.
 
 use mjk_aero::propulsion::DcMotor;
 use mjk_aero::rotor::{RotorModel, RotorTier};
@@ -42,6 +42,20 @@ fn example_motor() -> Result<DcMotor, Failure> {
     Ok(DcMotor::new(kv, 0.117, 0.4, 8.5e-5).map_err(|error| error.to_string())?)
 }
 
+/// The example with its motors limited to `motor_a` and its ESCs to `esc_a`, from 15 A and 20 A.
+fn limited_to(motor_a: f64, esc_a: f64) -> Result<Airframe, Failure> {
+    let limit = |amps: f64| {
+        format!("max_current = {{ value = {amps}, unit = \"A\", source = \"illustrative\" }}")
+    };
+    let text = EXAMPLE
+        .replace(&limit(20.0), &limit(esc_a))
+        .replace(&limit(15.0), &limit(motor_a));
+    airframe(&text)
+}
+
+/// A current that no motor here reaches, A.
+const FREE_A: f64 = 1000.0;
+
 #[test]
 fn hover_commands_hold_a_quarter_of_the_weight_each() -> Result<(), Failure> {
     let airframe = airframe(EXAMPLE)?;
@@ -69,7 +83,6 @@ fn hover_commands_hold_a_quarter_of_the_weight_each() -> Result<(), Failure> {
         assert!(same(k_t * speed * speed, *thrust, 1e-9), "{duty}: {speed}");
         assert!(same(held, speed, 1e-9 * speed), "{held} vs {speed}");
     }
-    assert!(commands.over_current.iter().all(|over| !over));
     Ok(())
 }
 
@@ -96,7 +109,7 @@ fn the_torque_ratio_is_the_coefficients() -> Result<(), Failure> {
 
 #[test]
 fn full_command_thrust_follows_the_bus_voltage() -> Result<(), Failure> {
-    let airframe = airframe(EXAMPLE)?;
+    let airframe = limited_to(FREE_A, FREE_A)?;
     let allocator = Allocator::from_airframe(&airframe)?;
     let (k_t, k_q) = coefficients(&airframe)?;
     let motor = example_motor()?;
@@ -120,53 +133,73 @@ fn full_command_thrust_follows_the_bus_voltage() -> Result<(), Failure> {
     Ok(())
 }
 
+/// More thrust than the example has.
+const FLAT_OUT: Wrench = Wrench {
+    thrust_n: 100.0,
+    moment_b: Vec3::zero(),
+};
+
+/// Eq. (ALLOC-9): at its largest thrust a rotor draws the limit, below full command.
 #[test]
-fn a_current_above_the_limit_is_flagged() -> Result<(), Failure> {
-    let text = EXAMPLE.replace(
-        "max_current = { value = 15, unit = \"A\", source = \"illustrative\" }",
-        "max_current = { value = 2, unit = \"A\", source = \"illustrative\" }",
-    );
-    let airframe = airframe(&text)?;
-    let allocator = Allocator::from_airframe(&airframe)?;
-    let weight = airframe.mass.mass_kg() * G0_M_S2;
-    let hover = Wrench {
-        thrust_n: weight,
-        moment_b: Vec3::zero(),
-    };
-    let commands = allocator.commands(hover, BUS_V)?;
+fn a_current_limit_bounds_the_thrust() -> Result<(), Failure> {
+    let airframe = limited_to(5.0, 20.0)?;
+    let (k_t, k_q) = coefficients(&airframe)?;
+    let motor = example_motor()?;
+    let commands = Allocator::from_airframe(&airframe)?.commands(FLAT_OUT, BUS_V)?;
+    assert!(commands.allocation.saturated);
     assert_eq!(
-        commands.over_current,
+        commands.current_limited,
         [true, true, true, true, false, false, false, false]
     );
-    let idle = Wrench {
-        thrust_n: 0.0,
-        moment_b: Vec3::zero(),
-    };
-    let quiet = allocator.commands(idle, BUS_V)?;
-    assert!(quiet.over_current.iter().all(|over| !over));
+    let rows = commands
+        .max_thrust_n
+        .iter()
+        .zip(commands.allocation.thrust_n)
+        .zip(commands.duty)
+        .take(4);
+    for ((most, thrust), duty) in rows {
+        assert!(same(thrust, *most, 1e-12), "{thrust} of {most}");
+        assert!(duty < 1.0, "{duty}");
+        let speed = (most / k_t).sqrt();
+        assert!(same(
+            motor.steady_speed_quadratic(duty * BUS_V, k_q),
+            speed,
+            1e-9
+        ));
+        let amps = 0.4 + k_q * speed * speed * motor.kv_rad_s_v();
+        assert!(same(amps, 5.0, 1e-9), "{amps}");
+    }
     Ok(())
 }
 
 #[test]
-fn a_current_exactly_at_the_limit_is_not_flagged() -> Result<(), Failure> {
-    // With no thrust the steady current is the no-load current, 0.4 A, exactly the limit.
-    let text = EXAMPLE.replace(
-        "max_current = { value = 15, unit = \"A\", source = \"illustrative\" }",
-        "max_current = { value = 0.4, unit = \"A\", source = \"illustrative\" }",
-    );
-    let allocator = Allocator::from_airframe(&airframe(&text)?)?;
-    let idle = Wrench {
-        thrust_n: 0.0,
-        moment_b: Vec3::zero(),
-    };
-    let commands = allocator.commands(idle, BUS_V)?;
-    assert!(commands.over_current.iter().all(|over| !over));
-    let lift = Wrench {
-        thrust_n: 1.0,
-        moment_b: Vec3::zero(),
-    };
-    let above = allocator.commands(lift, BUS_V)?;
-    assert!(above.over_current.iter().take(4).all(|over| *over));
+fn the_lower_of_the_voltage_and_the_current_bounds_the_thrust() -> Result<(), Failure> {
+    let free = Allocator::from_airframe(&limited_to(FREE_A, FREE_A)?)?;
+    let limited = Allocator::from_airframe(&limited_to(5.0, 20.0)?)?;
+    let esc = Allocator::from_airframe(&limited_to(FREE_A, 5.0)?)?;
+    let same_bits = |a: f64, b: f64| a.to_bits() == b.to_bits();
+    // At 4 V full command draws less than 5 A; at 12 V it would draw more.
+    let (low, low_free) = (limited.max_thrust_n(4.0), free.max_thrust_n(4.0));
+    assert!(same_bits(low[0], low_free[0]), "{low:?} vs {low_free:?}");
+    let (high, high_free) = (limited.max_thrust_n(12.0), free.max_thrust_n(12.0));
+    assert!(high[0] < high_free[0], "{high:?} vs {high_free:?}");
+    assert!(same_bits(high[0], limited.max_thrust_n(12.6)[0]));
+    // The ESC's limit bounds it as the motor's does.
+    assert!(same_bits(high[0], esc.max_thrust_n(12.0)[0]));
+    assert_eq!(limited.commands(FLAT_OUT, 4.0)?.current_limited, [false; 8]);
+    Ok(())
+}
+
+#[test]
+fn a_limit_no_higher_than_the_no_load_current_leaves_no_thrust() -> Result<(), Failure> {
+    for limit_a in [0.4, 0.2] {
+        let allocator = Allocator::from_airframe(&limited_to(limit_a, 20.0)?)?;
+        let limits = allocator.max_thrust_n(BUS_V);
+        assert!(
+            limits.iter().all(|limit| limit.abs() < 1e-300),
+            "{limits:?}"
+        );
+    }
     Ok(())
 }
 
@@ -196,7 +229,7 @@ max_speed = { value = 9000, unit = \"rpm\", source = \"illustrative\" }",
         "{}",
         commands.duty[0]
     );
-    assert!(commands.over_current.iter().all(|over| !over));
+    assert_eq!(commands.current_limited, [false; 8]);
     Ok(())
 }
 

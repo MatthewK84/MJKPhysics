@@ -21,6 +21,9 @@ ESC command for each rotor.
   iteration.
 - **Commands linear in thrust** come from inverting the steady motor and propeller curve at the
   measured bus voltage.
+- **The current limit** of the motor and ESC bounds each rotor's thrust as the voltage does.
+  Without that bound, commands near full thrust would change nothing: the limit, not the command,
+  would set the speed, and the controller would lose roll and pitch.
 
 ## Assumptions
 
@@ -29,12 +32,12 @@ ESC command for each rotor.
    [hover calibration](rotor-tiers.md#calibration), whatever tier the simulation flies.
 2. **Four components.** The wrench is thrust along body $`-z`$ and the three moments. Thrust axes
    may tilt, but in-plane forces are not allocated.
-3. **Each rotor's thrust lies between zero and its thrust at full command** at the present bus
-   voltage. There is no idle floor.
+3. **Each rotor's thrust lies between zero and the most it can hold:** its thrust at full command
+   at the present bus voltage, or at the current limit of its motor or ESC if that is less. There
+   is no idle floor.
 4. **Steady state.** A command is the duty cycle that holds the thrust's rotor speed once the
    motor has settled. The ESC's latency and slew, and the motor's time constant, are the
-   controller's to handle. A steady current above the motor's or ESC's limit is flagged but not
-   reshaped.
+   controller's to handle.
 5. **The collective raises every rotor:** one newton more of collective thrust raises every
    rotor's thrust. Layouts where it does not are refused.
 
@@ -130,13 +133,25 @@ d = \frac{1}{V}\left(\frac{\Omega}{K_v} + R\left(I_0 + k_Q\,\Omega^2 K_v\right)\
 ```
 
 For the lag tier, Eq. (MOT-8), $`d = S^{-1}(\Omega)`$, which is $`\Omega/\Omega_{\max}`$ for a
-top speed alone, and its limit is at $`\Omega = S(1)`$. Each rotor's limit is its thrust at
-full command, from Eq. (MOT-7) at $`d = 1`$:
+top speed alone, and its limit is at $`\Omega = S(1)`$. Each rotor's limit is its thrust at the
+lower of two speeds, the one that full command holds, from Eq. (MOT-7) at $`d = 1`$, and the one
+that the current limit holds:
 
 ```math
-T_{\max} = k_T\,\Omega_{\mathrm{ss}}(V)^2
+T_{\max} = k_T\,\min\!\left(\Omega_{\mathrm{ss}}(V),\ \Omega_I\right)^2
 \qquad\text{(ALLOC-8)}
 ```
+
+In steady state the current is $`I_0 + k_Q\,\Omega^2 K_v`$, the bracket of (ALLOC-7), so the current
+limit $`I_{\max}`$, the lower of the motor's and the ESC's, holds
+
+```math
+\Omega_I = \sqrt{\frac{I_{\max} - I_0}{k_Q\,K_v}}
+\qquad\text{(ALLOC-9)}
+```
+
+It is zero for a limit at or below $`I_0`$. There is no such bound without a limit, or for the lag
+tier, which has no current.
 
 Commands are therefore linear in thrust as the motor model sees it, and a sagging battery lowers
 the limits rather than the thrust delivered per command.
@@ -158,6 +173,7 @@ the limits rather than the thrust delivered per command.
 | $`\mathbf r_j`$, $`\mathbf a_j`$, $`\sigma_j`$ | Hub, thrust axis and spin | m, —, — | | `rotors[#]` in the airframe file |
 | $`k_T`$, $`k_Q`$ | Tier 0 coefficients | N·s², N·m·s² | $`1.5\times10^{-5}`$, $`2.2\times10^{-7}`$ | Written, or generated at hover |
 | $`K_v`$, $`R`$, $`I_0`$ | Motor constants | rad/(s·V), Ω, A | 96.3, 0.117, 0.4 | `motors` |
+| $`I_{\max}`$ | Current limit | A | 15 | `max_current` in `motors` and `escs`, the lower |
 | $`V`$ | Bus voltage | V | 9.9 to 12.6 for 3 cells | Measured, each call |
 
 ## Implementation notes
@@ -169,7 +185,8 @@ the limits rather than the thrust delivered per command.
   limits. `mjk_sim::allocator` reads the airframe file, the tier 0 coefficients and the motors,
   and turns thrusts into commands. The motor's inverse is `DcMotor::duty_for_speed`.
 - **Flags.** Each allocation reports the shares of roll and pitch and of yaw that were kept, and
-  whether anything was reduced. Each command reports a steady current above the limit.
+  whether anything was reduced. Each command reports whether its rotor's limit is set by the
+  current or by the voltage.
 
 ## Validation
 
@@ -199,9 +216,15 @@ For the example quadrotor:
   each command gives back the thrust to $`10^{-9}`$.
 - The torque ratio and moment arms come from the coefficients and geometry, measured from a
   center of gravity moved off the rotors' center.
-- Full-command thrust follows the bus voltage.
-- A current above a lowered limit is flagged; a current exactly at it is not.
-- A lag-tier motor commands speed over its maximum.
+- Without a current limit, the largest thrust is full command's and follows the bus voltage.
+- With a lowered current limit, a rotor at its largest thrust draws the limit to $`10^{-9}`$, and
+  its command is below full. The current limit bounds the thrust only where it is reached before
+  the voltage's bound.
+- A lag-tier motor commands speed over its maximum, and a current limit changes nothing.
+
+For the Holybro X500 V2, whose motors reach their 17 A limit before full command: asked for 20° of
+roll with every rotor at its largest thrust, it holds the roll within 0.5° from 2 s on. With the
+voltage's bound alone it swung between 17.5° and 22.6° for as long as it was flown.
 
 The motor's inverse is tested against Eq. (MOT-7) to $`10^{-12}`$.
 

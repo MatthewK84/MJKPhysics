@@ -296,7 +296,8 @@ Within their limits the law is Lee's.
 
 1. **A large-angle attitude error.** The paper's error, $`\tfrac12(R_d^\top R - R^\top
    R_d)^\vee`$, has the length $`\sin\theta`$ for an error of $`\theta`$, which shrinks past a
-   quarter turn: started 178° from level, the example crept for 0.6 s, then overshot and tumbled.
+   quarter turn: started 178° from level, the example crept for half a second and was still not
+   settled upright after 8 s.
    The error used here is the large-angle form of Lee (2012), whose length grows as
    $`2\sin(\theta/2)`$.
 2. **A cap on the rate the attitude error asks for,** 4 rad/s, as the cascade caps its rate
@@ -304,7 +305,7 @@ Within their limits the law is Lee's.
    and its rotors, which lag by about 76 ms and only coast down, could not stop the spin before
    it overshot into a tumble.
 3. **A cap on the commanded tilt,** 35°, as the cascade's. Without it a start far from the
-   trajectory's position and velocity asked for large tilts and the example tumbled in the
+   trajectory's position and velocity asks for large tilts: the example reached 79° in the
    figure-eight's first second.
 
 The vehicle's own attitude is not capped, and it flies through inverted to recover.
@@ -449,8 +450,9 @@ mass and inertia, so they are bandwidths, as the cascade's are.
 - **Trajectories within the thrust and tilt the vehicle has.** Beyond them the allocator cuts the
   wrench and there is no integral to wind up, but the tracking error grows.
 - **Gains below the motors' lag.** On the example, a ratio $`k_R/k_\Omega`$ of 4 or less with
-  $`k_\Omega`$ = 30 1/s to 40 1/s oscillates on the figure-eight, and a rate cap of 5 rad/s or
-  more with $`k_R`$ = 200 1/s² tumbles from some knocks.
+  $`k_\Omega`$ = 30 1/s to 40 1/s oscillates on the figure-eight. With $`k_\Omega`$ = 30 1/s,
+  $`k_R`$ = 200 1/s² fails to right the example from some knocks past 130°, even at the default
+  rate cap of 4 rad/s.
 - **Any starting attitude but exactly inverted,** where $`\mathbf e_R = 0`$.
 
 ### Parameters
@@ -495,7 +497,7 @@ acceleration. The geometric controller must track it more closely. It must then 
 knocks of 60° to 178° about roll, pitch and the axis between them, starting at rest with its
 rotors at hover speed: upright within 10° by 3.5 s, and within 0.5 m of where it started by 6 s.
 The issue's target, a near-inverted start, is the 178° rows. The cascade, for comparison, is
-upright from those in about 3.1 s.
+upright from those in 3.2 s to 3.3 s.
 
 {{#include ../validation/geometric-control.md}}
 
@@ -506,7 +508,8 @@ code, and CI requires the WebAssembly build to print the same bytes.*
 
 - **No integral action,** so steady disturbances leave a steady error.
 - **No motor-lag compensation,** which bounds the attitude gains and the rate cap, and so how
-  fast it can right itself: about 3 s from upside down on the example.
+  fast it can right itself: up to 2.8 s from 178° on the example, and up to 3.6 s from other
+  knocks between those in the table.
 - **The figure-eight is closed-form.** Missions flown as polynomial trajectories are on the
   [trajectories](trajectory.md) page.
 
