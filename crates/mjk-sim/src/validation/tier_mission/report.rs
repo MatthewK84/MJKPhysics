@@ -148,7 +148,7 @@ pub fn markdown(study: &TierMissionStudy) -> String {
             .map_or(0.0, duration_s)
     };
     format!(
-        "The mission: climb {CLIMB_M:.0} m at up to {CLIMB_M_S:.0} m/s ({:.2} s), hover \
+        "The mission: climb {CLIMB_M:.1} m at up to {CLIMB_M_S:.1} m/s ({:.2} s), hover \
          ({:.2} s), then fly {LEG_M:.0} m north at up to {LEG_M_S:.0} m/s and stop ({:.2} s, \
          with the settling after it).\n\n\
          {}\n\
