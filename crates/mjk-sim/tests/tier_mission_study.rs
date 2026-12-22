@@ -7,6 +7,7 @@
 use mjk_aero::rotor::RotorTier;
 use mjk_control::multirotor::TrajectoryError;
 use mjk_math::Vec3;
+use mjk_sim::flight::vehicle::{FlightError, gains_for};
 use mjk_sim::validation::flight_control::{ALTITUDE_M, FlightControlError, example};
 use mjk_sim::validation::tier_mission::{
     CLIMB_M, CLIMB_M_S, END_LIMIT_M, HOVER_LIMIT, HOVER_S, LEG_M, LEG_M_S, Phase, PhaseFlight,
@@ -53,6 +54,16 @@ fn the_mission_climbs_hovers_and_flies_north_without_a_gap() {
 fn cut(ticks: u64) -> Result<[Stage; 3], TrajectoryError> {
     let stages = mission()?;
     Ok(stages.map(|stage| Stage { ticks, ..stage }))
+}
+
+/// The climb and the leg stay under the controller's own limits, so that what they show is the
+/// rotors.
+#[test]
+fn the_controller_can_fly_the_missions_speeds() {
+    let airframe = example().expect("the example loads");
+    let gains = gains_for(&airframe).expect("the example's gains load");
+    assert!(CLIMB_M_S < gains.max_climb_m_s);
+    assert!(LEG_M_S < gains.max_speed_xy_m_s);
 }
 
 /// Every tier flies, in order, and nothing but the rotors differs at the start.
@@ -259,7 +270,7 @@ fn each_criterion_decides_the_result() {
 fn the_report_writes_every_figure() {
     let report = markdown(&made_up(402.0, 0.05));
     let lines = [
-        "climb 5 m at up to 4 m/s (0.00 s), hover (0.00 s), then fly 35 m north at up to 11 m/s",
+        "climb 3.0 m at up to 2.5 m/s (0.00 s), hover (0.00 s), then fly 35 m north at up to 11 m/s",
         "| Tier | Distance from the end (≤ 10 cm) | Hover rotor speed, from tier 3's (± 1 %) |",
         "| Tier 1 | 5.0 cm | +0.50 % | Pass |",
         "| Tier 3 | 5.0 cm | +0.00 % | Pass |",
@@ -322,7 +333,7 @@ fn the_plot_draws_every_tier_in_every_panel() {
 
 #[test]
 fn errors_say_what_happened() {
-    let flight = mjk_sim::flight::vehicle::FlightError::Mode;
+    let flight = FlightError::Mode;
     let text = TierMissionError::from(flight.clone()).to_string();
     assert_eq!(text, FlightControlError::Flight(flight).to_string());
     let planning = TrajectoryError::Start;

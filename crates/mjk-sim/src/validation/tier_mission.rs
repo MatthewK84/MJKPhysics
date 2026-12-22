@@ -4,8 +4,8 @@
 //! The mission is a climb, a hover and a leg north fast enough for an advance ratio near 0.2, so
 //! that it leaves the hover the tiers agree at along both sweeps of the rotor-tiers study. The
 //! controller, its gains and its allocator are the airframe's own at every tier, so any
-//! difference is the rotors'. The climb is planned slower than the leg, to keep the motors off
-//! their limits. Nothing in the mission is random.
+//! difference is the rotors'. The climb is planned slower than the leg, to stay under the
+//! controller's limit on climb speed. Nothing in the mission is random.
 //!
 //! The pass criteria, set before the comparison: every tier ends within [`END_LIMIT_M`] of the
 //! mission's end, and over the second half of the hover tiers 0 to 2 turn their rotors within
@@ -32,10 +32,10 @@ mod report;
 pub use report::{markdown, svg};
 
 /// How far the climb goes, m.
-pub const CLIMB_M: f64 = 5.0;
+pub const CLIMB_M: f64 = 3.0;
 
-/// The climb's peak speed, m/s.
-pub const CLIMB_M_S: f64 = 4.0;
+/// The climb's peak speed, m/s: under the 3 m/s the example's controller climbs at most.
+pub const CLIMB_M_S: f64 = 2.5;
 
 /// How long the hover lasts, s: over its second half the rotors turn within about a quarter of a
 /// percent of the steady hover's speed, as flights at tiers 0 and 1 show.
