@@ -17,6 +17,7 @@ use mjk_sim::validation::flight_control::{self, flight_control_study};
 use mjk_sim::validation::geometric_control::{self, geometric_control_study};
 use mjk_sim::validation::integrators::{self, Method, integrator_study};
 use mjk_sim::validation::motor::{self, motor_study};
+use mjk_sim::validation::multirotor::{self, multirotor_study};
 use mjk_sim::validation::propeller::{self, propeller_study};
 use mjk_sim::validation::rotor_drag::{self, rotor_drag_study};
 use mjk_sim::validation::rotor_tiers::{self, rotor_tiers_study};
@@ -55,6 +56,15 @@ fn table(study: Study) -> Result<Table, Failure> {
     })
 }
 
+/// The determinism study compares two runs rather than checking rows.
+fn determinism_table() -> Result<Table, String> {
+    tabulate(
+        determinism_study(),
+        |(recorded, replayed)| determinism::markdown(recorded, replayed),
+        |(recorded, replayed)| determinism::reproduced(recorded, replayed),
+    )
+}
+
 /// Runs `study`. The integrator study compares two methods and has nothing to fail.
 fn tabulated(study: Study) -> Result<Table, String> {
     match study {
@@ -63,11 +73,7 @@ fn tabulated(study: Study) -> Result<Table, String> {
             |rows| integrators::markdown(rows),
             |_| true,
         ),
-        Study::Determinism => tabulate(
-            determinism_study(),
-            |(recorded, replayed)| determinism::markdown(recorded, replayed),
-            |(recorded, replayed)| determinism::reproduced(recorded, replayed),
-        ),
+        Study::Determinism => determinism_table(),
         Study::Atmosphere => tabulate(
             atmosphere_study(),
             |rows| atmosphere::markdown(rows),
@@ -106,10 +112,11 @@ fn tabulated(study: Study) -> Result<Table, String> {
             geometric_control::markdown,
             geometric_control::passed,
         ),
+        Study::Multirotor => tabulate(multirotor_study(), multirotor::markdown, multirotor::passed),
     }
 }
 
-/// `mjk validate <study>`: prints the study's table.
+/// `mjk validate <study>` or `--suite <suite>`: prints the study's table.
 ///
 /// # Errors
 ///

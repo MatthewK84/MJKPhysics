@@ -17,6 +17,7 @@ const ROTOR_TIERS: &str = include_str!("../../../docs/src/validation/rotor-tiers
 const BODY_AERO: &str = include_str!("../../../docs/src/validation/body-aero.md");
 const FLIGHT_CONTROL: &str = include_str!("../../../docs/src/validation/flight-control.md");
 const GEOMETRIC_CONTROL: &str = include_str!("../../../docs/src/validation/geometric-control.md");
+const MULTIROTOR: &str = include_str!("../../../docs/src/validation/multirotor.md");
 
 fn mjk(args: &[&str]) -> io::Result<Output> {
     Command::new(env!("CARGO_BIN_EXE_mjk")).args(args).output()
@@ -45,6 +46,13 @@ fn each_study_is_byte_identical_and_matches_the_book() {
         assert_eq!(first.stdout, second.stdout, "{study}");
         assert_eq!(String::from_utf8_lossy(&first.stdout), published, "{study}");
     }
+}
+
+#[test]
+fn the_multirotor_suite_prints_its_report() {
+    let output = mjk(&["validate", "--suite", "multirotor"]).expect("the mjk binary runs");
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(String::from_utf8_lossy(&output.stdout), MULTIROTOR);
 }
 
 /// A path for a fresh directory for one test; nothing is there yet.
@@ -77,12 +85,13 @@ fn validate_writes_every_table_byte_identically_and_as_published() {
         ("body-aero.md", BODY_AERO),
         ("flight-control.md", FLIGHT_CONTROL),
         ("geometric-control.md", GEOMETRIC_CONTROL),
+        ("multirotor.md", MULTIROTOR),
     ];
     for dir in [&first, &second] {
         let output = mjk(&["validate", "--out", &dir.to_string_lossy()]).expect("runs");
         assert!(output.status.success(), "{output:?}");
         let listing = String::from_utf8_lossy(&output.stdout);
-        assert_eq!(listing.lines().count(), 12, "{listing}");
+        assert_eq!(listing.lines().count(), 13, "{listing}");
         assert!(
             listing.lines().all(|line| line.starts_with("pass  ")),
             "{listing}"
@@ -121,6 +130,15 @@ fn unknown_studies_and_options_are_usage_errors() {
             "unknown study `fly`: the studies are integrators",
         ),
         (&["validate", "--out"][..], "--out takes a directory"),
+        (&["validate", "--suite"][..], "--suite takes a suite"),
+        (
+            &["validate", "--suite", "motor"][..],
+            "unknown suite `motor`: the suite is multirotor",
+        ),
+        (
+            &["validate", "multirotor"][..],
+            "unknown study `multirotor`",
+        ),
         (
             &["validate", "analytic", "--timing"][..],
             "unknown arguments to validate: `analytic --timing`",

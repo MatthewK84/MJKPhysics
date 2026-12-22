@@ -13,6 +13,8 @@ pub mod flight_control;
 pub mod geometric_control;
 pub mod integrators;
 pub mod motor;
+pub mod multirotor;
+pub mod plot;
 pub mod propeller;
 pub mod rotor_drag;
 pub mod rotor_tiers;
