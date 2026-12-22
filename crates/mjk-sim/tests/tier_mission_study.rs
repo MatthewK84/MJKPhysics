@@ -109,6 +109,9 @@ fn the_quick_tiers_part_in_the_climb_and_agree_in_the_hover() {
     assert!(climbing.worst_above_m() < 0.0, "both lag below the path");
     assert!(climbing.mean_speed_rad_s() > 1.05 * still.mean_speed_rad_s());
     let leg = one.phase(Phase::Leg).expect("flown");
+    // Each phase is measured against its own path, from its own start.
+    let off_m = leg.worst_error_m();
+    assert!((0.1..1.0).contains(&off_m), "{off_m}");
     let peak = leg.peak_advance_ratio();
     assert!((0.18..0.22).contains(&peak), "{peak}");
     let settled = |flight: &TierFlight| {
@@ -239,6 +242,14 @@ fn each_criterion_decides_the_result() {
     assert!(passed(&good));
     assert!((hover_difference(&good, &good.flights[1]) - 0.005).abs() < 1e-12);
     assert!(passed(&made_up(396.5, END_LIMIT_M)), "at the end's limit");
+    let mut faster = made_up(400.0, 0.05);
+    faster.flights[0] = flight(RotorTier::Coefficients, 402.0, 0.05);
+    let differences: Vec<f64> = faster
+        .flights
+        .iter()
+        .map(|flight| (hover_difference(&faster, flight) * 1e4).round())
+        .collect();
+    assert_eq!(differences, [50.0, 0.0, 0.0, 0.0], "from tier 3");
     for (speed_rad_s, end_m) in [
         (405.0, 0.05),
         (395.0, 0.05),
@@ -328,6 +339,78 @@ fn the_plot_draws_every_tier_in_every_panel() {
     for name in ["Tier 0", "Tier 1", "Tier 2", "Tier 3"] {
         assert_eq!(plot.matches(name).count(), 1, "{name}");
     }
+}
+
+/// The plotted lines in the order drawn: each one's points, in the figure's pixels.
+fn drawn(plot: &str) -> Vec<&str> {
+    plot.split("<polyline points=\"")
+        .skip(1)
+        .filter_map(|rest| rest.split('"').next())
+        .collect()
+}
+
+/// A flight of four phases, 100 ticks each, whose error grows from tick to tick.
+fn long_flight(tier: RotorTier, error_per_tick_m: f64) -> TierFlight {
+    let phases = (0_u32..).zip(Phase::ALL).map(|(index, name)| {
+        let samples = (1..=100_u32).map(|tick| {
+            let ticks = f64::from(100 * index + tick);
+            made(0.001 * ticks, error_per_tick_m * ticks, 400.0)
+        });
+        phase(name, samples.collect())
+    });
+    TierFlight {
+        tier,
+        phases: phases.collect(),
+    }
+}
+
+/// Every 50th tick is drawn, on axes that hold the largest value in four steps, in each
+/// panel's own unit; the phases' ends are drawn first, then tiers 1, 3, 0 and 2.
+#[test]
+fn the_plot_draws_the_samples_to_scale() {
+    let flights = (0_u32..)
+        .zip(RotorTier::ALL)
+        .map(|(index, tier)| long_flight(tier, 1e-4 * f64::from(index + 1)));
+    let study = TierMissionStudy {
+        flights: flights.collect(),
+    };
+    let plot = svg(&study);
+    let lines = drawn(&plot);
+    assert_eq!(lines.len(), 21);
+    // Tier 3's error reaches 16 cm, so the first panel's four steps are of 4 cm; 0.4 s is the
+    // panel's 690 px. A command of 40 % fills four steps of 10 %, and 100 W four of 25 W.
+    let ends = [
+        "232.5,200.0 232.5,60.0",
+        "405.0,200.0 405.0,60.0",
+        "577.5,200.0 577.5,60.0",
+    ];
+    assert_eq!(lines.get(..3), Some(&ends[..]));
+    let errors_cm = |index: usize| -> Vec<(f64, f64)> {
+        lines
+            .get(index)
+            .into_iter()
+            .flat_map(|line| line.split(' '))
+            .filter_map(|point| point.split_once(','))
+            .filter_map(|(x, y)| Some((x.parse::<f64>().ok()?, y.parse::<f64>().ok()?)))
+            .map(|(x, y)| ((x - 60.0) * 0.4 / 690.0, (200.0 - y) * 16.0 / 140.0))
+            .collect()
+    };
+    for (index, tier) in [(3, 1.0), (4, 3.0), (5, 0.0), (6, 2.0)] {
+        let points = errors_cm(index);
+        assert_eq!(points.len(), 8, "every 50th of 400 ticks");
+        for (row, (time_s, error_cm)) in (0_u32..).zip(points) {
+            let ticks = f64::from(1 + 50 * row);
+            assert!((time_s - 0.001 * ticks).abs() < 1e-4, "{time_s}");
+            let expected = 0.01 * (tier + 1.0) * ticks;
+            assert!((error_cm - expected).abs() < 0.01, "{error_cm} {expected}");
+        }
+    }
+    for (index, top) in [(10, "275.0"), (17, "490.0")] {
+        let line = lines.get(index).copied().unwrap_or_default();
+        assert_eq!(line.matches(&format!(",{top}")).count(), 8, "{line}");
+    }
+    let report = markdown(&study);
+    assert!(report.contains("(0.10 s), hover (0.10 s)"), "{report}");
 }
 
 #[test]
