@@ -287,6 +287,20 @@ jobs:
             fi
           done
           exit "$status"
+      - name: The mission at every rotor tier is identical natively, in WebAssembly and in the book (#108)
+        run: |
+          # Blade element rotors take minutes to fly it, so the two builds fly side by side, and
+          # this is the only place the whole mission is flown.
+          native="$RUNNER_TEMP/tier-mission-native.md"
+          target/release/mjk validate tier-mission > "$native" &
+          flying=$!
+          node --disable-warning=ExperimentalWarning viewer/scripts/run-wasi.mjs \
+            target/wasm32-wasip1/release/mjk.wasm validate tier-mission \
+            > "$RUNNER_TEMP/tier-mission-wasm.md"
+          wait "$flying"
+          diff -u "$native" "$RUNNER_TEMP/tier-mission-wasm.md"
+          diff -u docs/src/validation/tier-mission.md "$native"
+          echo "tier-mission: native and WebAssembly output match the book byte for byte"
       - name: A run log is identical natively and in WebAssembly, and replays across them (#17)
         run: |
           wasm=target/wasm32-wasip1/release/mjk.wasm

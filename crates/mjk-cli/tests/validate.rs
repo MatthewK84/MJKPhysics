@@ -96,6 +96,12 @@ fn validate_writes_every_table_byte_identically_and_as_published() {
             listing.lines().all(|line| line.starts_with("pass  ")),
             "{listing}"
         );
+        assert_eq!(
+            String::from_utf8_lossy(&output.stderr),
+            "note: tier-mission takes minutes and was not run; run it with `mjk validate \
+             tier-mission`\n"
+        );
+        assert!(!dir.join("tier-mission.md").exists());
     }
     for (file, table) in published {
         assert_eq!(read(&first.join(file)), table, "{file}");
@@ -128,6 +134,10 @@ fn unknown_studies_and_options_are_usage_errors() {
         (
             &["validate", "fly"][..],
             "unknown study `fly`: the studies are integrators",
+        ),
+        (
+            &["validate", "fly"][..],
+            "flight-control, geometric-control and tier-mission",
         ),
         (&["validate", "--out"][..], "--out takes a directory"),
         (&["validate", "--suite"][..], "--suite takes a suite"),

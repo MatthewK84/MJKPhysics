@@ -195,8 +195,9 @@ fn gaps_table(study: &MultirotorStudy) -> String {
          have only theory beside them. | Not measured |\n\
          | Descent is not checked. The rotor models flag the vortex-ring state and do not model \
          it. | Not measured |\n\
-         | Vehicles fly at tier 0. One mission at all four tiers is \
-         [#108](https://github.com/MatthewK84/MJKPhysics/issues/108). | Not measured |\n",
+         | Vehicles fly at tier 0 here. The example flies one mission at all four tiers under \
+         [Rotor fidelity tiers](../models/rotor-tiers.md#one-mission-at-every-tier). \
+         | Compared there |\n",
         drag_ratios(&study.drags),
         drag_coefficients(&study.drags),
         rate_overshoots(&study.steps),

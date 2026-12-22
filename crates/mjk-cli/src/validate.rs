@@ -21,6 +21,7 @@ use mjk_sim::validation::multirotor::{self, multirotor_study};
 use mjk_sim::validation::propeller::{self, propeller_study};
 use mjk_sim::validation::rotor_drag::{self, rotor_drag_study};
 use mjk_sim::validation::rotor_tiers::{self, rotor_tiers_study};
+use mjk_sim::validation::tier_mission::{self, tier_mission_study};
 
 use crate::args::Study;
 use crate::exit::{Exit, Failure};
@@ -62,6 +63,15 @@ fn determinism_table() -> Result<Table, String> {
         determinism_study(),
         |(recorded, replayed)| determinism::markdown(recorded, replayed),
         |(recorded, replayed)| determinism::reproduced(recorded, replayed),
+    )
+}
+
+/// The mission at every rotor tier, which takes minutes to fly.
+fn tier_mission_table() -> Result<Table, String> {
+    tabulate(
+        tier_mission_study(),
+        tier_mission::markdown,
+        tier_mission::passed,
     )
 }
 
@@ -112,6 +122,7 @@ fn tabulated(study: Study) -> Result<Table, String> {
             geometric_control::markdown,
             geometric_control::passed,
         ),
+        Study::TierMission => tier_mission_table(),
         Study::Multirotor => tabulate(multirotor_study(), multirotor::markdown, multirotor::passed),
     }
 }
@@ -131,8 +142,8 @@ pub fn one(study: Study) -> Result<Exit, Failure> {
     Ok(Exit::Failed)
 }
 
-/// `mjk validate [--out <dir>]`: runs every study and writes each table into `out`, listing
-/// the files written.
+/// `mjk validate [--out <dir>]`: runs every study but the slow ones and writes each table into
+/// `out`, listing the files written, and then names the studies it left out.
 ///
 /// # Errors
 ///
@@ -141,7 +152,7 @@ pub fn all(out: &str) -> Result<Exit, Failure> {
     let dir = Path::new(out);
     files::create_dir(dir)?;
     let mut failed = Vec::new();
-    for study in Study::ALL {
+    for study in Study::ALL.into_iter().filter(|study| !study.is_slow()) {
         let table = table(study)?;
         let path = dir.join(study.file());
         files::write(&path.to_string_lossy(), &table.markdown)?;
@@ -150,6 +161,10 @@ pub fn all(out: &str) -> Result<Exit, Failure> {
         if !table.passed {
             failed.push(study.name());
         }
+    }
+    for study in Study::ALL.into_iter().filter(|study| study.is_slow()) {
+        let name = study.name();
+        eprintln!("note: {name} takes minutes and was not run; run it with `mjk validate {name}`");
     }
     if failed.is_empty() {
         return Ok(Exit::Success);

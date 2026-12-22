@@ -11,7 +11,7 @@ usage: mjk --version | --help
        mjk validate [--out <dir>]
        mjk validate (integrators [--timing] | determinism | atmosphere | analytic | motor
                      | battery | propeller | rotor-drag | rotor-tiers | body-aero
-                     | flight-control | geometric-control)
+                     | flight-control | geometric-control | tier-mission)
        mjk validate --suite multirotor
        mjk run (reference | <scenario.toml>) [--seed <n>] [--log <file.json>] [--csv <file.csv>]
        mjk replay <file.json>
@@ -49,13 +49,15 @@ pub enum Study {
     FlightControl,
     /// The geometric controller's figure-eight and recovery (#27).
     GeometricControl,
+    /// One mission flown at each rotor fidelity tier (#108).
+    TierMission,
     /// The multirotor validation report, a suite (#31).
     Multirotor,
 }
 
 impl Study {
-    /// Every study, in the order `mjk validate` runs them.
-    pub const ALL: [Self; 13] = [
+    /// Every study, in the order `mjk validate` runs them; it leaves out the slow ones.
+    pub const ALL: [Self; 14] = [
         Self::Integrators,
         Self::Determinism,
         Self::Atmosphere,
@@ -68,6 +70,7 @@ impl Study {
         Self::BodyAero,
         Self::FlightControl,
         Self::GeometricControl,
+        Self::TierMission,
         Self::Multirotor,
     ];
 
@@ -87,6 +90,7 @@ impl Study {
             Self::BodyAero => "body-aero",
             Self::FlightControl => "flight-control",
             Self::GeometricControl => "geometric-control",
+            Self::TierMission => "tier-mission",
             Self::Multirotor => "multirotor",
         }
     }
@@ -107,6 +111,7 @@ impl Study {
             Self::BodyAero => "body-aero.md",
             Self::FlightControl => "flight-control.md",
             Self::GeometricControl => "geometric-control.md",
+            Self::TierMission => "tier-mission.md",
             Self::Multirotor => "multirotor.md",
         }
     }
@@ -114,6 +119,12 @@ impl Study {
     /// True for a suite, a report over many checks, which `--suite` names.
     const fn is_suite(self) -> bool {
         matches!(self, Self::Multirotor)
+    }
+
+    /// True for a study that takes minutes, which `mjk validate` runs only when it is named.
+    #[must_use]
+    pub const fn is_slow(self) -> bool {
+        matches!(self, Self::TierMission)
     }
 
     /// The study, or the suite if `suite`, called `name`.
@@ -220,7 +231,7 @@ fn validate(words: &[&str]) -> Result<Command, Failure> {
                 Failure::usage(format!(
                     "unknown study `{name}`: the studies are integrators, determinism, atmosphere, \
                  analytic, motor, battery, propeller, rotor-drag, rotor-tiers, body-aero, \
-                 flight-control and geometric-control"
+                 flight-control, geometric-control and tier-mission"
                 ))
             }),
         _ => Err(Failure::usage(format!(
