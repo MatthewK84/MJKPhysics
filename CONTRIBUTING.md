@@ -77,7 +77,7 @@ fails within a day. Each check is its own job, so each can be required before me
 | `Supply chain` | `cargo deny --locked check` against `deny.toml` |
 | `Spelling` | `typos` with the US locale (`typos.toml`): typos and British spellings, in prose and identifiers |
 | `Coverage` | engine line coverage of at least 90 %, reported in the job summary |
-| `Mutation testing (changed lines)` | `cargo mutants --in-diff` on the lines the change touches; any surviving mutant fails |
+| `Mutation testing (changed lines)` | `cargo mutants --in-diff` on the lines the change touches, in two passes; any surviving mutant fails |
 | `API docs` | `cargo doc --workspace --no-deps --locked` with `RUSTDOCFLAGS=-D warnings` |
 | `WebAssembly build` | release build of `mjk-wasm` for `wasm32-unknown-unknown`; raw and gzip sizes go to the job summary |
 | `Native and WebAssembly agree` | builds `mjk` natively and for `wasm32-wasip1`, runs both (the WASI build under Node, `viewer/scripts/run-wasi.mjs`), and requires each study's output to match the other and the book's table byte for byte |
@@ -184,8 +184,13 @@ A mutant is a small change to the code, such as `<` to `<=` or `+` to `-`. If ev
 passes, the tests do not pin that behavior. Mutation testing runs on the lines each change
 touches, and every week on the whole engine; xtask and the two front-end crates are excluded
 (`.cargo/mutants.toml`). Mutants build with the `mutants` profile in `Cargo.toml`: the test
-profile, optimized, with debug assertions and overflow checks still on. Each mutant runs its
-crate's whole test suite, and the simulation tests run about five times faster optimized.
+profile, optimized, with debug assertions and overflow checks still on. The simulation tests run
+about five times faster optimized.
+
+On a change, a first pass runs only the unit tests and the test files the change touches. The last
+pass runs a crate's whole test suite on every mutant the first did not catch, and it alone decides.
+A mutant that some of the tests catch, all of them catch, so the two passes find the same survivors
+as one full pass, sooner. The weekly run has one full pass, split into eight shards.
 
 Fix a surviving mutant with a test that fails on it. A mutant that no test can distinguish,
 because both versions compute the same result for every input (for example, the switch point
