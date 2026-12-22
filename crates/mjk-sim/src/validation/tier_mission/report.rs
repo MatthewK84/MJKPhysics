@@ -299,8 +299,7 @@ pub fn svg(study: &TierMissionStudy) -> String {
         description: "Distance from the path, mean motor command and battery power over the \
                       mission, for each tier; dotted lines mark the ends of the climb, the \
                       hover and the leg",
-        y_label: "",
-        y_label_row: 0.5 * HEIGHT,
+        y_label: None,
     }
     .svg(&body)
 }

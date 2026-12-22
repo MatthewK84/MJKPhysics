@@ -39,7 +39,6 @@ Over the whole mission:
 
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 700" width="780" font-family="sans-serif" font-size="11" role="img" aria-label="Distance from the path, mean motor command and battery power over the mission, for each tier; dotted lines mark the ends of the climb, the hover and the leg">
 <rect width="780" height="700" fill="#ffffff"/>
-<text x="14.0" y="350.0" fill="#191919" transform="rotate(-90 14.0 350.0)" text-anchor="middle"></text>
 <line x1="60.0" y1="20.0" x2="84.0" y2="20.0" stroke="#257de0" stroke-width="2" stroke-dasharray="6 4"/>
 <text x="90.0" y="24.0" fill="#191919">Tier 0</text>
 <line x1="200.0" y1="20.0" x2="224.0" y2="20.0" stroke="#f47230" stroke-width="2"/>
