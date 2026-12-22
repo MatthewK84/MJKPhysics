@@ -57,11 +57,8 @@ pub const WINDUP_AFTER_MS: u32 = 3000;
 /// The fastest descent allowed after the release, m/s.
 pub const WINDUP_LIMIT_M_S: f64 = 0.5;
 
-/// How far below 1 a duty cycle the allocator rounds to full may fall.
-const FULL_DUTY_ROUNDING: f64 = 1e-12;
-
 /// The flown vehicle.
-type Flown = World<Flight<ROTORS>, Rkmk4>;
+pub type Flown = World<Flight<ROTORS>, Rkmk4>;
 
 /// Why the study could not run. None of these happen with the example airframe.
 #[derive(Clone, Debug)]
@@ -317,7 +314,7 @@ impl StepResult {
 /// The windup test's results.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct WindupResult {
-    /// True if every ESC was at full duty at the release.
+    /// True if every rotor was at the most thrust it can hold at the release.
     pub full_thrust: bool,
     /// The climb at the release, m/s.
     pub climb_m_s: f64,
@@ -367,7 +364,7 @@ pub fn hovering(airframe: &Airframe, setpoint: Setpoint) -> Result<Flown, Flight
 
 /// `response` after each tick of the next `duration_ms` of flight; NaN where the state is not
 /// finite.
-fn record(flown: &mut Flown, duration_ms: u32, response: Response) -> Vec<f64> {
+pub fn record(flown: &mut Flown, duration_ms: u32, response: Response) -> Vec<f64> {
     let ticks = duration_ms.saturating_mul(TICKS_PER_MS);
     (0..ticks)
         .map(|_| {
@@ -442,11 +439,7 @@ pub fn windup(airframe: &Airframe) -> Result<WindupResult, FlightControlError> {
     };
     let mut flown = hovering(airframe, climb)?;
     let climbed = record(&mut flown, WINDUP_DEMAND_MS, Response::Climb);
-    let full_thrust = flown
-        .model()
-        .commands()
-        .iter()
-        .all(|duty| *duty >= 1.0 - FULL_DUTY_ROUNDING);
+    let full_thrust = flown.model().at_full_thrust();
     flown.model_mut().set_mode(Mode::Hold(Setpoint::Velocity {
         velocity_m_s: Vec3::zero(),
         yaw_rad: 0.0,
@@ -532,7 +525,7 @@ fn step_row(result: &StepResult) -> String {
 
 fn windup_table(windup: &WindupResult) -> String {
     let thrust = if windup.full_thrust {
-        "every ESC at full duty"
+        "every rotor at its largest thrust"
     } else {
         "not at full thrust"
     };

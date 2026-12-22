@@ -248,7 +248,8 @@ electrical parameter of the battery is per cell.
 - **Given both descriptions,** the electrical one is used.
 - **A rotor without an ESC gets an ideal one:** no latency, no slew limit, active braking, and
   the motor's own `max_current`.
-- **The current limit** is the smaller of the motor's and the ESC's `max_current`.
+- **The current limit** is the smaller of the motor's and the ESC's `max_current`. It also bounds
+  the thrust the [allocator](models/allocation.md) asks of the rotor.
 - **An ESC's latency is rounded** to the nearest whole physics step at the run's rate, halves
   up.
 
