@@ -55,7 +55,8 @@ pub fn hover_induced_m_s(rotor: &BladedRotor) -> f64 {
     libm::sqrt(rotor.thrust_n / (2.0 * rotor.density_kg_m3() * rotor.disk_m2()))
 }
 
-/// The uniform inflow of a rotor with `loading`, stepped until steady.
+/// The uniform inflow of a rotor with `loading`, stepped until steady. A climb along the axis
+/// has no rolling or pitching moment, so the sine and cosine states stay zero.
 fn settled(loading: &InflowLoading) -> Result<f64, MultirotorError> {
     let mut states = InflowStates {
         uniform: START,
@@ -64,8 +65,6 @@ fn settled(loading: &InflowLoading) -> Result<f64, MultirotorError> {
     for _ in 0..STEPS {
         let rate = inflow_rate(&states, loading).map_err(MultirotorError::Rotor)?;
         states.uniform += STEP_RAD * rate.uniform;
-        states.sine += STEP_RAD * rate.sine;
-        states.cosine += STEP_RAD * rate.cosine;
     }
     Ok(states.uniform)
 }

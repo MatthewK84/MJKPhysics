@@ -18,10 +18,10 @@ pub const PUBLISHED_MIN: f64 = 18.0;
 pub const LIMIT: f64 = 0.10;
 
 /// The step, s: a twentieth of the shortest RC time constant expected, or less.
-const STEP_S: f64 = 1.0;
+const STEP_S: f64 = 0.5;
 
 /// The most steps taken, two hours: no quadrotor here hovers as long.
-const MAX_STEPS: u32 = 7200;
+const MAX_STEPS: u32 = 14_400;
 
 /// A vehicle's endurance in hover.
 #[derive(Clone, Copy, Debug, PartialEq)]
