@@ -158,8 +158,14 @@ jobs:
       - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
         with:
           tool: cargo-mutants@27.1.0
+      # The first pass is only for speed: it runs the unit tests and the test files this change
+      # touches, which catch most of its mutants. The last pass alone decides: it runs the whole
+      # suite of its crate on every mutant not caught yet. A mutant that some of the tests catch,
+      # all of them catch, so both passes together find the survivors one full pass would.
       - name: Mutate the lines this change touches; any survivor fails
         env:
+          # Rebuild only what a mutant changes. Set here because rust-cache turns it off.
+          CARGO_INCREMENTAL: "1"
           EVENT: ${{ github.event_name }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
@@ -177,8 +183,21 @@ jobs:
             base=$(git rev-parse HEAD~1)
           fi
           git diff "$base" HEAD > "$RUNNER_TEMP/change.diff"
-          cargo mutants --workspace --in-diff "$RUNNER_TEMP/change.diff" --no-shuffle -j 2 \
-            -o "$RUNNER_TEMP"
+          mutate() {
+            cargo mutants --in-diff "$RUNNER_TEMP/change.diff" --no-shuffle -j 3 --iterate \
+              -o "$RUNNER_TEMP" "$@"
+          }
+          for crate in crates/*; do
+            tests=()
+            while IFS= read -r file; do
+              tests+=(--test "$(basename "$file" .rs)")
+            done < <(git diff --name-only --diff-filter=d "$base" HEAD -- ":(glob)$crate/tests/*.rs")
+            if [ "${#tests[@]}" -gt 0 ]; then
+              mutate --package "$(basename "$crate")" -- --lib "${tests[@]}" \
+                || echo "First pass of $crate done; the last pass decides."
+            fi
+          done
+          mutate --workspace
       - name: List surviving mutants in the job summary
         if: failure()
         run: |

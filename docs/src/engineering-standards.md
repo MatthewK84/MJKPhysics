@@ -110,6 +110,8 @@ Passing tests show that the code does what the tests check. Two gates measure ho
   time: `<` to `<=`, `+` to `-`, a function body replaced by a default value. If every test
   still passes, the mutant has survived, and the tests do not pin that behavior. CI mutates
   the lines each change touches, and any survivor fails it. A weekly run mutates the whole engine.
+  To save time, the test files a change touches run first, and the whole suite runs on whatever
+  they miss, so no mutant passes without facing every test of its crate.
 
 ### What mutation testing found
 

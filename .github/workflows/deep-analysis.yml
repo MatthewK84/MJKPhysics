@@ -19,13 +19,13 @@ env:
 
 jobs:
   mutants:
-    name: Mutation testing (shard ${{ matrix.shard }} of 4)
+    name: Mutation testing (shard ${{ matrix.shard }} of 8)
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,10 +36,15 @@ jobs:
       - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
         with:
           tool: cargo-mutants@27.1.0
+      # Round-robin gives every shard its share of the simulation crate's slow tests.
       - name: Mutate the engine (.cargo/mutants.toml); any survivor fails
         env:
+          # Rebuild only what a mutant changes. Set here because rust-cache turns it off.
+          CARGO_INCREMENTAL: "1"
           SHARD: ${{ matrix.shard }}
-        run: cargo mutants --workspace --shard "${SHARD}/4" --no-shuffle -j 2 -o "$RUNNER_TEMP"
+        run: |
+          cargo mutants --workspace --shard "${SHARD}/8" --sharding round-robin --no-shuffle \
+            -j 3 -o "$RUNNER_TEMP"
       - name: List surviving mutants in the job summary
         if: failure()
         run: |
