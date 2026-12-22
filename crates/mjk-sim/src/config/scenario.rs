@@ -639,7 +639,7 @@ fn whole(value: f64) -> Option<u64> {
 mod tests {
     use mjk_aero::rotor::RotorTier;
 
-    use super::rotor_tier;
+    use super::{rotor_tier, tick_at_or_after};
 
     /// Also checked in `tests/scenario_format.rs`. Checking it here as well means a change that
     /// drops the override fails in the library's own tests, which run first, rather than leaving
@@ -652,5 +652,14 @@ mod tests {
         );
         assert_eq!(rotor_tier("s.toml", None).ok(), Some(None));
         assert!(rotor_tier("s.toml", Some("blades")).is_err());
+    }
+
+    /// Also checked, with more times, in `tests/scenario_format.rs`. Checking it here as well means
+    /// a change that puts a run's end far too late fails before the flight tests fly to it.
+    #[test]
+    fn a_time_becomes_the_first_tick_at_or_after_it() {
+        assert_eq!(tick_at_or_after(0.003), Some(3));
+        assert_eq!(tick_at_or_after(0.0011), Some(2));
+        assert_eq!(tick_at_or_after(1.024), Some(1024));
     }
 }
