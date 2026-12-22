@@ -204,6 +204,18 @@ fn a_limit_no_higher_than_the_no_load_current_leaves_no_thrust() -> Result<(), F
 }
 
 #[test]
+fn a_current_limit_is_blamed_only_where_it_is_the_lower() -> Result<(), Failure> {
+    // Limited to its no-load current, the motor cannot turn from any bus. At 0.01 V the voltage
+    // cannot turn it either: both speeds are zero, and the current limit is not what stops it.
+    let allocator = Allocator::from_airframe(&limited_to(0.4, 20.0)?)?;
+    let at_bus_v = allocator.commands(FLAT_OUT, BUS_V)?;
+    assert_eq!(at_bus_v.current_limited[..4], [true; 4]);
+    let flat = allocator.commands(FLAT_OUT, 0.01)?;
+    assert_eq!(flat.current_limited, [false; 8]);
+    Ok(())
+}
+
+#[test]
 fn a_lag_motor_commands_speed_over_its_maximum() -> Result<(), Failure> {
     let text = EXAMPLE.replace(
         "kv = { value = 920, unit = \"rpm/V\", source = \"illustrative\" }
