@@ -7,6 +7,7 @@
 use mjk_aero::rotor::RotorTier;
 use mjk_control::multirotor::TrajectoryError;
 use mjk_math::Vec3;
+use mjk_sim::config::InflowKind;
 use mjk_sim::flight::vehicle::{FlightError, gains_for};
 use mjk_sim::validation::flight_control::{ALTITUDE_M, FlightControlError, example};
 use mjk_sim::validation::tier_mission::{
@@ -95,7 +96,9 @@ fn every_tier_flies_the_same_mission_from_the_same_start() {
 fn the_quick_tiers_part_in_the_climb_and_agree_in_the_hover() {
     let airframe = example().expect("the example loads");
     let stages = mission().expect("the mission is planned");
-    let fly = |tier| fly_tier(&airframe, tier, &stages).expect("the example flies");
+    let fly = |tier| {
+        fly_tier(&airframe, tier, InflowKind::QuasiSteady, &stages).expect("the example flies")
+    };
     let (zero, one) = (fly(RotorTier::Coefficients), fly(RotorTier::Table));
     for (flight, stage) in [&zero, &one].into_iter().zip([&stages, &stages]) {
         for (flown, planned) in flight.phases.iter().zip(stage) {
@@ -182,6 +185,7 @@ fn made_up(speed_rad_s: f64, end_m: f64) -> TierMissionStudy {
                 }
             })
             .collect(),
+        lagged: flight(RotorTier::BemtOblique, 401.0, 0.08),
     }
 }
 
@@ -272,6 +276,11 @@ fn each_criterion_decides_the_result() {
     let mut missing = made_up(400.0, 0.05);
     missing.flights.remove(0);
     assert!(!passed(&missing), "a tier did not fly");
+    for (speed_rad_s, end_m) in [(405.0, 0.05), (400.0, 0.11)] {
+        let mut late = made_up(400.0, 0.05);
+        late.lagged = flight(RotorTier::BemtOblique, speed_rad_s, end_m);
+        assert!(!passed(&late), "the lagged flight is judged too");
+    }
 }
 
 #[test]
@@ -283,12 +292,15 @@ fn the_report_writes_every_figure() {
         "| Tier | Distance from the end (≤ 10 cm) | Hover rotor speed, from tier 3's (± 1 %) |",
         "| Tier 1 | 5.0 cm | +0.50 % | Pass |",
         "| Tier 3 | 5.0 cm | +0.00 % | Pass |",
+        "| Tier 3, lagged | 8.0 cm | +0.25 % | Pass |",
         "agrees with tier 3 in the hover: Pass.",
         "| Climb | Tier 0 | 30.0 | -30.0 | 460.0 | 40.0 | 0 | 0.100 |",
         "| Hover | Tier 1 | 2.0 | -2.0 | 451.0 | 40.0 | 0 | 0.100 |",
         "| Leg | Tier 3 | 20.0 | -20.0 | 440.0 | 40.0 | 0 | 0.100 |",
+        "| Settling | Tier 3, lagged | 8.0 | -8.0 | 433.0 | 40.0 | 0 | 0.100 |",
         "| Settling | Tier 0 | 5.0 | -5.0 | 433.0 | 40.0 | 0 | 0.100 |",
         "| Tier 2 | 1 | +0.0 % |",
+        "| Tier 3, lagged | 1 | +0.0 % |",
     ];
     for line in lines {
         assert!(report.contains(line), "{line}\n{report}");
@@ -301,11 +313,11 @@ fn the_report_writes_every_figure() {
 /// The published page is the format's, passes, and holds one plot.
 #[test]
 fn the_published_page_reports_a_pass_at_every_tier() {
-    for tier in 0..4 {
+    for name in ["Tier 0", "Tier 1", "Tier 2", "Tier 3", "Tier 3, lagged"] {
         let row = PUBLISHED
             .lines()
-            .find(|line| line.starts_with(&format!("| Tier {tier} | ")));
-        assert!(row.is_some_and(|row| row.ends_with("| Pass |")), "{tier}");
+            .find(|line| line.starts_with(&format!("| {name} | ")));
+        assert!(row.is_some_and(|row| row.ends_with("| Pass |")), "{name}");
     }
     let made = markdown(&made_up(400.0, 0.05));
     let heads = |page: &str| {
@@ -328,8 +340,8 @@ fn the_plot_draws_every_tier_in_every_panel() {
         "a blank line would end the HTML block"
     );
     assert!(!plot.contains("></text>"), "an empty label");
-    // Three panels, each with four tiers and three phase ends.
-    assert_eq!(plot.matches("<polyline").count(), 3 * (4 + 3));
+    // Three panels, each with five flights and three phase ends.
+    assert_eq!(plot.matches("<polyline").count(), 3 * (5 + 3));
     for title in [
         "Distance from the path (cm)",
         "Mean motor command (%)",
@@ -337,8 +349,9 @@ fn the_plot_draws_every_tier_in_every_panel() {
     ] {
         assert_eq!(plot.matches(title).count(), 1, "{title}");
     }
-    for name in ["Tier 0", "Tier 1", "Tier 2", "Tier 3"] {
-        assert_eq!(plot.matches(name).count(), 1, "{name}");
+    for name in ["Tier 0", "Tier 1", "Tier 2", "Tier 3", "Tier 3, lagged"] {
+        let label = format!(">{name}</text>");
+        assert_eq!(plot.matches(&label).count(), 1, "{name}");
     }
 }
 
@@ -384,16 +397,18 @@ fn long_study() -> TierMissionStudy {
         .map(|(index, tier)| long_flight(tier, 1e-4 * f64::from(index + 1)));
     TierMissionStudy {
         flights: flights.collect(),
+        lagged: long_flight(RotorTier::BemtOblique, 1e-4),
     }
 }
 
 /// Every 50th tick is drawn, on axes that hold the largest value in four steps, in each
-/// panel's own unit; the phases' ends are drawn first, then tiers 1, 3, 0 and 2.
+/// panel's own unit; the phases' ends are drawn first, then tiers 1, 3, 0 and 2, then the lagged
+/// flight, here made with tier 0's error.
 #[test]
 fn the_plot_draws_the_samples_to_scale() {
     let plot = svg(&long_study());
     let lines = drawn(&plot);
-    assert_eq!(lines.len(), 21);
+    assert_eq!(lines.len(), 24);
     // Tier 3's error reaches 16 cm, so the first panel's four steps are of 4 cm; 4 s is the
     // panel's 690 px. A command of 42 % needs four steps of 15 %, and 110 W four of 50 W.
     let ends = [
@@ -412,7 +427,7 @@ fn the_plot_draws_the_samples_to_scale() {
             .map(|(x, y)| ((x - 60.0) * 4.0 / 690.0, (200.0 - y) * 16.0 / 140.0))
             .collect()
     };
-    for (index, tier) in [(3, 1.0), (4, 3.0), (5, 0.0), (6, 2.0)] {
+    for (index, tier) in [(3, 1.0), (4, 3.0), (5, 0.0), (6, 2.0), (7, 0.0)] {
         let points = errors_cm(index);
         assert_eq!(points.len(), 8, "every 50th of 400 ticks");
         for (row, (time_s, error_cm)) in (0_u32..).zip(points) {
@@ -422,7 +437,7 @@ fn the_plot_draws_the_samples_to_scale() {
             assert!((error_cm - expected).abs() < 0.01, "{error_cm} {expected}");
         }
     }
-    for (index, height) in [(10, "317.0"), (17, "553.0")] {
+    for (index, height) in [(11, "317.0"), (19, "553.0")] {
         let line = lines.get(index).copied().unwrap_or_default();
         assert_eq!(line.matches(&format!(",{height}")).count(), 8, "{line}");
     }

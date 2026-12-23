@@ -1,5 +1,5 @@
 //! The tier-mission study of [#108](https://github.com/MatthewK84/MJKPhysics/issues/108): the
-//! example quadrotor flies one mission four times, and only the rotors' fidelity tier changes.
+//! example quadrotor flies one mission at every fidelity tier, and only the rotors' tier changes.
 //!
 //! The mission is a climb, a hover and a leg north fast enough for an advance ratio near 0.2, so
 //! that it leaves the hover the tiers agree at along both sweeps of the rotor-tiers study, and
@@ -14,6 +14,9 @@
 //! judged. The end was first measured 0.5 s after the leg, where tier 3 was 10.3 cm away with the
 //! controller's integrals still unwinding; the limit was kept and the time made [`SETTLE_S`].
 //!
+//! For [#109](https://github.com/MatthewK84/MJKPhysics/issues/109), tier 3 also flies the mission
+//! with its rotors' induced flow lagging, by the same criteria.
+//!
 //! Tier 3 solves 24 blade positions per annulus in forward flight, so the study takes minutes.
 //! Tests fly short pieces of it, and CI's comparison of the native and WebAssembly builds flies
 //! it whole.
@@ -26,7 +29,7 @@ use mjk_dynamics::{RigidBodyState, Rkmk4, World};
 use mjk_math::Vec3;
 
 use super::flight_control::{ALTITUDE_M, FlightControlError, Flown, PHYSICS_HZ, ROTORS, example};
-use crate::config::{Airframe, sea_level, tick_at_or_after};
+use crate::config::{Airframe, InflowKind, RotorChoice, sea_level, tick_at_or_after};
 use crate::flight::vehicle::{Flight, FlightError};
 
 mod report;
@@ -357,8 +360,8 @@ impl TierFlight {
     }
 }
 
-/// `airframe` flown through `mission` with every rotor at `tier`, from trimmed hover at the
-/// first stage's start.
+/// `airframe` flown through `mission` with every rotor at `tier`, its induced flow following its
+/// loads as `inflow` says, from trimmed hover at the first stage's start.
 ///
 /// # Errors
 ///
@@ -366,8 +369,13 @@ impl TierFlight {
 pub fn fly_tier(
     airframe: &Airframe,
     tier: RotorTier,
+    inflow: InflowKind,
     mission: &[Stage; 4],
 ) -> Result<TierFlight, TierMissionError> {
+    let choice = RotorChoice {
+        tier: Some(tier),
+        inflow: Some(inflow),
+    };
     let [first, ..] = mission;
     let start = first.path.sample(0.0);
     let mode = Mode::Follow {
@@ -375,7 +383,7 @@ pub fn fly_tier(
         start_s: 0.0,
     };
     let mut vehicle: Flight<ROTORS> =
-        Flight::from_airframe(airframe, Some(tier), sea_level(), PHYSICS_HZ, mode)?;
+        Flight::from_airframe(airframe, choice, sea_level(), PHYSICS_HZ, mode)?;
     let hover = vehicle.hover_at(start.position_m)?;
     let mut flown = World::new(vehicle, Rkmk4, hover, PHYSICS_HZ).map_err(FlightError::Rate)?;
     let phases = mission
@@ -416,9 +424,18 @@ fn fly_stage(flown: &mut Flown, stage: &Stage) -> Result<PhaseFlight, FlightErro
 pub struct TierMissionStudy {
     /// One flight per tier, in [`RotorTier::ALL`]'s order.
     pub flights: Vec<TierFlight>,
+    /// Tier 3 with its induced flow lagging.
+    pub lagged: TierFlight,
 }
 
-/// Flies the mission at every tier.
+impl TierMissionStudy {
+    /// Every flight: the tiers', then the lagged one.
+    pub fn every_flight(&self) -> impl Iterator<Item = &TierFlight> {
+        self.flights.iter().chain([&self.lagged])
+    }
+}
+
+/// Flies the mission at every tier, and at tier 3 with its induced flow lagging.
 ///
 /// # Errors
 ///
@@ -427,7 +444,7 @@ pub fn tier_mission_study() -> Result<TierMissionStudy, TierMissionError> {
     study_of(&mission()?)
 }
 
-/// Flies `mission` at every tier, with the example airframe.
+/// Flies `mission` as [`tier_mission_study`] does, with the example airframe.
 ///
 /// # Errors
 ///
@@ -436,9 +453,15 @@ pub fn study_of(mission: &[Stage; 4]) -> Result<TierMissionStudy, TierMissionErr
     let airframe = example()?;
     let flights = RotorTier::ALL
         .iter()
-        .map(|tier| fly_tier(&airframe, *tier, mission))
+        .map(|tier| fly_tier(&airframe, *tier, InflowKind::QuasiSteady, mission))
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(TierMissionStudy { flights })
+    let lagged = fly_tier(
+        &airframe,
+        RotorTier::BemtOblique,
+        InflowKind::Dynamic,
+        mission,
+    )?;
+    Ok(TierMissionStudy { flights, lagged })
 }
 
 /// The settled hover rotor speed of `flight` over tier 3's in `study`, less one; NaN if either
@@ -469,7 +492,6 @@ pub fn flight_passed(study: &TierMissionStudy, flight: &TierFlight) -> bool {
 pub fn passed(study: &TierMissionStudy) -> bool {
     study.flights.len() == RotorTier::ALL.len()
         && study
-            .flights
-            .iter()
+            .every_flight()
             .all(|flight| flight_passed(study, flight))
 }

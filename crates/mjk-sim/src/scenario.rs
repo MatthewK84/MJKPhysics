@@ -18,7 +18,7 @@ use mjk_dynamics::{
 };
 use mjk_math::{StateHash, StateHasher};
 
-use crate::config::{Action, Airframe, Assertion, Check, Event, Scenario, sea_level};
+use crate::config::{Action, Airframe, Assertion, Check, Event, RotorChoice, Scenario, sea_level};
 use crate::flight::plant::{PlantState, VehiclePlant};
 use crate::flight::vehicle::{Flight, FlightError};
 use crate::log::{ColumnLog, LogError};
@@ -199,7 +199,7 @@ pub struct Flown {
 type MissionWorld = World<Mission, Rkmk4>;
 
 /// Flies `scenario` with `airframe`: in trimmed hover at the start, under the controller its
-/// file names, every rotor with the scenario's rotor model or else the one its propeller names,
+/// file names, every rotor with the scenario's rotor model and inflow or else its propeller's,
 /// in sea-level air.
 ///
 /// # Errors
@@ -215,9 +215,12 @@ pub fn fly(scenario: &Scenario, airframe: &Airframe) -> Result<Flown, FlyError> 
         trajectory: scenario.trajectory.clone(),
         start_s: 0.0,
     };
-    let mut flight =
-        Flight::from_airframe(airframe, scenario.rotor_tier, sea_level(), PHYSICS_HZ, mode)
-            .map_err(FlyError::Flight)?;
+    let choice = RotorChoice {
+        tier: scenario.rotor_tier,
+        inflow: scenario.rotor_inflow,
+    };
+    let mut flight = Flight::from_airframe(airframe, choice, sea_level(), PHYSICS_HZ, mode)
+        .map_err(FlyError::Flight)?;
     let mut start = flight
         .hover_at(scenario.start_m)
         .map_err(FlyError::Flight)?;

@@ -177,8 +177,11 @@ fn hovering(
 }
 
 /// `vehicle` in the simulation loop from `start`.
-fn fly(vehicle: Flight<ROTORS>, start: PlantState<ROTORS>) -> Result<Flown, GeometricControlError> {
-    World::new(vehicle, Rkmk4, start, PHYSICS_HZ)
+fn fly(
+    vehicle: Flight<ROTORS>,
+    start: &PlantState<ROTORS>,
+) -> Result<Flown, GeometricControlError> {
+    World::new(vehicle, Rkmk4, *start, PHYSICS_HZ)
         .map_err(|error| GeometricControlError::Flight(FlightError::Rate(error)))
 }
 
@@ -223,7 +226,7 @@ pub fn track(airframe: &Airframe, flier: Flier) -> Result<TrackResult, Geometric
     let path = figure_eight();
     let mode = Mode::Track { path, start_s: 0.0 };
     let (vehicle, start) = hovering(airframe, flier, mode)?;
-    let mut flown = fly(vehicle, start)?;
+    let mut flown = fly(vehicle, &start)?;
     let error = |state: &RigidBodyState, time_s: f64| {
         (state.position_m - path.sample(time_s).position_m).norm()
     };
@@ -324,7 +327,7 @@ pub fn recover(airframe: &Airframe, knock: Knock) -> Result<RecoveryResult, Geom
     let turn = Vec3::<Body>::from_array(knock.axis) * knock.angle_deg.to_radians();
     let knocked = Rotation::identity().plus(turn);
     start.body = RigidBodyCoordinates::from(RigidBodyState::at_rest(center(), knocked));
-    let mut flown = fly(vehicle, start)?;
+    let mut flown = fly(vehicle, &start)?;
     let states: Vec<[f64; 3]> = record_states(&mut flown, RECOVERY_MS);
     let dt_s = 1.0 / f64::from(PHYSICS_HZ);
     let column = |index: usize| -> Vec<f64> {

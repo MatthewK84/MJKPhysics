@@ -11,13 +11,15 @@ use std::fmt;
 
 use mjk_aero::body::{BodyError, GroundEffect, ParasiteDrag, ground_effect, hover_induced_m_s};
 use mjk_aero::rotor::{
-    ObliqueValidity, RelativeWind, RotorError, RotorLoads, RotorModel, RotorTier, Spin,
+    InflowProfile, ObliqueValidity, Propeller, RelativeWind, RotorError, RotorLoads, RotorModel,
+    Spin,
 };
 use mjk_dynamics::{Loads, RigidBodyState};
 use mjk_env::Air;
 use mjk_math::{Body, Rotation, Vec3, World};
 
-use crate::config::{Airframe, RotorModelError, rotor_model};
+use crate::config::{Airframe, RotorChoice, RotorModelError, inflow_profile, rotor_model};
+use crate::rotor_inflow::{DiskAxes, RotorInflow};
 
 /// The most rotors a multirotor has.
 pub const MAX_ROTORS: usize = 8;
@@ -35,6 +37,18 @@ pub struct VehicleRotor {
     pub radius_m: f64,
     /// Its loads model.
     pub model: RotorModel,
+    /// The spread of its induced flow, if that is a state; its model is then tier 3.
+    pub inflow: Option<InflowProfile>,
+}
+
+impl VehicleRotor {
+    /// The blades and the spread of the induced flow, if that is a state.
+    const fn dynamic(&self) -> Option<(&Propeller, &InflowProfile)> {
+        match (&self.model, &self.inflow) {
+            (RotorModel::BemtOblique(propeller), Some(profile)) => Some((propeller, profile)),
+            _ => None,
+        }
+    }
 }
 
 /// Why a multirotor's loads could not be found.
@@ -47,6 +61,11 @@ pub enum VehicleError {
     },
     /// A rotor's axis is not a unit vector, or its hub or radius is not finite and positive.
     Geometry {
+        /// The rotor, counted from 0.
+        index: usize,
+    },
+    /// A rotor's induced flow is a state, but its model is not tier 3.
+    Inflow {
         /// The rotor, counted from 0.
         index: usize,
     },
@@ -86,6 +105,10 @@ impl fmt::Display for VehicleError {
                 f,
                 "rotor {index} needs a unit axis, a finite hub and a positive radius"
             ),
+            Self::Inflow { index } => write!(
+                f,
+                "rotor {index} needs the `bemt-oblique` model for dynamic inflow"
+            ),
             Self::Speeds { expected, found } => {
                 write!(f, "expected {expected} rotor speeds; found {found}")
             }
@@ -112,6 +135,10 @@ pub struct RotorShare {
     pub ground: GroundEffect,
     /// The rotor model's flags.
     pub validity: ObliqueValidity,
+    /// The rate of its induced flow, if that is a state.
+    pub inflow_rate: RotorInflow,
+    /// The air did not pass down through the disk, so its wake was held, Eq. (ROTF-17).
+    pub inflow_held: bool,
 }
 
 /// A multirotor's aerodynamic loads at one state.
@@ -146,7 +173,8 @@ impl Multirotor {
     /// # Errors
     ///
     /// A [`VehicleError`] for no rotors or more than [`MAX_ROTORS`], or a rotor without a unit
-    /// axis, a finite hub or a positive radius.
+    /// axis, a finite hub or a positive radius, or with a spread of its induced flow at a tier
+    /// other than 3.
     pub fn new(
         rotors: Vec<VehicleRotor>,
         drag: Option<ParasiteDrag>,
@@ -163,10 +191,17 @@ impl Multirotor {
         if let Some(index) = bad {
             return Err(VehicleError::Geometry { index });
         }
+        let unusable = rotors
+            .iter()
+            .position(|rotor| rotor.inflow.is_some() && rotor.dynamic().is_none());
+        if let Some(index) = unusable {
+            return Err(VehicleError::Inflow { index });
+        }
         Ok(Self { rotors, drag })
     }
 
-    /// The airframe's multirotor, every rotor at `tier` or at the tier its propeller names.
+    /// The airframe's multirotor, every rotor with the tier and inflow of `choice`, or else those
+    /// its propeller names.
     ///
     /// # Errors
     ///
@@ -174,14 +209,16 @@ impl Multirotor {
     /// as [`Multirotor::new`].
     pub fn from_airframe(
         airframe: &Airframe,
-        tier: Option<RotorTier>,
+        choice: impl Into<RotorChoice>,
     ) -> Result<Self, VehicleError> {
+        let choice = choice.into();
         let cg_m = airframe.mass.cg_m();
         let mut rotors = Vec::with_capacity(airframe.rotors.len());
         for (index, rotor) in airframe.rotors.iter().enumerate() {
-            let model = rotor_model(airframe, rotor, tier)
+            let model = rotor_model(airframe, rotor, choice.tier)
                 .map_err(VehicleError::Model)?
                 .ok_or(VehicleError::NoModel { index })?;
+            let inflow = inflow_profile(airframe, rotor, choice).map_err(VehicleError::Model)?;
             let diameter_m = airframe
                 .propellers
                 .get(&rotor.propeller)
@@ -192,6 +229,7 @@ impl Multirotor {
                 spin: rotor.spin.sense(),
                 radius_m: 0.5 * diameter_m,
                 model,
+                inflow,
             });
         }
         let drag = airframe
@@ -219,7 +257,8 @@ impl Multirotor {
 
     /// The aerodynamic loads in `state`, the rotors turning at `speeds_rad_s` in the order of
     /// [`Multirotor::rotors`], in `air` that is still relative to the ground, Eq. (BODY-8). A
-    /// rotor at zero speed is stopped and carries nothing.
+    /// rotor at zero speed is stopped and carries nothing. The induced flow is quasi-steady even
+    /// for a rotor that has it as a state; [`Multirotor::loads_in`] takes the states.
     ///
     /// # Errors
     ///
@@ -229,6 +268,29 @@ impl Multirotor {
         &self,
         state: &RigidBodyState,
         speeds_rad_s: &[f64],
+        air: &Air,
+    ) -> Result<VehicleLoads, VehicleError> {
+        self.loads_in(state, speeds_rad_s, &[], air)
+    }
+
+    /// True if any rotor's induced flow is a state.
+    #[must_use]
+    pub fn has_inflow_states(&self) -> bool {
+        self.rotors.iter().any(|rotor| rotor.inflow.is_some())
+    }
+
+    /// As [`Multirotor::loads`], with the rotors' induced flow `inflow` in the order of
+    /// [`Multirotor::rotors`], Eqs. (VEH-7) and (VEH-8); a rotor without the state, or past the
+    /// end of `inflow`, is quasi-steady.
+    ///
+    /// # Errors
+    ///
+    /// As [`Multirotor::loads`].
+    pub fn loads_in(
+        &self,
+        state: &RigidBodyState,
+        speeds_rad_s: &[f64],
+        inflow: &[RotorInflow],
         air: &Air,
     ) -> Result<VehicleLoads, VehicleError> {
         if speeds_rad_s.len() != self.rotors.len() {
@@ -252,10 +314,12 @@ impl Multirotor {
                 velocity_b,
                 air,
             };
-            *slot = at.share(rotor, speed).map_err(|error| match error {
-                ShareError::Rotor(error) => VehicleError::Rotor { index, error },
-                ShareError::Body(error) => VehicleError::Body(error),
-            })?;
+            *slot = at
+                .share(rotor, speed, inflow.get(index))
+                .map_err(|error| match error {
+                    ShareError::Rotor(error) => VehicleError::Rotor { index, error },
+                    ShareError::Body(error) => VehicleError::Body(error),
+                })?;
             force_b += slot.force_b;
             total.loads.moment_b += slot.moment_b;
         }
@@ -301,35 +365,110 @@ fn rotor_axes(axis_b: Vec3<Body>, hub_velocity_b: Vec3<Body>) -> ([Vec3<Body>; 3
     ([x, axis_b.cross(x), axis_b], wind)
 }
 
+/// Any two directions across the disk, for a hub with no motion in its plane: the rotor's loads
+/// are then the same whichever they are.
+fn still_axes(axis_b: Vec3<Body>) -> DiskAxes {
+    let along = if axis_b.x.abs() < 0.5 {
+        Vec3::new(1.0, 0.0, 0.0)
+    } else {
+        Vec3::new(0.0, 1.0, 0.0)
+    };
+    let across = along - axis_b * along.dot(axis_b);
+    let x = across / across.norm();
+    DiskAxes {
+        x,
+        y: axis_b.cross(x),
+    }
+}
+
+/// A rotor's loads in rotor axes, with the rate of its induced flow in body axes.
+struct Turning {
+    loads: RotorLoads,
+    rate: RotorInflow,
+    held: bool,
+}
+
 impl Hub<'_> {
-    /// The rotor's force and moment on the body at `speed_rad_s`, Eq. (BODY-7).
-    fn share(&self, rotor: &VehicleRotor, speed_rad_s: f64) -> Result<RotorShare, ShareError> {
-        if speed_rad_s.to_bits() == 0.0_f64.to_bits() {
-            return Ok(RotorShare::default());
-        }
+    /// The rotor's force and moment on the body at `speed_rad_s`, Eq. (BODY-7), in the induced
+    /// flow `inflow` if that is a state.
+    fn share(
+        &self,
+        rotor: &VehicleRotor,
+        speed_rad_s: f64,
+        inflow: Option<&RotorInflow>,
+    ) -> Result<RotorShare, ShareError> {
         let hub_velocity_b = self.velocity_b + self.state.omega_rad_s.cross(rotor.hub_b);
         let ([x, y, z], wind) = rotor_axes(rotor.axis_b, hub_velocity_b);
-        let loads = rotor
-            .model
-            .loads(speed_rad_s, wind, rotor.spin, self.air)
-            .map_err(ShareError::Rotor)?;
-        let ground = self.ground(rotor, &loads, wind.edgewise_m_s)?;
-        let force_b =
-            z * (loads.thrust_n * ground.ratio) - x * loads.h_force_n + y * loads.side_force_n;
+        let dynamic = rotor.dynamic().zip(inflow);
+        let axes = if dynamic.is_some() && wind.edgewise_m_s <= 0.0 {
+            still_axes(z)
+        } else {
+            DiskAxes { x, y }
+        };
+        if speed_rad_s.to_bits() == 0.0_f64.to_bits() {
+            let inflow_rate =
+                dynamic.map_or_else(RotorInflow::default, |((blades, profile), now)| {
+                    let harmonics = now.harmonics(&axes, rotor.spin);
+                    let rate = blades.stopped_inflow_rate(wind, profile, &harmonics);
+                    RotorInflow::from_harmonics(&rate, &axes, rotor.spin)
+                });
+            return Ok(RotorShare {
+                inflow_rate,
+                ..RotorShare::default()
+            });
+        }
+        let turning = self.turning(rotor, speed_rad_s, inflow, (&axes, wind))?;
+        let loads = &turning.loads;
+        let ground = self.ground(rotor, loads, wind.edgewise_m_s)?;
+        let force_b = z * (loads.thrust_n * ground.ratio) - axes.x * loads.h_force_n
+            + axes.y * loads.side_force_n;
         let reaction = match rotor.spin {
             Spin::CounterClockwise => -loads.torque_n_m,
             Spin::Clockwise => loads.torque_n_m,
         };
         let moment_b = rotor.hub_b.cross(force_b)
             + z * reaction
-            + x * loads.roll_moment_n_m
-            + y * loads.pitch_moment_n_m;
+            + axes.x * loads.roll_moment_n_m
+            + axes.y * loads.pitch_moment_n_m;
         Ok(RotorShare {
             force_b,
             moment_b,
             torque_n_m: loads.torque_n_m,
             ground,
             validity: loads.validity,
+            inflow_rate: turning.rate,
+            inflow_held: turning.held,
+        })
+    }
+
+    /// The loads of a turning rotor in `wind`, with the harmonics of its induced flow about
+    /// `axes`, Eqs. (VEH-7) and (VEH-8).
+    fn turning(
+        &self,
+        rotor: &VehicleRotor,
+        speed_rad_s: f64,
+        inflow: Option<&RotorInflow>,
+        (axes, wind): (&DiskAxes, RelativeWind),
+    ) -> Result<Turning, ShareError> {
+        let Some(((blades, profile), now)) = rotor.dynamic().zip(inflow) else {
+            let loads = rotor
+                .model
+                .loads(speed_rad_s, wind, rotor.spin, self.air)
+                .map_err(ShareError::Rotor)?;
+            return Ok(Turning {
+                loads,
+                rate: RotorInflow::default(),
+                held: false,
+            });
+        };
+        let harmonics = now.harmonics(axes, rotor.spin);
+        let solved = blades
+            .solve_with_inflow(speed_rad_s, wind, rotor.spin, self.air, profile, &harmonics)
+            .map_err(ShareError::Rotor)?;
+        Ok(Turning {
+            loads: solved.loads,
+            rate: RotorInflow::from_harmonics(&solved.rate, axes, rotor.spin),
+            held: solved.held,
         })
     }
 

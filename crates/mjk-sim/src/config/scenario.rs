@@ -16,6 +16,8 @@ use mjk_math::{Body, Vec3, World};
 use serde::Deserialize;
 
 use super::document::{DocumentKind, parse_document};
+use super::inflow::InflowKind;
+use super::rotor_model::needs_oblique;
 use crate::validation::determinism::{MASTER_SEED, PHYSICS_HZ};
 
 /// The longest run a scenario may ask for, s.
@@ -43,6 +45,9 @@ pub struct ScenarioConfig {
     /// The rotor model every rotor flies with, named as an airframe file names a tier; the
     /// model each propeller names if absent.
     pub rotor_model: Option<String>,
+    /// How every rotor's induced flow follows its loads, named as an airframe file names it; as
+    /// each propeller names if absent.
+    pub rotor_inflow: Option<String>,
     /// The master seed of every random stream; [`MASTER_SEED`] if absent.
     pub seed: Option<u64>,
     /// How long the run lasts, s.
@@ -226,6 +231,8 @@ pub struct Scenario {
     pub airframe: String,
     /// The rotor model every rotor flies with, or `None` for the model each propeller names.
     pub rotor_tier: Option<RotorTier>,
+    /// How every rotor's induced flow follows its loads, or `None` for as each propeller names.
+    pub rotor_inflow: Option<InflowKind>,
     /// The master seed of every random stream.
     pub seed: u64,
     /// How long the run lasts, s.
@@ -367,6 +374,7 @@ impl ScenarioConfig {
         check_named(document, "name", &self.name)?;
         check_named(document, "airframe", &self.airframe)?;
         let ticks = run_ticks(document, self.duration_s)?;
+        let rotor_tier = rotor_tier(document, self.rotor_model.as_deref())?;
         let start_m = Vec3::from_array(self.start_m);
         let steps: Vec<Primitive> = self.mission.iter().map(StepConfig::primitive).collect();
         let trajectory = Trajectory::plan(start_m, 0.0, &steps, self.cruise_m_s)
@@ -375,7 +383,8 @@ impl ScenarioConfig {
         Ok(Scenario {
             name: self.name.clone(),
             airframe: self.airframe.clone(),
-            rotor_tier: rotor_tier(document, self.rotor_model.as_deref())?,
+            rotor_tier,
+            rotor_inflow: rotor_inflow(document, self.rotor_inflow.as_deref(), rotor_tier)?,
             seed: self.seed.unwrap_or(MASTER_SEED),
             duration_s: self.duration_s,
             ticks,
@@ -404,6 +413,23 @@ fn rotor_tier(document: &str, name: Option<&str>) -> Result<Option<RotorTier>, E
         let reason = format!("unknown model `{name}`; expected {}", names.join(", "));
         EngineError::config(document, FieldPath::root().key("rotor_model"), reason)
     })
+}
+
+/// The inflow called `name`; `dynamic` is refused beside a `tier` that cannot have it.
+fn rotor_inflow(
+    document: &str,
+    name: Option<&str>,
+    tier: Option<RotorTier>,
+) -> Result<Option<InflowKind>, EngineError> {
+    let refused =
+        |reason| EngineError::config(document, FieldPath::root().key("rotor_inflow"), reason);
+    let kind = name.map(InflowKind::named).transpose().map_err(refused)?;
+    match tier {
+        Some(other) if kind == Some(InflowKind::Dynamic) && other != RotorTier::BemtOblique => {
+            Err(refused(needs_oblique(other)))
+        }
+        _ => Ok(kind),
+    }
 }
 
 fn run_ticks(document: &str, duration_s: f64) -> Result<u64, EngineError> {

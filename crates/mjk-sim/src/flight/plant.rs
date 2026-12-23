@@ -7,6 +7,9 @@
 //! their spin-up and their gyroscopic moment (VEH-3), and gravity (VEH-4). The ESC duty cycles
 //! are inputs held for the step; a model sets them between steps with
 //! [`VehiclePlant::set_duties`]. A step allocates nothing.
+//!
+//! A vehicle may also have its rotors' induced flow as a state
+//! ([#109](https://github.com/MatthewK84/MJKPhysics/issues/109)), Eqs. (VEH-6) to (VEH-8).
 
 use core::ops::{Add, Mul};
 use std::fmt;
@@ -15,7 +18,7 @@ use mjk_aero::propulsion::{
     BatteryError, Bus, BusRotor, ConstantLoad, CutoffEvent, DriveInput, Esc, EscState, MotorModel,
     PowerState, PowerSystem,
 };
-use mjk_aero::rotor::{RotorTier, Spin};
+use mjk_aero::rotor::Spin;
 use mjk_dynamics::mass::MassProperties;
 use mjk_dynamics::{
     Clock, Coordinates, LieSystem, Model, RigidBodyCoordinates, RigidBodyState, RigidBodyTangent,
@@ -25,7 +28,8 @@ use mjk_env::{Air, Gravity};
 use mjk_math::so3::right_jacobian_inverse;
 use mjk_math::{Quat, StateHash, StateHasher, UnitQuat, Vec3, World};
 
-use crate::config::{Airframe, DriveError, battery_model, drive_train};
+use crate::config::{Airframe, DriveError, RotorChoice, battery_model, drive_train};
+use crate::rotor_inflow::{RotorInflow, VehicleInflow};
 use crate::vehicle::{Multirotor, VehicleError, VehicleLoads};
 
 /// The state of a vehicle with `N` rotors, Eq. (VEH-1); the same type holds its rate of change.
@@ -35,6 +39,8 @@ pub struct PlantState<const N: usize> {
     pub body: RigidBodyCoordinates,
     /// The battery and the rotor speeds.
     pub power: PowerState<N>,
+    /// The rotors' induced flow, if the vehicle has it as a state, Eq. (VEH-6).
+    pub inflow: VehicleInflow<N>,
 }
 
 impl<const N: usize> Add for PlantState<N> {
@@ -43,6 +49,7 @@ impl<const N: usize> Add for PlantState<N> {
         Self {
             body: self.body + rhs.body,
             power: self.power + rhs.power,
+            inflow: self.inflow + rhs.inflow,
         }
     }
 }
@@ -53,6 +60,7 @@ impl<const N: usize> Mul<f64> for PlantState<N> {
         Self {
             body: self.body * rhs,
             power: self.power * rhs,
+            inflow: self.inflow * rhs,
         }
     }
 }
@@ -62,6 +70,7 @@ impl<const N: usize> Coordinates for PlantState<N> {
         Self {
             body: self.body.positions(),
             power: self.power.positions(),
+            inflow: self.inflow.positions(),
         }
     }
 
@@ -69,6 +78,7 @@ impl<const N: usize> Coordinates for PlantState<N> {
         Self {
             body: self.body.velocities(),
             power: self.power.velocities(),
+            inflow: self.inflow.velocities(),
         }
     }
 
@@ -76,6 +86,7 @@ impl<const N: usize> Coordinates for PlantState<N> {
         Self {
             body: self.body.project(),
             power: self.power.project(),
+            inflow: self.inflow.project(),
         }
     }
 }
@@ -84,6 +95,7 @@ impl<const N: usize> StateHash for PlantState<N> {
     fn hash_state(&self, hasher: &mut StateHasher) {
         self.body.hash_state(hasher);
         self.power.hash_state(hasher);
+        self.inflow.hash_state(hasher);
     }
 }
 
@@ -95,6 +107,8 @@ pub struct PlantTangent<const N: usize> {
     pub body: RigidBodyTangent,
     /// The battery and the rotor speeds.
     pub power: PowerState<N>,
+    /// The rotors' induced flow, if the vehicle has it as a state, Eq. (VEH-6).
+    pub inflow: VehicleInflow<N>,
 }
 
 impl<const N: usize> Add for PlantTangent<N> {
@@ -103,6 +117,7 @@ impl<const N: usize> Add for PlantTangent<N> {
         Self {
             body: self.body + rhs.body,
             power: self.power + rhs.power,
+            inflow: self.inflow + rhs.inflow,
         }
     }
 }
@@ -113,6 +128,7 @@ impl<const N: usize> Mul<f64> for PlantTangent<N> {
         Self {
             body: self.body * rhs,
             power: self.power * rhs,
+            inflow: self.inflow * rhs,
         }
     }
 }
@@ -122,6 +138,7 @@ impl<const N: usize> Coordinates for PlantTangent<N> {
         Self {
             body: self.body.positions(),
             power: self.power.positions(),
+            inflow: self.inflow.positions(),
         }
     }
 
@@ -129,6 +146,7 @@ impl<const N: usize> Coordinates for PlantTangent<N> {
         Self {
             body: self.body.velocities(),
             power: self.power.velocities(),
+            inflow: self.inflow.velocities(),
         }
     }
 
@@ -161,6 +179,11 @@ pub enum PlantError {
     NoBattery,
     /// The battery could not be built.
     Battery(BatteryError),
+    /// The rotors' induced flow is a state, and the physics rate is below [`MIN_INFLOW_HZ`].
+    InflowRate {
+        /// The physics rate, Hz.
+        physics_hz: u32,
+    },
 }
 
 impl fmt::Display for PlantError {
@@ -175,11 +198,20 @@ impl fmt::Display for PlantError {
             Self::NoMotor { index } => write!(f, "rotor {index} has no motor to turn it"),
             Self::NoBattery => write!(f, "the airframe has no battery to power its motors"),
             Self::Battery(error) => write!(f, "battery: {error}"),
+            Self::InflowRate { physics_hz } => write!(
+                f,
+                "dynamic inflow needs a physics rate of at least {MIN_INFLOW_HZ} Hz, not \
+                 {physics_hz} Hz"
+            ),
         }
     }
 }
 
 impl std::error::Error for PlantError {}
+
+/// The least physics rate that steps the rotors' induced flow, Hz: it answers in as little as a
+/// millisecond.
+pub const MIN_INFLOW_HZ: u32 = 1000;
 
 /// A multirotor with `N` rotors: its body, its rotors and drag, and its battery and motors.
 #[derive(Clone, Debug, PartialEq)]
@@ -208,10 +240,17 @@ const fn turned_inertia(motor: &MotorModel) -> f64 {
     }
 }
 
+/// The rates of a plant's state.
+struct Rates<const N: usize> {
+    body: StateDerivative,
+    power: PowerState<N>,
+    inflow: VehicleInflow<N>,
+}
+
 impl<const N: usize> VehiclePlant<N> {
-    /// The airframe's vehicle, every rotor at `tier` or at the tier its propeller names, in
-    /// `air` that is still relative to the ground, under standard gravity, with its ESCs at
-    /// `physics_hz`. The duty cycles start at zero.
+    /// The airframe's vehicle, every rotor with the tier and inflow of `choice`, or else those its
+    /// propeller names, in `air` that is still relative to the ground, under standard gravity,
+    /// with its ESCs at `physics_hz`. The duty cycles start at zero.
     ///
     /// # Errors
     ///
@@ -219,7 +258,7 @@ impl<const N: usize> VehiclePlant<N> {
     /// battery, or if any of them cannot be built.
     pub fn from_airframe(
         airframe: &Airframe,
-        tier: Option<RotorTier>,
+        choice: impl Into<RotorChoice>,
         air: Air,
         physics_hz: u32,
     ) -> Result<Self, PlantError> {
@@ -229,7 +268,10 @@ impl<const N: usize> VehiclePlant<N> {
                 found: airframe.rotors.len(),
             });
         }
-        let vehicle = Multirotor::from_airframe(airframe, tier).map_err(PlantError::Vehicle)?;
+        let vehicle = Multirotor::from_airframe(airframe, choice).map_err(PlantError::Vehicle)?;
+        if vehicle.has_inflow_states() && physics_hz < MIN_INFLOW_HZ {
+            return Err(PlantError::InflowRate { physics_hz });
+        }
         let battery = airframe.battery.as_ref().ok_or(PlantError::NoBattery)?;
         let pack = battery_model(battery).map_err(PlantError::Battery)?;
         let mut rotors = Vec::with_capacity(N);
@@ -317,8 +359,25 @@ impl<const N: usize> VehiclePlant<N> {
         self.power.check_cutoff(time_s, &y.power)
     }
 
-    /// The aerodynamic loads on the body in `state` with the rotor speeds of `power`, Eq.
-    /// (BODY-8), without gravity or the motors' reactions.
+    /// The induced flow of a hover with the rotors at `speeds_rad_s`, for a flight to start in;
+    /// none if the vehicle does not have it as a state.
+    #[must_use]
+    pub fn hover_inflow(&self, speeds_rad_s: &[f64; N]) -> VehicleInflow<N> {
+        if !self.vehicle.has_inflow_states() {
+            return VehicleInflow::default();
+        }
+        let mut flows = [RotorInflow::default(); N];
+        let rotors = self.vehicle.rotors().iter().zip(speeds_rad_s);
+        for (flow, (rotor, speed)) in flows.iter_mut().zip(rotors) {
+            if let Some(profile) = &rotor.inflow {
+                flow.uniform_m_s = profile.hover_at(*speed).uniform_m_s;
+            }
+        }
+        VehicleInflow(Some(flows))
+    }
+
+    /// The aerodynamic loads on the body in `state` with the rotor speeds and induced flow of
+    /// `y`, Eq. (BODY-8), without gravity or the motors' reactions.
     ///
     /// # Errors
     ///
@@ -327,17 +386,18 @@ impl<const N: usize> VehiclePlant<N> {
     pub fn aerodynamics(
         &self,
         state: &RigidBodyState,
-        power: &PowerState<N>,
+        y: &PlantState<N>,
     ) -> Result<VehicleLoads, VehicleError> {
-        let speeds = power.speeds.map(|speed| speed.speed_rad_s);
-        self.vehicle.loads(state, &speeds, &self.air)
+        let speeds = y.power.speeds.map(|speed| speed.speed_rad_s);
+        self.vehicle
+            .loads_in(state, &speeds, &y.inflow.rotors(), &self.air)
     }
 
-    /// The rates of the body and of the power system in state `y`, Eqs. (VEH-2) to (VEH-4);
-    /// `None` when the state or a load is not usable.
-    fn rates(&self, y: &PlantState<N>) -> Option<(StateDerivative, PowerState<N>)> {
+    /// The rates in state `y`, Eqs. (VEH-2) to (VEH-4) and (VEH-8); `None` when the state or a
+    /// load is not usable.
+    fn rates(&self, y: &PlantState<N>) -> Option<Rates<N>> {
         let state = y.body.to_state()?;
-        let aero = self.aerodynamics(&state, &y.power).ok()?;
+        let aero = self.aerodynamics(&state, y).ok()?;
         let bus = self.power.bus(&y.power);
         let mut power = PowerState {
             battery: self.power.pack().rate(&y.power.battery, bus.current_a),
@@ -370,7 +430,24 @@ impl<const N: usize> VehiclePlant<N> {
         // Eq. (VEH-4)
         let force_w = aero.loads.force_w + self.gravity_m_s2 * self.props.mass_kg();
         let body = derivative(&state, &self.props, force_w, moment_b);
-        Some((body, power))
+        Some(Rates {
+            body,
+            power,
+            inflow: self.inflow_rate(&aero),
+        })
+    }
+
+    /// The rate of the rotors' induced flow under the loads `aero`, Eq. (VEH-8); none if the
+    /// vehicle does not have it as a state.
+    fn inflow_rate(&self, aero: &VehicleLoads) -> VehicleInflow<N> {
+        if !self.vehicle.has_inflow_states() {
+            return VehicleInflow::default();
+        }
+        let mut rates = [RotorInflow::default(); N];
+        for (rate, share) in rates.iter_mut().zip(&aero.rotors) {
+            *rate = share.inflow_rate;
+        }
+        VehicleInflow(Some(rates))
     }
 }
 
@@ -385,7 +462,12 @@ impl<const N: usize> System for VehiclePlant<N> {
     type Coordinates = PlantState<N>;
 
     fn rate(&self, _: f64, y: &PlantState<N>) -> PlantState<N> {
-        let Some((body, power)) = self.rates(y) else {
+        let Some(Rates {
+            body,
+            power,
+            inflow,
+        }) = self.rates(y)
+        else {
             return *y * f64::NAN;
         };
         // Eq. (INT-4): q̇ = ½ q ⊗ (0, ω), with the raw stage quaternion.
@@ -398,6 +480,7 @@ impl<const N: usize> System for VehiclePlant<N> {
                 angular_velocity: body.angular_acceleration_rad_s2,
             },
             power,
+            inflow,
         }
     }
 }
@@ -416,11 +499,17 @@ impl<const N: usize> LieSystem for VehiclePlant<N> {
                 angular_velocity: base.body.angular_velocity + u.body.angular_velocity,
             },
             power: base.power + u.power,
+            inflow: base.inflow + u.inflow,
         }
     }
 
     fn tangent_rate(&self, _: f64, base: &PlantState<N>, u: &PlantTangent<N>) -> PlantTangent<N> {
-        let Some((body, power)) = self.rates(&self.retract(base, u)) else {
+        let Some(Rates {
+            body,
+            power,
+            inflow,
+        }) = self.rates(&self.retract(base, u))
+        else {
             return *u * f64::NAN;
         };
         PlantTangent {
@@ -432,6 +521,7 @@ impl<const N: usize> LieSystem for VehiclePlant<N> {
                 angular_velocity: body.angular_acceleration_rad_s2,
             },
             power,
+            inflow,
         }
     }
 }

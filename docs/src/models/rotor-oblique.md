@@ -412,8 +412,8 @@ and CI requires the WebAssembly build to print the same bytes.*
 - **No reversed-flow or unsteady aerodynamics,** no dynamic stall, no radial flow.
 - **The equivalent hinge is a model of a flexible blade,** with no hinge offset and no lag or
   torsion; its two numbers must come from the blade or from identification.
-- **The dynamic inflow is not yet in the vehicle loop:** no airframe or scenario can choose it
-  ([#109](https://github.com/MatthewK84/MJKPhysics/issues/109)).
+- **The dynamic inflow is optional in the [vehicle loop](vehicle.md#induced-flow):** an airframe or a
+  scenario must choose it. Without it the inflow follows the loads at once.
 - **The dynamic inflow has one spread along the blade,** the hover's, and three states: it does not
   resolve how the spread changes in climb and forward flight, nor the vortex-ring state.
 - **Rotor axes.** Forces are in rotor axes;

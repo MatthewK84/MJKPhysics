@@ -194,6 +194,7 @@ Each `[propellers.<key>]` entry:
 | `inertia` | moment of inertia | About the spin axis. Positive. |
 | `data` | text | Where its measured performance is, such as a UIUC propeller database entry. |
 | `model` | text | The rotor model's tier: `coefficients`, `table`, `bemt` or `bemt-oblique`. See below. |
+| `inflow` | text | How the air through the rotor follows its loads: `quasi-steady`, the default, or `dynamic`. See below. |
 | `coefficients`, `table`, `blade`, `flap` | tables | The data the rotor models use. See below. |
 
 Two checks cover the whole airframe:
@@ -214,6 +215,8 @@ no model until a run chooses one. Each tier needs data:
   tier 0 is generated from it at the hover calibration point.
 - **`table`** uses the written `table` the same way, or the `blade`.
 - **A `flap` hinge** needs the `blade`; only `bemt-oblique` flaps.
+- **`inflow = "dynamic"`** needs the `blade`, and `bemt-oblique` if a `model` is named. The induced
+  flow then lags the loads, as [states of the vehicle](models/vehicle.md#induced-flow).
 
 A model without its data is an error naming the missing field. A run may choose another tier;
 the [example quadrotor](airframes/example-quadrotor.md) names `bemt` and gives only the blade.

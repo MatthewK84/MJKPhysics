@@ -61,6 +61,7 @@ The file in the repository has three more position assertions.
 | `name` | required | The scenario's name, which its run log carries |
 | `airframe` | required | The airframe file, relative to the scenario file; relative to the working directory when the scenario is read from standard input |
 | `rotor_model` | optional | The rotor model every rotor flies with: `coefficients`, `table`, `bemt` or `bemt-oblique` ([Rotor fidelity tiers](models/rotor-tiers.md)). Without it, each rotor flies the model its propeller names. |
+| `rotor_inflow` | optional | How the air through every rotor follows its loads: `quasi-steady`, at once, or `dynamic`, with a lag ([Vehicle plant](models/vehicle.md#induced-flow)). `dynamic` needs the `bemt-oblique` model, from `rotor_model` or the propeller; any other is refused. Without it, each rotor does as its propeller says. |
 | `seed` | optional | The master seed of every random stream, 14 if absent. `mjk run --seed` replaces it. |
 | `duration_s` | required | How long the run lasts, s: more than 0, at most 600, and at least as long as the mission |
 | `start_m` | required | Where the vehicle starts, `[north, east, down]`, m: in trimmed hover, level and facing north |

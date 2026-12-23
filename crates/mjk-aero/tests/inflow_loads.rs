@@ -251,6 +251,66 @@ fn air_from_below_is_held_and_flagged() {
     assert!(falling.loads.thrust_n > level.loads.thrust_n);
 }
 
+/// A stopped rotor's flow dies away: Eq. (ROTF-15) with no thrust, whose rates in still air are
+/// `-2v₀²` and `-v₀v` over the model's apparent masses, and in a wind the published model's.
+#[test]
+fn a_stopped_rotors_flow_dies_away() {
+    let rotor = propeller(0.0).unwrap();
+    let profile = rotor.inflow_profile(SPEED_RAD_S, &sea_level()).unwrap();
+    let induced = InducedFlow {
+        uniform_m_s: 4.0,
+        sine_m_s: 1.0,
+        cosine_m_s: -0.5,
+    };
+    let rate = |at| fields(rotor.stopped_inflow_rate(at, &profile, &induced));
+    let uniform = -2.0 * 4.0 * 4.0 * 3.0 * PI / (8.0 * RADIUS_M);
+    let gradient = -4.0 * 45.0 * PI / (16.0 * RADIUS_M);
+    let expected = [uniform, gradient, -0.5 * gradient];
+    assert_near(rate(wind(0.0, 0.0)), expected, 1e-9);
+    let at = wind(2.0, 6.0);
+    let states = InflowStates {
+        uniform: 4.0 / TIP_M_S,
+        sine: 1.0 / TIP_M_S,
+        cosine: -0.5 / TIP_M_S,
+    };
+    let loading = InflowLoading {
+        advance_ratio: at.edgewise_m_s / TIP_M_S,
+        climb_ratio: at.axial_m_s / TIP_M_S,
+        thrust_coefficient: 0.0,
+        sine_moment_coefficient: 0.0,
+        cosine_moment_coefficient: 0.0,
+    };
+    let published = inflow_rate(&states, &loading).unwrap();
+    let scale = SPEED_RAD_S * TIP_M_S;
+    let in_wind = [published.uniform, published.sine, published.cosine].map(|one| one * scale);
+    assert_near(rate(at), in_wind, 1e-9);
+}
+
+/// Sinking through its own flow, a stopped rotor's wake is held at a least flow in proportion to
+/// the hover's, Eq. (ROTF-17), so the flow still dies away, only slower.
+#[test]
+fn a_stopped_rotors_wake_is_held_at_the_least_flow() {
+    let rotor = propeller(0.0).unwrap();
+    let profile = rotor.inflow_profile(SPEED_RAD_S, &sea_level()).unwrap();
+    let even = InducedFlow::even(4.0);
+    let rate = rotor.stopped_inflow_rate(wind(-10.0, 0.0), &profile, &even);
+    let least_m_s = LEAST_FLOW * profile.hover_m_s();
+    let expected = -2.0 * least_m_s * 4.0 * 3.0 * PI / (8.0 * RADIUS_M);
+    assert_near(fields(rate), [expected, 0.0, 0.0], 1e-9);
+}
+
+/// A hover's induced velocity goes with the square root of its thrust, so with the rotor speed.
+#[test]
+fn a_hovers_flow_is_in_proportion_to_the_rotor_speed() {
+    let rotor = propeller(0.0).unwrap();
+    let profile = rotor.inflow_profile(SPEED_RAD_S, &sea_level()).unwrap();
+    let at = |speed_rad_s| fields(profile.hover_at(speed_rad_s));
+    let hover_m_s = profile.hover_m_s();
+    assert_near(at(SPEED_RAD_S), [hover_m_s, 0.0, 0.0], 1e-15);
+    assert_near(at(1.5 * SPEED_RAD_S), [1.5 * hover_m_s, 0.0, 0.0], 1e-14);
+    assert_near(at(0.0), [0.0; 3], 1e-15);
+}
+
 #[test]
 fn unsettled_flapping_is_flagged() {
     let air = sea_level();

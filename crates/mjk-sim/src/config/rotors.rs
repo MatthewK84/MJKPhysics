@@ -96,6 +96,8 @@ pub struct PropellerConfig {
     pub blade: Option<BladeConfig>,
     /// An equivalent flap hinge for tier 3's blades.
     pub flap: Option<FlapConfig>,
+    /// How the induced flow follows the loads: `quasi-steady`, the default, or `dynamic`.
+    pub inflow: Option<String>,
 }
 
 /// A rotor, in SI units.
@@ -227,6 +229,7 @@ impl PropellerConfig {
             table: &self.table,
             blade: self.blade.as_ref(),
             flap: self.flap.as_ref(),
+            inflow: self.inflow.as_deref(),
         };
         Ok(Propeller {
             diameter_m,

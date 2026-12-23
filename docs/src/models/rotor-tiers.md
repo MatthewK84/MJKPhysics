@@ -37,9 +37,10 @@ tiers then give the same thrust and torque there, and the study below shows wher
    to zero.
 3. **Tier 0 ignores the air:** its coefficients hold the density of the point they came from.
    Tier 1 scales with the density through (ROTT-4).
-4. **Quasi-steady loads.** No tier carries inflow states; Pitt and Peters' dynamic inflow is
-   integrated with the vehicle loop in
-   [#109](https://github.com/MatthewK84/MJKPhysics/issues/109).
+4. **Quasi-steady loads.** No tier carries inflow states of its own. Tier 3 may be flown with Pitt
+   and Peters' dynamic inflow, whose states belong to the
+   [vehicle](vehicle.md#induced-flow)
+   ([#109](https://github.com/MatthewK84/MJKPhysics/issues/109)).
 5. **The calibration point is hover at sea level** in the 1976 standard atmosphere, each rotor
    carrying the airframe's weight at standard gravity divided by the number of rotors.
 
@@ -145,7 +146,8 @@ rounding.
   `coefficients`, a `table`, a `blade` with a built-in `airfoil` and its `stations`, and a
   `flap` hinge; the [configuration page](../configuration.md#rotor-models) lists the fields. A
   run overrides the tier through `rotor_model(airframe, rotor, Some(tier))`, and a
-  [scenario file](../scenarios.md) overrides it for every rotor with `rotor_model`.
+  [scenario file](../scenarios.md) overrides it for every rotor with `rotor_model`. The settings
+  `inflow` and `rotor_inflow` choose dynamic inflow the same way, at tier 3 only.
 
 ## Validation
 
@@ -247,8 +249,8 @@ as the vehicle settles onto its path at under 1 cm/s, where they matter little.
 
 - **Braking and descent are not predicted** at any tier: see the flags above. Neither is any
   tier compared with a flight test.
-- **Quasi-steady at every tier;** dynamic inflow in the loop is
-  [#109](https://github.com/MatthewK84/MJKPhysics/issues/109).
+- **Quasi-steady unless asked:** only tier 3 can lag, and only when `inflow` or `rotor_inflow` says
+  `dynamic`.
 - **One calibration point.** Generated coefficients are exact only at hover at sea level; tier 0
   at another density keeps the sea-level thrust.
 - **One airfoil is built in,** the E63; others join the `mjk_sim::airfoils` library with their

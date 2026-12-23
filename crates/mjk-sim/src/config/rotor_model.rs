@@ -20,6 +20,7 @@ use mjk_env::{Air, Atmosphere, G0_M_S2};
 use serde::{Deserialize, Serialize};
 
 use super::airframe::Airframe;
+use super::inflow::InflowKind;
 use super::parameter::{Parameter, Resolver};
 use super::rotors::{Propeller, Rotor, positive};
 use super::units::quantities::{ANGLE_RAD, PURE, THRUST_COEFFICIENT, TORQUE_COEFFICIENT};
@@ -112,6 +113,8 @@ pub struct ModelData {
     pub blade: Option<BladeGeometry>,
     /// The flap hinge.
     pub flap: Option<FlapHinge>,
+    /// How the induced flow follows the loads.
+    pub inflow: Option<InflowKind>,
 }
 
 /// The rotor-model fields of a `[propellers.<key>]` entry.
@@ -126,6 +129,8 @@ pub struct ModelFields<'a> {
     pub blade: Option<&'a BladeConfig>,
     /// `flap`.
     pub flap: Option<&'a FlapConfig>,
+    /// `inflow`.
+    pub inflow: Option<&'a str>,
 }
 
 impl ModelFields<'_> {
@@ -155,6 +160,11 @@ impl ModelFields<'_> {
                 .flap
                 .map(|flap| flap.resolve(resolver, &path.key("flap")))
                 .transpose()?,
+            inflow: self
+                .inflow
+                .map(InflowKind::named)
+                .transpose()
+                .map_err(|reason| resolver.error(path.key("inflow"), reason))?,
         };
         check_needs(resolver, path, &data)?;
         Ok(data)
@@ -320,6 +330,9 @@ fn check_needs(
     if data.flap.is_some() && data.blade.is_none() {
         return Err(resolver.error(path.key("flap"), "a flap hinge needs a `blade`"));
     }
+    if data.inflow == Some(InflowKind::Dynamic) {
+        check_dynamic(resolver, path, data)?;
+    }
     let Some(tier) = data.tier else {
         return Ok(());
     };
@@ -330,6 +343,34 @@ fn check_needs(
         }
         None => Ok(()),
     }
+}
+
+/// `dynamic` inflow needs blades, and tier 3 if the propeller names a tier.
+fn check_dynamic(
+    resolver: &Resolver<'_>,
+    path: &FieldPath,
+    data: &ModelData,
+) -> Result<(), EngineError> {
+    let at = path.key("inflow");
+    if data.blade.is_none() {
+        return Err(resolver.error(at, "`dynamic` inflow needs a `blade`"));
+    }
+    match data.tier {
+        None | Some(RotorTier::BemtOblique) => Ok(()),
+        Some(tier) => {
+            let reason = needs_oblique(tier);
+            Err(resolver.error(at, reason))
+        }
+    }
+}
+
+/// Why `tier` cannot have dynamic inflow.
+pub fn needs_oblique(tier: RotorTier) -> String {
+    let needed = RotorTier::BemtOblique.name();
+    format!(
+        "`dynamic` inflow needs the `{needed}` model, not `{}`",
+        tier.name()
+    )
 }
 
 /// The field a tier needs and the data lacks, if any: tiers 0 and 1 need their own data or the
@@ -372,6 +413,13 @@ pub enum RotorModelError {
         /// The field it needs.
         field: &'static str,
     },
+    /// Dynamic inflow at a tier other than 3, or with no tier named.
+    Inflow {
+        /// The propeller's key in `[propellers]`.
+        propeller: String,
+        /// The tier, if one is named.
+        tier: Option<RotorTier>,
+    },
     /// The rotor model refused the propeller's data, or found no calibration point.
     Rotor {
         /// The propeller's key in `[propellers]`.
@@ -393,6 +441,13 @@ impl fmt::Display for RotorModelError {
                 "propeller `{propeller}`: the `{}` model needs `{field}`",
                 tier.name()
             ),
+            Self::Inflow { propeller, tier } => {
+                let reason = tier.map_or_else(
+                    || "`dynamic` inflow needs the `bemt-oblique` model, and none is named".into(),
+                    needs_oblique,
+                );
+                write!(f, "propeller `{propeller}`: {reason}")
+            }
             Self::Rotor { propeller, error } => write!(f, "propeller `{propeller}`: {error}"),
         }
     }
