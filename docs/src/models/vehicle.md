@@ -250,6 +250,10 @@ battery:
 - **Memory.** 100 steps of the controlled example allocate nothing.
 - **Refusals.** Another tier, missing blades and a rate below 1000 Hz are each refused by name.
 
+The Holybro X500 V2 also passes its [hover scenario](https://github.com/MatthewK84/MJKPhysics/blob/main/scenarios/x500-hover.toml) with
+`rotor_inflow = "dynamic"`, and the WebAssembly build replays the native run bit for bit; this was
+done once by hand, not in CI.
+
 The [mission of the rotor-tiers page](rotor-tiers.md#one-mission-at-every-tier) flies it whole,
 braking included.
 
