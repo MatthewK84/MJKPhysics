@@ -2,16 +2,12 @@
 import { PerspectiveCamera, Vector3 } from 'three/webgpu';
 import type { Group, WebGPURenderer } from 'three/webgpu';
 
-import { buildAirframe } from './airframe/build.ts';
-import { spanM } from './airframe/shape.ts';
-import type { AirframeShape } from './airframe/shape.ts';
 import { toRenderAttitude, toRenderPosition } from './frames.ts';
 import type { NedVector } from './frames.ts';
 import type { Pose } from './interpolate.ts';
 import type { Daylight } from './light/presets.ts';
 import { buildOutdoors, startRenderer } from './outdoors.ts';
 import type { Outdoors } from './outdoors.ts';
-import { airframeColors } from './tokens.ts';
 
 /**
  * From the vehicle to the camera, in spans of the vehicle: to the south, west and up, with the sky
@@ -62,17 +58,14 @@ export class FlightScene {
   }
 
   /**
-   * Chooses what flies. It appears at the first pose; until then there is only ground. One page
-   * flies one airframe, so a second call, for a flight flown again, changes nothing.
+   * Chooses what flies: `vehicle`, drawn around its center of mass and `acrossM` across. It appears
+   * at the next pose; until then there is only ground.
    */
-  place(shape: AirframeShape): void {
-    if (this.#vehicle !== undefined) {
-      return;
-    }
-    this.#vehicle = buildAirframe(shape, airframeColors());
+  place(vehicle: Group, acrossM: number): void {
+    this.#vehicle = vehicle;
     this.#vehicle.visible = false;
-    this.#spanM = spanM(shape);
-    this.#outdoors.scene.add(this.#vehicle);
+    this.#spanM = acrossM;
+    this.#outdoors.scene.add(vehicle);
   }
 
   /** Puts the vehicle at `pose`, with the camera behind it. */

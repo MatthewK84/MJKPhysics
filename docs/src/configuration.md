@@ -306,6 +306,7 @@ vehicle with `[visual]` ([Airframe shapes](airframe-shapes.md)); nothing in it c
 | | `battery_position` | length, vector | The battery's center from the reference point. Needs `battery_size`. |
 | | `landing_gear` | text | `feet`, one under each motor, or `skids`. Needs `landing_gear_height`. |
 | | `landing_gear_height` | length | From the underside of the body to the ground. Positive. Needs `landing_gear`. |
+| | `model` | text | The name of a `.glb` file in `airframes/models/`, [drawn instead](airframe-shapes.md#a-model-instead) of all of the above. |
 
 ## Warnings
 

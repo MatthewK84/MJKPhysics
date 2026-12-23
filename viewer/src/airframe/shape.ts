@@ -70,6 +70,10 @@ export interface AirframeShape {
   readonly motorHeightM: number;
   readonly battery?: Box;
   readonly landingGear?: LandingGear;
+  /** The file name of a glTF model of everything that does not turn, to draw instead of the above. */
+  readonly model?: string;
+  /** The airframe's reference point, where a model's origin goes. */
+  readonly reference: NedVector;
   readonly propellers: readonly PropellerShape[];
 }
 

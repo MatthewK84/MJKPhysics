@@ -20,6 +20,12 @@ export type RenderVector = readonly [x: number, y: number, z: number];
 /** An attitude on the screen, scalar last: the order three.js takes. */
 export type RenderQuaternion = readonly [x: number, y: number, z: number, w: number];
 
+/**
+ * From a glTF model's axes to the screen's. A model's front is toward +Z and its top toward +Y, so
+ * its right is toward -X (glTF 2.0, section 3.4): half a turn about the vertical.
+ */
+export const MODEL_ATTITUDE: RenderQuaternion = [0, 1, 0, 0];
+
 /** Zero without a sign: `-0` prints and compares differently from `0`. */
 function negated(value: number): number {
   return value === 0 ? 0 : -value;

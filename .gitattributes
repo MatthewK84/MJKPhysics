@@ -3,3 +3,4 @@
 # them although every number matches.
 * text=auto eol=lf
 *.png binary
+*.glb binary

@@ -3,7 +3,7 @@
  *
  * `?measure=card` lights a gray card with the sky and with the sun. `?measure=shadow` moves a
  * camera past the shadow of a Crazyflie. `?measure=calls` counts what each airframe costs to draw
- * (#36). The answer is JSON in `#result`.
+ * (#36), and `?measure=outside&picture=` tries a model whose picture is outside it. The answer is JSON in `#result`.
  */
 import {
   LinearToneMapping,
@@ -16,7 +16,8 @@ import {
 import type { Group, WebGPURenderer } from 'three/webgpu';
 
 import '../../../src/styles/tokens.css';
-import { buildAirframe } from '../../../src/airframe/build.ts';
+import { loadAirframe } from '../../../src/airframe/load.ts';
+import type { AirframeShape } from '../../../src/airframe/shape.ts';
 import { loadEngine } from '../../../src/engine.ts';
 import { toRenderPosition } from '../../../src/frames.ts';
 import { daylightCalled } from '../../../src/light/presets.ts';
@@ -26,7 +27,9 @@ import type { Outdoors } from '../../../src/outdoors.ts';
 import { builtInFiles } from '../../../src/physics/library.ts';
 import { airframeText, scenarioText } from '../../../src/physics/scenario-files.ts';
 import { airframeColors } from '../../../src/tokens.ts';
-import type { AirframeCalls, CardLight, ShadowView } from './results.ts';
+import { testModel } from '../../test-model.ts';
+import type { TestModel } from '../../test-model.ts';
+import type { AirframeCalls, CardLight, Refusal, ShadowView } from './results.ts';
 
 const WIDTH = 480;
 const HEIGHT = 320;
@@ -44,6 +47,8 @@ const CARD_ALBEDO = 0.5;
 
 /** A scenario for each airframe. */
 const AIRFRAMES = ['hover', 'crazyflie-hover', 'x500-hover'] as const;
+/** The X500 with the test model for its body. */
+const MODELED = 'x500-hover with a model';
 
 interface Bench {
   readonly renderer: WebGPURenderer;
@@ -52,13 +57,25 @@ interface Bench {
   readonly camera: PerspectiveCamera;
 }
 
-/** The vehicle that the scenario called `name` flies. */
-async function vehicleOf(name: string): Promise<Group> {
+/** The shape of the airframe that the scenario called `name` flies. */
+async function shapeOf(name: string): Promise<AirframeShape> {
   const engine = await loadEngine();
   const files = builtInFiles();
   const scenario = scenarioText(files, name);
   const airframe = airframeText(files, engine.airframeFile(scenario));
-  return buildAirframe(engine.airframeShape(scenario, airframe), airframeColors());
+  return engine.airframeShape(scenario, airframe);
+}
+
+/** The vehicle that the scenario called `name` flies. */
+async function vehicleOf(name: string): Promise<Group> {
+  return loadAirframe(await shapeOf(name), airframeColors());
+}
+
+/** The X500's propellers around the test model with `contents`. */
+async function modeledVehicle(contents: TestModel): Promise<Group> {
+  const url = URL.createObjectURL(new Blob([testModel(contents)]));
+  const shape = { ...(await shapeOf('x500-hover')), model: 'test.glb' };
+  return loadAirframe(shape, airframeColors(), { 'test.glb': url });
 }
 
 /** Draws the scene in a frame of its own: three.js looks at lights and shadows once a frame. */
@@ -202,8 +219,10 @@ async function measureCalls(bench: Bench): Promise<readonly AirframeCalls[]> {
   bench.camera.position.set(0, 2.5, 2);
   bench.camera.lookAt(0, 2, 0);
   const counts: AirframeCalls[] = [];
-  for (const scenario of AIRFRAMES) {
-    const vehicle = await vehicleOf(scenario);
+  for (const scenario of [...AIRFRAMES, MODELED]) {
+    const vehicle = await (scenario === MODELED
+      ? modeledVehicle({ picture: true })
+      : vehicleOf(scenario));
     vehicle.position.set(0, 2, 0);
     const added = async (shadows: boolean): Promise<number> => {
       sunlight.lamp.castShadow = shadows;
@@ -218,7 +237,17 @@ async function measureCalls(bench: Bench): Promise<readonly AirframeCalls[]> {
   return counts;
 }
 
-type Answer = CardLight | readonly ShadowView[] | readonly AirframeCalls[];
+/** What the viewer says to a model with a picture at `pictureUrl`, outside its file. */
+async function refusal(pictureUrl: string): Promise<Refusal> {
+  try {
+    await modeledVehicle({ pictureUrl });
+    return { refused: '' };
+  } catch (error: unknown) {
+    return { refused: String(error) };
+  }
+}
+
+type Answer = CardLight | readonly ShadowView[] | readonly AirframeCalls[] | Refusal;
 
 async function run(): Promise<Answer> {
   const query = new URLSearchParams(location.search);
@@ -236,6 +265,8 @@ async function run(): Promise<Answer> {
       return measureCard(bench);
     case 'calls':
       return measureCalls(bench);
+    case 'outside':
+      return refusal(query.get('picture') ?? '');
     default:
       return measureShadow(bench, daylight);
   }

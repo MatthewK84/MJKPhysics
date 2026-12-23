@@ -992,6 +992,31 @@ fn bad_colors_and_materials_are_refused() {
             "visual.frame_material",
             "unknown variant `wood`",
         ),
+        (
+            "[visual]\nmodel = \"body.gltf\"\n",
+            "visual.model",
+            "a model is the name of a .glb file in airframes/models",
+        ),
+        (
+            "[visual]\nmodel = \"../body.glb\"\n",
+            "visual.model",
+            "a model is the name of a .glb file in airframes/models",
+        ),
+        (
+            "[visual]\nmodel = \"https://example.org/body.glb\"\n",
+            "visual.model",
+            "a model is the name of a .glb file in airframes/models",
+        ),
+        (
+            "[visual]\nmodel = \".glb\"\n",
+            "visual.model",
+            "a model is the name of a .glb file in airframes/models",
+        ),
+        (
+            "[visual]\nmodel = \".hidden.glb\"\n",
+            "visual.model",
+            "a model is the name of a .glb file in airframes/models",
+        ),
     ];
     for (extra, path, reason) in cases {
         let (found_path, found_reason) = refusal(Some(extended(extra))).expect(path);

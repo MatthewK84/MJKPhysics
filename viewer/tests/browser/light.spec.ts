@@ -11,7 +11,7 @@ import { DRAW_CALL_BUDGET } from '../../src/airframe/build.ts';
 import { CASCADE_ENDS_M } from '../../src/light/cascades.ts';
 import { skyIlluminance, sunIlluminance } from '../../src/light/daylight.ts';
 import { daylightCalled } from '../../src/light/presets.ts';
-import type { AirframeCalls, CardLight, ShadowView } from './bench/results.ts';
+import type { AirframeCalls, CardLight, Refusal, ShadowView } from './bench/results.ts';
 
 const BENCH = 'http://localhost:4174/tests/browser/bench/index.html';
 
@@ -60,10 +60,24 @@ test("a Crazyflie's shadow from 2 m up is visible, steady and in place", async (
 
 test('every airframe keeps to its budget of draw calls', async ({ page }) => {
   const counts = (await measured(page, 'measure=calls&light=noon')) as readonly AirframeCalls[];
-  expect(counts).toHaveLength(3);
+  expect(counts).toHaveLength(4);
+  // The test model is two parts; the X500's propellers turn two ways.
+  expect(counts.at(-1)?.calls).toBe(4);
   for (const { calls, withShadows } of counts) {
     expect(calls).toBeGreaterThan(0);
     expect(calls).toBeLessThanOrEqual(DRAW_CALL_BUDGET);
     expect(withShadows).toBeLessThanOrEqual(DRAW_CALL_BUDGET * (1 + CASCADE_ENDS_M.length));
   }
+});
+
+test('a model with a picture outside its file is refused, and nothing is fetched', async ({
+  page,
+}) => {
+  const picture = 'https://example.org/logo.png';
+  const fetched: string[] = [];
+  page.on('request', (request) => fetched.push(request.url()));
+  const query = `measure=outside&picture=${encodeURIComponent(picture)}`;
+  const { refused } = (await measured(page, query)) as Refusal;
+  expect(refused).toContain(`it needs ${picture}, which is not inside it`);
+  expect(fetched).not.toContain(picture);
 });

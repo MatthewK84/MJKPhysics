@@ -67,6 +67,37 @@ The patterns are computed, not photographed, and laid out in meters, so a tow is
 part. A pattern finer than the screen's points fades to its average instead of flickering. There are
 no manufacturers' logos.
 
+## A model instead
+
+An airframe can name a 3D model in glTF format, which takes the place of the body, arms, motors,
+battery and landing gear:
+
+```toml
+[visual]
+model = "my-quadrotor.glb"
+```
+
+The propellers are still the ones the file describes, at the rotors, so they show where the thrust acts
+whatever the model looks like. The camera keeps its distance by them.
+
+The model is a file in `airframes/models/`, and only there: the field takes a file name, never a folder
+or a web address. The page fetches it, and the code that reads it, only when a flight needs them.
+
+| A model must | Otherwise |
+|---|---|
+| be one binary glTF 2.0 file, `.glb`, with its pictures and buffers inside | it is refused, and nothing outside it is fetched |
+| not be compressed with Draco or Meshopt, nor have KTX2 pictures | it is refused |
+| be in meters, with its front toward +Z and its top toward +Y, as glTF defines them | it is drawn at the wrong size or angle |
+| have its origin at the airframe's reference point, from which the file gives every position | it is drawn off center |
+| take at most 10 draw calls with the propellers, which take one for each kind and spin | it is refused |
+| leave out the propellers | they are drawn twice |
+
+A part takes a draw call for each material it has, so parts that share a material should be merged.
+Lamps and cameras in a model are left out. Its animations don't play.
+
+No airframe here uses a model yet. Add one's maker and license to the table in
+`airframes/models/README.md`.
+
 ## What is not drawn to size
 
 - **Estimates.** The X500's motors and battery, and the Crazyflie's board, arms and feet, have no
@@ -85,5 +116,6 @@ no manufacturers' logos.
 | The motor and propeller drawn follow the rotor | `viewer/tests/unit/airframe.test.ts` |
 | Blades have each station's chord and twist, and lead with the rounded edge in both spins | the same file |
 | An airframe takes at most 10 draw calls, and 40 with its three shadow maps | `viewer/tests/browser/light.spec.ts` counts them in Chromium: 7 and 28 for each of the three |
+| A model has its front ahead and its origin at the reference point, and one that breaks a rule is refused | `viewer/tests/unit/model.test.ts`, and `light.spec.ts` for its pictures |
 
 Propellers that turn the same way are drawn in one call, however many there are.
