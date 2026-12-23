@@ -201,14 +201,16 @@ matches the code, and CI requires the WebAssembly build to print the same bytes.
 The sweeps prescribe the flow; `mjk validate tier-mission` lets it follow from flight. The example
 quadrotor flies one mission four times under its [cascaded controller](flight-control.md): a
 climb, a hover, a leg north that reaches $`\mu \approx 0.2`$, and time to settle. Only the
-rotors' tier changes. The gains are the same, and so is the allocator, built from tier 0's
+rotors' tier changes. A fifth flight, "Tier 3, lagged," gives tier 3 the
+[vehicle's dynamic inflow](vehicle.md#induced-flow). The gains are the same, and so is the allocator, built from tier 0's
 coefficients at every tier.
 
 The criteria were fixed before the comparison: every tier ends within 10 cm of the mission's end,
 and in the hover tiers 0 to 2 turn their rotors within 1 % of tier 3's speed. Differences in the
 climb and the leg are reported, not judged. The end was first measured 0.5 s after the leg. Tier 3
 **failed** there, at 10.3 cm, because the controller's integrals, wound up by the leg, were still
-unwinding. The limit was kept and the time to settle lengthened to 3 s.
+unwinding. The limit was kept and the time to settle lengthened to 3 s. The lagged flight came later
+([#109](https://github.com/MatthewK84/MJKPhysics/issues/109)) and is held to the same limits.
 
 {{#include ../validation/tier-mission.md}}
 
@@ -237,11 +239,17 @@ in WebAssembly, and requires both to match this page byte for byte.*
   cheapest over the mission only because it brakes with the least power, which the next paragraph
   says not to rely on.
 
+- **With the lag:** the flight is close to tier 3's until the braking. It sinks 11 cm rather than
+  13 cm in the climb, and 14 cm in both while speeding up. While braking it rises 33 cm rather than
+  39 cm. From 9.1 to 9.8 s the air comes up through its disks and their wakes are held. This flight
+  is also much the quicker to compute: about 1.5 s of computing for each second flown, where tier 3
+  takes about 40 s, because the inflow is stepped rather than solved for.
+
 **The braking is outside every model's range.** From about 8.8 s to the end of the leg the flow
 comes up through the disks at up to about 3 m/s, less than twice the hover's induced velocity, where
 momentum theory does not hold. Tiers 2 and 3 flag `vortex_ring_state` there, tier 1 flags
-`outside_table`, and for 1.6 s tier 3 also has annuli whose inflow it cannot bracket. Tier 0 has no
-flags to raise. How far each tier rises while braking, and how much energy it saves, therefore
+`outside_table`, and for 1.6 s tier 3 also has annuli whose inflow it cannot bracket. The lagged flight flags its held
+wakes. Tier 0 has no flags to raise. How far each tier rises while braking, and how much energy it saves, therefore
 shows how the models differ, not what the vehicle would do. The same flags show late in the hover,
 as the vehicle settles onto its path at under 1 cm/s, where they matter little.
 
