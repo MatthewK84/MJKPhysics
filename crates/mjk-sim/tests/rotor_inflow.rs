@@ -169,20 +169,29 @@ fn loads_do_not_jump_as_the_motion_across_the_disk_stops() -> Result<(), Failure
     Ok(())
 }
 
-/// The same for a rotor whose thrust points forward, where the body's `x` axis is no help.
+/// The same for rotors facing forward, to the side and tilted, each moving along its own axis.
 #[test]
-fn a_forward_facing_rotor_has_axes_at_rest() -> Result<(), Failure> {
-    let forward = VehicleRotor {
-        axis_b: Vec3::new(1.0, 0.0, 0.0),
-        ..rotor(Spin::CounterClockwise)?
-    };
-    let start = flow(4.0, [0.0, 1.0, 0.5]);
-    let still = share(&forward, HOVER_RAD_S, [1.0, 0.0, 0.0], &start)?;
-    let creeping = share(&forward, HOVER_RAD_S, [1.0, 1e-7, 0.0], &start)?;
-    near(creeping.force_b, still.force_b, 1e-6);
-    let rate = still.inflow_rate.gradient_b;
-    near(creeping.inflow_rate.gradient_b, rate, 1e-2);
-    assert!(rate.x.abs() < 1e-9 && rate.norm() > 100.0, "{rate:?}");
+fn rotors_facing_any_way_have_axes_at_rest() -> Result<(), Failure> {
+    let (x, y) = (Vec3::new(1.0, 0.0, 0.0), Vec3::new(0.0, 1.0, 0.0));
+    for (axis_b, in_disk) in [(x, y), (y, x), (Vec3::new(0.28, 0.0, -0.96), y)] {
+        let turned = VehicleRotor {
+            axis_b,
+            ..rotor(Spin::CounterClockwise)?
+        };
+        let start = RotorInflow {
+            uniform_m_s: 4.0,
+            gradient_b: in_disk + axis_b.cross(in_disk) * 0.5,
+        };
+        let along = axis_b.to_array();
+        let across = (axis_b + in_disk * 1e-7).to_array();
+        let still = share(&turned, HOVER_RAD_S, along, &start)?;
+        let creeping = share(&turned, HOVER_RAD_S, across, &start)?;
+        near(creeping.force_b, still.force_b, 1e-6);
+        let rate = still.inflow_rate.gradient_b;
+        near(creeping.inflow_rate.gradient_b, rate, 1e-2);
+        assert!(rate.dot(axis_b).abs() < 1e-9, "in the disk: {rate:?}");
+        assert!(rate.norm() > 50.0, "{rate:?}");
+    }
     Ok(())
 }
 

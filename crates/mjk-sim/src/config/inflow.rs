@@ -107,3 +107,20 @@ pub fn inflow_profile(
         .map(Some)
         .map_err(refused)
 }
+
+#[cfg(test)]
+mod tests {
+    use mjk_aero::rotor::RotorTier;
+
+    use super::RotorChoice;
+
+    /// Flights in `tests/` rely on this. Checking it here means a change that drops the tier fails
+    /// in the library's own tests, which run first, rather than leaving them to fly the airframe's
+    /// slower blade-element model.
+    #[test]
+    fn a_tier_alone_is_a_choice() {
+        let choice = RotorChoice::from(Some(RotorTier::Table));
+        assert_eq!(choice.tier, Some(RotorTier::Table));
+        assert_eq!(choice.inflow, None);
+    }
+}
