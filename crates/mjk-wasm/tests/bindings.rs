@@ -22,9 +22,10 @@ fn a_flight_ends_with_the_engines_fingerprint() {
     let airframe = load_airframe("example-quadrotor.toml", AIRFRAME).expect("loads");
     let whole = fly(&scenario, &airframe.airframe).expect("flies");
     let mut sim = Sim::new(SCENARIO, AIRFRAME).expect("starts");
-    while !sim.finished() {
-        assert!(sim.step(16).expect("finite") > 0);
+    for _ in 0..30_000 / 16 {
+        assert_eq!(sim.step(16).expect("finite"), 16);
     }
+    assert!(sim.finished());
     assert_eq!(sim.state_hash(), hex(whole.final_hash));
 }
 
