@@ -80,6 +80,10 @@ pub struct Drawing {
     pub battery: Option<Cuboid>,
     /// What the vehicle stands on and how far below the body the ground is, m, if the file says.
     pub landing_gear: Option<(LandingGear, f64)>,
+    /// The file name of a glTF model to draw instead of all of the above, if the file gives one.
+    pub model: Option<String>,
+    /// The airframe's reference point, where a model's origin goes, from the center of mass, m.
+    pub reference_m: Vec3<Body>,
     /// Every propeller that a rotor carries, by its key's order.
     pub propellers: Vec<DrawnPropeller>,
 }
@@ -112,6 +116,8 @@ impl Drawing {
             }),
             landing_gear: visual.landing_gear,
             color: visual.color,
+            model: visual.model,
+            reference_m: Vec3::zero() - cg_m,
             propellers,
         }
     }

@@ -1,6 +1,6 @@
 /** Builds a vehicle to draw from its airframe's shape (#36). */
 import { Color, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3 } from 'three/webgpu';
-import type { BufferGeometry, Material } from 'three/webgpu';
+import type { BufferGeometry, Material, Object3D } from 'three/webgpu';
 
 import { toRenderPosition } from '../frames.ts';
 import { propellerGeometry } from './blade.ts';
@@ -16,12 +16,9 @@ export const DRAW_CALL_BUDGET = 10;
 const SPINS: readonly Spin[] = ['cw', 'ccw'];
 const UP = new Vector3(0, 1, 0);
 
-/** A part that casts and catches shadows. */
 function part(geometry: BufferGeometry, material: Material, name: string): Mesh {
   const mesh = new Mesh(geometry, material);
   mesh.name = name;
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
   return mesh;
 }
 
@@ -46,8 +43,6 @@ function propellers(shape: PropellerShape, spin: Spin, material: Material): read
     mesh.setMatrixAt(place, placed(rotor));
   });
   mesh.name = `propellers-${spin}`;
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
   return [mesh];
 }
 
@@ -65,13 +60,39 @@ function partMaterials(
   };
 }
 
-/** The vehicle around its center of mass, at its real size. */
-export function buildAirframe(shape: AirframeShape, colors: AirframeColors): Group {
+/** The body, arms, motors, battery and landing gear, made from the shape's sizes. */
+function generatedParts(shape: AirframeShape, colors: AirframeColors): readonly Mesh[] {
   const materials = partMaterials(shape, colors);
-  const blades = plastic(colors.propeller, 0.35);
-  const parts = Array.from(frameGeometries(shape), ([kind, geometry]: [PartKind, BufferGeometry]) =>
+  return Array.from(frameGeometries(shape), ([kind, geometry]: [PartKind, BufferGeometry]) =>
     part(geometry, materials[kind], kind),
   );
+}
+
+/** `model` with its origin at the airframe's reference point. */
+function placedModel(model: Group, { reference }: AirframeShape): Group {
+  const place = new Group();
+  place.position.set(...toRenderPosition(reference));
+  return place.add(model);
+}
+
+/** Everything in `vehicle` that takes a draw call of its own. */
+function meshes(vehicle: Object3D): readonly Object3D[] {
+  const found: Object3D[] = [];
+  vehicle.traverse((object) => {
+    if (object instanceof Mesh) {
+      found.push(object);
+    }
+  });
+  return found;
+}
+
+/**
+ * The vehicle around its center of mass, at its real size. A `model`, on the screen's axes, takes the
+ * place of every part that does not turn. Fails if the vehicle would take too many draw calls.
+ */
+export function buildAirframe(shape: AirframeShape, colors: AirframeColors, model?: Group): Group {
+  const blades = plastic(colors.propeller, 0.35);
+  const parts = model === undefined ? generatedParts(shape, colors) : [placedModel(model, shape)];
   const group = new Group();
   group.add(
     ...parts,
@@ -79,5 +100,16 @@ export function buildAirframe(shape: AirframeShape, colors: AirframeColors): Gro
       SPINS.flatMap((spin) => propellers(propeller, spin, blades)),
     ),
   );
+  const drawn = meshes(group);
+  if (drawn.length > DRAW_CALL_BUDGET) {
+    throw new RangeError(
+      `The vehicle takes ${String(drawn.length)} draw calls, more than ${String(DRAW_CALL_BUDGET)}. ` +
+        'Merge the parts of its model that share a material.',
+    );
+  }
+  for (const mesh of drawn) {
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+  }
   return group;
 }

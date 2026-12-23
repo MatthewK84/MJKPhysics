@@ -7,6 +7,9 @@
 import './styles/tokens.css';
 import './styles/shell.css';
 
+import { loadAirframe } from './airframe/load.ts';
+import { spanM } from './airframe/shape.ts';
+import type { AirframeShape } from './airframe/shape.ts';
 import { FrameRateMeter } from './frame-rate.ts';
 import { poseLayout, readPose } from './interpolate.ts';
 import type { PoseLayout } from './interpolate.ts';
@@ -16,6 +19,7 @@ import type { FlyMessage, StateMessage, WorkerMessage } from './physics/messages
 import { Playback } from './playback.ts';
 import { FlightScene } from './scene.ts';
 import { Strip } from './strip.ts';
+import { airframeColors } from './tokens.ts';
 
 /** One flight at a time, from the worker to the screen. */
 class Viewer {
@@ -26,6 +30,8 @@ class Viewer {
   #worker: Worker | undefined;
   #playback = new Playback();
   #layout: PoseLayout | undefined;
+  /** One page flies one airframe, so a flight flown again has its vehicle already. */
+  #hasVehicle = false;
 
   constructor(flight: FlyMessage, scene: FlightScene, strip: Strip) {
     this.#flight = flight;
@@ -67,8 +73,10 @@ class Viewer {
     switch (message.kind) {
       case 'ready':
         this.#layout = poseLayout(message.fields);
-        this.#scene.place(message.airframe);
         this.#strip.flying();
+        this.#place(message.airframe).catch((error: unknown) => {
+          this.#stop(error instanceof Error ? error.message : String(error));
+        });
         break;
       case 'state':
         this.#receiveState(message);
@@ -83,6 +91,21 @@ class Viewer {
         this.#strip.failed(message.reason);
         break;
     }
+  }
+
+  /** Puts the vehicle in the scene. A model takes a moment to arrive; the flight does not wait. */
+  async #place(shape: AirframeShape): Promise<void> {
+    if (this.#hasVehicle) {
+      return;
+    }
+    this.#hasVehicle = true;
+    this.#scene.place(await loadAirframe(shape, airframeColors()), spanM(shape));
+  }
+
+  /** Ends the flight because of `reason`. */
+  #stop(reason: string): void {
+    this.#worker?.terminate();
+    this.#strip.failed(reason);
   }
 
   #receiveState({ state, startedMs }: StateMessage): void {

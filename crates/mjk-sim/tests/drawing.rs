@@ -223,3 +223,20 @@ fn materials_and_landing_gear_are_named_as_the_file_writes_them() {
         assert_eq!(drawn.map(|(kind, _)| kind), Some(gear));
     }
 }
+
+#[test]
+fn a_model_is_placed_at_the_reference_point() {
+    let plain = airframe(X500).expect("loads");
+    let modeled = X500.replacen(
+        "\n[visual]\n",
+        "\n[visual]\nmodel = \"x500_v2-a.1.glb\"\n",
+        1,
+    );
+    let drawing = Drawing::new(&airframe(&modeled).expect("loads"));
+    assert_eq!(drawing.model.as_deref(), Some("x500_v2-a.1.glb"));
+    assert_eq!(drawing.reference_m, Vec3::zero() - plain.mass.cg_m());
+    // The propellers stay the ones that fly.
+    let before = Drawing::new(&plain);
+    assert_eq!(before.model, None);
+    assert_eq!(drawing.propellers, before.propellers);
+}

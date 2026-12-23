@@ -37,6 +37,11 @@ export class AirframeDrawing {
      */
     readonly landing_gear_height: number | undefined;
     /**
+     * The file name of a glTF model to draw instead of the body, arms, motors, battery and landing
+     * gear, if the file gives one.
+     */
+    readonly model: string | undefined;
+    /**
      * Diameter of each motor.
      */
     readonly motor_diameter: number;
@@ -48,6 +53,10 @@ export class AirframeDrawing {
      * The propellers that rotors carry.
      */
     readonly propellers: PropellerDrawing[];
+    /**
+     * The airframe's reference point, where a model's origin goes.
+     */
+    readonly reference: Float64Array;
 }
 
 /**
@@ -186,9 +195,11 @@ export interface InitOutput {
     readonly airframedrawing_frame_material: (a: number) => [number, number];
     readonly airframedrawing_landing_gear: (a: number) => [number, number];
     readonly airframedrawing_landing_gear_height: (a: number) => [number, number];
+    readonly airframedrawing_model: (a: number) => [number, number];
     readonly airframedrawing_motor_diameter: (a: number) => number;
     readonly airframedrawing_motor_height: (a: number) => number;
     readonly airframedrawing_propellers: (a: number) => [number, number];
+    readonly airframedrawing_reference: (a: number) => [number, number];
     readonly propellerdrawing_blades: (a: number) => number;
     readonly propellerdrawing_radius: (a: number) => number;
     readonly propellerdrawing_rotors: (a: number) => [number, number];
