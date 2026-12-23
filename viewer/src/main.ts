@@ -67,6 +67,7 @@ class Viewer {
     switch (message.kind) {
       case 'ready':
         this.#layout = poseLayout(message.fields);
+        this.#scene.place(message.airframe);
         this.#strip.flying();
         break;
       case 'state':

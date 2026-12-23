@@ -15,6 +15,7 @@
 - [Browser bindings](bindings.md)
 - [Viewer](viewer.md)
   - [Daylight](daylight.md)
+  - [Airframe shapes](airframe-shapes.md)
 
 # Physics
 

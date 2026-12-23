@@ -113,10 +113,13 @@ are from the software renderer that CI also uses.
 |---|---|---|
 | Sunlight on a level gray card, against (LIGHT-2), at all three times of day | within 5% | within 0.5% |
 | Skylight on the same card, against (LIGHT-3) | within 5% | 3 to 4% too bright |
-| Shadow of a vehicle the size of a Crazyflie (92 mm between opposite motors) 2 m up: darkest point | below 30% of the ground's brightness in the sun | 14% |
-| its place | within 5 mm | within 4.3 mm |
-| its width, 112 mm expected | within 10 mm | within 1.2 mm |
-| its place over eight views from a drifting camera | within 1 mm | within 0.6 mm |
+| Shadow of the [Crazyflie](airframe-shapes.md) 2 m up: darkest point | below 30% of the ground's brightness in the sun | 14% |
+| its place, against its circuit board's | within 5 mm | within 2.9 mm |
+| its width, 73 mm across the motors and 110 mm across the blade tips | 72 to 111 mm | 74 to 87 mm |
+| its place over eight views from a drifting camera | within 2 mm | within 1.1 mm |
+
+The tips are finer than the shadow map can show, so the shadow is narrower than the vehicle. A point of
+that picture covers about 2.6 mm of the ground.
 
 `viewer/tests/unit/light.test.ts` checks the formulas against values worked out by hand.
 

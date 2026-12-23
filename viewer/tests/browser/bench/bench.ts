@@ -2,7 +2,8 @@
  * Draws the viewer's outdoors and measures what comes out, for light.spec.ts (#35).
  *
  * `?measure=card` lights a gray card with the sky and with the sun. `?measure=shadow` moves a
- * camera past the shadow of a vehicle the size of a Crazyflie. The answer is JSON in `#result`.
+ * camera past the shadow of a Crazyflie. `?measure=calls` counts what each airframe costs to draw
+ * (#36). The answer is JSON in `#result`.
  */
 import {
   LinearToneMapping,
@@ -15,22 +16,23 @@ import {
 import type { Group, WebGPURenderer } from 'three/webgpu';
 
 import '../../../src/styles/tokens.css';
+import { buildAirframe } from '../../../src/airframe/build.ts';
+import { loadEngine } from '../../../src/engine.ts';
 import { toRenderPosition } from '../../../src/frames.ts';
 import { daylightCalled } from '../../../src/light/presets.ts';
 import type { Daylight } from '../../../src/light/presets.ts';
 import { buildOutdoors, startRenderer } from '../../../src/outdoors.ts';
 import type { Outdoors } from '../../../src/outdoors.ts';
-import { sceneColor } from '../../../src/tokens.ts';
-import { ARM_M, buildVehicle } from '../../../src/vehicle.ts';
-import type { CardLight, ShadowView } from './results.ts';
+import { builtInFiles } from '../../../src/physics/library.ts';
+import { airframeText, scenarioText } from '../../../src/physics/scenario-files.ts';
+import { airframeColors } from '../../../src/tokens.ts';
+import type { AirframeCalls, CardLight, ShadowView } from './results.ts';
 
 const WIDTH = 480;
 const HEIGHT = 320;
 /** Pictures drawn before the first one measured: shaders and shadow maps take a few to be ready. */
 const WARM_UP = 5;
 
-/** Between opposite motors of a Crazyflie 2.x, in meters. */
-const CRAZYFLIE_M = 0.092;
 const VEHICLE_HEIGHT_M = 2;
 const VIEWS = 8;
 /** The camera's move between two views: not a whole number of points of a shadow map. */
@@ -40,11 +42,23 @@ const HALF_SHADOW = 0.6;
 
 const CARD_ALBEDO = 0.5;
 
+/** A scenario for each airframe. */
+const AIRFRAMES = ['hover', 'crazyflie-hover', 'x500-hover'] as const;
+
 interface Bench {
   readonly renderer: WebGPURenderer;
   readonly canvas: HTMLCanvasElement;
   readonly outdoors: Outdoors;
   readonly camera: PerspectiveCamera;
+}
+
+/** The vehicle that the scenario called `name` flies. */
+async function vehicleOf(name: string): Promise<Group> {
+  const engine = await loadEngine();
+  const files = builtInFiles();
+  const scenario = scenarioText(files, name);
+  const airframe = airframeText(files, engine.airframeFile(scenario));
+  return buildAirframe(engine.airframeShape(scenario, airframe), airframeColors());
 }
 
 /** Draws the scene in a frame of its own: three.js looks at lights and shadows once a frame. */
@@ -157,9 +171,7 @@ async function measureShadow(
   bench: Bench,
   { altitudeDeg }: Daylight,
 ): Promise<readonly ShadowView[]> {
-  const color = sceneColor('frame');
-  const vehicle = buildVehicle({ frame: color, rotor: color, nose: color });
-  vehicle.scale.setScalar(CRAZYFLIE_M / (2 * Math.SQRT2 * ARM_M));
+  const vehicle = await vehicleOf('crazyflie-hover');
   vehicle.position.set(...toRenderPosition([0, 0, -VEHICLE_HEIGHT_M]));
   bench.outdoors.scene.add(vehicle);
   const north = VEHICLE_HEIGHT_M / Math.tan((altitudeDeg * Math.PI) / 180);
@@ -178,7 +190,37 @@ async function measureShadow(
   return views;
 }
 
-async function run(): Promise<CardLight | readonly ShadowView[]> {
+/** The draw calls of one picture. */
+async function calls(bench: Bench): Promise<number> {
+  await warmUp(bench);
+  return bench.renderer.info.render.drawCalls;
+}
+
+/** Counts the draw calls each airframe adds, close to the camera. */
+async function measureCalls(bench: Bench): Promise<readonly AirframeCalls[]> {
+  const { scene, sunlight } = bench.outdoors;
+  bench.camera.position.set(0, 2.5, 2);
+  bench.camera.lookAt(0, 2, 0);
+  const counts: AirframeCalls[] = [];
+  for (const scenario of AIRFRAMES) {
+    const vehicle = await vehicleOf(scenario);
+    vehicle.position.set(0, 2, 0);
+    const added = async (shadows: boolean): Promise<number> => {
+      sunlight.lamp.castShadow = shadows;
+      const without = await calls(bench);
+      scene.add(vehicle);
+      const together = await calls(bench);
+      scene.remove(vehicle);
+      return together - without;
+    };
+    counts.push({ scenario, calls: await added(false), withShadows: await added(true) });
+  }
+  return counts;
+}
+
+type Answer = CardLight | readonly ShadowView[] | readonly AirframeCalls[];
+
+async function run(): Promise<Answer> {
   const query = new URLSearchParams(location.search);
   const canvas = document.querySelector('canvas');
   if (canvas === null) {
@@ -189,7 +231,14 @@ async function run(): Promise<CardLight | readonly ShadowView[]> {
   renderer.setSize(WIDTH, HEIGHT, false);
   const camera = new PerspectiveCamera(45, WIDTH / HEIGHT, 0.05, 6000);
   const bench: Bench = { renderer, canvas, camera, outdoors: buildOutdoors(renderer, daylight) };
-  return query.get('measure') === 'card' ? measureCard(bench) : measureShadow(bench, daylight);
+  switch (query.get('measure')) {
+    case 'card':
+      return measureCard(bench);
+    case 'calls':
+      return measureCalls(bench);
+    default:
+      return measureShadow(bench, daylight);
+  }
 }
 
 const result = document.querySelector('#result');

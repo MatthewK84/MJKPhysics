@@ -1,4 +1,5 @@
 /** What the page and the physics worker say to each other. */
+import type { AirframeShape } from '../airframe/shape.ts';
 
 /** From the page: fly the scenario called `scenario`. Sent once to each worker. */
 export interface FlyMessage {
@@ -8,10 +9,11 @@ export interface FlyMessage {
   readonly pauseAtS?: number;
 }
 
-/** The flight is about to start: the names of the state's numbers, in order. */
+/** The flight is about to start: the names of the state's numbers, in order, and what flies. */
 export interface ReadyMessage {
   readonly kind: 'ready';
   readonly fields: readonly string[];
+  readonly airframe: AirframeShape;
 }
 
 /** The state after an update. The worker gives its buffer away, so nothing is copied twice. */

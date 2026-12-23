@@ -1,9 +1,10 @@
 # Viewer
 
 The viewer flies an example scenario in the browser, in real time, and draws it. It is the first
-part of the renderer ([ADR 0004](adr/0004-renderer-stack.md)): a sunlit helipad and runway, a
-stand-in vehicle and a camera that follows it. The [Daylight](daylight.md) page describes the light. The vehicle is the same for every scenario and not to scale; its orange
-cone marks the nose.
+part of the renderer ([ADR 0004](adr/0004-renderer-stack.md)): a sunlit helipad and runway
+([Daylight](daylight.md)), the scenario's own vehicle at its real size
+([Airframe shapes](airframe-shapes.md)), and a camera that follows it. The camera's distance grows
+with the vehicle's, so a Crazyflie and an X500 look equally big. Yellow bands mark the arms in front.
 
 It needs Node 22 or newer and the engine's [WebAssembly build](bindings.md):
 
@@ -65,6 +66,7 @@ Attitudes are blended linearly and scaled back to length 1. Over one update, 8 m
 | A failure is shown, and can be retried | the engine's download is blocked, then allowed |
 | A chosen moment stands still, and a wrong address is refused | `?at=` and `?light=` in the same file |
 | Light and shadows | `viewer/tests/browser/light.spec.ts` measures them in the picture ([Daylight](daylight.md#what-was-measured)) |
+| The vehicle is the one the file describes | see [Airframe shapes](airframe-shapes.md#what-ci-checks) |
 | Axes are converted correctly | `viewer/tests/unit/frames.test.ts`: each axis, roll, pitch and yaw, and 200 attitudes for which turning then converting must equal converting then turning |
 | Blending and pacing | `viewer/tests/unit/playback.test.ts` and `timing.test.ts` |
 

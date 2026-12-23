@@ -22,5 +22,8 @@ Vertica = "Vertica"
 Shepperd = "Shepperd"
 shepperd = "shepperd"
 
+# three.js's name for how metallic a material is.
+metalness = "metalness"
+
 [files]
 extend-exclude = ["*.png", "Cargo.lock", "package-lock.json", "*.proptest-regressions"]
