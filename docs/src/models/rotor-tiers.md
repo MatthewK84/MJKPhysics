@@ -241,9 +241,9 @@ in WebAssembly, and requires both to match this page byte for byte.*
 
 - **With the lag:** the flight is close to tier 3's until the braking. It sinks 11 cm rather than
   13 cm in the climb, and 14 cm in both while speeding up. While braking it rises 33 cm rather than
-  39 cm. From 9.1 to 9.8 s the air comes up through its disks and their wakes are held. This flight
-  is also much the quicker to compute: about 1.5 s of computing for each second flown, where tier 3
-  takes about 40 s, because the inflow is stepped rather than solved for.
+  39 cm. From 9.1 to 9.8 s the air comes up through its disks and their wakes are held. On the
+  machine this page was written on, forward flight takes about 0.9 s of computing for each second
+  flown, against 54 s at tier 3, because the inflow is stepped rather than solved for.
 
 **The braking is outside every model's range.** From about 8.8 s to the end of the leg the flow
 comes up through the disks at up to about 3 m/s, less than twice the hover's induced velocity, where

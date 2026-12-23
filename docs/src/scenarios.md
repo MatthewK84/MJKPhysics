@@ -76,7 +76,8 @@ speed that carries its share of the weight, so the run starts without a transien
 **Choosing a rotor model.** The example quadrotor's propeller names blade element momentum
 theory (tier 2). On the machine these pages were written on, an optimized build flies tier 2 at
 about a fifth of real time, and tiers 0 and 1 at about ten times real time. The Holybro X500 V2's
-names tier 3, in oblique flow, which takes about a minute for each second flown. The examples
+names tier 3, in oblique flow, which takes about a minute for each second flown; with
+`rotor_inflow = "dynamic"` it flies at about real time. The examples
 choose `coefficients`, tier 0 generated from the same blades at hover, as the flight-control
 studies do.
 
