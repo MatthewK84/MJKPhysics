@@ -54,6 +54,11 @@ exclude_re = [
     'propulsion/power\.rs:.*replace <impl Coordinates for PowerState<N>>::positions -> Self with Default::default\(\)$',
     # The induced flow has no position-like part either: `positions` is all zeros, the default.
     'rotor/dynamic_inflow\.rs:.*replace <impl Coordinates for InducedFlow>::positions -> Self with Default::default\(\)$',
+    # A vehicle's induced flow is the same: `positions` is defined as `Self::default()`.
+    'rotor_inflow\.rs:.*replace <impl Coordinates for VehicleInflow<N>>::positions -> Self with Default::default\(\)$',
+    # `<` and `<=` differ only for a rotor axis whose x component is exactly one half, and there
+    # either body axis gives usable disk axes: the loads do not depend on which are chosen.
+    'vehicle\.rs:.*replace < with <= in still_axes$',
     # The open-circuit voltage is continuous: at a state of charge exactly on a table point, the
     # segments on either side give the same voltage.
     'propulsion/battery\.rs:.*replace < with <= in OcvTable::voltage_v$',
