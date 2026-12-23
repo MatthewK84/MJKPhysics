@@ -1,28 +1,16 @@
 /**
  * The engine in WebAssembly, through the viewer's wrapper (#32).
  *
- * Needs both builds: `npm run build:wasm`, and `cargo build -p mjk-cli --release --locked` for the
- * native flight it is compared with. Run with `npm run test:engine`.
+ * Needs `npm run build:wasm`. Run with `npm run test:engine`, which also compares every example
+ * scenario with its native flight (`scenarios.test.ts`).
  */
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { EngineError, loadEngine } from '../src/engine.ts';
-import type { Engine, Flight } from '../src/engine.ts';
-
-/** The parts of a native run log this test reads. */
-interface RunLog {
-  readonly ticks: number;
-  readonly final_hash: string;
-  readonly checkpoints: readonly { readonly tick: number; readonly hash: string }[];
-  readonly channels: readonly { readonly name: string; readonly values: readonly number[] }[];
-}
-
-const TICKS_PER_SAMPLE = 10;
-const SQUARE = '../../scenarios/square.toml';
+import type { Engine } from '../src/engine.ts';
 
 function pathOf(relative: string): string {
   return fileURLToPath(new URL(relative, import.meta.url));
@@ -33,50 +21,22 @@ function read(relative: string): string {
 }
 
 const engine: Engine = await loadEngine(readFileSync(pathOf('../src/wasm/mjk_wasm_bg.wasm')));
-const scenario = read(SQUARE);
+const scenario = read('../../scenarios/square.toml');
 const airframe = read('../../airframes/example-quadrotor.toml');
 
-/** Flies the square with the command line and returns its log. */
-function flyNatively(): RunLog {
-  const output = execFileSync(
-    pathOf('../../target/release/mjk'),
-    ['run', pathOf(SQUARE), '--log', '-'],
-    { encoding: 'utf8', maxBuffer: 2 ** 28, stdio: ['ignore', 'pipe', 'ignore'] },
-  );
-  return JSON.parse(output) as RunLog;
-}
-
-/** Steps `flight` by `ticks`, in the uneven steps of a 60 Hz display: 16 and 17 ticks. */
-function advance(flight: Flight, ticks: number): void {
-  let left = ticks;
+void test('the size of the steps does not change the flight, which stops at its end', () => {
+  const [whole, uneven] = [engine.start(scenario, airframe), engine.start(scenario, airframe)];
+  assert.equal(whole.step(60_001), 60_000);
+  // The steps of a 60 Hz display.
   let size = 16;
-  while (left > 0) {
-    const flown = flight.step(Math.min(size, left));
-    assert.ok(flown > 0, 'the flight ended early');
-    left -= flown;
+  while (uneven.step(size) > 0) {
     size = size === 16 ? 17 : 16;
   }
-}
-
-void test('a flight matches the native one, fingerprint and state, every second to its end', () => {
-  const native = flyNatively();
-  const flight = engine.start(scenario, airframe);
-  let tick = 0;
-  for (const checkpoint of native.checkpoints) {
-    advance(flight, checkpoint.tick - tick);
-    tick = checkpoint.tick;
-    assert.equal(flight.stateHash(), checkpoint.hash, `fingerprint at tick ${String(tick)}`);
-    for (const { name, values } of native.channels) {
-      const here = flight.state()[engine.fieldIndex(name)];
-      assert.equal(here, values[tick / TICKS_PER_SAMPLE], `${name} at tick ${String(tick)}`);
-    }
-  }
-  assert.equal(native.checkpoints.length, 61);
-  assert.equal(tick, native.ticks);
-  assert.equal(flight.stateHash(), native.final_hash);
-  assert.equal(flight.finished(), true);
-  assert.equal(flight.step(1), 0);
-  flight.dispose();
+  assert.equal(uneven.stateHash(), whole.stateHash());
+  assert.equal(uneven.finished(), true);
+  assert.equal(whole.step(1), 0);
+  whole.dispose();
+  uneven.dispose();
 });
 
 void test('the state is read in place, and survives memory growing', () => {

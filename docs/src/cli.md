@@ -16,6 +16,7 @@ reads and writes every file and turns engine errors into messages and exit codes
 | `mjk validate integrators --timing` | Prints the wall-clock time per step of each integration method. These numbers depend on the machine. |
 | `mjk run (reference \| <scenario.toml>) [--seed <n>] [--log <file.json>] [--csv <file.csv>]` | Flies the [reference scenario](determinism.md#the-reference-run) for 10 s, or a [scenario file](scenarios.md), and prints a summary and each assertion's verdict. `--seed` replaces the scenario's seed. Writes the run log as JSON and the state log as CSV. |
 | `mjk replay <file.json>` | Flies a recorded run again, the reference scenario with its recorded inputs or a scenario file from the text its log carries, and checks every sample and fingerprint. |
+| `mjk trace <scenario.toml> <file>` | Flies a scenario file and writes its fingerprint and state at every tick, to [compare builds](#traces). |
 | `mjk airframe <file.toml>` | Loads an airframe file and prints its page: every parameter with its unit, SI value, uncertainty and source ([Configuration files](configuration.md#the-airframe-format)). Warnings go to standard error. |
 | `mjk random <seed> <name>... --bytes <n>` | Writes named random streams for statistical test suites ([Determinism](determinism.md#random-numbers)). |
 
@@ -135,6 +136,20 @@ CI's *Native and WebAssembly agree* job records the reference run natively and a
 WebAssembly module (`wasm32-wasip1` under Node), and requires the two logs to be identical byte
 for byte. It then replays each log with the other build. A run recorded on one platform
 reproduces on the other to the bit, as [Determinism and replay](determinism.md) promises.
+
+## Traces
+
+A run log samples 14 fields every 10 ticks, so a replay finds a difference to within 10 ticks. A
+trace holds every tick, and every field of the
+[browser bindings' state](bindings.md#the-state), so comparing two finds the exact tick and
+quantity.
+
+It is raw binary with no header: one row for each tick from 0 to the end, each a 64-bit
+fingerprint and then the 25 fields as doubles, all little-endian. A row is 208 bytes, so a minute
+of flight takes 12 MB. A trace doesn't record which build or scenario wrote it. It is for comparing
+builds on the spot; keep a run log to replay a flight later.
+
+If the state stops being finite, `mjk trace` exits with code 4 and writes nothing.
 
 ## The log writer
 

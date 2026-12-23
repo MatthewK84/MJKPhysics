@@ -45,13 +45,20 @@ pub fn read(path: &str) -> Result<String, Failure> {
 ///
 /// An [`Exit::Io`] failure naming the file.
 pub fn write(path: &str, text: &str) -> Result<(), Failure> {
+    write_bytes(path, text.as_bytes())
+}
+
+/// Writes `bytes` to `path`, or to standard output for `-`.
+///
+/// # Errors
+///
+/// An [`Exit::Io`] failure naming the file.
+pub fn write_bytes(path: &str, bytes: &[u8]) -> Result<(), Failure> {
     let result = if path == STDIO {
         let mut stdout = io::stdout().lock();
-        stdout
-            .write_all(text.as_bytes())
-            .and_then(|()| stdout.flush())
+        stdout.write_all(bytes).and_then(|()| stdout.flush())
     } else {
-        fs::write(path, text)
+        fs::write(path, bytes)
     };
     let name = if path == STDIO {
         "standard output"
