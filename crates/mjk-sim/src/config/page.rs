@@ -5,9 +5,11 @@
 use std::collections::BTreeMap;
 
 use super::airframe::{Airframe, LoadedAirframe};
+use super::inflow::InflowKind;
 use super::mass::ComponentConfig;
 use super::parameter::{ConfigWarning, ParameterRecord, significant};
 use super::plausibility::thrust_to_weight;
+use super::rotor_model::ModelData;
 use super::rotors::{Propeller, Rotor};
 use super::sources::Source;
 
@@ -82,6 +84,25 @@ fn rotors(rotors: &[Rotor]) -> String {
     )
 }
 
+/// The rest of what `model` is given, or a dash for nothing.
+fn given(model: &ModelData) -> String {
+    let parts = [
+        (model.coefficients.is_some(), "coefficients"),
+        (model.table.is_some(), "table"),
+        (model.flap.is_some(), "flap hinge"),
+        (model.inflow == Some(InflowKind::Dynamic), "dynamic inflow"),
+    ];
+    let named: Vec<&str> = parts
+        .iter()
+        .filter_map(|&(present, name)| present.then_some(name))
+        .collect();
+    if named.is_empty() {
+        "—".to_owned()
+    } else {
+        named.join(", ")
+    }
+}
+
 fn propellers(propellers: &BTreeMap<String, Propeller>) -> String {
     if propellers.is_empty() {
         return String::new();
@@ -104,25 +125,12 @@ fn propellers(propellers: &BTreeMap<String, Propeller>) -> String {
                     )
                 },
             );
-            let given = [
-                (model.coefficients.is_some(), "coefficients"),
-                (model.table.is_some(), "table"),
-                (model.flap.is_some(), "flap hinge"),
-            ];
-            let data: Vec<&str> = given
-                .iter()
-                .filter_map(|&(present, name)| present.then_some(name))
-                .collect();
             format!(
                 "| `{}` | {} m | {} | {tier} | {blade} | {} |\n",
                 cell(key),
                 significant(propeller.diameter_m),
                 propeller.blades,
-                if data.is_empty() {
-                    "—".to_owned()
-                } else {
-                    data.join(", ")
-                },
+                given(model),
             )
         })
         .collect();

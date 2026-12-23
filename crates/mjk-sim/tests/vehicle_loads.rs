@@ -349,6 +349,7 @@ fn simple_rotor(
         spin: Spin::CounterClockwise,
         radius_m,
         model: *model,
+        inflow: None,
     }
 }
 

@@ -18,7 +18,6 @@
 use std::fmt;
 
 use mjk_aero::propulsion::{CutoffEvent, EscState, MotorSpeed};
-use mjk_aero::rotor::RotorTier;
 use mjk_control::allocation::Wrench;
 use mjk_control::multirotor::{
     Cascade, Feedback, FlatOutput, GainError, Gains, Geometric, GeometricGains, Mode,
@@ -30,7 +29,8 @@ use mjk_math::{Rotation, StateHash, StateHasher, Vec3, World};
 
 use super::plant::{PlantError, PlantState, VehiclePlant};
 use crate::allocator::{Allocator, AllocatorError};
-use crate::config::{Airframe, CASCADED_PID, GEOMETRIC_SE3};
+use crate::config::{Airframe, CASCADED_PID, GEOMETRIC_SE3, RotorChoice};
+use crate::rotor_inflow::VehicleInflow;
 
 /// The rate loop's rate, Hz.
 pub const RATE_HZ: u32 = 500;
@@ -229,8 +229,8 @@ pub struct Flight<const N: usize> {
 }
 
 impl<const N: usize> Flight<N> {
-    /// The airframe flown in `mode`, every rotor at `tier` or at the tier its propeller names,
-    /// in `air`, at `physics_hz`, by the controller its file names, with its gains. Its rotors
+    /// The airframe flown in `mode`, every rotor with the tier and inflow of `choice`, or else
+    /// those its propeller names, in `air`, at `physics_hz`, by the controller its file names, with its gains. Its rotors
     /// are stopped until [`Flight::hover_at`] or the first step.
     ///
     /// # Errors
@@ -239,13 +239,13 @@ impl<const N: usize> Flight<N> {
     /// does not divide `physics_hz`, or the controller does not fly `mode`.
     pub fn from_airframe(
         airframe: &Airframe,
-        tier: Option<RotorTier>,
+        choice: impl Into<RotorChoice>,
         air: Air,
         physics_hz: u32,
         mode: Mode,
     ) -> Result<Self, FlightError> {
         let controller = controller_for(airframe)?;
-        Self::with_controller(airframe, controller, tier, air, physics_hz, mode)
+        Self::with_controller(airframe, controller, choice, air, physics_hz, mode)
     }
 
     /// The airframe flown by `controller` in `mode`, whatever its file names, as
@@ -258,7 +258,7 @@ impl<const N: usize> Flight<N> {
     pub fn with_controller(
         airframe: &Airframe,
         controller: FlightController,
-        tier: Option<RotorTier>,
+        choice: impl Into<RotorChoice>,
         air: Air,
         physics_hz: u32,
         mode: Mode,
@@ -266,7 +266,7 @@ impl<const N: usize> Flight<N> {
         if !controller.flies(&mode) {
             return Err(FlightError::Mode);
         }
-        let plant = VehiclePlant::from_airframe(airframe, tier, air, physics_hz)
+        let plant = VehiclePlant::from_airframe(airframe, choice, air, physics_hz)
             .map_err(FlightError::Plant)?;
         let allocator = Allocator::from_airframe(airframe).map_err(FlightError::Allocator)?;
         let schedule = Schedule {
@@ -303,8 +303,8 @@ impl<const N: usize> Flight<N> {
 
     /// The vehicle in steady hover at `position_w`, level, facing north: each rotor at the speed
     /// that carries its share of the weight, the ESCs at the duty cycle that holds it at the bus
-    /// voltage that results, and the battery's RC pair charged to that current. Returns the
-    /// state to start the world in.
+    /// voltage that results, the battery's RC pair charged to that current, and the rotors'
+    /// induced flow a hover's if it is a state. Returns the state to start the world in.
     ///
     /// # Errors
     ///
@@ -314,6 +314,7 @@ impl<const N: usize> Flight<N> {
         let mut start = PlantState {
             body: RigidBodyCoordinates::from(body),
             power: mjk_aero::propulsion::PowerState::default(),
+            inflow: VehicleInflow::default(),
         };
         let weight = Wrench {
             thrust_n: self.limits.mass_kg * self.limits.gravity_m_s2,
@@ -344,6 +345,8 @@ impl<const N: usize> Flight<N> {
             }
             start.power.battery.rc_voltage_v = bus.current_a * rc_ohm;
         }
+        let speeds = start.power.speeds.map(|speed| speed.speed_rad_s);
+        start.inflow = self.plant.hover_inflow(&speeds);
         self.plant.set_duties(&duties);
         self.commands = duties;
         self.escs = self

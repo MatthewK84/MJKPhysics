@@ -1,6 +1,7 @@
 //! A multirotor's loads on its body allocate nothing (#24), nor do its allocator's commands
 //! (#25): 100 loads of the example quadrotor at each rotor tier, near the ground, moving and
-//! turning, and 1000 commands, many of them saturated, under a counting global allocator.
+//! turning, 1000 commands, many of them saturated, and 100 steps of the whole vehicle with its
+//! rotors' induced flow as a state (#109), under a counting global allocator.
 //!
 //! This test runs without the test harness (`harness = false`), so no other thread allocates
 //! while it measures; `main` panics through an assertion on any allocation.
@@ -8,10 +9,12 @@
 use mjk_aero::rotor::RotorTier;
 use mjk_alloc_counter::{CountingAllocator, allocations};
 use mjk_control::allocation::Wrench;
-use mjk_dynamics::RigidBodyState;
+use mjk_control::multirotor::{Mode, Setpoint};
+use mjk_dynamics::{RigidBodyState, Rkmk4, World};
 use mjk_math::{EulerAngles, Rotation, Vec3};
 use mjk_sim::allocator::Allocator;
-use mjk_sim::config::{hover_calibration, load_airframe, sea_level};
+use mjk_sim::config::{InflowKind, RotorChoice, hover_calibration, load_airframe, sea_level};
+use mjk_sim::flight::vehicle::Flight;
 use mjk_sim::vehicle::Multirotor;
 
 #[global_allocator]
@@ -62,6 +65,37 @@ fn main() {
     }
     println!("vehicle_allocations: {LOADS} loads at each tier with no allocation");
     commands(&airframe);
+    lagged_steps(&airframe);
+}
+
+/// 100 steps of the controlled vehicle with its rotors' induced flow as a state (#109).
+fn lagged_steps(airframe: &mjk_sim::config::Airframe) {
+    let at = Vec3::new(0.0, 0.0, -10.0);
+    let climb = Mode::Hold(Setpoint::Position {
+        position_m: at + Vec3::new(2.0, 0.0, -1.0),
+        yaw_rad: 0.0,
+    });
+    let choice = RotorChoice {
+        tier: Some(RotorTier::BemtOblique),
+        inflow: Some(InflowKind::Dynamic),
+    };
+    let flight = Flight::<4>::from_airframe(airframe, choice, sea_level(), 1000, climb);
+    assert!(flight.is_ok(), "{flight:?}");
+    let Ok(mut flight) = flight else { return };
+    let start = flight.hover_at(at);
+    assert!(start.is_ok(), "{start:?}");
+    let Ok(start) = start else { return };
+    let world = World::new(flight, Rkmk4, start, 1000);
+    assert!(world.is_ok(), "the rate is usable");
+    let Ok(mut world) = world else { return };
+    let before = allocations();
+    for _ in 0..LOADS {
+        world.step();
+    }
+    let during = allocations() - before;
+    assert_eq!(during, 0, "{LOADS} lagged steps allocated {during} times");
+    assert_ne!(world.current().inflow, start.inflow, "the flow moved");
+    println!("vehicle_allocations: {LOADS} lagged steps with no allocation");
 }
 
 const COMMANDS: u32 = 1000;

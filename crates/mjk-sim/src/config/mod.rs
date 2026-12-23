@@ -20,6 +20,7 @@ mod airframe;
 mod body;
 mod document;
 mod drive;
+mod inflow;
 mod mass;
 mod page;
 mod parameter;
@@ -38,6 +39,7 @@ pub use body::{
 };
 pub use document::{DocumentKind, NEWEST_SCHEMA_VERSION, OLDEST_SCHEMA_VERSION, field_path};
 pub use drive::{DriveError, DriveTrain, battery_model, drive_train};
+pub use inflow::{InflowKind, RotorChoice, inflow_profile};
 pub use mass::{ComponentConfig, MassConfig, ShapeKind};
 pub use page::airframe_page;
 pub use parameter::{

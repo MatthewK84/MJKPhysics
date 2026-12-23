@@ -15,6 +15,7 @@ use mjk_math::{Rotation, Vec3};
 use mjk_sim::allocator::Allocator;
 use mjk_sim::config::{Airframe, load_airframe, sea_level};
 use mjk_sim::flight::plant::{OpenLoop, PlantError, PlantState, PlantTangent, VehiclePlant};
+use mjk_sim::rotor_inflow::VehicleInflow;
 use mjk_sim::validation::body_aero::fall_closed_form;
 
 const EXAMPLE: &str = include_str!("../../../airframes/example-quadrotor.toml");
@@ -41,6 +42,7 @@ fn aloft(speed_rad_s: f64) -> PlantState<4> {
             speeds: [MotorSpeed { speed_rad_s }; 4],
             ..PowerState::default()
         },
+        inflow: VehicleInflow::default(),
     }
 }
 
@@ -379,6 +381,7 @@ fn the_coordinates_split_and_join_as_their_parts_do() -> Result<(), Failure> {
             angular_velocity: Vec3::new(7.0, 8.0, 9.0),
         },
         power: y.power,
+        inflow: VehicleInflow::default(),
     };
     assert_eq!(u.positions().body, u.body.positions());
     assert_eq!(u.positions().power, u.power.positions());

@@ -7,8 +7,9 @@ use core::f64::consts::PI;
 use mjk_aero::rotor::{RotorError, RotorModel, RotorTier};
 use mjk_core::EngineError;
 use mjk_sim::config::{
-    GENERATED_TABLE_POINTS, LoadedAirframe, RotorModelError, bladed_propeller, hover_calibration,
-    hover_thrust_n, load_airframe, rotor_model, sea_level,
+    GENERATED_TABLE_POINTS, InflowKind, LoadedAirframe, RotorChoice, RotorModelError,
+    airframe_page, bladed_propeller, hover_calibration, hover_thrust_n, inflow_profile,
+    load_airframe, rotor_model, sea_level,
 };
 use mjk_sim::validation::propeller::{propeller, uiuc};
 
@@ -221,6 +222,91 @@ fn a_model_without_its_data_is_refused() {
         reason,
         "unknown model `blade-element`; expected coefficients, table, bemt, bemt-oblique"
     );
+}
+
+#[test]
+fn dynamic_inflow_is_named_and_needs_tier_threes_blades() {
+    let kind = |fields: &str, tables: &str| {
+        let loaded = load(&with_propeller(fields, tables)).unwrap();
+        loaded.airframe.propellers["p10"].model.inflow
+    };
+    let dynamic = "inflow = \"dynamic\"";
+    assert_eq!(kind("", BLADE), None);
+    assert_eq!(
+        kind("inflow = \"quasi-steady\"", ""),
+        Some(InflowKind::QuasiSteady)
+    );
+    assert_eq!(kind(dynamic, BLADE), Some(InflowKind::Dynamic));
+    let named = format!("model = \"bemt-oblique\"\n{dynamic}");
+    assert_eq!(kind(&named, BLADE), Some(InflowKind::Dynamic));
+    let at = "propellers.p10.inflow".to_owned();
+    for (fields, tables, reason) in [
+        (dynamic.to_owned(), "", "`dynamic` inflow needs a `blade`"),
+        (
+            format!("model = \"bemt\"\n{dynamic}"),
+            BLADE,
+            "`dynamic` inflow needs the `bemt-oblique` model, not `bemt`",
+        ),
+        (
+            "inflow = \"slow\"".to_owned(),
+            BLADE,
+            "unknown inflow `slow`; expected quasi-steady, dynamic",
+        ),
+    ] {
+        let refused = refusal(&with_propeller(&fields, tables));
+        assert_eq!(refused, (at.clone(), reason.to_owned()));
+    }
+}
+
+/// The propeller's own choice is used unless the run makes another.
+#[test]
+fn a_run_overrides_the_propellers_inflow() {
+    let fields = "model = \"bemt-oblique\"\ninflow = \"dynamic\"";
+    let loaded = load(&with_propeller(fields, BLADE)).unwrap();
+    let rotor = &loaded.airframe.rotors[0];
+    let profile = |tier, inflow| {
+        let choice = RotorChoice { tier, inflow };
+        inflow_profile(&loaded.airframe, rotor, choice)
+    };
+    let hover = hover_calibration(&loaded.airframe, rotor).unwrap().unwrap();
+    let blades = bladed_propeller(&loaded.airframe.propellers["p10"])
+        .unwrap()
+        .unwrap();
+    let expected = blades.inflow_profile(hover.speed_rad_s, &sea_level());
+    assert_eq!(profile(None, None).unwrap(), expected.ok());
+    assert!(
+        profile(Some(RotorTier::BemtOblique), None)
+            .unwrap()
+            .is_some()
+    );
+    assert_eq!(profile(None, Some(InflowKind::QuasiSteady)), Ok(None));
+    assert!(profile(Some(RotorTier::Table), None).is_err());
+    let unnamed = load(&with_propeller("", BLADE)).unwrap();
+    let choice = RotorChoice {
+        tier: None,
+        inflow: Some(InflowKind::Dynamic),
+    };
+    let error = inflow_profile(&unnamed.airframe, &unnamed.airframe.rotors[0], choice).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "propeller `p10`: `dynamic` inflow needs the `bemt-oblique` model, and none is named"
+    );
+    let bare = load(&with_propeller("", "")).unwrap();
+    let choice = RotorChoice {
+        tier: Some(RotorTier::BemtOblique),
+        ..choice
+    };
+    assert_eq!(
+        inflow_profile(&bare.airframe, &bare.airframe.rotors[0], choice),
+        Err(RotorModelError::Missing {
+            propeller: "p10".to_owned(),
+            tier: RotorTier::BemtOblique,
+            field: "blade",
+        })
+    );
+    let page = airframe_page(&loaded);
+    assert!(page.contains("| dynamic inflow |"), "{page}");
+    assert!(!airframe_page(&unnamed).contains("dynamic inflow"));
 }
 
 #[test]

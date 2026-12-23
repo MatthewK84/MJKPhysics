@@ -30,6 +30,7 @@ pub const LEAST_FLOW: f64 = 0.1;
 pub struct InflowProfile {
     shape: [f64; MAX_ANNULI],
     hover_m_s: f64,
+    speed_rad_s: f64,
 }
 
 /// A rotor's loads in a given induced flow, and the rate they give it.
@@ -62,6 +63,13 @@ impl InflowProfile {
     #[must_use]
     pub const fn hover(&self) -> InducedFlow {
         InducedFlow::even(self.hover_m_s)
+    }
+
+    /// The induced flow of a hover at `speed_rad_s`, by a thrust that rises with its square: a
+    /// start close enough to settled that the rest decays in a few milliseconds.
+    #[must_use]
+    pub fn hover_at(&self, speed_rad_s: f64) -> InducedFlow {
+        InducedFlow::even(self.hover_m_s * (speed_rad_s / self.speed_rad_s))
     }
 }
 
@@ -100,7 +108,11 @@ impl Propeller {
         for (slot, annulus) in shape.iter_mut().zip(self.blade().annuli()) {
             *slot = self.annulus_inflow(annulus, &flow).0 / hover_m_s;
         }
-        Ok(InflowProfile { shape, hover_m_s })
+        Ok(InflowProfile {
+            shape,
+            hover_m_s,
+            speed_rad_s,
+        })
     }
 
     /// The loads turning at `speed_rad_s` in the relative wind `wind`, spinning `spin`, in `air`,
@@ -151,6 +163,25 @@ impl Propeller {
             rate,
             held,
         })
+    }
+
+    /// The rate of the induced flow `induced` of a stopped rotor in the relative wind `wind`,
+    /// m/s² in each field: Eq. (ROTF-15) with no thrust, so the flow dies away.
+    #[must_use]
+    pub fn stopped_inflow_rate(
+        &self,
+        wind: RelativeWind,
+        profile: &InflowProfile,
+        induced: &InducedFlow,
+    ) -> InducedFlow {
+        let drive = Drive {
+            axial_m_s: wind.axial_m_s,
+            edgewise_m_s: wind.edgewise_m_s,
+            radius_m: self.blade().radius_m(),
+            forcing: [0.0; 3],
+            least_m_s: LEAST_FLOW * profile.hover_m_s,
+        };
+        induced_rate(induced, &drive).0
     }
 
     /// `induced` at every annulus, Eq. (ROTF-16).

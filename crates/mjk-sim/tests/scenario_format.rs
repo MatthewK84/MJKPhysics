@@ -8,7 +8,9 @@ use mjk_aero::rotor::RotorTier;
 use mjk_control::multirotor::{Primitive, Trajectory};
 use mjk_core::EngineError;
 use mjk_math::{Body, Vec3, World};
-use mjk_sim::config::{Action, Check, MAX_DURATION_S, Scenario, load_scenario, tick_at_or_after};
+use mjk_sim::config::{
+    Action, Check, InflowKind, MAX_DURATION_S, Scenario, load_scenario, tick_at_or_after,
+};
 use mjk_sim::validation::determinism::MASTER_SEED;
 
 /// A scenario's top-level fields; the mission and the rest are appended.
@@ -62,6 +64,7 @@ fn a_scenario_reads_its_fields_and_fills_in_the_defaults() {
     assert_eq!(scenario.name, "test");
     assert_eq!(scenario.airframe, "quad.toml");
     assert_eq!(scenario.rotor_tier, None);
+    assert_eq!(scenario.rotor_inflow, None);
     assert_eq!(scenario.seed, MASTER_SEED);
     assert_eq!(scenario.duration_s.to_bits(), 30.0_f64.to_bits());
     assert_eq!(scenario.ticks, 30_000);
@@ -122,6 +125,33 @@ fn the_rotor_model_is_named_as_an_airframe_names_a_tier() {
         Some((
             "rotor_model".to_owned(),
             "unknown model `blades`; expected coefficients, table, bemt, bemt-oblique".to_owned()
+        ))
+    );
+}
+
+#[test]
+fn the_rotor_inflow_is_named_and_needs_tier_three() {
+    let with = |top: &str| format!("{top}\n{}", holding(""));
+    let loaded = |top: &str| load(&with(top)).expect("loads").rotor_inflow;
+    let (quick, slow) = (InflowKind::QuasiSteady, InflowKind::Dynamic);
+    assert_eq!(loaded("rotor_inflow = \"quasi-steady\""), Some(quick));
+    assert_eq!(loaded("rotor_inflow = \"dynamic\""), Some(slow));
+    let tier_three = "rotor_model = \"bemt-oblique\"\nrotor_inflow = \"dynamic\"";
+    assert_eq!(loaded(tier_three), Some(slow));
+    let table = "rotor_model = \"table\"\nrotor_inflow =";
+    assert_eq!(loaded(&format!("{table} \"quasi-steady\"")), Some(quick));
+    assert_eq!(
+        refusal(&with(&format!("{table} \"dynamic\""))),
+        Some((
+            "rotor_inflow".to_owned(),
+            "`dynamic` inflow needs the `bemt-oblique` model, not `table`".to_owned()
+        ))
+    );
+    assert_eq!(
+        refusal(&with("rotor_inflow = \"slow\"")),
+        Some((
+            "rotor_inflow".to_owned(),
+            "unknown inflow `slow`; expected quasi-steady, dynamic".to_owned()
         ))
     );
 }

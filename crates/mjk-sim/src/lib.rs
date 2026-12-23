@@ -17,6 +17,7 @@ pub mod allocator;
 pub mod config;
 pub mod flight;
 pub mod log;
+pub mod rotor_inflow;
 pub mod run_log;
 pub mod scenario;
 pub mod validation;

@@ -1,7 +1,9 @@
 # Vehicle plant
 
-- **Issue:** [#114](https://github.com/MatthewK84/MJKPhysics/issues/114)
-- **Code:** `mjk_sim::flight::plant::{VehiclePlant, PlantState, PlantTangent, OpenLoop}`
+- **Issues:** [#114](https://github.com/MatthewK84/MJKPhysics/issues/114),
+  [#109](https://github.com/MatthewK84/MJKPhysics/issues/109)
+- **Code:** `mjk_sim::flight::plant::{VehiclePlant, PlantState, PlantTangent, OpenLoop}`,
+  `mjk_sim::rotor_inflow::{RotorInflow, VehicleInflow}`, `mjk_sim::config::{InflowKind, RotorChoice}`
 - **Equation prefix:** `VEH`
 
 ## Summary
@@ -20,6 +22,10 @@ page. This page covers how they are coupled.
   rotor up or down and each rotor's gyroscopic moment.
 - **The battery carries all of it** through its bus ([Eqs. (BAT-6) and (BAT-7)](battery.md)).
   Its voltage sags with the current the motors draw.
+- **The air through the rotors may lag.** With
+  [dynamic inflow](rotor-oblique.md#dynamic-inflow-against-the-quasi-steady-solve-and-the-theory)
+  chosen, the induced flow of every rotor joins the state. Without it, the rotors' flow follows
+  their loads at once and the state is the same as before.
 
 The ESC duty cycles are the inputs. A model sets them between steps after passing its commands
 through each ESC's delay line and slew limit ([Eq. (MOT-9)](motor.md)). `OpenLoop` is the
@@ -38,6 +44,7 @@ simplest such model: it holds fixed commands. The flight controller
 5. **No ground.** Contact arrives with
    [#55](https://github.com/MatthewK84/MJKPhysics/issues/55). Until then a vehicle that reaches
    the ground keeps falling.
+6. **The rotors' wakes do not meet.** Each rotor with dynamic inflow has its own three states.
 
 ## Equations
 
@@ -115,6 +122,40 @@ center of mass is constant in world axes:
 VEH-3 is what keeps it constant: the body's own Euler equation plus the rotors' terms is
 $`\dot{\mathbf H} = \mathbf 0`$. The tests use it as a check.
 
+### Induced flow
+
+Rotor $`i`$ with dynamic inflow adds three numbers to VEH-1: a uniform flow $`v_{0,i}`$ down
+through its disk, and the flow's gradient across the disk, a vector $`\mathbf g_i`$ in body axes.
+At the fraction $`r/R`$ of the radius in the direction $`\hat{\boldsymbol\rho}`$ from the hub, the
+gradient adds
+
+```math
+\Delta v_i = \frac{r}{R}\,\mathbf g_i \cdot \hat{\boldsymbol\rho}
+\qquad\text{(VEH-6)}
+```
+
+to the uniform part of [Eq. (ROTF-16)](rotor-oblique.md). The rotor model works with a sine and a
+cosine part instead, about axes that turn with the hub's motion: $`\hat{\mathbf x}`$ along the
+motion in the disk plane and $`\hat{\mathbf y} = \mathbf a_i \times \hat{\mathbf x}`$. With the
+azimuth measured from the back of the disk in the direction of rotation, they are
+
+```math
+v_{s,i} = -s_i\,\mathbf g_i \cdot \hat{\mathbf y}, \qquad
+v_{c,i} = -\mathbf g_i \cdot \hat{\mathbf x}
+\qquad\text{(VEH-7)}
+```
+
+A hub with no motion in the disk plane has no such direction, and any axes in the plane give the
+same loads. The rates $`\dot v_{0,i}`$, $`\dot v_{s,i}`$ and $`\dot v_{c,i}`$ come from
+[Eq. (ROTF-15)](rotor-oblique.md) at the loads this flow gives, and go back the same way:
+
+```math
+\dot{\mathbf g}_i = -\dot v_{c,i}\,\hat{\mathbf x} - s_i\,\dot v_{s,i}\,\hat{\mathbf y}
+\qquad\text{(VEH-8)}
+```
+
+A stopped rotor carries no loads, and its flow dies away.
+
 ## Validity range
 
 The plant inherits the validity range of each part:
@@ -122,15 +163,19 @@ The plant inherits the validity range of each part:
 - the [motor](motor.md) and [battery](battery.md) models;
 - the [body drag and ground effect](body-aero.md).
 
-It has no limits of its own beyond the assumptions above.
+Beyond the assumptions above, its one limit is that dynamic inflow needs a physics rate of at least
+1000 Hz.
 
 ## Parameters
 
 Everything comes from the airframe file:
 - mass properties;
-- rotor geometry, spins, propellers and their tier;
+- rotor geometry, spins, propellers, their tier and their
+  [inflow](../configuration.md#rotor-models);
 - motors, ESCs and the battery;
 - body drag.
+
+A [scenario](../scenarios.md) may choose the tier and the inflow instead.
 
 The rotor count is a compile-time constant of the plant, so its arrays need no heap. An airframe
 with a different count is refused, as is one without a battery or with a rotor that has no motor.
@@ -144,6 +189,17 @@ with a different count is refused, as is one without a battery or with a rotor t
 - **A load that cannot be found makes the stage NaN**, as in the rigid-body system. An example is
   a negative rotor speed. The NaN carries into the state, where it is seen, and is not replaced
   by a guess.
+- **The induced flow is stored in m/s and in body axes.** The rotor model's own states are relative
+  to the tip speed and to the direction of flight. Both change from step to step, and neither exists
+  when a rotor stops or the vehicle hovers.
+- **Only tier 3 takes dynamic inflow,** as it needs blades and the wind across the disk. Any other
+  tier is refused, not replaced.
+- **The physics rate must be at least 1000 Hz.** The flow answers in as little as a millisecond, and
+  faster in faster flight. At 1000 Hz a test settles it at 25 m/s; a lower rate is refused.
+- **A flight starts with a hover's flow** through every rotor, not still air, so it starts without a
+  transient.
+- **The fingerprint** of a run includes the induced flow only when it is a state, so runs without it
+  keep theirs.
 - **The power system's own load torque is unused.** Its bus solve is reused. Each motor's load is
   its rotor's torque at the stage's inflow.
 
@@ -178,8 +234,32 @@ battery:
 - **Refusals.** A wrong rotor count, a missing battery and a rotor without a motor are each
   refused by name.
 
+`crates/mjk-sim/tests/rotor_inflow.rs` covers dynamic inflow:
+
+- **Hover.** The trimmed hover's force and torques are within 1% of tier 3's, and it holds its place.
+- **Direction.** Turning the flight and the flow by 90° turns the loads and the rates with them to
+  $`10^{-12}`$ N. With no motion in the disk plane they are the limit of a creeping motion in any
+  direction, for a rotor facing up and one facing forward.
+- **Spin.** In forward flight the flow settles stronger toward the back of the disk, and the other
+  spin's is its mirror image to $`10^{-9}`$ m/s.
+- **Stopped rotor.** Its flow dies away and it pushes on nothing.
+- **Step size.** Steps of 1 ms settle the flow at 25 m/s across the disk, 12 m/s up, and both at
+  once.
+- **Fingerprint.** Without the states a plant hashes as its body and power alone. With them, a change
+  of $`10^{-9}`$ m/s in any part of the flow changes it.
+- **Memory.** 100 steps of the controlled example allocate nothing.
+- **Refusals.** Another tier, missing blades and a rate below 1000 Hz are each refused by name.
+
+The [mission of the rotor-tiers page](rotor-tiers.md#one-mission-at-every-tier) flies it whole,
+braking included.
+
 ## Limitations
 
+- **The held flow is not a model of braking.** When air comes up through a rotor, its wake is held at
+  a small downward flow and flagged. That keeps the vehicle flying, but it does not predict what a
+  real one would do.
+- **No data for the lag.** Dynamic inflow is compared with theory and with tier 3's quasi-steady
+  solve, not with a flight test or a measured rotor of this size.
 - **Rotor inertia across its axis** is lumped into the body's mass properties; only the inertia
   about the spin axis is carried apart.
 - **The air does not change with altitude**, and there is no wind before

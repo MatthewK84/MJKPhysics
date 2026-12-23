@@ -191,6 +191,37 @@ fn the_scenarios_rotor_model_is_flown() {
     assert_ne!(coefficients.final_hash, table.final_hash);
 }
 
+/// A twentieth of a second at tier 3, long enough to tell the lagged flow from the other.
+#[test]
+fn the_scenarios_rotor_inflow_is_flown() {
+    let short = |inflow: &str| {
+        holding("")
+            .replace("\"coefficients\"", &format!("\"bemt-oblique\"\n{inflow}"))
+            .replace("duration_s = 1.0", "duration_s = 0.05")
+    };
+    let quick = flown(&short("")).expect("flies");
+    let lagged = flown(&short("rotor_inflow = \"dynamic\"")).expect("flies");
+    assert_ne!(quick.final_hash, lagged.final_hash);
+    let again = flown(&short("rotor_inflow = \"dynamic\"")).expect("flies");
+    assert_eq!(lagged, again);
+    let named = flown(&short("rotor_inflow = \"quasi-steady\"")).expect("flies");
+    assert_eq!(quick, named);
+}
+
+/// The example's propeller names tier 2, which cannot lag: the flight is refused, not changed.
+#[test]
+fn a_lag_the_airframe_cannot_have_is_refused() {
+    let text = holding("").replace(
+        "rotor_model = \"coefficients\"",
+        "rotor_inflow = \"dynamic\"",
+    );
+    let scenario = scenario(&text).expect("loads");
+    let refused = fly(&scenario, &example().expect("loads"));
+    let reason = refused.err().map(|error| error.to_string());
+    let expected = "`dynamic` inflow needs the `bemt-oblique` model, not `bemt`";
+    assert!(reason.is_some_and(|reason| reason.ends_with(expected)));
+}
+
 /// A hold pushed east at 0.5 s, checked against the start over `window`.
 fn pushed_and_checked(window: &str) -> Option<Flown> {
     flown(&holding(&format!(
