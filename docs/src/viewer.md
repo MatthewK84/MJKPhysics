@@ -1,8 +1,8 @@
 # Viewer
 
 The viewer flies an example scenario in the browser, in real time, and draws it. It is the first
-part of the renderer ([ADR 0004](adr/0004-renderer-stack.md)): a ground grid, a stand-in vehicle and
-a camera that follows it. The vehicle is the same for every scenario and not to scale; its orange
+part of the renderer ([ADR 0004](adr/0004-renderer-stack.md)): a sunlit helipad and runway, a
+stand-in vehicle and a camera that follows it. The [Daylight](daylight.md) page describes the light. The vehicle is the same for every scenario and not to scale; its orange
 cone marks the nose.
 
 It needs Node 22 or newer and the engine's [WebAssembly build](bindings.md):
@@ -17,6 +17,8 @@ Then open the address it prints. The address chooses what to fly and how to draw
 |---|---|
 | nothing | flies `scenarios/square.toml` |
 | `?scenario=hover` | flies `scenarios/hover.toml`; any file in `scenarios/` works |
+| `?light=noon` | sets the time of day: `noon`, `afternoon` or `evening` |
+| `?at=12` | shows the flight standing still, 12 s after its start |
 | `?graphics=webgl2` | draws with WebGL2 even where the browser has WebGPU |
 
 Join two with `&`. The scenario and airframe files are built into the page, so a changed file needs
@@ -61,6 +63,8 @@ Attitudes are blended linearly and scaled back to length 1. Over one update, 8 m
 | The flight on the screen is the native one | `viewer/tests/browser/viewer.spec.ts` watches the 20 s Crazyflie scenario in Chromium; it must end with the fingerprint of `mjk run` |
 | Nothing is loaded from another site | the same test fails on any request that leaves the page's own address |
 | A failure is shown, and can be retried | the engine's download is blocked, then allowed |
+| A chosen moment stands still, and a wrong address is refused | `?at=` and `?light=` in the same file |
+| Light and shadows | `viewer/tests/browser/light.spec.ts` measures them in the picture ([Daylight](daylight.md#what-was-measured)) |
 | Axes are converted correctly | `viewer/tests/unit/frames.test.ts`: each axis, roll, pitch and yaw, and 200 attitudes for which turning then converting must equal converting then turning |
 | Blending and pacing | `viewer/tests/unit/playback.test.ts` and `timing.test.ts` |
 

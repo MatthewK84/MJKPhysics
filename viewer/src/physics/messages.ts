@@ -4,6 +4,8 @@
 export interface FlyMessage {
   readonly kind: 'fly';
   readonly scenario: string;
+  /** Fly to this many seconds at once, show that moment and stop. If absent, fly to the end. */
+  readonly pauseAtS?: number;
 }
 
 /** The flight is about to start: the names of the state's numbers, in order. */
@@ -20,6 +22,11 @@ export interface StateMessage {
   readonly startedMs: number;
 }
 
+/** The flight stands still at the moment asked for. */
+export interface PausedMessage {
+  readonly kind: 'paused';
+}
+
 /** The scenario is over, with the fingerprint `mjk run` prints for it. */
 export interface EndedMessage {
   readonly kind: 'ended';
@@ -33,4 +40,5 @@ export interface FailedMessage {
 }
 
 /** From the worker. */
-export type WorkerMessage = ReadyMessage | StateMessage | EndedMessage | FailedMessage;
+export type WorkerMessage =
+  ReadyMessage | StateMessage | PausedMessage | EndedMessage | FailedMessage;

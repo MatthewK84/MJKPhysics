@@ -29,6 +29,15 @@ function sendState(flight: Flight, startedMs: number): void {
   send({ kind: 'state', state, startedMs }, [state.buffer]);
 }
 
+/** Reports the flight's end, if it is over, and whether it is. */
+function sendIfEnded(flight: Flight): boolean {
+  if (!flight.finished()) {
+    return false;
+  }
+  send({ kind: 'ended', fingerprint: flight.stateHash() });
+  return true;
+}
+
 /** Flies the steps that are due. Returns true when the flight is over. */
 function update(flight: Flight, pacer: Pacer): boolean {
   const steps = pacer.due(nowMs());
@@ -37,11 +46,16 @@ function update(flight: Flight, pacer: Pacer): boolean {
   }
   flight.step(steps);
   sendState(flight, pacer.startedMs);
-  if (!flight.finished()) {
-    return false;
+  return sendIfEnded(flight);
+}
+
+/** Flies to `timeS` at once and stops there, or at the scenario's end if that comes first. */
+function flyTo(flight: Flight, timeS: number): void {
+  const flown = flight.step(Math.round(timeS * 1000));
+  sendState(flight, nowMs() - flown);
+  if (!sendIfEnded(flight)) {
+    send({ kind: 'paused' });
   }
-  send({ kind: 'ended', fingerprint: flight.stateHash() });
-  return true;
 }
 
 function startFlight(engine: Engine, name: string): Flight {
@@ -50,11 +64,15 @@ function startFlight(engine: Engine, name: string): Flight {
   return engine.start(scenario, airframeText(files, engine.airframeFile(scenario)));
 }
 
-/** Flies the scenario called `name` to its end. */
-async function fly(name: string): Promise<void> {
+/** Flies the scenario to its end by the clock, or to the moment asked for. */
+async function fly({ scenario, pauseAtS }: FlyMessage): Promise<void> {
   const engine = await loadEngine();
-  const flight = startFlight(engine, name);
+  const flight = startFlight(engine, scenario);
   send({ kind: 'ready', fields: engine.fields });
+  if (pauseAtS !== undefined) {
+    flyTo(flight, pauseAtS);
+    return;
+  }
   const pacer = new Pacer(nowMs());
   sendState(flight, pacer.startedMs);
   const timer = setInterval(() => {
@@ -70,5 +88,5 @@ async function fly(name: string): Promise<void> {
 }
 
 self.addEventListener('message', (event: MessageEvent<FlyMessage>) => {
-  fly(event.data.scenario).catch(sendFailure);
+  fly(event.data).catch(sendFailure);
 });

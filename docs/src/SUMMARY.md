@@ -14,6 +14,7 @@
 - [Command-line tool](cli.md)
 - [Browser bindings](bindings.md)
 - [Viewer](viewer.md)
+  - [Daylight](daylight.md)
 
 # Physics
 

@@ -6,6 +6,9 @@ import { defineConfig } from '@playwright/test';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ADDRESS = 'http://localhost:4173/';
+const VIEWER = path.join(HERE, '../..');
+/** Serves the pages in bench/, which are not part of the built page. */
+const BENCH_PORT = 4174;
 
 export default defineConfig({
   testDir: HERE,
@@ -17,10 +20,13 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   use: { baseURL: ADDRESS, viewport: { width: 640, height: 360 } },
-  webServer: {
-    command: 'npm run preview',
-    cwd: path.join(HERE, '../..'),
-    url: ADDRESS,
-    reuseExistingServer: false,
-  },
+  webServer: [
+    { command: 'npm run preview', cwd: VIEWER, url: ADDRESS, reuseExistingServer: false },
+    {
+      command: `npm run dev -- --port ${String(BENCH_PORT)} --strictPort`,
+      cwd: VIEWER,
+      url: `http://localhost:${String(BENCH_PORT)}/tests/browser/bench/index.html`,
+      reuseExistingServer: false,
+    },
+  ],
 });

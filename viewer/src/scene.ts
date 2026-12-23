@@ -1,51 +1,30 @@
-/** The scene: a ground grid, the vehicle, and a camera that follows it. */
-import {
-  Color,
-  DirectionalLight,
-  Fog,
-  HemisphereLight,
-  PerspectiveCamera,
-  Scene,
-  WebGPURenderer,
-} from 'three/webgpu';
-import type { Group } from 'three/webgpu';
+/** The scene: the outdoors, the vehicle, and a camera that follows it. */
+import { PerspectiveCamera } from 'three/webgpu';
+import type { Group, WebGPURenderer } from 'three/webgpu';
 
 import { toRenderAttitude, toRenderPosition } from './frames.ts';
 import type { NedVector } from './frames.ts';
-import { buildGround } from './ground.ts';
 import type { Pose } from './interpolate.ts';
+import type { Daylight } from './light/presets.ts';
+import { buildOutdoors, startRenderer } from './outdoors.ts';
+import type { Outdoors } from './outdoors.ts';
+import { sceneColor } from './tokens.ts';
 import { buildVehicle } from './vehicle.ts';
 
-/** Distances from the camera at which the ground starts to fade and is gone, in meters. */
-const FADE_FROM_M = 8;
-const FADE_TO_M = 45;
-/** From the vehicle to the camera: behind, to the right and above, in meters. */
-const CAMERA_OFFSET: NedVector = [-2.4, 1, -1.5];
+/** From the vehicle to the camera, in meters: to the south, west and up, with the sky in view. */
+const CAMERA_OFFSET: NedVector = [-2.6, -1.2, -0.75];
 /** Sharper than this costs drawing time without looking better. */
 const MAX_PIXEL_RATIO = 2;
-
-/** The colors in tokens.css whose names start with `--scene-`. */
-function sceneColor(name: string): Color {
-  const value = getComputedStyle(document.documentElement).getPropertyValue(`--scene-${name}`);
-  return new Color(value.trim());
-}
-
-function buildLights(): readonly [HemisphereLight, DirectionalLight] {
-  const sky = new HemisphereLight(sceneColor('rotor'), sceneColor('grid'), 2);
-  const sun = new DirectionalLight(sceneColor('rotor'), 3);
-  sun.position.set(...toRenderPosition([-3, 4, -8]));
-  return [sky, sun];
-}
 
 /** Draws a flight on a canvas, with WebGPU, or with WebGL2 where the browser has no WebGPU. */
 export class FlightScene {
   readonly #renderer: WebGPURenderer;
   readonly #canvas: HTMLCanvasElement;
-  readonly #scene = new Scene();
-  readonly #camera = new PerspectiveCamera(45, 1, 0.05, 500);
+  readonly #camera = new PerspectiveCamera(45, 1, 0.05, 6000);
   readonly #vehicle: Group;
+  readonly #outdoors: Outdoors;
 
-  private constructor(renderer: WebGPURenderer, canvas: HTMLCanvasElement) {
+  private constructor(renderer: WebGPURenderer, canvas: HTMLCanvasElement, daylight: Daylight) {
     this.#renderer = renderer;
     this.#canvas = canvas;
     this.#vehicle = buildVehicle({
@@ -54,22 +33,19 @@ export class FlightScene {
       nose: sceneColor('nose'),
     });
     this.#vehicle.visible = false;
-    const background = sceneColor('background');
-    this.#scene.background = background;
-    this.#scene.fog = new Fog(background, FADE_FROM_M, FADE_TO_M);
-    this.#scene.add(
-      this.#vehicle,
-      ...buildGround(sceneColor('grid'), sceneColor('axis')),
-      ...buildLights(),
-    );
+    this.#outdoors = buildOutdoors(renderer, daylight);
+    this.#outdoors.scene.add(this.#vehicle);
     this.#follow();
   }
 
   /** Starts the graphics. Fails if the browser has neither WebGPU nor WebGL2. */
-  static async create(canvas: HTMLCanvasElement, forceWebGL: boolean): Promise<FlightScene> {
-    const renderer = new WebGPURenderer({ canvas, antialias: true, forceWebGL });
-    await renderer.init();
-    return new FlightScene(renderer, canvas);
+  static async create(
+    canvas: HTMLCanvasElement,
+    daylight: Daylight,
+    forceWebGL: boolean,
+  ): Promise<FlightScene> {
+    const renderer = await startRenderer(canvas, daylight, forceWebGL);
+    return new FlightScene(renderer, canvas, daylight);
   }
 
   /** The browser's graphics interface in use. */
@@ -93,7 +69,7 @@ export class FlightScene {
   /** Draws the scene, at the canvas's size now. */
   draw(): void {
     this.#fit();
-    this.#renderer.render(this.#scene, this.#camera);
+    this.#renderer.render(this.#outdoors.scene, this.#camera);
   }
 
   #follow(): void {
@@ -114,5 +90,6 @@ export class FlightScene {
     this.#renderer.setSize(width, height, false);
     this.#camera.aspect = width / height;
     this.#camera.updateProjectionMatrix();
+    this.#outdoors.sunlight.refit();
   }
 }

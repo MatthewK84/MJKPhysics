@@ -86,6 +86,8 @@ Its browser test flies a scenario in Chromium, which Playwright downloads once
 cargo build -p mjk-cli --release --locked && cd viewer && npm run build && npm run test:browser
 ```
 
+After a change to how the scene looks, `npm run screenshots` takes the book's pictures of it again.
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` and `.github/workflows/docs.yml` run on every pull request and every
@@ -104,7 +106,7 @@ fails within a day. Each check is its own job, so each can be required before me
 | `Coverage` | engine line coverage of at least 90 %, reported in the job summary |
 | `Mutation testing (changed lines)` | `cargo mutants --in-diff` on the lines the change touches, in two passes; any surviving mutant fails |
 | `API docs` | `cargo doc --workspace --no-deps --locked` with `RUSTDOCFLAGS=-D warnings` |
-| `WebAssembly build` | `npm run build:wasm`: the browser's engine, its JavaScript bindings and `wasm-opt`; fails if the committed type definitions are stale, the result is 500 KB gzipped or more, or `npm run test:engine` finds any tick of an example scenario that differs from its native flight; then `npm run build` and `npm run test:browser`: the built page flies a scenario in Chromium to the fingerprint `mjk run` prints |
+| `WebAssembly build` | `npm run build:wasm`: the browser's engine, its JavaScript bindings and `wasm-opt`; fails if the committed type definitions are stale, the result is 500 KB gzipped or more, or `npm run test:engine` finds any tick of an example scenario that differs from its native flight; then `npm run build` and `npm run test:browser`: the built page flies a scenario in Chromium to the fingerprint `mjk run` prints, and its light and shadows are measured |
 | `Native and WebAssembly agree` | builds `mjk` natively and for `wasm32-wasip1`, runs both (the WASI build under Node, `viewer/scripts/run-wasi.mjs`), and requires each study's output to match the other and the book's table byte for byte |
 | `Viewer` | `npm audit`; typecheck, lint, format check and unit tests of `viewer/`, the README hero and the book scripts; `npm run lint:ui` |
 | `Docs site` | `cargo xtask equations`, type-check of `docs/theme/math.js`, `mdbook build docs` (workflow `docs.yml`) |

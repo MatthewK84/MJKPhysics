@@ -26,14 +26,16 @@ export interface VehicleColors {
 }
 
 /** From the center to each rotor, forward and to the side, in meters. */
-const ARM_M = 0.18;
-const ROTOR_RADIUS_M = 0.13;
+export const ARM_M = 0.18;
+export const ROTOR_RADIUS_M = 0.13;
 const ROTOR_SEGMENTS = 32;
 const NOSE_SEGMENTS = 16;
 
 function part(geometry: BufferGeometry, color: Color, at: NedVector): Mesh {
   const mesh = new Mesh(geometry, new MeshStandardNodeMaterial({ color, roughness: 0.6 }));
   mesh.position.set(...toRenderPosition(at));
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
   return mesh;
 }
 

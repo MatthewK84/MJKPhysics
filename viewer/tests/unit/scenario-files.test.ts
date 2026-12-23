@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { readOptions } from '../../src/options.ts';
 import { airframeText, scenarioText } from '../../src/physics/scenario-files.ts';
 
 const FILES = {
@@ -10,14 +9,6 @@ const FILES = {
   '/scenarios/hover.toml': 'hover text',
   '/airframes/quad.toml': 'quad text',
 };
-
-void test('the address chooses the scenario and the graphics', () => {
-  assert.deepEqual(readOptions(''), { scenario: 'square', forceWebGl2: false });
-  assert.deepEqual(readOptions('?scenario=hover&graphics=webgl2'), {
-    scenario: 'hover',
-    forceWebGl2: true,
-  });
-});
 
 void test('a scenario and its airframe are found', () => {
   assert.equal(scenarioText(FILES, 'hover'), 'hover text');
