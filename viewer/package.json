@@ -2,13 +2,16 @@
   "name": "mjk-viewer",
   "version": "0.0.0",
   "private": true,
-  "description": "Browser viewer for MJKPhysics. The renderer arrives with milestone M3.",
+  "description": "Browser viewer for MJKPhysics: flies a scenario in real time and draws it.",
   "license": "MIT OR Apache-2.0",
   "type": "module",
   "engines": {
     "node": ">=22"
   },
   "scripts": {
+    "dev": "vite --config scripts/vite.config.mjs",
+    "build": "vite build --config scripts/vite.config.mjs",
+    "preview": "vite preview --config scripts/vite.config.mjs --port 4173 --strictPort",
     "typecheck": "tsc --noEmit && tsc -p tests",
     "lint": "eslint --max-warnings 0 .",
     "format": "prettier --write .",
@@ -16,22 +19,28 @@
     "typecheck:scripts": "tsc -p scripts && tsc -p ../assets/readme && tsc -p ../docs/theme",
     "lint:scripts": "cd .. && eslint --config viewer/eslint.config.js --max-warnings 0 assets/readme docs/theme",
     "format:scripts": "prettier --config .prettierrc.json --check ../assets/readme/*.{js,mjs,ts,json} ../docs/theme/*.{js,ts,json}",
-    "check": "npm run typecheck && npm run lint && npm run format:check && npm run typecheck:scripts && npm run lint:scripts && npm run format:scripts && npm run lint:ui",
+    "check": "npm run typecheck && npm run lint && npm run format:check && npm run typecheck:scripts && npm run lint:scripts && npm run format:scripts && npm run lint:ui && npm run test:unit",
     "lint:ui": "node scripts/lint-ui.mjs",
     "build:wasm": "npm run wasm:compile && npm run wasm:bind && npm run wasm:optimize",
     "wasm:compile": "cargo build -p mjk-wasm --profile web --locked --target wasm32-unknown-unknown",
     "wasm:bind": "wasm-bindgen --target web --out-dir src/wasm ../target/wasm32-unknown-unknown/web/mjk_wasm.wasm",
     "wasm:optimize": "wasm-opt -O3 src/wasm/mjk_wasm_bg.wasm -o src/wasm/mjk_wasm_bg.wasm",
-    "test:engine": "node --test --disable-warning=ExperimentalWarning tests/*.test.ts"
+    "test:engine": "node --test --disable-warning=ExperimentalWarning tests/*.test.ts",
+    "test:unit": "node --test tests/unit/*.test.ts",
+    "test:browser": "playwright test --config tests/browser/playwright.config.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.63.0",
     "@types/node": "22.20.5",
+    "@types/three": "0.187.0",
     "binaryen": "132.0.0",
     "eslint": "10.15.0",
     "eslint-config-prettier": "10.1.8",
     "prettier": "3.10.1",
+    "three": "0.187.0",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.74.0"
+    "typescript-eslint": "8.74.0",
+    "vite": "8.4.2"
   }
 }

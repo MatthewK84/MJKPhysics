@@ -73,6 +73,19 @@ cd viewer && npm run build:wasm
 cargo build -p mjk-cli --release --locked && cd viewer && npm run test:engine
 ```
 
+With the engine built, the viewer runs at the address this prints, and reloads as you edit it:
+
+```bash
+cd viewer && npm run dev
+```
+
+Its browser test flies a scenario in Chromium, which Playwright downloads once
+(`npx playwright install chromium`):
+
+```bash
+cargo build -p mjk-cli --release --locked && cd viewer && npm run build && npm run test:browser
+```
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` and `.github/workflows/docs.yml` run on every pull request and every
@@ -91,9 +104,9 @@ fails within a day. Each check is its own job, so each can be required before me
 | `Coverage` | engine line coverage of at least 90 %, reported in the job summary |
 | `Mutation testing (changed lines)` | `cargo mutants --in-diff` on the lines the change touches, in two passes; any surviving mutant fails |
 | `API docs` | `cargo doc --workspace --no-deps --locked` with `RUSTDOCFLAGS=-D warnings` |
-| `WebAssembly build` | `npm run build:wasm`: the browser's engine, its JavaScript bindings and `wasm-opt`; fails if the committed type definitions are stale, the result is 500 KB gzipped or more, or `npm run test:engine` finds any tick of an example scenario that differs from its native flight |
+| `WebAssembly build` | `npm run build:wasm`: the browser's engine, its JavaScript bindings and `wasm-opt`; fails if the committed type definitions are stale, the result is 500 KB gzipped or more, or `npm run test:engine` finds any tick of an example scenario that differs from its native flight; then `npm run build` and `npm run test:browser`: the built page flies a scenario in Chromium to the fingerprint `mjk run` prints |
 | `Native and WebAssembly agree` | builds `mjk` natively and for `wasm32-wasip1`, runs both (the WASI build under Node, `viewer/scripts/run-wasi.mjs`), and requires each study's output to match the other and the book's table byte for byte |
-| `Viewer` | `npm audit`; typecheck, lint and format check of `viewer/`, the README hero and the book scripts; `npm run lint:ui` |
+| `Viewer` | `npm audit`; typecheck, lint, format check and unit tests of `viewer/`, the README hero and the book scripts; `npm run lint:ui` |
 | `Docs site` | `cargo xtask equations`, type-check of `docs/theme/math.js`, `mdbook build docs` (workflow `docs.yml`) |
 
 All Rust jobs build with `RUSTFLAGS=-D warnings` (except mutation testing, where a mutant that only
@@ -256,8 +269,9 @@ JavaScript files use `// @ts-check` with JSDoc types and are type-checked with `
 
 Interface code follows [ADR 0007](docs/src/adr/0007-interface-standard.md): tokens from one file,
 no gradients, blur, radius above 4 px, shadows outside a token (for floating layers only),
-decorative color, emoji or slow motion, and self-hosted assets. `npm run lint:ui` scans `viewer/src` and `docs/theme` and must report nothing. The
-rendered 3D scene and the README hero are exempt.
+decorative color, emoji or slow motion, and self-hosted assets. `npm run lint:ui` scans `viewer/src`,
+`viewer/index.html` and `docs/theme`, and must report nothing. The rendered 3D scene and the README
+hero are exempt.
 
 ### Python (planned)
 

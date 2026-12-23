@@ -1,0 +1,69 @@
+# Viewer
+
+The viewer flies an example scenario in the browser, in real time, and draws it. It is the first
+part of the renderer ([ADR 0004](adr/0004-renderer-stack.md)): a ground grid, a stand-in vehicle and
+a camera that follows it. The vehicle is the same for every scenario and not to scale; its orange
+cone marks the nose.
+
+It needs Node 22 or newer and the engine's [WebAssembly build](bindings.md):
+
+```bash
+cd viewer && npm ci && npm run build:wasm && npm run build && npm run preview
+```
+
+Then open the address it prints. The address chooses what to fly and how to draw it:
+
+| Address ends in | Effect |
+|---|---|
+| nothing | flies `scenarios/square.toml` |
+| `?scenario=hover` | flies `scenarios/hover.toml`; any file in `scenarios/` works |
+| `?graphics=webgl2` | draws with WebGL2 even where the browser has WebGPU |
+
+Join two with `&`. The scenario and airframe files are built into the page, so a changed file needs
+`npm run build` again. `npm run dev` serves the page without that step.
+
+The strip above the scene shows the frame rate and the longest wait between two frames, both over
+the last second, and which graphics interface is in use. When the flight ends, it shows the
+fingerprint, which must be the one `mjk run` prints for the same file.
+
+## From the engine to the screen
+
+Physics and drawing keep their own time, so neither can delay or change the other:
+
+1. **A worker flies.** Every 8 ms, `src/physics/worker.ts` takes the 1 ms steps the clock has made
+   due. It then copies the state and hands the copy over: the buffer moves to the page without
+   being copied again. The page shares no memory with the worker, because GitHub Pages can't send
+   the headers that sharing needs.
+2. **The page draws.** Before each repaint, `src/playback.ts` finds the moment to show, 8 ms ago,
+   and blends the two latest states to it. If the worker is late, the vehicle waits at the latest
+   state; it is never drawn where it has not been.
+
+Which steps are taken together depends on the clock, but the flight does not: the engine flies the
+same ticks one at a time or thirty at once.
+
+A flight that falls behind catches up at no more than 32 steps an update. If it is more than 250 ms
+behind, for example because the computer slept, it pauses and goes on from where it was. No step is
+skipped, so the fingerprint is the same.
+
+## Axes
+
+The engine's axes point north, east and down; three.js's point east, up and south. `src/frames.ts`
+converts positions and attitudes between them ([render frame](conventions.md#24-render-frame)), and
+is the only file that does. Shapes given in body axes go through the same function.
+
+Attitudes are blended linearly and scaled back to length 1. Over one update, 8 ms, that stays within
+0.001° of a steady turn, even at 1000° a second.
+
+## What CI checks
+
+| Property | Check |
+|---|---|
+| The flight on the screen is the native one | `viewer/tests/browser/viewer.spec.ts` watches the 20 s Crazyflie scenario in Chromium; it must end with the fingerprint of `mjk run` |
+| Nothing is loaded from another site | the same test fails on any request that leaves the page's own address |
+| A failure is shown, and can be retried | the engine's download is blocked, then allowed |
+| Axes are converted correctly | `viewer/tests/unit/frames.test.ts`: each axis, roll, pitch and yaw, and 200 attitudes for which turning then converting must equal converting then turning |
+| Blending and pacing | `viewer/tests/unit/playback.test.ts` and `timing.test.ts` |
+
+CI's machines have no graphics card, so it can't show that drawing keeps up with a 60 Hz display, and
+it draws with WebGL2 only. Those two are checked by hand, on a computer with one, by reading the
+strip.

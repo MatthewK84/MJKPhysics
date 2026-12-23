@@ -15,6 +15,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SCANNED = ['viewer/src', 'docs/theme'];
+/** Interface files outside those folders. */
+const SCANNED_FILES = ['viewer/index.html'];
 const EXTENSIONS = /\.(?:css|hbs|html|js|mjs|ts)$/;
 /** Folders not written here: dependencies, builds, and wasm-bindgen's output (`src/wasm`). */
 const SKIPPED_DIRS = new Set(['node_modules', 'dist', 'wasm']);
@@ -94,7 +96,8 @@ function scanText(file, text) {
 
 /** @returns {Hit[]} every hit in the scanned directories, in path order */
 function scanRepository() {
-  return SCANNED.flatMap((dir) => listFiles(path.join(ROOT, dir)))
+  const folders = SCANNED.flatMap((dir) => listFiles(path.join(ROOT, dir)));
+  return [...folders, ...SCANNED_FILES.map((file) => path.join(ROOT, file))]
     .sort()
     .flatMap((full) => {
       const file = path.relative(ROOT, full).split(path.sep).join('/');
@@ -111,7 +114,7 @@ try {
     console.error(`lint:ui found ${String(hits.length)} banned pattern(s)`);
     process.exitCode = 1;
   } else {
-    console.log(`lint:ui ok: ${SCANNED.join(', ')}`);
+    console.log(`lint:ui ok: ${[...SCANNED, ...SCANNED_FILES].join(', ')}`);
   }
 } catch (error) {
   console.error(

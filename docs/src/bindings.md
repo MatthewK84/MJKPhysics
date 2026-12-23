@@ -109,6 +109,6 @@ the next double. It named the same tick and rotor for all five scenarios.
 Some state is only in the fingerprint, such as the controllers' integrators. If that differs first,
 the job gives that tick and the first field to follow.
 
-These checks run under Node; tests in a browser arrive with the viewer. All five example scenarios
+These checks run under Node; the [viewer's](viewer.md#what-ci-checks) run in a browser. All five example scenarios
 use rotor models cheap enough to fly in a second or two. Blade element rotors are compared by the
 *Native and WebAssembly agree* job, in a WebAssembly build of `mjk` rather than of the bindings.
