@@ -178,6 +178,15 @@ fn a_harmonic_unloads_the_side_it_blows_down_on() {
     // Less thrust on the advancing side is a positive roll moment, Eq. (ROTF-11).
     assert!(advancing.roll_moment_n_m > 1e-3);
     assert!(advancing.pitch_moment_n_m.abs() < 1e-6);
+    // Its size, for small inflow angles: `¼ρaBΩ v_s Σ c r³/R Δr`, the harmonic growing with r/R.
+    let blade: f64 = rotor
+        .blade()
+        .annuli()
+        .map(|part| part.chord_m * libm::pow(part.radius_m, 3.0) / RADIUS_M * part.width_m)
+        .sum();
+    let thin_n_m = 0.25 * air.density_kg_m3 * 5.7 * 2.0 * SPEED_RAD_S * blade;
+    let ratio = advancing.roll_moment_n_m / thin_n_m;
+    assert!((ratio - 1.0).abs() < 0.05, "{ratio}");
     // The same harmonic a quarter turn on: less thrust at the trailing edge.
     let turned = advancing.roll_moment_n_m + trailing.pitch_moment_n_m;
     assert!(turned.abs() < 1e-6 * advancing.roll_moment_n_m, "{turned}");
@@ -272,6 +281,15 @@ fn bad_inputs_are_errors() {
             ..
         })
     ));
+    // Blades of no chord have a thrust of exactly zero, which no hover can use.
+    let bare = [0.15, 1.0].map(|radius_ratio| Station {
+        radius_ratio,
+        chord_ratio: 0.0,
+        twist_rad: 0.2,
+    });
+    let bladeless = Blade::new(RADIUS_M, 2, &bare, 24, rotor.blade().losses()).unwrap();
+    let still = Propeller::new(bladeless, polar().unwrap()).inflow_profile(SPEED_RAD_S, &air);
+    assert!(still.is_err(), "{still:?}");
     let profile = rotor.inflow_profile(SPEED_RAD_S, &air).unwrap();
     let hover = profile.hover();
     let attempt = |speed: f64, at: RelativeWind| {
@@ -297,8 +315,8 @@ fn induced_flows_add_and_scale() {
         sine_m_s: 2.0,
         cosine_m_s: 3.0,
     };
-    let sum = flow * 2.0 + InducedFlow::even(10.0);
-    assert_near(fields(sum), [12.0, 4.0, 6.0], 1e-15);
+    let sum = flow * 5.0 + InducedFlow::even(10.0);
+    assert_near(fields(sum), [15.0, 10.0, 15.0], 1e-15);
     assert_near(fields(flow + flow), [2.0, 4.0, 6.0], 1e-15);
     assert_eq!(flow.velocities(), flow);
     assert_eq!(flow.positions(), InducedFlow::even(0.0));
