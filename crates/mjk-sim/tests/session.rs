@@ -58,7 +58,10 @@ fn uneven_steps_fly_the_same_flight_as_the_command_line() {
     let mut hashes = Vec::new();
     // Steps of 1, 2, 3, … ticks, cut at each checkpoint.
     let mut size = 0;
-    while !session.finished() {
+    for _ in 0..3000 {
+        if session.finished() {
+            break;
+        }
         if session.tick().is_multiple_of(1000) {
             hashes.push(session.state_hash());
         }
