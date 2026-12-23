@@ -51,7 +51,17 @@
   --scene-asphalt: #595a5b;
   --scene-paint: #dcdcd7;
   --scene-marker: #d9621e; /* cones, and bands on the post */
-  --scene-frame: #5c6673; /* the vehicle's body and arms */
-  --scene-rotor: #a1aab8;
-  --scene-nose: #e3a008; /* the vehicle's front */
+
+  /* The vehicle. An airframe file may give its body another color. */
+  --scene-carbon-fiber: #2b2b2b;
+  --scene-aluminum: #b4b8bd;
+  --scene-circuit-board: #1c2422;
+  --scene-foam: #d8d9d6;
+  --scene-plastic: #5c6673;
+  --scene-print: #dcdcd7; /* on a circuit board */
+  --scene-trim: #33373b; /* mounts, feet and housings */
+  --scene-motor: #8d949c;
+  --scene-battery: #2f4a73;
+  --scene-propeller: #24272a;
+  --scene-front: #e3a008; /* bands on the arms in front */
 }

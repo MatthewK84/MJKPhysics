@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 import { EngineError, loadEngine } from '../src/engine.ts';
 import type { Engine } from '../src/engine.ts';
+import { rotorsOf } from '../src/airframe/shape.ts';
 
 function pathOf(relative: string): string {
   return fileURLToPath(new URL(relative, import.meta.url));
@@ -95,4 +96,41 @@ void test('a tick count that is not a whole number in range is refused before th
 void test('a scenario names its airframe, and an unknown field is refused', () => {
   assert.equal(engine.airframeFile(scenario), '../airframes/example-quadrotor.toml');
   assert.throws(() => engine.fieldIndex('altitude'), RangeError);
+});
+
+void test('moving a rotor in the airframe file moves the drawn one by as much', () => {
+  const moved = airframe.replace('[159.1, 159.1, -35]', '[179.1, 164.1, -45]');
+  assert.notEqual(moved, airframe);
+  const [before, after] = [airframe, moved].map((text) =>
+    rotorsOf(engine.airframeShape(scenario, text)),
+  );
+  assert.ok(before !== undefined && after !== undefined);
+  assert.equal(before.length, 4);
+  const by = [0.02, 0.005, -0.01];
+  before.forEach(({ index, hub }, place) => {
+    hub.forEach((value, axis) => {
+      const expected = value + (index === 0 ? (by[axis] ?? Number.NaN) : 0);
+      assert.ok(Math.abs((after[place]?.hub[axis] ?? Number.NaN) - expected) < 1e-12);
+    });
+  });
+});
+
+void test('an airframe is drawn as its file says, and a bad file is a ConfigError', () => {
+  const shape = engine.airframeShape(scenario, airframe);
+  assert.equal(shape.frameMaterial, 'plastic');
+  assert.equal(shape.color, '#2f6fde');
+  assert.equal(shape.landingGear?.kind, 'skids');
+  const [propeller] = shape.propellers;
+  assert.equal(propeller?.blades, 2);
+  assert.equal(propeller.stations.length, 18);
+  assert.equal(propeller.stations.at(-1)?.radiusRatio, 1);
+  assert.deepEqual(propeller.section[0], [1, 0]);
+  assert.deepEqual(
+    propeller.rotors.map(({ spin }) => spin),
+    ['ccw', 'ccw', 'cw', 'cw'],
+  );
+  assert.throws(
+    () => engine.airframeShape(scenario, 'kind = 3'),
+    (error: unknown) => error instanceof EngineError && error.kind === 'ConfigError',
+  );
 });

@@ -1,8 +1,29 @@
 /** The scene's colors, from the design tokens. */
 import { Color } from 'three/webgpu';
 
+import type { AirframeColors } from './airframe/materials.ts';
+
 /** The color in tokens.css called `--scene-<name>`. */
 export function sceneColor(name: string): Color {
   const value = getComputedStyle(document.documentElement).getPropertyValue(`--scene-${name}`);
   return new Color(value.trim());
+}
+
+/** The colors of a vehicle's parts. */
+export function airframeColors(): AirframeColors {
+  return {
+    frame: {
+      'carbon-fiber': sceneColor('carbon-fiber'),
+      aluminum: sceneColor('aluminum'),
+      'circuit-board': sceneColor('circuit-board'),
+      foam: sceneColor('foam'),
+      plastic: sceneColor('plastic'),
+    },
+    print: sceneColor('print'),
+    trim: sceneColor('trim'),
+    motor: sceneColor('motor'),
+    battery: sceneColor('battery'),
+    propeller: sceneColor('propeller'),
+    front: sceneColor('front'),
+  };
 }

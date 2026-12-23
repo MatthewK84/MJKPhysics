@@ -6,6 +6,15 @@ export interface CardLight {
   readonly sunKlx: number;
 }
 
+/** The draw calls an airframe adds to a picture. */
+export interface AirframeCalls {
+  readonly scenario: string;
+  /** Without shadows. */
+  readonly calls: number;
+  /** With them: each shadow map in use draws the vehicle again. */
+  readonly withShadows: number;
+}
+
 /** The vehicle's shadow in one picture. */
 export interface ShadowView {
   /** The points of the picture inside it. */

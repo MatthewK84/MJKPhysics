@@ -36,6 +36,7 @@ Here `text`, `resolve` and `draw` stand for the page's own code.
 | `loadEngine(source?)` | the engine, loaded from beside the module or from `source` |
 | `engine.airframeFile(scenario)` | the airframe file the scenario names, relative to the scenario |
 | `engine.start(scenario, airframe)` | a flight at tick 0, in trimmed hover |
+| `engine.airframeShape(scenario, airframe)` | the airframe's shape, to draw it |
 | `engine.fields`, `engine.fieldIndex(name)` | the state's field names in order, and one field's place |
 | `flight.step(ticks)` | advances 1 ms a tick, stops at the scenario's end, returns the ticks flown |
 | `flight.state()` | the state now, read in place |
@@ -68,6 +69,14 @@ number written in the page.
 When WebAssembly memory grows, for example because another flight starts, every existing view loses
 its contents. `flight.state()` notices and makes a new one, so call it after each step instead of
 keeping its result.
+
+## An airframe's shape
+
+`engine.airframeShape` returns plain objects, copied out of WebAssembly memory: the body, arms,
+motors, battery and landing gear, and each propeller with its blade stations, its airfoil's outline and
+the rotors that carry it (`viewer/src/airframe/shape.ts`). Lengths are in meters. Positions are in body
+axes from the center of mass, the point the state's position gives. A rotor's `index` is the number in
+its `rotor_speed_` field. [Airframe shapes](airframe-shapes.md) describes how the viewer draws it.
 
 ## Errors
 

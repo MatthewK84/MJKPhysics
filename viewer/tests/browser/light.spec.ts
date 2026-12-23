@@ -7,10 +7,11 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
+import { DRAW_CALL_BUDGET } from '../../src/airframe/build.ts';
+import { CASCADE_ENDS_M } from '../../src/light/cascades.ts';
 import { skyIlluminance, sunIlluminance } from '../../src/light/daylight.ts';
 import { daylightCalled } from '../../src/light/presets.ts';
-import { ARM_M, ROTOR_RADIUS_M } from '../../src/vehicle.ts';
-import type { CardLight, ShadowView } from './bench/results.ts';
+import type { AirframeCalls, CardLight, ShadowView } from './bench/results.ts';
 
 const BENCH = 'http://localhost:4174/tests/browser/bench/index.html';
 
@@ -39,17 +40,30 @@ function spread(values: readonly number[]): number {
 
 test("a Crazyflie's shadow from 2 m up is visible, steady and in place", async ({ page }) => {
   const views = (await measured(page, 'measure=shadow&light=noon')) as readonly ShadowView[];
-  const north = 2 / Math.tan((daylightCalled('noon').altitudeDeg * Math.PI) / 180);
-  // Sunlight is parallel, so level disks cast shadows on level ground at their own size.
-  const scale = 0.092 / (2 * Math.SQRT2 * ARM_M);
-  const widthM = 2 * scale * (ARM_M + ROTOR_RADIUS_M);
+  // The board, which casts most of the shadow, is 10 mm below the center of mass.
+  const north = (2 - 0.01) / Math.tan((daylightCalled('noon').altitudeDeg * Math.PI) / 180);
+  // Sunlight is parallel, so the shadow is as wide as the vehicle: from motor to motor at least,
+  // and from tip to tip at most, since the tips are finer than the shadow map can show.
+  const [motorsM, tipsM] = [0.072, 0.111];
   expect(views).toHaveLength(8);
   for (const view of views) {
     expect(view.darkest).toBeLessThan(0.3);
     expect(Math.abs(view.north - north)).toBeLessThan(0.005);
     expect(Math.abs(view.east)).toBeLessThan(0.005);
-    expect(Math.abs(view.widthM - widthM)).toBeLessThan(0.01);
+    expect(view.widthM).toBeGreaterThan(motorsM);
+    expect(view.widthM).toBeLessThan(tipsM);
   }
-  expect(spread(views.map((view) => view.north))).toBeLessThan(0.001);
-  expect(spread(views.map((view) => view.east))).toBeLessThan(0.001);
+  // A point of the picture covers about 2.6 mm there.
+  expect(spread(views.map((view) => view.north))).toBeLessThan(0.002);
+  expect(spread(views.map((view) => view.east))).toBeLessThan(0.002);
+});
+
+test('every airframe keeps to its budget of draw calls', async ({ page }) => {
+  const counts = (await measured(page, 'measure=calls&light=noon')) as readonly AirframeCalls[];
+  expect(counts).toHaveLength(3);
+  for (const { calls, withShadows } of counts) {
+    expect(calls).toBeGreaterThan(0);
+    expect(calls).toBeLessThanOrEqual(DRAW_CALL_BUDGET);
+    expect(withShadows).toBeLessThanOrEqual(DRAW_CALL_BUDGET * (1 + CASCADE_ENDS_M.length));
+  }
 });

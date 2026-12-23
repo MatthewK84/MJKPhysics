@@ -5,7 +5,9 @@
  * things to them: engine errors with a kind the compiler knows, a check of the tick count before
  * JavaScript converts it, and a view of the state that survives WebAssembly memory growing.
  */
-import init, { Sim, airframe_file, snapshot_fields } from './wasm/mjk_wasm.js';
+import { readDrawing } from './airframe/read-drawing.ts';
+import type { AirframeShape } from './airframe/shape.ts';
+import init, { Sim, airframe_drawing, airframe_file, snapshot_fields } from './wasm/mjk_wasm.js';
 import type { InitInput } from './wasm/mjk_wasm.js';
 
 /** What went wrong: a bad file, a state that is not finite, a solver, or the run itself. */
@@ -124,6 +126,15 @@ export class Engine {
   airframeFile(scenarioToml: string): string {
     try {
       return airframe_file(scenarioToml);
+    } catch (error) {
+      throw converted(error);
+    }
+  }
+
+  /** The shape of the airframe a scenario names, from the text of both files. */
+  airframeShape(scenarioToml: string, airframeToml: string): AirframeShape {
+    try {
+      return readDrawing(airframe_drawing(scenarioToml, airframeToml));
     } catch (error) {
       throw converted(error);
     }

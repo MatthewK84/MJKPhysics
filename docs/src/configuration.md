@@ -287,8 +287,8 @@ These tables are stored and their units checked. The [body aerodynamics](models/
 ([#24](https://github.com/MatthewK84/MJKPhysics/issues/24)) read the drag and the
 [flight controllers](models/flight-control.md)
 ([#26](https://github.com/MatthewK84/MJKPhysics/issues/26),
-[#27](https://github.com/MatthewK84/MJKPhysics/issues/27)) the controller. The renderer (M3)
-defines how the rest are used.
+[#27](https://github.com/MatthewK84/MJKPhysics/issues/27)) the controller. The viewer draws the
+vehicle with `[visual]` ([Airframe shapes](airframe-shapes.md)); nothing in it changes a flight.
 
 | Table | Field | Quantity | Rule |
 |---|---|---|---|
@@ -297,8 +297,15 @@ defines how the rest are used.
 | `[controller]` | **`kind`** | text | Which controller: `cascaded-pid` or `geometric-se3`. Not empty; a vehicle cannot be flown with another kind. |
 | | `gains.<name>` | per gain | For kind `cascaded-pid`, one of the gains its [parameter table](models/flight-control.md#parameters) names, in acceleration units: `1/s` for a P gain or feedforward, `1/s^2` for an I gain, `1` for a D gain, a frequency, angle, angular rate or speed for the rest. For kind `geometric-se3`, one of the gains its [parameter table](models/flight-control.md#parameters-1) names: `1/s^2` for `position_k` and `attitude_k`, `1/s` for `velocity_k` and `rate_k`, an angle for `max_tilt`. Not negative; another name is refused. For another kind, any unit. |
 | `[visual]` | `body_size` | length, vector | Positive. |
+| | `body_position` | length, vector | The body's center from the reference point. Left out, there. |
 | | `arm_width` | length | Positive. |
-| | `color` | text | `#` and six hexadecimal digits. |
+| | `frame_material` | text | `carbon-fiber`, `aluminum`, `circuit-board`, `foam` or `plastic`. |
+| | `color` | text | Of the body and arms: `#` and six hexadecimal digits. |
+| | `motor_diameter`, `motor_height` | length | Positive. |
+| | `battery_size` | length, vector | Positive. Needs `battery_position`. |
+| | `battery_position` | length, vector | The battery's center from the reference point. Needs `battery_size`. |
+| | `landing_gear` | text | `feet`, one under each motor, or `skids`. Needs `landing_gear_height`. |
+| | `landing_gear_height` | length | From the underside of the body to the ground. Positive. Needs `landing_gear`. |
 
 ## Warnings
 

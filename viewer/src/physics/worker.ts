@@ -58,17 +58,24 @@ function flyTo(flight: Flight, timeS: number): void {
   }
 }
 
+/** Starts the scenario called `name`, and tells the page what will fly. */
 function startFlight(engine: Engine, name: string): Flight {
   const files = builtInFiles();
   const scenario = scenarioText(files, name);
-  return engine.start(scenario, airframeText(files, engine.airframeFile(scenario)));
+  const airframe = airframeText(files, engine.airframeFile(scenario));
+  const flight = engine.start(scenario, airframe);
+  send({
+    kind: 'ready',
+    fields: engine.fields,
+    airframe: engine.airframeShape(scenario, airframe),
+  });
+  return flight;
 }
 
 /** Flies the scenario to its end by the clock, or to the moment asked for. */
 async function fly({ scenario, pauseAtS }: FlyMessage): Promise<void> {
   const engine = await loadEngine();
   const flight = startFlight(engine, scenario);
-  send({ kind: 'ready', fields: engine.fields });
   if (pauseAtS !== undefined) {
     flyTo(flight, pauseAtS);
     return;
