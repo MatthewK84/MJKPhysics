@@ -15,6 +15,9 @@ export default defineConfig({
   outputDir: path.join(HERE, '../../dist/test-results'),
   // A flight takes as long as it takes: 20 seconds, on a machine drawing without a graphics card.
   timeout: 120_000,
+  // The tests check that a flight is right, not how fast a page starts. Without a graphics card that
+  // is 2 seconds on one machine and 6 on a busy one, too near the 5 that Playwright waits by itself.
+  expect: { timeout: 30_000 },
   forbidOnly: process.env['CI'] !== undefined,
   // One page at a time, so that two flights do not compete for the processor.
   workers: 1,
