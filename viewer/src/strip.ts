@@ -32,7 +32,7 @@ export class Strip {
   readonly #message = element('message');
   readonly #reason = element('reason');
 
-  constructor(scenario: string) {
+  showScenario(scenario: string): void {
     write(element('scenario'), scenario);
     element('scenario').title = scenario;
   }
@@ -48,6 +48,11 @@ export class Strip {
   /** The flight is under way. */
   flying(): void {
     write(this.#status, 'Flying');
+  }
+
+  /** The flight stands still. */
+  paused(): void {
+    write(this.#status, 'Paused');
   }
 
   /** The flight is over. */

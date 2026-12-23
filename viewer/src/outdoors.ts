@@ -1,0 +1,72 @@
+/** The outdoors around a flight: sun, sky, ground and markers, seen through a camera's settings. */
+import { AgXToneMapping, FogExp2, PCFShadowMap, Scene, WebGPURenderer } from 'three/webgpu';
+
+import type { RenderVector } from './frames.ts';
+import { toRenderPosition } from './frames.ts';
+import { buildGround } from './ground.ts';
+import { exposure } from './light/camera.ts';
+import type { Daylight } from './light/presets.ts';
+import { buildSunlight } from './light/shadows.ts';
+import type { Sunlight } from './light/shadows.ts';
+import { buildSky, hazeColor, skyLight } from './light/sky.ts';
+import { buildMarkers } from './markers.ts';
+import { sceneColor } from './tokens.ts';
+
+/** How far one sees on a clear day, in meters: dark things there keep 2% of their contrast. */
+const VISIBILITY_M = 10_000;
+
+/** The direction of the sun on the screen's axes, of length 1. */
+export function sunDirection({ altitudeDeg, azimuthDeg }: Daylight): RenderVector {
+  const altitude = (altitudeDeg * Math.PI) / 180;
+  const azimuth = (azimuthDeg * Math.PI) / 180;
+  return toRenderPosition([
+    Math.cos(altitude) * Math.cos(azimuth),
+    Math.cos(altitude) * Math.sin(azimuth),
+    -Math.sin(altitude),
+  ]);
+}
+
+/**
+ * Starts the graphics on `canvas`, set to show luminance in kcd/m² as a camera set for `daylight`
+ * would. Fails if the browser has neither WebGPU nor WebGL2.
+ */
+export async function startRenderer(
+  canvas: HTMLCanvasElement,
+  daylight: Daylight,
+  forceWebGL: boolean,
+): Promise<WebGPURenderer> {
+  const renderer = new WebGPURenderer({ canvas, antialias: true, forceWebGL });
+  await renderer.init();
+  renderer.toneMapping = AgXToneMapping;
+  renderer.toneMappingExposure = exposure(daylight.camera);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = PCFShadowMap;
+  return renderer;
+}
+
+/** A lit scene, ready for a vehicle. */
+export interface Outdoors {
+  readonly scene: Scene;
+  readonly sunlight: Sunlight;
+}
+
+/** Builds the scene around a flight, lit for `daylight`. */
+export function buildOutdoors(renderer: WebGPURenderer, daylight: Daylight): Outdoors {
+  const { altitudeDeg } = daylight;
+  const sun = sunDirection(daylight);
+  const concrete = sceneColor('concrete');
+  const paint = sceneColor('paint');
+  const sunlight = buildSunlight(sun, altitudeDeg);
+  const scene = new Scene();
+  // Flights stay over the apron, so its concrete is what lights a vehicle from below.
+  scene.environment = skyLight(renderer, sun, altitudeDeg, concrete);
+  scene.fog = new FogExp2(hazeColor(sun, altitudeDeg), Math.sqrt(-Math.log(0.02)) / VISIBILITY_M);
+  scene.add(
+    buildSky(sun, altitudeDeg),
+    sunlight.lamp,
+    sunlight.lamp.target,
+    buildGround({ grass: sceneColor('grass'), concrete, asphalt: sceneColor('asphalt'), paint }),
+    buildMarkers(sceneColor('marker'), paint),
+  );
+  return { scene, sunlight };
+}

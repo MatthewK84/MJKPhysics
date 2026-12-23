@@ -45,10 +45,12 @@
   --focus-ring: #8abbff;
   --status-critical: #ea696d; /* a flight that cannot start or go on, always beside its message */
 
-  /* The scene: what the renderer draws, before lighting */
-  --scene-background: #0b0e12;
-  --scene-grid: #3d4757;
-  --scene-axis: #8992a0; /* the grid's lines through the start */
+  /* The scene: each surface's color in even white light. The renderer adds the daylight. */
+  --scene-grass: #59693f;
+  --scene-concrete: #a09f9a;
+  --scene-asphalt: #595a5b;
+  --scene-paint: #dcdcd7;
+  --scene-marker: #d9621e; /* cones, and bands on the post */
   --scene-frame: #5c6673; /* the vehicle's body and arms */
   --scene-rotor: #a1aab8;
   --scene-nose: #e3a008; /* the vehicle's front */

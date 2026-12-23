@@ -10,6 +10,7 @@ import './styles/shell.css';
 import { FrameRateMeter } from './frame-rate.ts';
 import { poseLayout, readPose } from './interpolate.ts';
 import type { PoseLayout } from './interpolate.ts';
+import { daylightCalled } from './light/presets.ts';
 import { readOptions } from './options.ts';
 import type { FlyMessage, StateMessage, WorkerMessage } from './physics/messages.ts';
 import { Playback } from './playback.ts';
@@ -18,7 +19,7 @@ import { Strip } from './strip.ts';
 
 /** One flight at a time, from the worker to the screen. */
 class Viewer {
-  readonly #scenario: string;
+  readonly #flight: FlyMessage;
   readonly #scene: FlightScene;
   readonly #strip: Strip;
   readonly #rate = new FrameRateMeter();
@@ -26,8 +27,8 @@ class Viewer {
   #playback = new Playback();
   #layout: PoseLayout | undefined;
 
-  constructor(scenario: string, scene: FlightScene, strip: Strip) {
-    this.#scenario = scenario;
+  constructor(flight: FlyMessage, scene: FlightScene, strip: Strip) {
+    this.#flight = flight;
     this.#scene = scene;
     this.#strip = strip;
   }
@@ -44,8 +45,7 @@ class Viewer {
     worker.addEventListener('error', (event) => {
       this.#strip.failed(event.message || 'The physics worker could not be loaded.');
     });
-    const message: FlyMessage = { kind: 'fly', scenario: this.#scenario };
-    worker.postMessage(message);
+    worker.postMessage(this.#flight);
     this.#worker = worker;
   }
 
@@ -72,6 +72,9 @@ class Viewer {
       case 'state':
         this.#receiveState(message);
         break;
+      case 'paused':
+        this.#strip.paused();
+        break;
       case 'ended':
         this.#strip.ended(message.fingerprint);
         break;
@@ -96,11 +99,18 @@ function sceneCanvas(): HTMLCanvasElement {
   return canvas;
 }
 
-/** Starts the graphics, then the flight. */
-async function start(strip: Strip, scenario: string, forceWebGl2: boolean): Promise<void> {
-  const scene = await FlightScene.create(sceneCanvas(), forceWebGl2);
+/** Reads what the address asks for, starts the graphics, then the flight. */
+async function start(strip: Strip): Promise<void> {
+  const { scenario, light, forceWebGl2, pauseAtS } = readOptions(location.search);
+  strip.showScenario(scenario);
+  const scene = await FlightScene.create(sceneCanvas(), daylightCalled(light), forceWebGl2);
   strip.showGraphics(scene.graphics);
-  const viewer = new Viewer(scenario, scene, strip);
+  const flight: FlyMessage = {
+    kind: 'fly',
+    scenario,
+    ...(pauseAtS === undefined ? {} : { pauseAtS }),
+  };
+  const viewer = new Viewer(flight, scene, strip);
   strip.onAgain(() => {
     viewer.fly();
   });
@@ -110,13 +120,12 @@ async function start(strip: Strip, scenario: string, forceWebGl2: boolean): Prom
   });
 }
 
-const options = readOptions(location.search);
-const strip = new Strip(options.scenario);
+const strip = new Strip();
 strip.loading();
 strip.onRetry(() => {
   location.reload();
 });
-start(strip, options.scenario, options.forceWebGl2).catch((error: unknown) => {
+start(strip).catch((error: unknown) => {
   const reason = error instanceof Error ? error.message : String(error);
-  strip.failed(`The page could not start drawing: ${reason}`);
+  strip.failed(`The page could not start: ${reason}`);
 });

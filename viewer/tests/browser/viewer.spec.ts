@@ -77,3 +77,25 @@ test('an engine that does not load is reported, and trying again flies', async (
   await expect(page.locator('#status')).toHaveText('Flying');
   await expect(page.getByRole('alert')).toBeHidden();
 });
+
+test('a flight opened at a moment stands still there', async ({ page }) => {
+  await page.goto('?scenario=hover&at=12&light=noon');
+  await expect(page.locator('#status')).toHaveText('Paused');
+  await expect(page.locator('#time')).toHaveText('12.0 s');
+  await expect(page.locator('#rate')).toHaveText(/^\d+ fps$/);
+  await expect(page.locator('#time')).toHaveText('12.0 s');
+});
+
+test('a moment past the end shows the end', async ({ page }) => {
+  await page.goto('?scenario=crazyflie-hover&at=1000');
+  await expect(page.locator('#status')).toHaveText('Ended');
+  await expect(page.locator('#time')).toHaveText('20.0 s');
+  await expect(page.locator('#fingerprint')).toHaveText(nativeFingerprint('crazyflie-hover'));
+});
+
+test('a light that is not there is refused, with the names that are', async ({ page }) => {
+  await page.goto('?light=midnight');
+  await expect(page.locator('#status')).toHaveText('Failed');
+  await expect(page.getByRole('alert')).toContainText('There is no light called "midnight"');
+  await expect(page.getByRole('alert')).toContainText('noon, afternoon, evening');
+});

@@ -29,6 +29,7 @@ planned pages so IDs never collide.
 | Holybro X500 V2 | `XV` | [#30](https://github.com/MatthewK84/MJKPhysics/issues/30), [page](../validation/x500.md) |
 | Multirotor validation report | `MR` | [#31](https://github.com/MatthewK84/MJKPhysics/issues/31), [page](../validation/multirotor-report.md) |
 | Trajectories | `TRAJ` | [#28](https://github.com/MatthewK84/MJKPhysics/issues/28), [page](trajectory.md) |
+| The viewer's daylight | `LIGHT` | [#35](https://github.com/MatthewK84/MJKPhysics/issues/35), [page](../daylight.md) |
 | Fixed-wing aerodynamics | `FWA` | [#44](https://github.com/MatthewK84/MJKPhysics/issues/44) |
 | Control-surface actuators | `ACT` | [#45](https://github.com/MatthewK84/MJKPhysics/issues/45) |
 | Fixed-wing propulsion | `FWP` | [#46](https://github.com/MatthewK84/MJKPhysics/issues/46) |
