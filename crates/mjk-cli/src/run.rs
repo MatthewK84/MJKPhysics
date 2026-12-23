@@ -63,25 +63,39 @@ pub fn run(options: &RunOptions) -> Result<Exit, Failure> {
 
 /// Reads the scenario file at `path` and the airframe it names, and flies them.
 fn fly_file(path: &str, seed: Option<u64>) -> Result<ScenarioRecord, Failure> {
+    record_scenario(&source(path)?, seed).map_err(|error| match error {
+        RecordScenarioError::Config(error) => Failure::engine(&error),
+        RecordScenarioError::Fly(error) => fly_failure(&error),
+    })
+}
+
+/// The text of the scenario file at `path` and of the airframe it names, with their names.
+///
+/// # Errors
+///
+/// An input failure if the scenario is malformed, and an I/O failure if a file cannot be read.
+pub fn source(path: &str) -> Result<ScenarioSource, Failure> {
     let document = files::input_name(path);
     let scenario_text = files::read(path)?;
     let scenario =
         load_scenario(document, &scenario_text).map_err(|error| Failure::engine(&error))?;
     let airframe_file = beside(path, &scenario.airframe);
     let airframe_text = files::read(&airframe_file)?;
-    let source = ScenarioSource {
+    Ok(ScenarioSource {
         scenario_file: document.to_owned(),
         scenario_text,
         airframe_file,
         airframe_text,
-    };
-    record_scenario(&source, seed).map_err(|error| match error {
-        RecordScenarioError::Config(error) => Failure::engine(&error),
-        RecordScenarioError::Fly(error @ FlyError::Rotors { .. }) => {
-            Failure::new(Exit::Input, error.to_string())
-        }
-        RecordScenarioError::Fly(error) => Failure::simulation(error),
     })
+}
+
+/// A scenario that could not be flown: bad input if its airframe is not a quadrotor.
+#[must_use]
+pub fn fly_failure(error: &FlyError) -> Failure {
+    match error {
+        FlyError::Rotors { .. } => Failure::new(Exit::Input, error.to_string()),
+        _ => Failure::simulation(error),
+    }
 }
 
 /// The path of `file`, named relative to the scenario file at `scenario`: relative to the

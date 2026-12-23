@@ -10,6 +10,8 @@
 //!   ([#28](https://github.com/MatthewK84/MJKPhysics/issues/28)), writes its log, and reports
 //!   the scenario's assertions.
 //! - `mjk replay <log>` flies a recorded run again and checks it, to the bit.
+//! - `mjk trace` flies a scenario file and writes its fingerprint and state at every tick, to
+//!   compare builds ([#33](https://github.com/MatthewK84/MJKPhysics/issues/33)).
 //! - `mjk airframe <file>` loads an airframe file and prints its page, every parameter with its
 //!   source.
 //! - `mjk random` writes named random streams for statistical test suites.
@@ -21,6 +23,7 @@ mod files;
 mod random;
 mod replay;
 mod run;
+mod trace;
 mod validate;
 
 use std::process::ExitCode;
@@ -52,6 +55,7 @@ fn execute(command: Command) -> Result<Exit, Failure> {
         Command::Timing => validate::timing(),
         Command::Run(options) => run::run(&options),
         Command::Replay { log } => replay::run(&log),
+        Command::Trace { scenario, out } => trace::run(&scenario, &out),
         Command::Airframe { file } => airframe::run(&file),
         Command::Random(rest) => random::run(&rest),
     }

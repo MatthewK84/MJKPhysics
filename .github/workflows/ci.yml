@@ -271,7 +271,7 @@ jobs:
           echo "| Total, of ${budget} allowed | | ${total} |" >> "$GITHUB_STEP_SUMMARY"
           echo "${total} bytes gzipped, of ${budget} allowed"
           test "$total" -lt "$budget"
-      - name: A flight through the bindings matches the native one (#32)
+      - name: Every example scenario matches its native flight at every tick (#33)
         run: |
           cargo build -p mjk-cli --release --locked
           cd viewer

@@ -89,11 +89,26 @@ otherwise turn −1 into the largest count and fly to the end.
 | Property | Check |
 |---|---|
 | A step allocates nothing | `crates/mjk-wasm/tests/step_allocations.rs` flies 30 s under a counting allocator, natively |
-| The flight is the native one | `viewer/tests/engine.test.ts` flies the 60 s square in steps of 16 and 17 ticks; at every second the fingerprint and the 14 logged fields equal the command line's |
-| The state survives memory growing | the same test makes memory grow in mid-flight |
+| Every flight is the native one | `viewer/tests/scenarios.test.ts` flies every file in `scenarios/` in both builds; at every tick the fingerprint and all 25 fields must be equal to the bit |
+| The size of a step changes nothing | `viewer/tests/engine.test.ts` flies the 60 s square in one step, and in the 16 and 17 ticks of a 60 Hz display |
+| The state survives memory growing | `viewer/tests/engine.test.ts` makes memory grow in mid-flight |
 | The type definitions are current | they are generated again and compared with the committed file, which the viewer's type check covers |
 | The download is small | the module and its JavaScript must stay under 500 KB gzipped |
 
-These run under Node. Flying every example scenario in both builds is
-[#33](https://github.com/MatthewK84/MJKPhysics/issues/33); tests in a browser arrive with the
-viewer.
+A new file in `scenarios/` is covered without a change to CI. The native side of each comparison is
+a [trace](cli.md#traces). If the two differ, the job names the scenario, the first tick and the
+quantity:
+
+```text
+hover.toml: tick 12345: rotor_speed_1 is 433.0002659428986 natively and 433.0002659428985 in WebAssembly
+```
+
+That is its report on a native build changed on purpose, to raise one rotor's speed at tick 12 345 to
+the next double. It named the same tick and rotor for all five scenarios.
+
+Some state is only in the fingerprint, such as the controllers' integrators. If that differs first,
+the job gives that tick and the first field to follow.
+
+These checks run under Node; tests in a browser arrive with the viewer. All five example scenarios
+use rotor models cheap enough to fly in a second or two. Blade element rotors are compared by the
+*Native and WebAssembly agree* job, in a WebAssembly build of `mjk` rather than of the bindings.

@@ -15,6 +15,7 @@ usage: mjk --version | --help
        mjk validate --suite multirotor
        mjk run (reference | <scenario.toml>) [--seed <n>] [--log <file.json>] [--csv <file.csv>]
        mjk replay <file.json>
+       mjk trace <scenario.toml> <file>
        mjk airframe <file.toml>
        mjk random <seed> <name>... --bytes <n>
 A file named - is standard input or output.";
@@ -176,6 +177,13 @@ pub enum Command {
         /// The run log.
         log: String,
     },
+    /// Fly a scenario and write its state at every tick.
+    Trace {
+        /// The scenario file.
+        scenario: String,
+        /// Where to write the trace.
+        out: String,
+    },
     /// Load an airframe and print its page.
     Airframe {
         /// The airframe file.
@@ -200,6 +208,13 @@ pub fn parse(words: &[&str]) -> Result<Command, Failure> {
             log: (*log).to_owned(),
         }),
         ["replay", ..] => Err(Failure::usage("name one run log to replay")),
+        ["trace", scenario, out] => Ok(Command::Trace {
+            scenario: (*scenario).to_owned(),
+            out: (*out).to_owned(),
+        }),
+        ["trace", ..] => Err(Failure::usage(
+            "name a scenario file, then the file to write",
+        )),
         ["airframe", file] => Ok(Command::Airframe {
             file: (*file).to_owned(),
         }),
