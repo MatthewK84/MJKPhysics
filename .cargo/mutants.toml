@@ -52,6 +52,8 @@ exclude_re = [
     # The battery's and the power system's position-like parts are zero, which is the default.
     'propulsion/battery\.rs:.*replace <impl Coordinates for BatteryState>::positions -> Self with Default::default\(\)$',
     'propulsion/power\.rs:.*replace <impl Coordinates for PowerState<N>>::positions -> Self with Default::default\(\)$',
+    # The induced flow has no position-like part either: `positions` is all zeros, the default.
+    'rotor/dynamic_inflow\.rs:.*replace <impl Coordinates for InducedFlow>::positions -> Self with Default::default\(\)$',
     # The open-circuit voltage is continuous: at a state of charge exactly on a table point, the
     # segments on either side give the same voltage.
     'propulsion/battery\.rs:.*replace < with <= in OcvTable::voltage_v$',

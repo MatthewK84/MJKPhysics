@@ -21,11 +21,11 @@ const LAG_HEADER: &str = "| Rotor | Speed | Measured (ms) | Theory (ms) | Differ
 
 /// A signed percentage; one that rounds to zero has no sign.
 fn percent(fraction: f64) -> String {
-    let value = 100.0 * fraction;
-    if value.abs() < 0.005 {
+    let text = format!("{:+.2} %", 100.0 * fraction);
+    if matches!(text.as_str(), "+0.00 %" | "-0.00 %") {
         "0.00 %".to_owned()
     } else {
-        format!("{value:+.2} %")
+        text
     }
 }
 
