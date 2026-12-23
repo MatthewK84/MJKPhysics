@@ -276,6 +276,12 @@ jobs:
           cargo build -p mjk-cli --release --locked
           cd viewer
           npm run test:engine
+      - name: The page builds, and a flight watched in a browser is the native one (#34)
+        working-directory: viewer
+        run: |
+          npm run build
+          npx playwright install --with-deps --only-shell chromium
+          npm run test:browser
 
   wasm-agrees:
     name: Native and WebAssembly agree
@@ -377,6 +383,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check
+      - run: npm run test:unit
       - name: Type-check, lint and format-check the README hero and book scripts
         run: |
           npm run typecheck:scripts

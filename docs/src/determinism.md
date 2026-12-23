@@ -219,6 +219,7 @@ change moves ω by about $`2\times10^{-17}`$ rad/s. That is below the resolution
 | An altered input | every hash from its tick on differs, none before | `an_altered_input_changes_every_hash_from_its_tick_on` |
 | Native and WebAssembly (`wasm32-wasip1` under Node) | both studies' output identical to each other and to the book | CI job *Native and WebAssembly agree* |
 | Every example scenario, natively and in the browser's build under Node | fingerprint and all 25 state fields equal to the bit at every tick | `viewer/tests/scenarios.test.ts`, CI job *WebAssembly build* |
+| The Crazyflie's hover, watched in Chromium in real time | final fingerprint equal to `mjk run`'s | `viewer/tests/browser/viewer.spec.ts`, CI job *WebAssembly build* |
 | Windows and macOS (arm64) | the published tables reproduce | weekly `cross-platform.yml` |
 | Recording and replay | no allocation | `allocations` (harness-free test) |
 

@@ -1,0 +1,59 @@
+<!doctype html>
+<!--
+  Operator: an engineer watching a simulated flight for a few minutes on a 1080p laptop at a desk,
+  one vehicle at 60 frames a second, judging within seconds whether it flies as it should.
+  Density: tier 2 (analyst), dark. ADR 0007.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>MJKPhysics viewer</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <header class="strip">
+      <dl class="metrics">
+        <div class="metric name">
+          <dt>Scenario</dt>
+          <dd id="scenario"></dd>
+        </div>
+        <div class="metric value">
+          <dt>Status</dt>
+          <dd id="status" role="status"></dd>
+        </div>
+        <div class="metric value">
+          <dt>Flight time</dt>
+          <dd id="time">–</dd>
+        </div>
+        <div class="metric value">
+          <dt>Frame rate</dt>
+          <dd id="rate">–</dd>
+        </div>
+        <div class="metric value" title="The longest wait between two frames in the last second">
+          <dt>Slowest frame</dt>
+          <dd id="slowest">–</dd>
+        </div>
+        <div class="metric value">
+          <dt>Graphics</dt>
+          <dd id="graphics">–</dd>
+        </div>
+        <div class="metric" title="Equal to the one mjk run prints for this scenario">
+          <dt>Final fingerprint</dt>
+          <dd id="fingerprint" class="hash">–</dd>
+        </div>
+      </dl>
+      <button id="again" type="button" hidden>Fly again</button>
+    </header>
+    <section id="message" class="message" role="alert" hidden>
+      <h2>The flight failed</h2>
+      <p id="reason"></p>
+      <button id="retry" type="button">Try again</button>
+    </section>
+    <main class="workspace">
+      <canvas id="scene" aria-label="The vehicle in flight over a 1 m ground grid"></canvas>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

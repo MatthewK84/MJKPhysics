@@ -1,0 +1,55 @@
+/*
+ * Design tokens for the viewer (operator-grade-ui, section 4; ADR 0007). Every color, size and
+ * spacing value in viewer/src comes from this file, the scene's colors included.
+ */
+:root {
+  /* Spacing: 4px grid */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+
+  /* Type: fonts already on the reader's computer, so none is loaded */
+  --font-ui: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+  --text-xs: 11px; /* labels */
+  --text-md: 13px; /* base text */
+  --text-xl: 18px; /* metric values */
+  --leading-tight: 1.25;
+  --leading-normal: 1.4;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --tracking-label: 0.04em;
+
+  /* Shape and sizing */
+  --radius-sm: 2px;
+  --border-width: 1px;
+  --focus-width: 2px;
+  --control-h: 28px;
+  --strip-h: 52px;
+
+  /* Motion */
+  --duration-fast: 100ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Surfaces and text */
+  --bg-app: #0b0e12;
+  --bg-panel: #11161c;
+  --bg-hover: #1e2530;
+  --border: #2d3643;
+  --border-strong: #3d4757;
+  --text-primary: #e3e7ed;
+  --text-secondary: #a1aab8;
+  --text-muted: #8992a0; /* 4.5:1 or better on both surfaces */
+  --focus-ring: #8abbff;
+  --status-critical: #ea696d; /* a flight that cannot start or go on, always beside its message */
+
+  /* The scene: what the renderer draws, before lighting */
+  --scene-background: #0b0e12;
+  --scene-grid: #3d4757;
+  --scene-axis: #8992a0; /* the grid's lines through the start */
+  --scene-frame: #5c6673; /* the vehicle's body and arms */
+  --scene-rotor: #a1aab8;
+  --scene-nose: #e3a008; /* the vehicle's front */
+}

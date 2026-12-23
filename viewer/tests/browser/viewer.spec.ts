@@ -1,0 +1,79 @@
+/**
+ * The built page in a browser (#34).
+ *
+ * Needs `npm run build`, and `cargo build -p mjk-cli --release --locked` for the flight to compare
+ * with. It checks the flight, not the drawing's speed or look: CI has no graphics card.
+ */
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+
+/** The fingerprint `mjk run` prints at the end of the scenario called `name`. */
+function nativeFingerprint(name: string): string {
+  const command = path.join(ROOT, 'target/release/mjk');
+  const output = execFileSync(command, ['run', path.join(ROOT, 'scenarios', `${name}.toml`)], {
+    encoding: 'utf8',
+  });
+  const found = /final fingerprint ([0-9a-f]{16})/.exec(output)?.[1];
+  if (found === undefined) {
+    throw new Error(`mjk run printed no fingerprint:\n${output}`);
+  }
+  return found;
+}
+
+/** Collects what must not happen on `page`: errors, and requests to anywhere else. */
+function watch(page: Page, address: string): readonly string[] {
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(`error: ${error.message}`));
+  page.on('console', (message) => {
+    if (message.type() === 'error') {
+      problems.push(`console: ${message.text()}`);
+    }
+  });
+  page.on('request', (request) => {
+    if (!request.url().startsWith(address) && !request.url().startsWith('data:')) {
+      problems.push(`request: ${request.url()}`);
+    }
+  });
+  return problems;
+}
+
+test('a flight watched in the browser is the flight mjk run flies', async ({ page, baseURL }) => {
+  const problems = watch(page, baseURL ?? '');
+  await page.goto('?scenario=crazyflie-hover');
+  await expect(page.locator('#status')).toHaveText('Flying');
+  await expect(page.locator('#graphics')).toHaveText(/^(WebGPU|WebGL2)$/);
+  await expect(page.locator('#rate')).toHaveText(/^\d+ fps$/);
+  await expect(page.locator('#status')).toHaveText('Ended', { timeout: 90_000 });
+  await expect(page.locator('#time')).toHaveText('20.0 s');
+  await expect(page.locator('#fingerprint')).toHaveText(nativeFingerprint('crazyflie-hover'));
+
+  await page.getByRole('button', { name: 'Fly again' }).click();
+  await expect(page.locator('#status')).toHaveText('Flying');
+  await expect(page.locator('#fingerprint')).toHaveText('–');
+  await expect(page.locator('#time')).toHaveText(/^[01]\.\d s$/);
+  expect(problems).toEqual([]);
+});
+
+test('a scenario that is not there is refused, with the names that are', async ({ page }) => {
+  await page.goto('?scenario=hovr');
+  await expect(page.locator('#status')).toHaveText('Failed');
+  await expect(page.getByRole('alert')).toContainText('There is no scenario called "hovr"');
+  await expect(page.getByRole('alert')).toContainText('square');
+});
+
+test('an engine that does not load is reported, and trying again flies', async ({ page }) => {
+  await page.route('**/*.wasm', (route) => route.abort());
+  await page.goto('');
+  await expect(page.locator('#status')).toHaveText('Failed');
+  await expect(page.getByRole('alert')).toContainText('The flight failed');
+  await page.unroute('**/*.wasm');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.locator('#status')).toHaveText('Flying');
+  await expect(page.getByRole('alert')).toBeHidden();
+});
