@@ -126,6 +126,8 @@ fn the_airframe_is_drawn_as_its_file_says() {
     assert_eq!(drawing.landing_gear().as_deref(), Some("feet"));
     let height = drawing.landing_gear_height().expect("landing gear");
     assert!(near(&[height], &[0.0167]));
+    assert_eq!(drawing.model(), None);
+    assert!(near(&drawing.reference(), &[0.0, 0.0, 0.0]));
     let propellers = drawing.propellers();
     assert_eq!(propellers.len(), 1);
     let propeller = propellers.first().expect("a propeller");

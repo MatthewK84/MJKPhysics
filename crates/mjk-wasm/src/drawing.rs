@@ -108,6 +108,21 @@ impl AirframeDrawing {
         self.0.landing_gear.map(|(_, height_m)| height_m)
     }
 
+    /// The file name of a glTF model to draw instead of the body, arms, motors, battery and landing
+    /// gear, if the file gives one.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn model(&self) -> Option<String> {
+        self.0.model.clone()
+    }
+
+    /// The airframe's reference point, where a model's origin goes.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn reference(&self) -> Vec<f64> {
+        self.0.reference_m.to_array().to_vec()
+    }
+
     /// The propellers that rotors carry.
     #[wasm_bindgen(getter)]
     #[must_use]

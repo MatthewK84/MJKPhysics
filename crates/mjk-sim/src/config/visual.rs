@@ -101,6 +101,9 @@ pub struct VisualConfig {
     pub landing_gear: Option<LandingGear>,
     /// From the underside of the body to the ground.
     pub landing_gear_height: Option<Parameter<f64>>,
+    /// A glTF model of everything that does not turn: the name of a `.glb` file in
+    /// `airframes/models/`.
+    pub model: Option<String>,
 }
 
 /// How the airframe looks, in SI units.
@@ -124,6 +127,8 @@ pub struct Visual {
     pub battery: Option<Cuboid>,
     /// What the vehicle stands on, and how far the ground is below the body, m.
     pub landing_gear: Option<(LandingGear, f64)>,
+    /// The file name of a glTF model that is drawn instead of all of the above.
+    pub model: Option<String>,
 }
 
 impl VisualConfig {
@@ -132,8 +137,8 @@ impl VisualConfig {
     /// # Errors
     ///
     /// [`EngineError::Config`] for a bad parameter, a size that is not positive, a color that is
-    /// not `#` and six hexadecimal digits, or half of a pair: a battery or landing gear needs
-    /// both of its fields.
+    /// not `#` and six hexadecimal digits, a model that is not the plain name of a `.glb` file, or
+    /// half of a pair: a battery or landing gear needs both of its fields.
     pub fn resolve(
         &self,
         resolver: &mut Resolver<'_>,
@@ -142,6 +147,13 @@ impl VisualConfig {
         if let Some(color) = self.color.as_ref().filter(|color| !is_color(color)) {
             let reason = format!("a color is # and six hexadecimal digits; found \"{color}\"");
             return Err(resolver.error(path.key("color"), reason));
+        }
+        if let Some(model) = self.model.as_ref().filter(|model| !is_model(model)) {
+            let reason = format!(
+                "a model is the name of a .glb file in airframes/models, of letters, digits, `-`, \
+                 `_` and `.`; found \"{model}\""
+            );
+            return Err(resolver.error(path.key("model"), reason));
         }
         let mut length = |field: &str, parameter: Option<&Parameter<f64>>| {
             optional(resolver, path, field, parameter, LENGTH_M)
@@ -167,6 +179,7 @@ impl VisualConfig {
             motor_height_m,
             battery: self.battery(resolver, path)?,
             landing_gear: self.gear(resolver, path)?,
+            model: self.model.clone(),
         })
     }
 
@@ -231,4 +244,15 @@ fn box_size(
 fn is_color(text: &str) -> bool {
     text.strip_prefix('#')
         .is_some_and(|digits| digits.len() == 6 && digits.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+/// True for a plain file name, which cannot lead to another folder or another site.
+fn is_model(text: &str) -> bool {
+    text.strip_suffix(".glb").is_some_and(|stem| {
+        !stem.is_empty()
+            && !stem.starts_with('.')
+            && stem
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"-_.".contains(&b))
+    })
 }

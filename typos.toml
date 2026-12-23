@@ -26,4 +26,4 @@ shepperd = "shepperd"
 metalness = "metalness"
 
 [files]
-extend-exclude = ["*.png", "Cargo.lock", "package-lock.json", "*.proptest-regressions"]
+extend-exclude = ["*.png", "*.glb", "Cargo.lock", "package-lock.json", "*.proptest-regressions"]

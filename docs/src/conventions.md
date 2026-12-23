@@ -129,6 +129,8 @@ $`\mathbf{C} \mathbf{R} \mathbf{C}^{\top}`$, which in quaternion form is
 
 Meshes authored in body FRD coordinates go through the same $`\mathbf{C}`$, so positions and
 orientations always convert the same way ([#34](https://github.com/MatthewK84/MJKPhysics/issues/34)).
+A glTF model's front is toward +Z and its top toward +Y, so the same module turns it by half a turn
+about the vertical first.
 
 ## 3. Rotations and quaternions
 

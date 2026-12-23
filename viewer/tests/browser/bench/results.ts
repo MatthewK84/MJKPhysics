@@ -15,6 +15,11 @@ export interface AirframeCalls {
   readonly withShadows: number;
 }
 
+/** What the viewer says to a model it does not draw; empty if it draws it. */
+export interface Refusal {
+  readonly refused: string;
+}
+
 /** The vehicle's shadow in one picture. */
 export interface ShadowView {
   /** The points of the picture inside it. */
