@@ -231,20 +231,51 @@ jobs:
       - name: Install pinned toolchain (rust-toolchain.toml)
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo build -p mjk-wasm --target wasm32-unknown-unknown --release --locked
-      - name: Report size in the job summary
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: viewer/package-lock.json
+      - name: Read the wasm-bindgen version from Cargo.lock, which its tool must match
+        id: bindgen
         run: |
-          wasm=target/wasm32-unknown-unknown/release/mjk_wasm.wasm
-          raw=$(stat -c %s "$wasm")
-          gz=$(gzip -9 -c "$wasm" | wc -c)
+          version=$(grep -A1 '^name = "wasm-bindgen"$' Cargo.lock | sed -n 's/^version = "\(.*\)"$/\1/p')
+          test -n "$version"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
+        with:
+          tool: wasm-bindgen@${{ steps.bindgen.outputs.version }}
+      - name: Build the engine, its bindings and their type definitions
+        working-directory: viewer
+        run: |
+          npm ci
+          npm run build:wasm
+      - name: The committed type definitions match the bindings (#32)
+        run: git diff --exit-code -- viewer/src/wasm
+      - name: The engine is under 500 KB gzipped (#32)
+        run: |
+          budget=500000
+          total=0
           {
             echo "### WebAssembly size"
             echo
             echo "| Artifact | Raw (bytes) | gzip -9 (bytes) |"
             echo "|---|---:|---:|"
-            echo "| \`mjk_wasm.wasm\` | ${raw} | ${gz} |"
           } >> "$GITHUB_STEP_SUMMARY"
-          echo "mjk_wasm.wasm: ${raw} bytes raw, ${gz} bytes gzip -9"
+          for name in mjk_wasm_bg.wasm mjk_wasm.js; do
+            raw=$(stat -c %s "viewer/src/wasm/$name")
+            gz=$(gzip -9 -c "viewer/src/wasm/$name" | wc -c)
+            total=$((total + gz))
+            echo "| \`${name}\` | ${raw} | ${gz} |" >> "$GITHUB_STEP_SUMMARY"
+          done
+          echo "| Total, of ${budget} allowed | | ${total} |" >> "$GITHUB_STEP_SUMMARY"
+          echo "${total} bytes gzipped, of ${budget} allowed"
+          test "$total" -lt "$budget"
+      - name: A flight through the bindings matches the native one (#32)
+        run: |
+          cargo build -p mjk-cli --release --locked
+          cd viewer
+          npm run test:engine
 
   wasm-agrees:
     name: Native and WebAssembly agree

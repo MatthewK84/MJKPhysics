@@ -8,7 +8,8 @@
 //! [#24](https://github.com/MatthewK84/MJKPhysics/issues/24)), its control allocation from the
 //! airframe file ([`allocator`], [#25](https://github.com/MatthewK84/MJKPhysics/issues/25)),
 //! scenario files and their runner ([`config::load_scenario`], [`scenario`],
-//! [#28](https://github.com/MatthewK84/MJKPhysics/issues/28)), and the validation studies
+//! [#28](https://github.com/MatthewK84/MJKPhysics/issues/28)), a flight's state as one row of
+//! numbers ([`snapshot`]), and the validation studies
 //! ([`validation`]). It will hold fixed-wing airframe definitions
 //! ([#43](https://github.com/MatthewK84/MJKPhysics/issues/43)).
 
@@ -20,5 +21,6 @@ pub mod log;
 pub mod rotor_inflow;
 pub mod run_log;
 pub mod scenario;
+pub mod snapshot;
 pub mod validation;
 pub mod vehicle;

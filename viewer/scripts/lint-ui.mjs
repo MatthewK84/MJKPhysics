@@ -16,7 +16,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SCANNED = ['viewer/src', 'docs/theme'];
 const EXTENSIONS = /\.(?:css|hbs|html|js|mjs|ts)$/;
-const SKIPPED_DIRS = new Set(['node_modules', 'dist']);
+/** Folders not written here: dependencies, builds, and wasm-bindgen's output (`src/wasm`). */
+const SKIPPED_DIRS = new Set(['node_modules', 'dist', 'wasm']);
 /** Upper bound on files visited, so the walk always terminates. */
 const MAX_FILES = 10000;
 const CSS = /\.css$/;

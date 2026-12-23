@@ -32,6 +32,10 @@ serde = { version = "1.0.230", features = ["derive"] }
 serde_path_to_error = "0.1.20"
 toml = "1.2.3"
 
+# The browser bindings only (mjk-wasm). The version is exact because the `wasm-bindgen` tool that
+# reads the build must be the same one; CI installs it by this version.
+wasm-bindgen = "=0.2.130"
+
 # Tooling only (xtask); engine crates may not depend on these.
 proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
 rustc-demangle = "0.1.28"
@@ -87,3 +91,11 @@ opt-level = 3
 debug = "none"
 debug-assertions = true
 overflow-checks = true
+
+# The profile the browser's engine builds with (`npm run build:wasm` in `viewer/`): one unit, so
+# the compiler can drop everything the bindings do not reach. The code is optimized for speed;
+# `wasm-opt` then makes it smaller.
+[profile.web]
+inherits = "release"
+lto = true
+codegen-units = 1

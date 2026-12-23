@@ -9,7 +9,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tests",
     "lint": "eslint --max-warnings 0 .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
@@ -17,11 +17,17 @@
     "lint:scripts": "cd .. && eslint --config viewer/eslint.config.js --max-warnings 0 assets/readme docs/theme",
     "format:scripts": "prettier --config .prettierrc.json --check ../assets/readme/*.{js,mjs,ts,json} ../docs/theme/*.{js,ts,json}",
     "check": "npm run typecheck && npm run lint && npm run format:check && npm run typecheck:scripts && npm run lint:scripts && npm run format:scripts && npm run lint:ui",
-    "lint:ui": "node scripts/lint-ui.mjs"
+    "lint:ui": "node scripts/lint-ui.mjs",
+    "build:wasm": "npm run wasm:compile && npm run wasm:bind && npm run wasm:optimize",
+    "wasm:compile": "cargo build -p mjk-wasm --profile web --locked --target wasm32-unknown-unknown",
+    "wasm:bind": "wasm-bindgen --target web --out-dir src/wasm ../target/wasm32-unknown-unknown/web/mjk_wasm.wasm",
+    "wasm:optimize": "wasm-opt -O3 src/wasm/mjk_wasm_bg.wasm -o src/wasm/mjk_wasm_bg.wasm",
+    "test:engine": "node --test --disable-warning=ExperimentalWarning tests/engine.test.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@types/node": "22.20.5",
+    "binaryen": "132.0.0",
     "eslint": "10.15.0",
     "eslint-config-prettier": "10.1.8",
     "prettier": "3.10.1",

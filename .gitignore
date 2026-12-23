@@ -1,6 +1,9 @@
 /target
 /viewer/node_modules
 /viewer/dist
+# Built by `npm run build:wasm`; only the type definitions beside them are kept.
+/viewer/src/wasm/*
+!/viewer/src/wasm/mjk_wasm.d.ts
 *.profraw
 /docs/book
 /mutants.out*

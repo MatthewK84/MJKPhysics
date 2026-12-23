@@ -79,6 +79,11 @@ forbids `unsafe` outright. Because Cargo cannot override one workspace lint, the
 the whole lint table, and `cargo xtask standards` fails if the copy differs from the workspace's
 in anything but `unsafe_code` and the `SAFETY:` comment rule.
 
+The [browser bindings](bindings.md) hold no `unsafe` of their own either, but the code the
+`wasm-bindgen` macro generates for them does: passing text and numbers to JavaScript needs it. The
+compiler's ban covers only code written here, so that generated code is trusted, like any other
+dependency.
+
 ### Bit-exact arithmetic
 
 Clippy's `disallowed-methods` list rejects the standard library's transcendental functions and

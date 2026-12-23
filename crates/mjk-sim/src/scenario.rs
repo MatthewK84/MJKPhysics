@@ -8,10 +8,15 @@
 //!
 //! Events change the state between steps, through [`Model::after_step`], so they are part of
 //! the run: the model's fingerprint includes how many have been applied.
+//!
+//! A [`Session`] is the same flight a few ticks at a time, for a front end that draws it as it
+//! goes ([#32](https://github.com/MatthewK84/MJKPhysics/issues/32)). [`fly`] flies a session too,
+//! so both end with the same fingerprint.
 
 use std::fmt;
 
 use mjk_control::multirotor::{Mode, Trajectory};
+use mjk_core::EngineError;
 use mjk_dynamics::{
     Checkpoint, Checkpoints, Clock, Model, Rate, RateError, RecordError, RigidBodyCoordinates,
     Rkmk4, World,
@@ -22,6 +27,7 @@ use crate::config::{Action, Airframe, Assertion, Check, Event, RotorChoice, Scen
 use crate::flight::plant::{PlantState, VehiclePlant};
 use crate::flight::vehicle::{Flight, FlightError};
 use crate::log::{ColumnLog, LogError};
+use crate::snapshot::{Snapshot, first_not_finite, snapshot};
 use crate::validation::determinism::{CHANNELS, CHECKPOINT_HZ, PHYSICS_HZ, SAMPLE_HZ, state_row};
 use crate::validation::geometric_control::tilt_deg;
 
@@ -198,45 +204,119 @@ pub struct Flown {
 /// The scenario in the simulation loop.
 type MissionWorld = World<Mission, Rkmk4>;
 
-/// Flies `scenario` with `airframe`: in trimmed hover at the start, under the controller its
-/// file names, every rotor with the scenario's rotor model and inflow or else its propeller's,
-/// in sea-level air.
+/// A scenario in flight, advanced a few ticks at a time.
+pub struct Session {
+    world: MissionWorld,
+    ticks: u64,
+}
+
+impl Session {
+    /// `scenario` with `airframe` at tick 0: in trimmed hover at the start, under the controller
+    /// its file names, every rotor with the scenario's rotor model and inflow or else its
+    /// propeller's, in sea-level air.
+    ///
+    /// # Errors
+    ///
+    /// [`FlyError::Rotors`] unless the airframe is a quadrotor, and [`FlyError::Flight`] if the
+    /// vehicle cannot be built or trimmed in hover.
+    pub fn new(scenario: &Scenario, airframe: &Airframe) -> Result<Self, FlyError> {
+        let found = airframe.rotors.len();
+        if found != ROTORS {
+            return Err(FlyError::Rotors { found });
+        }
+        let mode = Mode::Follow {
+            trajectory: scenario.trajectory.clone(),
+            start_s: 0.0,
+        };
+        let choice = RotorChoice {
+            tier: scenario.rotor_tier,
+            inflow: scenario.rotor_inflow,
+        };
+        let mut flight = Flight::from_airframe(airframe, choice, sea_level(), PHYSICS_HZ, mode)
+            .map_err(FlyError::Flight)?;
+        let mut start = flight
+            .hover_at(scenario.start_m)
+            .map_err(FlyError::Flight)?;
+        let events = scenario.events.clone();
+        let applied = apply_due(&events, 0, 0, &mut start.body);
+        let mission = Mission {
+            flight,
+            events,
+            applied,
+        };
+        Ok(Self {
+            world: World::new(mission, Rkmk4, start, PHYSICS_HZ)?,
+            ticks: scenario.ticks,
+        })
+    }
+
+    /// Advances by `ticks`, or by as many as are left, and returns how many were flown. Allocates
+    /// nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`EngineError::Numerical`], naming the first field of the [`Session::snapshot`] that is
+    /// not finite. The session stays at that tick, and every later call gives the same error.
+    pub fn step(&mut self, ticks: u32) -> Result<u32, EngineError> {
+        self.check()?;
+        let left = self.ticks.saturating_sub(self.tick());
+        let due = u32::try_from(left).unwrap_or(u32::MAX).min(ticks);
+        for _ in 0..due {
+            self.world.step();
+            self.check()?;
+        }
+        Ok(due)
+    }
+
+    /// An error if the state is not finite.
+    fn check(&self) -> Result<(), EngineError> {
+        match first_not_finite(&self.snapshot()) {
+            None => Ok(()),
+            Some((field, value)) => Err(EngineError::Numerical {
+                sim_time_s: Some(self.world.clock().time_s()),
+                quantity: field.name,
+                value,
+            }),
+        }
+    }
+
+    /// The state now, and the ESC commands held over the last tick.
+    #[must_use]
+    pub fn snapshot(&self) -> Snapshot {
+        let state = self.world.current();
+        let flight = &self.world.model().flight;
+        let bus = flight.plant().bus(state);
+        snapshot(self.world.clock().time_s(), state, flight.commands(), bus)
+    }
+
+    /// The ticks flown.
+    #[must_use]
+    pub const fn tick(&self) -> u64 {
+        self.world.clock().tick()
+    }
+
+    /// True at the scenario's end.
+    #[must_use]
+    pub const fn finished(&self) -> bool {
+        self.tick() >= self.ticks
+    }
+
+    /// The fingerprint of the state now, as [`World::state_hash`].
+    #[must_use]
+    pub fn state_hash(&self) -> u64 {
+        self.world.state_hash()
+    }
+}
+
+/// Flies `scenario` with `airframe` from start to end, as a [`Session`] would, observing it
+/// before every tick and at the end. A state that is not finite does not stop the run: it fails
+/// the assertions instead.
 ///
 /// # Errors
 ///
-/// [`FlyError::Rotors`] unless the airframe is a quadrotor, and [`FlyError::Flight`] if the
-/// vehicle cannot be built or trimmed in hover.
+/// A [`FlyError`] if the session cannot start, as [`Session::new`].
 pub fn fly(scenario: &Scenario, airframe: &Airframe) -> Result<Flown, FlyError> {
-    let found = airframe.rotors.len();
-    if found != ROTORS {
-        return Err(FlyError::Rotors { found });
-    }
-    let mode = Mode::Follow {
-        trajectory: scenario.trajectory.clone(),
-        start_s: 0.0,
-    };
-    let choice = RotorChoice {
-        tier: scenario.rotor_tier,
-        inflow: scenario.rotor_inflow,
-    };
-    let mut flight = Flight::from_airframe(airframe, choice, sea_level(), PHYSICS_HZ, mode)
-        .map_err(FlyError::Flight)?;
-    let mut start = flight
-        .hover_at(scenario.start_m)
-        .map_err(FlyError::Flight)?;
-    let events = scenario.events.clone();
-    let applied = apply_due(&events, 0, 0, &mut start.body);
-    let mission = Mission {
-        flight,
-        events,
-        applied,
-    };
-    let world = World::new(mission, Rkmk4, start, PHYSICS_HZ)?;
-    run(world, scenario)
-}
-
-/// Flies `world` for the scenario's ticks, observing it before every step and at the end.
-fn run(mut world: MissionWorld, scenario: &Scenario) -> Result<Flown, FlyError> {
+    let mut world = Session::new(scenario, airframe)?.world;
     let mut observer = Observer::new(scenario)?;
     for _ in 0..scenario.ticks {
         observer.observe(&world, &scenario.trajectory)?;

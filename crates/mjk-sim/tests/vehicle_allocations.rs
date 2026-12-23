@@ -1,7 +1,8 @@
 //! A multirotor's loads on its body allocate nothing (#24), nor do its allocator's commands
 //! (#25): 100 loads of the example quadrotor at each rotor tier, near the ground, moving and
 //! turning, 1000 commands, many of them saturated, and 100 steps of the whole vehicle with its
-//! rotors' induced flow as a state (#109), under a counting global allocator.
+//! rotors' induced flow as a state (#109), and 1000 ticks of a scenario stepped as a session
+//! (#32), under a counting global allocator.
 //!
 //! This test runs without the test harness (`harness = false`), so no other thread allocates
 //! while it measures; `main` panics through an assertion on any allocation.
@@ -13,14 +14,19 @@ use mjk_control::multirotor::{Mode, Setpoint};
 use mjk_dynamics::{RigidBodyState, Rkmk4, World};
 use mjk_math::{EulerAngles, Rotation, Vec3};
 use mjk_sim::allocator::Allocator;
-use mjk_sim::config::{InflowKind, RotorChoice, hover_calibration, load_airframe, sea_level};
+use mjk_sim::config::{
+    InflowKind, RotorChoice, hover_calibration, load_airframe, load_scenario, sea_level,
+};
 use mjk_sim::flight::vehicle::Flight;
+use mjk_sim::scenario::Session;
 use mjk_sim::vehicle::Multirotor;
 
 #[global_allocator]
 static ALLOCATOR: CountingAllocator = CountingAllocator;
 
 const EXAMPLE: &str = include_str!("../../../airframes/example-quadrotor.toml");
+
+const SQUARE: &str = include_str!("../../../scenarios/square.toml");
 
 const LOADS: u32 = 100;
 
@@ -66,6 +72,28 @@ fn main() {
     println!("vehicle_allocations: {LOADS} loads at each tier with no allocation");
     commands(&airframe);
     lagged_steps(&airframe);
+    session_steps(&airframe);
+}
+
+/// 1000 ticks of the square scenario, one at a time, each with its snapshot and fingerprint (#32).
+fn session_steps(airframe: &mjk_sim::config::Airframe) {
+    let scenario = load_scenario("square.toml", SQUARE);
+    assert!(scenario.is_ok(), "{scenario:?}");
+    let Ok(scenario) = scenario else { return };
+    let session = Session::new(&scenario, airframe);
+    assert!(session.is_ok(), "the square can be flown");
+    let Ok(mut session) = session else { return };
+    let mut hash = session.state_hash();
+    let before = allocations();
+    for _ in 0..1000 {
+        assert!(session.step(1).is_ok(), "the square flies");
+        assert!(session.snapshot().iter().all(|value| value.is_finite()));
+        hash ^= session.state_hash();
+    }
+    let during = allocations() - before;
+    assert_eq!(during, 0, "1000 session ticks allocated {during} times");
+    assert_eq!(session.tick(), 1000, "hashes {hash:016x}");
+    println!("vehicle_allocations: 1000 session ticks with no allocation");
 }
 
 /// 100 steps of the controlled vehicle with its rotors' induced flow as a state (#109).
