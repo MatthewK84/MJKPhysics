@@ -6,7 +6,7 @@
 //! In oblique flow ([#22](https://github.com/MatthewK84/MJKPhysics/issues/22)): Glauert's inflow
 //! with blade elements around the azimuth, the H-force and side force, first-harmonic flapping
 //! about an equivalent spring hinge, and Pitt and Peters' dynamic inflow. The book's *Rotor in
-//! oblique flow* page gives the equations, ROTF-1 to ROTF-14, and the rotor-drag study.
+//! oblique flow* page gives the equations, ROTF-1 to ROTF-17, and the rotor-drag and dynamic-inflow studies.
 //!
 //! In four fidelity tiers ([#23](https://github.com/MatthewK84/MJKPhysics/issues/23)): thrust and
 //! torque coefficients, an advance-ratio table, and the two blade element solves, behind one
@@ -18,6 +18,7 @@ mod bemt;
 mod blade;
 mod dynamic_inflow;
 mod flapping;
+mod inflow_loads;
 mod oblique;
 mod tiers;
 
@@ -26,8 +27,11 @@ use std::fmt;
 pub use airfoil::{Coefficients, MAX_POLAR_POINTS, MAX_POLAR_ROWS, Polar, PolarRow};
 pub use bemt::{BISECTION_STEPS, Performance, Propeller, TIP_MACH_LIMIT, Validity};
 pub use blade::{Annulus, Blade, Losses, MAX_ANNULI, MAX_STATIONS, Station};
-pub use dynamic_inflow::{HARMONIC_MASS, InflowLoading, InflowStates, UNIFORM_MASS, inflow_rate};
+pub use dynamic_inflow::{
+    HARMONIC_MASS, InducedFlow, InflowLoading, InflowStates, UNIFORM_MASS, inflow_rate,
+};
 pub use flapping::{FlapHinge, Flapping, LOCK_DENSITY_KG_M3, LOCK_LIFT_SLOPE};
+pub use inflow_loads::{InflowLoads, InflowProfile, LEAST_FLOW};
 pub use oblique::{
     ADVANCE_RATIO_LIMIT, AZIMUTHS, FLAP_PASSES, ObliqueValidity, RelativeWind, RotorLoads, Spin,
 };

@@ -13,6 +13,7 @@ const MOTOR: &str = include_str!("../../../docs/src/validation/motor.md");
 const BATTERY: &str = include_str!("../../../docs/src/validation/battery.md");
 const PROPELLER: &str = include_str!("../../../docs/src/validation/propeller.md");
 const ROTOR_DRAG: &str = include_str!("../../../docs/src/validation/rotor-drag.md");
+const DYNAMIC_INFLOW: &str = include_str!("../../../docs/src/validation/dynamic-inflow.md");
 const ROTOR_TIERS: &str = include_str!("../../../docs/src/validation/rotor-tiers.md");
 const BODY_AERO: &str = include_str!("../../../docs/src/validation/body-aero.md");
 const FLIGHT_CONTROL: &str = include_str!("../../../docs/src/validation/flight-control.md");
@@ -34,6 +35,7 @@ fn each_study_is_byte_identical_and_matches_the_book() {
         ("battery", BATTERY),
         ("propeller", PROPELLER),
         ("rotor-drag", ROTOR_DRAG),
+        ("dynamic-inflow", DYNAMIC_INFLOW),
         ("rotor-tiers", ROTOR_TIERS),
         ("body-aero", BODY_AERO),
         ("flight-control", FLIGHT_CONTROL),
@@ -81,6 +83,7 @@ fn validate_writes_every_table_byte_identically_and_as_published() {
         ("battery.md", BATTERY),
         ("propeller.md", PROPELLER),
         ("rotor-drag.md", ROTOR_DRAG),
+        ("dynamic-inflow.md", DYNAMIC_INFLOW),
         ("rotor-tiers.md", ROTOR_TIERS),
         ("body-aero.md", BODY_AERO),
         ("flight-control.md", FLIGHT_CONTROL),
@@ -91,7 +94,7 @@ fn validate_writes_every_table_byte_identically_and_as_published() {
         let output = mjk(&["validate", "--out", &dir.to_string_lossy()]).expect("runs");
         assert!(output.status.success(), "{output:?}");
         let listing = String::from_utf8_lossy(&output.stdout);
-        assert_eq!(listing.lines().count(), 13, "{listing}");
+        assert_eq!(listing.lines().count(), 14, "{listing}");
         assert!(
             listing.lines().all(|line| line.starts_with("pass  ")),
             "{listing}"

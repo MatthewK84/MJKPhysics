@@ -133,6 +133,12 @@ impl Propeller {
         &self.blade
     }
 
+    /// The blades' airfoil.
+    #[must_use]
+    pub const fn polar(&self) -> &Polar {
+        &self.polar
+    }
+
     /// Performance turning at `speed_rad_s` with the air arriving along the axis at
     /// `axial_m_s` (positive in climb, against the thrust), in `air`.
     ///
@@ -227,12 +233,17 @@ impl Propeller {
     /// One annulus's loads at its solved induced velocity, and whether its bracket held,
     /// Eq. (BEMT-14).
     pub(super) fn annulus(&self, annulus: &Annulus, flow: &Flow) -> (Loads, bool) {
+        let (induced_m_s, bracketed) = self.annulus_inflow(annulus, flow);
+        (self.balance(annulus, flow, induced_m_s).0, bracketed)
+    }
+
+    /// One annulus's solved induced velocity, m/s, and whether its bracket held, Eq. (BEMT-14).
+    pub(super) fn annulus_inflow(&self, annulus: &Annulus, flow: &Flow) -> (f64, bool) {
         let residual = |induced_m_s: f64| {
             let (loads, momentum_n) = self.balance(annulus, flow, induced_m_s);
             loads.thrust_n - momentum_n
         };
-        let (induced_m_s, bracketed) = root(&residual, annulus.radius_m, flow);
-        (self.balance(annulus, flow, induced_m_s).0, bracketed)
+        root(&residual, annulus.radius_m, flow)
     }
 
     /// The blade elements' loads, Eqs. (BEMT-2) and (BEMT-3), and the momentum thrust,

@@ -1,9 +1,9 @@
 //! An ESC update allocates nothing (#19), nor does a step of a battery driving four motors (#20),
-//! nor a propeller solve (#21), nor a rotor solve in oblique flow (#22), nor a calibration of the
-//! rotor tiers and their loads (#23): 10⁵ ESC updates with a latency and a slew limit, 10⁴ RKMK4
-//! steps of the power system with a cutoff check after each, 10³ BEMT solves, 40 oblique solves
-//! with flapping blades, and a hover calibration, a generated table and 40 loads of each tier,
-//! under a counting global allocator.
+//! nor a propeller solve (#21), nor a rotor solve in oblique flow (#22) or in a given induced flow
+//! (#109), nor a calibration of the rotor tiers and their loads (#23): 10⁵ ESC updates with a
+//! latency and a slew limit, 10⁴ RKMK4 steps of the power system with a cutoff check after each,
+//! 10³ BEMT solves, 40 solves of each kind with flapping blades, and a hover calibration, a
+//! generated table and 40 loads of each tier, under a counting global allocator.
 //!
 //! This test runs without the test harness (`harness = false`), so no other thread allocates
 //! while it measures; `main` panics through an assertion on any allocation.
@@ -160,14 +160,19 @@ fn oblique_solves() {
             Spin::Clockwise
         };
         solved += u32::from(propeller.solve_oblique(600.0, wind, spin, &air).is_ok());
+        let unsteady = propeller.inflow_profile(600.0, &air).and_then(|profile| {
+            let hover = profile.hover();
+            propeller.solve_with_inflow(600.0, wind, spin, &air, &profile, &hover)
+        });
+        solved += u32::from(unsteady.is_ok());
     }
     let during = allocations() - before;
     assert_eq!(
         during, 0,
         "{OBLIQUE_SOLVES} oblique solves allocated {during} times"
     );
-    assert_eq!(solved, OBLIQUE_SOLVES, "every solve succeeds");
-    println!("allocations: {OBLIQUE_SOLVES} oblique solves with no allocation");
+    assert_eq!(solved, 2 * OBLIQUE_SOLVES, "every solve succeeds");
+    println!("allocations: {OBLIQUE_SOLVES} oblique solves of each kind with no allocation");
 }
 
 const TIER_LOADS: u32 = 40;

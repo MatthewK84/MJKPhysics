@@ -10,8 +10,8 @@ pub const USAGE: &str = "\
 usage: mjk --version | --help
        mjk validate [--out <dir>]
        mjk validate (integrators [--timing] | determinism | atmosphere | analytic | motor
-                     | battery | propeller | rotor-drag | rotor-tiers | body-aero
-                     | flight-control | geometric-control | tier-mission)
+                     | battery | propeller | rotor-drag | dynamic-inflow | rotor-tiers
+                     | body-aero | flight-control | geometric-control | tier-mission)
        mjk validate --suite multirotor
        mjk run (reference | <scenario.toml>) [--seed <n>] [--log <file.json>] [--csv <file.csv>]
        mjk replay <file.json>
@@ -41,6 +41,8 @@ pub enum Study {
     Propeller,
     /// A rotor's in-plane drag against edgewise speed (#22).
     RotorDrag,
+    /// A rotor whose induced flow is a state, beside the quasi-steady solve (#109).
+    DynamicInflow,
     /// The rotor fidelity tiers at the hover calibration and along three sweeps (#23).
     RotorTiers,
     /// The body's drag in a free fall and its rotors' ground effect (#24).
@@ -57,7 +59,7 @@ pub enum Study {
 
 impl Study {
     /// Every study, in the order `mjk validate` runs them; it leaves out the slow ones.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::Integrators,
         Self::Determinism,
         Self::Atmosphere,
@@ -66,6 +68,7 @@ impl Study {
         Self::Battery,
         Self::Propeller,
         Self::RotorDrag,
+        Self::DynamicInflow,
         Self::RotorTiers,
         Self::BodyAero,
         Self::FlightControl,
@@ -86,6 +89,7 @@ impl Study {
             Self::Battery => "battery",
             Self::Propeller => "propeller",
             Self::RotorDrag => "rotor-drag",
+            Self::DynamicInflow => "dynamic-inflow",
             Self::RotorTiers => "rotor-tiers",
             Self::BodyAero => "body-aero",
             Self::FlightControl => "flight-control",
@@ -107,6 +111,7 @@ impl Study {
             Self::Battery => "battery.md",
             Self::Propeller => "propeller.md",
             Self::RotorDrag => "rotor-drag.md",
+            Self::DynamicInflow => "dynamic-inflow.md",
             Self::RotorTiers => "rotor-tiers.md",
             Self::BodyAero => "body-aero.md",
             Self::FlightControl => "flight-control.md",
@@ -230,8 +235,8 @@ fn validate(words: &[&str]) -> Result<Command, Failure> {
             .ok_or_else(|| {
                 Failure::usage(format!(
                     "unknown study `{name}`: the studies are integrators, determinism, atmosphere, \
-                 analytic, motor, battery, propeller, rotor-drag, rotor-tiers, body-aero, \
-                 flight-control, geometric-control and tier-mission"
+                 analytic, motor, battery, propeller, rotor-drag, dynamic-inflow, rotor-tiers, \
+                 body-aero, flight-control, geometric-control and tier-mission"
                 ))
             }),
         _ => Err(Failure::usage(format!(

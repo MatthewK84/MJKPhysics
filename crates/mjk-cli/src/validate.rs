@@ -13,6 +13,7 @@ use mjk_sim::validation::atmosphere::{self, atmosphere_study};
 use mjk_sim::validation::battery::{self, battery_study};
 use mjk_sim::validation::body_aero::{self, body_aero_study};
 use mjk_sim::validation::determinism::{self, determinism_study};
+use mjk_sim::validation::dynamic_inflow::{self, dynamic_inflow_study};
 use mjk_sim::validation::flight_control::{self, flight_control_study};
 use mjk_sim::validation::geometric_control::{self, geometric_control_study};
 use mjk_sim::validation::integrators::{self, Method, integrator_study};
@@ -75,6 +76,15 @@ fn tier_mission_table() -> Result<Table, String> {
     )
 }
 
+/// A rotor whose induced flow is a state, beside the quasi-steady solve.
+fn dynamic_inflow_table() -> Result<Table, String> {
+    tabulate(
+        dynamic_inflow_study(),
+        dynamic_inflow::markdown,
+        dynamic_inflow::passed,
+    )
+}
+
 /// Runs `study`. The integrator study compares two methods and has nothing to fail.
 fn tabulated(study: Study) -> Result<Table, String> {
     match study {
@@ -106,6 +116,7 @@ fn tabulated(study: Study) -> Result<Table, String> {
         ),
         Study::Propeller => tabulate(propeller_study(), propeller::markdown, propeller::passed),
         Study::RotorDrag => tabulate(rotor_drag_study(), rotor_drag::markdown, rotor_drag::passed),
+        Study::DynamicInflow => dynamic_inflow_table(),
         Study::RotorTiers => tabulate(
             rotor_tiers_study(),
             rotor_tiers::markdown,
