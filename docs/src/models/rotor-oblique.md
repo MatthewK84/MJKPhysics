@@ -1,8 +1,10 @@
 # Rotor in oblique flow
 
-- **Issue:** [#22](https://github.com/MatthewK84/MJKPhysics/issues/22)
+- **Issues:** [#22](https://github.com/MatthewK84/MJKPhysics/issues/22),
+  [#109](https://github.com/MatthewK84/MJKPhysics/issues/109)
 - **Code:** `mjk_aero::rotor::{Propeller::solve_oblique, FlapHinge, inflow_rate}`,
-  `mjk_sim::validation::rotor_drag`
+  `mjk_aero::rotor::{Propeller::solve_with_inflow, InflowProfile, InducedFlow}`,
+  `mjk_sim::validation::{rotor_drag, dynamic_inflow}`
 - **Equation prefix:** `ROTF`
 
 ## Summary
@@ -19,8 +21,8 @@ around the azimuth, from Glauert's momentum theory with the resultant velocity a
 blade elements are evaluated at 24 azimuths and averaged, which gives thrust, torque, the H-force
 and a side force. Blades may flap about an equivalent spring hinge; the first harmonic of the
 flapping tilts the thrust and loads the hub. Pitt and Peters' dynamic inflow gives the rate at
-which the inflow follows a change of loading; integrating it in the simulation loop is
-[#23](https://github.com/MatthewK84/MJKPhysics/issues/23).
+which the inflow follows a change of loading. With it the blades can also be solved in a given
+induced flow, a state to integrate, so that the air lags the rotor by a few milliseconds.
 
 ## Assumptions
 
@@ -223,8 +225,65 @@ V_m = \frac{\mu^2 + \lambda(\lambda + \lambda_0)}{V_T}, \qquad
 In steady state with no moments, $`\lambda_0 = C_T/(2V_T)`$, Glauert's uniform inflow, and
 $`\lambda_{1c} = \frac{15\pi}{32}\tan\frac{\chi}{2}\,\lambda_0`$, the skewed wake's fore-and-aft
 gradient. In hover $`\mathbf L = \operatorname{diag}(1/2, 1, 1)/\lambda_0`$. The model needs the
-air to pass down through the disk, $`\lambda > 0`$ and $`V_m > 0`$; otherwise the rate is an
+air to pass down through the disk, $`\lambda > 0`$ and $`V_m > 0`$; otherwise `inflow_rate` is an
 error.
+
+### Loads in a given induced flow
+
+To integrate the inflow with a vehicle, the states are velocities, in m/s:
+$`\mathbf v = (v_0, v_s, v_c) = \Omega R\,\boldsymbol\lambda`$. The rotor speed then cancels out of
+(ROTF-12), so the air keeps moving when the rotor's speed changes or it stops:
+
+```math
+\mathbf M R\,\dot{\mathbf v} =
+\frac{1}{\rho\pi R^2}\begin{bmatrix} T \\ M_s/R \\ M_c/R \end{bmatrix}
+- \bar{\mathbf L}^{-1}\mathbf v
+\qquad\text{(ROTF-15)}
+```
+
+$`M_s`$ and $`M_c`$ are the thrust's moments weighted by $`\sin\psi`$ and $`\cos\psi`$, and
+$`\bar{\mathbf L}`$ is (ROTF-13) with $`V_T`$ and $`V_m`$ in m/s, from $`V_x`$ and
+$`V_z + v_0`$. The blade elements see
+
+```math
+v_i(r, \psi) = s(r)\,v_0 + \frac{r}{R}\left(v_s\sin\psi + v_c\cos\psi\right),
+\qquad
+s(r) = \frac{v_i^\text{hover}(r)}{v_h},
+\qquad
+v_h = \sqrt{\frac{T_\text{hover}}{2\rho\pi R^2}}
+\qquad\text{(ROTF-16)}
+```
+
+in place of each annulus's solved induced velocity. Pitt and Peters take $`s = 1`$. A propeller's
+inflow is far from uniform, and with $`s = 1`$ its hover thrust was 5 to 9 % above the
+quasi-steady solve's; $`s`$ is therefore the quasi-steady solve's own spread at the hover
+calibration, from which the two models agree there by construction.
+
+Where the air does not pass down through the disk, as when a vehicle brakes into its own wake,
+the model has no wake to work with. The flow that carries the wake away is then held at a small
+downward one, and an upward induced velocity adds nothing to $`V_m`$:
+
+```math
+V_z + v_0 \;\to\; \max\left(V_z + v_0,\; 0.1\,v_h\right), \qquad
+v_0 \to \max(v_0, 0) \text{ in } V_m
+\qquad\text{(ROTF-17)}
+```
+
+The result is flagged `held`. Only the wake is held: the blades see the air as it is. This keeps a
+flight going through a short braking; it is not a model of the vortex-ring state.
+
+For a small change in hover, with $`T`$ falling as $`v_0`$ rises, (ROTF-15) is one exponential
+whose time constant is
+
+```math
+\tau = \frac{\frac{8}{3\pi}R}{4 v_0 + \kappa}, \qquad
+\kappa = -\frac{1}{\rho\pi R^2}\frac{\partial T}{\partial v_0}
+\approx \frac{B\,\Omega}{2\pi R^2}\sum a\,c\,r\,s\,\Delta r
+\qquad\text{(ROTF-18)}
+```
+
+with $`a`$ each section's lift slope. Without the blades' answer $`\kappa`$ the time constant is
+$`(8/3\pi)/(4\lambda_0\Omega)`$; with it the air settles in little more than half that time.
 
 ## Validity range
 
@@ -236,7 +295,8 @@ error.
 - **Small flapping that settles** within the four passes; otherwise `flapping_unconverged`.
 - **The edgewise speed is finite and not negative;** otherwise it is an error. The hub's
   direction of motion defines $`x`$.
-- **Dynamic inflow:** $`\mu \ge 0`$ and flow down through the disk.
+- **Dynamic inflow:** $`\mu \ge 0`$ and flow down through the disk. `solve_with_inflow` holds the
+  wake's flow otherwise and returns `held`, (ROTF-17).
 
 `ObliqueValidity::is_valid` is true only when nothing is flagged.
 
@@ -248,6 +308,8 @@ error.
 | $`\gamma`$ | Lock number of the equivalent hinge | — | 1 to 10 | Blade mass and stiffness, or identification |
 | $`\nu`$ | Rotating flap frequency over rotor speed | — | 1 (articulated) to 1.5 (stiff) | Blade stiffness, or identification |
 | $`K`$ | Azimuth stations | — | 24 | Model choice |
+| $`s(r)`$ | Spread of the uniform inflow along the blade | — | 0.6 to 1.2 | The quasi-steady solve in hover |
+| — | Least flow down through the disk over $`v_h`$ | — | 0.1 | Model choice |
 
 ## Implementation notes
 
@@ -256,6 +318,10 @@ error.
   Newton steps of four flap-moment evaluations, then one more inflow solve.
 - **No allocation.** Every quantity lives in fixed-size arrays; a test counts allocations over
   40 flapping solves.
+- **A given induced flow needs no root search.** `Propeller::solve_with_inflow` is one pass over
+  the blade elements of a rigid rotor, against the quasi-steady solve's 63, and returns the loads
+  with the inflow's rate, in about 65 µs against 4.2 ms where it was measured. `InducedFlow` is a
+  vector space, so any of the engine's integrators steps it.
 - **The axial path is the axial solve.** With no edgewise speed the solver calls
   `Propeller::solve` and copies its loads, so a hovering rotor gives the same bits through
   either entry point.
@@ -293,6 +359,9 @@ aerodynamic moments, to $`10^{-7}`$ of the coning angle.
   advance ratios from 0 to 0.3, and in hover at $`\lambda_{1s} = C_s/\lambda_0`$; it matches
   (ROTF-12) with $`\mathbf L`$ of (ROTF-13) built out and inverted as a full matrix, within
   $`10^{-12}`$; and perturbed states relax toward the steady state.
+- **Loads in a given induced flow:** in the hover the profile was made at, thrust and torque are
+  the axial solve's within $`10^{-12}`$ and the rate is zero, rigid and flapping; elsewhere the rate
+  is `inflow_rate`'s for the thrust and hub moments returned with it.
 
 ### Rotor drag against airspeed
 
@@ -315,6 +384,27 @@ measurements of another 10-inch rotor.
 *Generated by `mjk validate rotor-drag`. A test fails if this table no longer matches the code,
 and CI requires the WebAssembly build to print the same bytes.*
 
+### Dynamic inflow against the quasi-steady solve and the theory
+
+`mjk validate dynamic-inflow` steps the induced flow of two rotors, the example quadrotor's and the
+Holybro X500 V2's, with the fourth-order Runge–Kutta method at the physics rate of 1000 Hz, in
+sea-level air. Two criteria were fixed before the study was run:
+
+- **In hover, from 70 to 130 % of the hover speed,** the settled thrust and torque are within 1 %
+  of the quasi-steady solve's. This limit, and the choice to judge hover alone, came after a trial of
+  the model, which showed that no fixed spread of the inflow holds 1 % in climb and forward flight.
+- **The time constant** after a 1 % step in rotor speed is within 5 % of (ROTF-18).
+
+{{#include ../validation/dynamic-inflow.md}}
+
+At its hover speed each rotor agrees by construction; the agreement at the other speeds does
+not come from the calibration. The H-force differs most, as it depends on the inflow's gradient
+across the disk, which only the dynamic model has. In the braking case the first rotor's air
+reverses: the wake is held and the flow settles.
+
+*Generated by `mjk validate dynamic-inflow`. A test fails if this page no longer matches the code,
+and CI requires the WebAssembly build to print the same bytes.*
+
 ## Limitations
 
 - **Uniform inflow in azimuth** in the quasi-steady solve: the skewed wake's fore-and-aft
@@ -322,8 +412,11 @@ and CI requires the WebAssembly build to print the same bytes.*
 - **No reversed-flow or unsteady aerodynamics,** no dynamic stall, no radial flow.
 - **The equivalent hinge is a model of a flexible blade,** with no hinge offset and no lag or
   torsion; its two numbers must come from the blade or from identification.
-- **The dynamic inflow is not yet integrated;** the simulation loop and the choice of model per
-  airframe are [#23](https://github.com/MatthewK84/MJKPhysics/issues/23). Forces are in rotor axes;
+- **The dynamic inflow is not yet in the vehicle loop:** no airframe or scenario can choose it
+  ([#109](https://github.com/MatthewK84/MJKPhysics/issues/109)).
+- **The dynamic inflow has one spread along the blade,** the hover's, and three states: it does not
+  resolve how the spread changes in climb and forward flight, nor the vortex-ring state.
+- **Rotor axes.** Forces are in rotor axes;
   the [body aerodynamics](body-aero.md) ([#24](https://github.com/MatthewK84/MJKPhysics/issues/24))
   place them on the body.
 - **No measured edgewise data for a rotor modeled here.** Beside NASA's measurements of another

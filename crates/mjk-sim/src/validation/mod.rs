@@ -9,6 +9,7 @@ pub mod battery;
 pub mod body_aero;
 pub mod check;
 pub mod determinism;
+pub mod dynamic_inflow;
 pub mod flight_control;
 pub mod geometric_control;
 pub mod integrators;

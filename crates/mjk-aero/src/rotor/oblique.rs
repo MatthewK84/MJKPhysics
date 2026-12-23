@@ -15,6 +15,7 @@ use mjk_env::Air;
 use super::RotorError;
 use super::bemt::{Flow, Performance, Propeller, TIP_MACH_LIMIT, Validity, root};
 use super::blade::{Annulus, MAX_ANNULI};
+use super::dynamic_inflow::InducedFlow;
 use super::flapping::{FlapHinge, Flapping, newton};
 
 /// Azimuth stations over which the blade elements are averaged, Eq. (ROTF-4).
@@ -27,7 +28,7 @@ pub const ADVANCE_RATIO_LIMIT: f64 = 0.3;
 pub const FLAP_PASSES: u32 = 4;
 
 /// The largest change of a flap angle in the last pass that counts as converged, rad.
-const FLAP_TOLERANCE_RAD: f64 = 1e-6;
+pub(super) const FLAP_TOLERANCE_RAD: f64 = 1e-6;
 
 /// The air's velocity relative to a rotor's hub, in rotor axes: `z` along the thrust and `x`
 /// along the hub's motion in the plane of rotation.
@@ -101,34 +102,34 @@ pub struct RotorLoads {
 
 /// The flow at one oblique solve.
 #[derive(Clone, Copy, Debug)]
-struct Edge {
-    flow: Flow,
-    edgewise_m_s: f64,
+pub(super) struct Edge {
+    pub(super) flow: Flow,
+    pub(super) edgewise_m_s: f64,
 }
 
 /// The sines and cosines of the azimuth stations, from the trailing position.
 #[derive(Clone, Copy, Debug)]
-struct Azimuths {
+pub(super) struct Azimuths {
     sin: [f64; AZIMUTHS],
     cos: [f64; AZIMUTHS],
 }
 
 /// One annulus's loads per blade, averaged over azimuth, Eqs. (ROTF-4) and (ROTF-5).
 #[derive(Clone, Copy, Debug, Default)]
-struct Ring {
+pub(super) struct Ring {
     thrust_n: f64,
     drag_n: f64,
     h_force_n: f64,
     side_force_n: f64,
     /// The thrust's steady, cosine and sine harmonics, N.
-    harmonics: [f64; 3],
+    pub(super) harmonics: [f64; 3],
     reynolds_out_of_range: bool,
 }
 
 /// The whole disk's loads, and each annulus's induced velocity.
 #[derive(Clone, Copy, Debug)]
-struct Disk {
-    thrust_n: f64,
+pub(super) struct Disk {
+    pub(super) thrust_n: f64,
     torque_n_m: f64,
     h_force_n: f64,
     side_force_n: f64,
@@ -138,7 +139,7 @@ struct Disk {
 }
 
 impl Azimuths {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let mut azimuths = Self {
             sin: [0.0; AZIMUTHS],
             cos: [0.0; AZIMUTHS],
@@ -177,6 +178,21 @@ impl Propeller {
         spin: Spin,
         air: &Air,
     ) -> Result<RotorLoads, RotorError> {
+        let edge = self.edge(speed_rad_s, wind, air)?;
+        if wind.edgewise_m_s <= 0.0 {
+            let performance = self.solve(speed_rad_s, wind.axial_m_s, air)?;
+            return Ok(self.axial_loads(&performance, &edge.flow));
+        }
+        Ok(self.edgewise_loads(&edge, spin, air))
+    }
+
+    /// The flow of one solve, or the error of an input it cannot use.
+    pub(super) fn edge(
+        &self,
+        speed_rad_s: f64,
+        wind: RelativeWind,
+        air: &Air,
+    ) -> Result<Edge, RotorError> {
         if !(wind.edgewise_m_s.is_finite() && wind.edgewise_m_s >= 0.0) {
             return Err(RotorError::Range {
                 name: "the edgewise speed",
@@ -188,7 +204,7 @@ impl Propeller {
             // The axial solve names the input at fault.
             self.solve(speed_rad_s, wind.axial_m_s, air)?;
         }
-        let edge = Edge {
+        Ok(Edge {
             flow: Flow {
                 speed_rad_s,
                 axial_m_s: wind.axial_m_s,
@@ -196,12 +212,7 @@ impl Propeller {
                 viscosity_pa_s: air.dynamic_viscosity_pa_s,
             },
             edgewise_m_s: wind.edgewise_m_s,
-        };
-        if wind.edgewise_m_s <= 0.0 {
-            let performance = self.solve(speed_rad_s, wind.axial_m_s, air)?;
-            return Ok(self.axial_loads(&performance, &edge.flow));
-        }
-        Ok(self.edgewise_loads(&edge, spin, air))
+        })
     }
 
     /// With no edgewise speed: the axial solve's loads, Eq. (BEMT-5), and the coning its
@@ -244,11 +255,7 @@ impl Propeller {
             self.flap(&hinge, edge, &azimuths)
         });
         let disk = self.disk(edge, &azimuths, &flapping);
-        let loads = self.loads(&disk, edge, flapping, converged, air);
-        match spin {
-            Spin::CounterClockwise => loads,
-            Spin::Clockwise => mirrored(loads),
-        }
+        spun(self.loads(&disk, edge, flapping, converged, air), spin)
     }
 
     /// The flap angles, by [`FLAP_PASSES`] passes that solve the inflow with the angles held and
@@ -259,9 +266,10 @@ impl Propeller {
         let mut change_rad = f64::INFINITY;
         // bound: FLAP_PASSES passes.
         for _ in 0..FLAP_PASSES {
-            let induced_m_s = self.disk(edge, azimuths, &flapping).induced_m_s;
+            let solved = self.disk(edge, azimuths, &flapping).induced_m_s;
+            let induced = solved.map(InducedFlow::even);
             let residual = |flap: &Flapping| {
-                let moments = self.flap_moments(edge, azimuths, &induced_m_s, flap);
+                let moments = self.flap_moments(edge, azimuths, &induced, flap);
                 hinge.residual(flap, moments, inertial_n_m)
             };
             let next = newton(flapping, &residual);
@@ -276,16 +284,16 @@ impl Propeller {
 
     /// One blade's aerodynamic flap moment harmonics about the hub, N·m, with each annulus's
     /// induced velocity held, Eq. (ROTF-10).
-    fn flap_moments(
+    pub(super) fn flap_moments(
         &self,
         edge: &Edge,
         azimuths: &Azimuths,
-        induced_m_s: &[f64; MAX_ANNULI],
+        along: &[InducedFlow; MAX_ANNULI],
         flapping: &Flapping,
     ) -> [f64; 3] {
         let mut moments = [0.0; 3];
-        for (annulus, induced) in self.blade.annuli().zip(induced_m_s) {
-            let ring = self.ring(annulus, edge, azimuths, *induced, flapping);
+        for (annulus, induced) in self.blade.annuli().zip(along) {
+            let ring = self.ring(annulus, edge, azimuths, induced, flapping);
             for (moment, harmonic) in moments.iter_mut().zip(ring.harmonics) {
                 *moment += harmonic * annulus.radius_m;
             }
@@ -295,7 +303,7 @@ impl Propeller {
 }
 
 impl Disk {
-    const fn empty() -> Self {
+    pub(super) const fn empty() -> Self {
         Self {
             thrust_n: 0.0,
             torque_n_m: 0.0,
@@ -306,6 +314,15 @@ impl Disk {
             induced_m_s: [0.0; MAX_ANNULI],
         }
     }
+
+    /// Adds one annulus's `ring` at `radius_m`, for `blades` blades, Eq. (ROTF-6).
+    pub(super) fn add(&mut self, ring: &Ring, radius_m: f64, blades: f64) {
+        self.thrust_n += blades * ring.thrust_n;
+        self.torque_n_m += blades * ring.drag_n * radius_m;
+        self.h_force_n += blades * ring.h_force_n;
+        self.side_force_n += blades * ring.side_force_n;
+        self.reynolds_out_of_range += u32::from(ring.reynolds_out_of_range);
+    }
 }
 
 impl Propeller {
@@ -314,21 +331,26 @@ impl Propeller {
     fn disk(&self, edge: &Edge, azimuths: &Azimuths, flapping: &Flapping) -> Disk {
         let blades = f64::from(self.blade.blades());
         let mut disk = Disk::empty();
-        for (annulus, slot) in self.blade.annuli().zip(disk.induced_m_s.iter_mut()) {
+        let mut solved = [0.0; MAX_ANNULI];
+        for (annulus, slot) in self.blade.annuli().zip(solved.iter_mut()) {
             let residual = |induced_m_s: f64| {
-                let ring = self.ring(annulus, edge, azimuths, induced_m_s, flapping);
+                let ring = self.ring(
+                    annulus,
+                    edge,
+                    azimuths,
+                    &InducedFlow::even(induced_m_s),
+                    flapping,
+                );
                 blades * ring.thrust_n - self.glauert(annulus, edge, induced_m_s)
             };
             let (induced_m_s, bracketed) = root(&residual, annulus.radius_m, &edge.flow);
-            let ring = self.ring(annulus, edge, azimuths, induced_m_s, flapping);
+            let induced = InducedFlow::even(induced_m_s);
+            let ring = self.ring(annulus, edge, azimuths, &induced, flapping);
             *slot = induced_m_s;
-            disk.thrust_n += blades * ring.thrust_n;
-            disk.torque_n_m += blades * ring.drag_n * annulus.radius_m;
-            disk.h_force_n += blades * ring.h_force_n;
-            disk.side_force_n += blades * ring.side_force_n;
-            disk.reynolds_out_of_range += u32::from(ring.reynolds_out_of_range);
+            disk.add(&ring, annulus.radius_m, blades);
             disk.unbracketed += u32::from(!bracketed);
         }
+        disk.induced_m_s = solved;
         disk
     }
 
@@ -348,20 +370,20 @@ impl Propeller {
             * induced_m_s
     }
 
-    /// One annulus's loads per blade at `induced_m_s`, averaged over azimuth,
+    /// One annulus's loads per blade at `induced`, averaged over azimuth,
     /// Eqs. (ROTF-1), (ROTF-2), (ROTF-4) and (ROTF-5).
-    fn ring(
+    pub(super) fn ring(
         &self,
         annulus: &Annulus,
         edge: &Edge,
         azimuths: &Azimuths,
-        induced_m_s: f64,
+        induced: &InducedFlow,
         flapping: &Flapping,
     ) -> Ring {
         let mut ring = Ring::default();
         for (sin, cos) in azimuths.pairs() {
             let (thrust_n, drag_n, outside) =
-                self.element(annulus, edge, induced_m_s, flapping, (sin, cos));
+                self.element(annulus, edge, induced.at(sin, cos), flapping, (sin, cos));
             let flap_rad = flapping.angle(sin, cos);
             ring.thrust_n += thrust_n;
             ring.drag_n += drag_n;
@@ -419,7 +441,7 @@ impl Propeller {
 
     /// The disk's totals into loads, with the flap springs' hub moments and the validity flags,
     /// Eqs. (ROTF-6), (ROTF-7) and (ROTF-11).
-    fn loads(
+    pub(super) fn loads(
         &self,
         disk: &Disk,
         edge: &Edge,
@@ -473,6 +495,14 @@ impl Propeller {
         let speed_m_s = (square(advancing_m_s) + square(edge.flow.axial_m_s)).sqrt();
         let mach = speed_m_s / air.speed_of_sound_m_s;
         if mach.is_nan() { f64::INFINITY } else { mach }
+    }
+}
+
+/// The loads of a counterclockwise rotor as those of one spinning `spin`.
+pub(super) fn spun(loads: RotorLoads, spin: Spin) -> RotorLoads {
+    match spin {
+        Spin::CounterClockwise => loads,
+        Spin::Clockwise => mirrored(loads),
     }
 }
 

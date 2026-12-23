@@ -269,9 +269,9 @@ jobs:
           status=0
           for pair in integrators:integrator-study determinism:determinism atmosphere:atmosphere \
             analytic:analytic motor:motor battery:battery propeller:propeller \
-            rotor-drag:rotor-drag rotor-tiers:rotor-tiers body-aero:body-aero \
-            flight-control:flight-control geometric-control:geometric-control \
-            multirotor:multirotor; do
+            rotor-drag:rotor-drag dynamic-inflow:dynamic-inflow \
+            rotor-tiers:rotor-tiers body-aero:body-aero flight-control:flight-control \
+            geometric-control:geometric-control multirotor:multirotor; do
             study=${pair%%:*}
             name=("$study")
             if [ "$study" = multirotor ]; then name=(--suite multirotor); fi
