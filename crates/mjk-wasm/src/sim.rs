@@ -9,7 +9,7 @@ use wasm_bindgen::prelude::wasm_bindgen;
 use crate::failure::Failure;
 
 /// What errors call the scenario, whose own file name the engine never sees.
-const SCENARIO_NAME: &str = "scenario";
+pub(crate) const SCENARIO_NAME: &str = "scenario";
 
 /// A scenario in flight, with a copy of its state for JavaScript to read in place.
 #[wasm_bindgen]

@@ -20,7 +20,7 @@ note = "BSD 3-Clause. Mass 2.0 kg plus four rotors of 16.0769 g, 60 mm above the
 title = "PX4 Development Kit X500 v2"
 author = "Holybro"
 url = "https://docs.holybro.com/drone-development-kit/px4-development-kit-x500v2"
-note = "Wheelbase 500 mm, so hubs 250 mm out at 45 degrees; their height is the Gazebo model's. Plates 144 x 144 x 2 mm, 28 mm apart; 16 mm arms. Battery: tested with 5000 mAh, 4 cells."
+note = "Wheelbase 500 mm, so hubs 250 mm out at 45 degrees; their height is the Gazebo model's. Plates 144 x 144 x 2 mm, 28 mm apart; 16 mm arms; landing gear 215 mm high. Battery: tested with 5000 mAh, 4 cells."
 
 [sources.holybro-bench]
 title = "X500 motor specification: AIR2216II KV920 with T1045II propeller"
@@ -68,7 +68,7 @@ note = "LiPoTypicalChargeCurve, a typical cell's; cutoff at its lowest point."
 
 [sources.estimates]
 title = "Estimates for MJKPhysics"
-note = "Propeller inertia: 12.5 g along the blades as the chord squared. Motor: half its 64 g at 12.5 mm. Braking: BLHeli_S's damped light mode."
+note = "Propeller inertia: 12.5 g along the blades as the chord squared. Motor: half its 64 g at 12.5 mm. Braking: BLHeli_S's damped light mode. For drawing only: motors 28 x 30 mm, usual for a 2216; a 5000 mAh battery of usual size under the body."
 
 # The Gazebo model's body, as the box its inertia is computed from, and its four rotors.
 [[mass.components]]
@@ -333,7 +333,15 @@ gains.max_speed = { value = 12, unit = "m/s", source = "px4-gains" }
 gains.max_climb = { value = 3, unit = "m/s", source = "px4-gains" }
 gains.max_descent = { value = 1.5, unit = "m/s", source = "px4-gains" }
 
+# For drawing only: nothing here changes a flight.
 [visual]
 body_size = { value = [144, 144, 32], unit = "mm", source = "holybro-kit" }
 arm_width = { value = 16, unit = "mm", source = "holybro-kit" }
+frame_material = "carbon-fiber"
 color = "#2b2b2b"
+motor_diameter = { value = 28, unit = "mm", source = "estimates" }
+motor_height = { value = 30, unit = "mm", source = "estimates" }
+battery_size = { value = [145, 45, 35], unit = "mm", source = "estimates" }
+battery_position = { value = [0, 0, 44], unit = "mm", source = "estimates" }
+landing_gear = "skids"
+landing_gear_height = { value = 215, unit = "mm", source = "holybro-kit" }

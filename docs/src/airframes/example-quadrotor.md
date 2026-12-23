@@ -203,8 +203,13 @@ The mass properties are built up from these parts: `mass.components[#]` below.
 | `controller.gains.attitude_p` | 12 | `1/s` | 12 1/s | — | `illustrative` |
 | `controller.gains.roll_rate_p` | 240 | `1/s` | 240 1/s | — | `illustrative` |
 | `controller.gains.velocity_p` | 4 | `1/s` | 4 1/s | — | `illustrative` |
-| `visual.body_size` | [120, 120, 40] | `mm` | [0.12, 0.12, 0.04] m | — | `illustrative` |
 | `visual.arm_width` | 20 | `mm` | 0.02 m | — | `illustrative` |
+| `visual.motor_diameter` | 28 | `mm` | 0.028 m | — | `illustrative` |
+| `visual.motor_height` | 26 | `mm` | 0.026 m | — | `illustrative` |
+| `visual.body_size` | [120, 120, 40] | `mm` | [0.12, 0.12, 0.04] m | — | `illustrative` |
+| `visual.battery_position` | [0, 0, 35] | `mm` | [0, 0, 0.035] m | — | `illustrative` |
+| `visual.battery_size` | [140, 45, 35] | `mm` | [0.14, 0.045, 0.035] m | — | `illustrative` |
+| `visual.landing_gear_height` | 120 | `mm` | 0.12 m | — | `illustrative` |
 
 ## Sources
 

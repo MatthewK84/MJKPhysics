@@ -6,10 +6,12 @@ use mjk_core::EngineError;
 use mjk_sim::config::{load_airframe, load_scenario};
 use mjk_sim::run_log::hex;
 use mjk_sim::scenario::fly;
-use mjk_wasm::{Failure, FailureKind, Sim, airframe_file, snapshot_fields};
+use mjk_wasm::{Failure, FailureKind, Sim, airframe_drawing, airframe_file, snapshot_fields};
 
 const SCENARIO: &str = include_str!("../../../scenarios/hover.toml");
 const AIRFRAME: &str = include_str!("../../../airframes/example-quadrotor.toml");
+const CRAZYFLIE_HOVER: &str = include_str!("../../../scenarios/crazyflie-hover.toml");
+const CRAZYFLIE: &str = include_str!("../../../airframes/crazyflie-2.toml");
 const PAGE: &str = include_str!("../../../docs/src/bindings.md");
 
 fn refused(scenario: &str, airframe: &str) -> Option<Failure> {
@@ -97,4 +99,55 @@ fn the_field_names_are_distinct_and_in_the_book() {
     names.sort();
     names.dedup();
     assert_eq!(names.len(), 25);
+}
+
+fn near(found: &[f64], expected: &[f64]) -> bool {
+    let mut pairs = found.iter().zip(expected);
+    found.len() == expected.len() && pairs.all(|(a, b)| (a - b).abs() < 1e-15)
+}
+
+#[test]
+fn the_airframe_is_drawn_as_its_file_says() {
+    let drawing = airframe_drawing(CRAZYFLIE_HOVER, CRAZYFLIE).expect("loads");
+    assert_eq!(drawing.frame_material(), "circuit-board");
+    assert_eq!(drawing.color().as_deref(), Some("#1c2422"));
+    assert!(near(
+        &drawing.body(),
+        &[0.0, 0.0, 0.01, 0.034, 0.034, 0.0016]
+    ));
+    let sizes = [
+        drawing.arm_width(),
+        drawing.motor_diameter(),
+        drawing.motor_height(),
+    ];
+    assert!(near(&sizes, &[0.008, 0.007, 0.016]));
+    let battery = drawing.battery().expect("a battery");
+    assert!(near(&battery, &[0.0, 0.0, 0.0057, 0.03, 0.02, 0.007]));
+    assert_eq!(drawing.landing_gear().as_deref(), Some("feet"));
+    let height = drawing.landing_gear_height().expect("landing gear");
+    assert!(near(&[height], &[0.0167]));
+    let propellers = drawing.propellers();
+    assert_eq!(propellers.len(), 1);
+    let propeller = propellers.first().expect("a propeller");
+    assert_eq!(propeller.blades(), 2);
+    assert!(near(&[propeller.radius()], &[0.0225]));
+    let stations = propeller.stations();
+    assert_eq!(stations.len(), 21);
+    assert!(near(stations.get(..2).expect("two numbers"), &[0.15, 0.13]));
+    assert_eq!(propeller.section().len(), 122);
+    let rotors = propeller.rotors();
+    let spins: Vec<String> = rotors.iter().map(mjk_wasm::RotorDrawing::spin).collect();
+    assert_eq!(spins, ["ccw", "cw", "ccw", "cw"]);
+    let second = rotors.get(1).expect("four rotors");
+    assert_eq!(second.index(), 1);
+    assert!(near(&second.hub(), &[-0.032_527, 0.032_527, 0.0]));
+    assert!(near(&second.axis(), &[0.0, 0.0, -1.0]));
+}
+
+#[test]
+fn a_shape_needs_two_good_files() {
+    for (scenario, airframe) in [("kind = 3", CRAZYFLIE), (CRAZYFLIE_HOVER, "kind = 3")] {
+        let refused = airframe_drawing(scenario, airframe).err().expect("refused");
+        assert_eq!(refused.kind, FailureKind::Config);
+    }
 }

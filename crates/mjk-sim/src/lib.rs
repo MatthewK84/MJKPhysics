@@ -9,13 +9,15 @@
 //! airframe file ([`allocator`], [#25](https://github.com/MatthewK84/MJKPhysics/issues/25)),
 //! scenario files and their runner ([`config::load_scenario`], [`scenario`],
 //! [#28](https://github.com/MatthewK84/MJKPhysics/issues/28)), a flight's state as one row of
-//! numbers ([`snapshot`]), and the validation studies
+//! numbers ([`snapshot`]), an airframe's shape for whoever draws it ([`drawing`],
+//! [#36](https://github.com/MatthewK84/MJKPhysics/issues/36)), and the validation studies
 //! ([`validation`]). It will hold fixed-wing airframe definitions
 //! ([#43](https://github.com/MatthewK84/MJKPhysics/issues/43)).
 
 pub mod airfoils;
 pub mod allocator;
 pub mod config;
+pub mod drawing;
 pub mod flight;
 pub mod log;
 pub mod rotor_inflow;

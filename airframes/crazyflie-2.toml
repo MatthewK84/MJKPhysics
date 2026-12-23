@@ -42,6 +42,16 @@ author = "Bitcraze AB"
 url = "https://github.com/bitcraze/hardware"
 note = "Propeller diameter and battery capacity."
 
+[sources.bitcraze-size]
+title = "Crazyflie 2.1 and 250 mAh battery datasheets"
+author = "Bitcraze AB"
+url = "https://www.bitcraze.io/documentation/hardware/crazyflie_2_1/crazyflie_2_1-datasheet.pdf"
+note = "For drawing only. 92 x 92 x 29 mm with the motor mounts' feet; motors 7 mm across. Battery 20 x 7 x 30 mm, the same as the vehicle ships with."
+
+[sources.estimates]
+title = "Estimates for MJKPhysics"
+note = "For drawing only. The board, 10 mm below the hubs, and its arms; motors 16 mm high, the usual length at 7 mm; feet that make the whole 29 mm high; the battery on the board."
+
 [mass]
 mass = { value = 28.0, unit = "g", source = "forster-2015" }
 cg = { value = [0, 0, 0], unit = "mm", source = "forster-2015" }
@@ -218,3 +228,17 @@ gains.max_tilt = { value = 20, unit = "deg", source = "bitcraze-gains" }
 gains.max_speed = { value = 1.1, unit = "m/s", source = "bitcraze-gains" }
 gains.max_climb = { value = 1.1, unit = "m/s", source = "bitcraze-gains" }
 gains.max_descent = { value = 1.1, unit = "m/s", source = "bitcraze-gains" }
+
+# For drawing only: nothing here changes a flight.
+[visual]
+body_size = { value = [34, 34, 1.6], unit = "mm", source = "estimates" }
+body_position = { value = [0, 0, 10], unit = "mm", source = "estimates" }
+arm_width = { value = 8, unit = "mm", source = "estimates" }
+frame_material = "circuit-board"
+color = "#1c2422"
+motor_diameter = { value = 7, unit = "mm", source = "bitcraze-size" }
+motor_height = { value = 16, unit = "mm", source = "estimates" }
+battery_size = { value = [30, 20, 7], unit = "mm", source = "bitcraze-size" }
+battery_position = { value = [0, 0, 5.7], unit = "mm", source = "estimates" }
+landing_gear = "feet"
+landing_gear_height = { value = 16.7, unit = "mm", source = "estimates" }
