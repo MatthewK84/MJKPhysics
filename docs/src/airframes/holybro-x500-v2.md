@@ -180,8 +180,13 @@ The mass properties are built up from these parts: `mass.components[#]` below.
 | `controller.gains.yaw_rate_d` | 0 | `1` | 0 | — | `px4-gains` |
 | `controller.gains.yaw_rate_i` | 2.213 | `1/s^2` | 2.213 1/s² | — | `px4-gains` |
 | `controller.gains.yaw_rate_p` | 4.425 | `1/s` | 4.425 1/s | — | `px4-gains` |
-| `visual.body_size` | [144, 144, 32] | `mm` | [0.144, 0.144, 0.032] m | — | `holybro-kit` |
 | `visual.arm_width` | 16 | `mm` | 0.016 m | — | `holybro-kit` |
+| `visual.motor_diameter` | 28 | `mm` | 0.028 m | — | `estimates` |
+| `visual.motor_height` | 30 | `mm` | 0.03 m | — | `estimates` |
+| `visual.body_size` | [144, 144, 32] | `mm` | [0.144, 0.144, 0.032] m | — | `holybro-kit` |
+| `visual.battery_position` | [0, 0, 44] | `mm` | [0, 0, 0.044] m | — | `estimates` |
+| `visual.battery_size` | [145, 45, 35] | `mm` | [0.145, 0.045, 0.035] m | — | `estimates` |
+| `visual.landing_gear_height` | 215 | `mm` | 0.215 m | — | `holybro-kit` |
 
 ## Sources
 
@@ -189,10 +194,10 @@ The mass properties are built up from these parts: `mass.components[#]` below.
 |---|---|
 | `bench-fits` | Fits to Holybro's bench test, Holybro, <https://cdn.shopify.com/s/files/1/0604/5905/7341/files/X500MotorSpec.png?v=1678791632>. Twist: the APC Slow Flyer's less 3.2 degrees at every station, which fits the test's thrust and torque. Resistance: fits its current and throttle; it takes in the ESC and wiring. The motor alone is given as 115 mohm. |
 | `bitcraze-cell` | crazyflie-firmware, release 2026.08: LiPo charge curve, Bitcraze AB, 2026, <https://github.com/bitcraze/crazyflie-firmware/blob/2026.08/src/hal/src/pm_stm32f4.c>. LiPoTypicalChargeCurve, a typical cell's; cutoff at its lowest point. |
-| `estimates` | Estimates for MJKPhysics. Propeller inertia: 12.5 g along the blades as the chord squared. Motor: half its 64 g at 12.5 mm. Braking: BLHeli_S's damped light mode. |
+| `estimates` | Estimates for MJKPhysics. Propeller inertia: 12.5 g along the blades as the chord squared. Motor: half its 64 g at 12.5 mm. Braking: BLHeli_S's damped light mode. For drawing only: motors 28 x 30 mm, usual for a 2216; a 5000 mAh battery of usual size under the body. |
 | `gazebo-x500` | PX4-gazebo-models, commit e5997f4: x500_base and x500, PX4 Autopilot, <https://github.com/PX4/PX4-gazebo-models/blob/e5997f455e33ec071c7c677fc59a65781de496a4/models/x500_base/model.sdf>. BSD 3-Clause. Mass 2.0 kg plus four rotors of 16.0769 g, 60 mm above the origin. The body's inertia, (0.0216667, 0.0216667, 0.04) kg m^2, is exactly a uniform box's of this size, so an estimate. |
 | `holybro-bench` | X500 motor specification: AIR2216II KV920 with T1045II propeller, Holybro, <https://cdn.shopify.com/s/files/1/0604/5905/7341/files/X500MotorSpec.png?v=1678791632>. Specifications of the motor, the BLHeli_S 20 A ESC and the propeller, and a test of 15 throttle settings at 16 V. Largest thrust: the 100 % row; the propeller's own limit is 1.2 kg. |
-| `holybro-kit` | PX4 Development Kit X500 v2, Holybro, <https://docs.holybro.com/drone-development-kit/px4-development-kit-x500v2>. Wheelbase 500 mm, so hubs 250 mm out at 45 degrees; their height is the Gazebo model's. Plates 144 x 144 x 2 mm, 28 mm apart; 16 mm arms. Battery: tested with 5000 mAh, 4 cells. |
+| `holybro-kit` | PX4 Development Kit X500 v2, Holybro, <https://docs.holybro.com/drone-development-kit/px4-development-kit-x500v2>. Wheelbase 500 mm, so hubs 250 mm out at 45 degrees; their height is the Gazebo model's. Plates 144 x 144 x 2 mm, 28 mm apart; 16 mm arms; landing gear 215 mm high. Battery: tested with 5000 mAh, 4 cells. |
 | `px4-battery` | PX4 user guide v1.18: Battery Estimation Tuning, PX4 Autopilot, <https://github.com/PX4/PX4-Autopilot/blob/v1.18.0/docs/en/config/battery.md>. A typical 5 mohm per LiPo cell. Holybro names no pack. |
 | `px4-gains` | PX4-Autopilot v1.18.0: airframe 4019 and the multicopter defaults, converted, PX4 Autopilot, <https://github.com/PX4/PX4-Autopilot/blob/v1.18.0/ROMFS/px4fmu_common/init.d/airframes/4019_x500_v2>. Rate gains from normalized torque to angular acceleration, through PX4's mixer and the slope of Holybro's bench test at hover. The outer loops' are in these units already. |
 | `px4-x500` | PX4-Autopilot v1.18.0: airframe 4019, Holybro X500 V2, PX4 Autopilot, <https://github.com/PX4/PX4-Autopilot/blob/v1.18.0/ROMFS/px4fmu_common/init.d/airframes/4019_x500_v2>. Order and spin of the motors: CA_ROTOR0 to CA_ROTOR3, a positive CA_ROTORn_KM turning counterclockwise. |

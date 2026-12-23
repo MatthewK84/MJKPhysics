@@ -7,11 +7,14 @@
 //! *Browser bindings* page describes the interface, and `viewer/src/engine.ts` wraps it.
 //!
 //! The functions here only convert: what they return comes from [`mjk_sim::scenario::Session`],
-//! which `mjk run` flies too, so both end with the same fingerprint. The `wasm-bindgen` macro
+//! which `mjk run` flies too, so both end with the same fingerprint, and from
+//! [`mjk_sim::drawing`], which gives the airframe's shape. The `wasm-bindgen` macro
 //! writes the unsafe code at the boundary; this crate contains none of its own.
 
+mod drawing;
 mod failure;
 mod sim;
 
+pub use drawing::{AirframeDrawing, PropellerDrawing, RotorDrawing, airframe_drawing};
 pub use failure::{Failure, FailureKind};
 pub use sim::{Sim, airframe_file, snapshot_fields};

@@ -6,8 +6,8 @@ use mjk_core::EngineError;
 use mjk_math::Vec3;
 use mjk_sim::config::units::{Dimension, UnitError, parse_unit, quantities};
 use mjk_sim::config::{
-    Braking, LoadedAirframe, Spin, airframe_page, load_airframe, plain, significant,
-    thrust_to_weight,
+    Braking, FrameMaterial, LandingGear, LoadedAirframe, Spin, airframe_page, load_airframe, plain,
+    significant, thrust_to_weight,
 };
 
 const VALID: &str = include_str!("fixtures/airframe/valid.toml");
@@ -923,7 +923,18 @@ fn escs_batteries_drag_controllers_and_visual_hints_load_in_si() {
     assert!((controller.gains["attitude_p"] - 12.0).abs() < 1e-15);
     let visual = airframe.visual.as_ref().expect("visual hints");
     assert_eq!(visual.color.as_deref(), Some("#2f6fde"));
+    assert_eq!(visual.body_size_m, Some([0.12, 0.12, 0.04]));
     assert_eq!(visual.arm_width_m, Some(0.02));
+    assert_eq!(visual.frame_material, Some(FrameMaterial::Plastic));
+    let near = |found: f64, expected: f64| (found - expected).abs() < 1e-15;
+    assert!(visual.motor_diameter_m.is_some_and(|m| near(m, 0.028)));
+    assert!(visual.motor_height_m.is_some_and(|m| near(m, 0.026)));
+    let pack = visual.battery.expect("a battery to draw");
+    let found = [pack.center_m.to_array(), pack.size_m].concat();
+    let expected = [0.0, 0.0, 0.035, 0.14, 0.045, 0.035];
+    assert!(found.iter().zip(expected).all(|(m, want)| near(*m, want)));
+    let (gear, height_m) = visual.landing_gear.expect("landing gear");
+    assert!(gear == LandingGear::Skids && near(height_m, 0.12));
     assert_eq!(loaded.warnings, vec![]);
 }
 
@@ -946,6 +957,27 @@ fn bad_values_in_the_other_tables_are_refused() {
             "unknown unit `furlong`",
         ),
         (
+            "[battery]\ncells = { value = 3, unit = \"1\", source = \"sheet\" }\ncapacity = { value = 3000, unit = \"mA\", source = \"sheet\" }\n",
+            "battery.capacity.unit",
+            "`mA` is not a charge; use a unit such as mAh or Ah",
+        ),
+        (
+            "[escs.e]\nbraking = \"sometimes\"\n",
+            "escs.e.braking",
+            "unknown variant `sometimes`",
+        ),
+    ];
+    for (extra, path, reason) in cases {
+        let (found_path, found_reason) = refusal(Some(extended(extra))).expect(path);
+        assert_eq!(found_path, path);
+        assert!(found_reason.contains(reason), "{found_reason}");
+    }
+}
+
+#[test]
+fn bad_colors_and_materials_are_refused() {
+    let cases = [
+        (
             "[visual]\ncolor = \"blue\"\n",
             "visual.color",
             "a color is # and six hexadecimal digits; found \"blue\"",
@@ -956,19 +988,60 @@ fn bad_values_in_the_other_tables_are_refused() {
             "a color is # and six hexadecimal digits",
         ),
         (
+            "[visual]\nframe_material = \"wood\"\n",
+            "visual.frame_material",
+            "unknown variant `wood`",
+        ),
+    ];
+    for (extra, path, reason) in cases {
+        let (found_path, found_reason) = refusal(Some(extended(extra))).expect(path);
+        assert_eq!(found_path, path);
+        assert!(found_reason.contains(reason), "{found_reason}");
+    }
+}
+
+#[test]
+fn bad_sizes_and_halves_of_a_pair_are_refused() {
+    let cases = [
+        (
             "[visual]\nbody_size = { value = [0.1, 0, 0.1], unit = \"m\", source = \"sheet\" }\n",
             "visual.body_size.value[1]",
             "must be positive",
         ),
         (
-            "[battery]\ncells = { value = 3, unit = \"1\", source = \"sheet\" }\ncapacity = { value = 3000, unit = \"mA\", source = \"sheet\" }\n",
-            "battery.capacity.unit",
-            "`mA` is not a charge; use a unit such as mAh or Ah",
+            "[visual]\nbattery_size = { value = [0.1, 0.1, -0.1], unit = \"m\", source = \"sheet\" }\nbattery_position = { value = [0, 0, 0], unit = \"m\", source = \"sheet\" }\n",
+            "visual.battery_size.value[2]",
+            "must be positive",
         ),
         (
-            "[escs.e]\nbraking = \"sometimes\"\n",
-            "escs.e.braking",
-            "unknown variant `sometimes`",
+            "[visual]\nbattery_size = { value = [0.1, 0.1, 0.1], unit = \"m\", source = \"sheet\" }\n",
+            "visual.battery_size",
+            "needs `battery_position` too",
+        ),
+        (
+            "[visual]\nbattery_position = { value = [0, 0, 0], unit = \"m\", source = \"sheet\" }\n",
+            "visual.battery_position",
+            "needs `battery_size` too",
+        ),
+        (
+            "[visual]\nlanding_gear = \"skids\"\n",
+            "visual.landing_gear",
+            "needs `landing_gear_height` too",
+        ),
+        (
+            "[visual]\nlanding_gear_height = { value = 0.1, unit = \"m\", source = \"sheet\" }\n",
+            "visual.landing_gear_height",
+            "needs `landing_gear` too",
+        ),
+        (
+            "[visual]\nlanding_gear = \"feet\"\nlanding_gear_height = { value = 0, unit = \"m\", source = \"sheet\" }\n",
+            "visual.landing_gear_height.value",
+            "must be positive",
+        ),
+        (
+            "[visual]\nmotor_height = { value = -1, unit = \"mm\", source = \"sheet\" }\n",
+            "visual.motor_height.value",
+            "must be positive",
         ),
     ];
     for (extra, path, reason) in cases {
@@ -1044,7 +1117,7 @@ fn the_published_page_matches_the_example_airframe() {
 fn the_page_lists_every_parameter_with_its_source() {
     let loaded = load(EXAMPLE).expect("loads");
     let page = airframe_page(&loaded);
-    assert_eq!(loaded.parameters.len(), 99 + 3 * 18 + 1);
+    assert_eq!(loaded.parameters.len(), 104 + 3 * 18 + 1);
     for record in &loaded.parameters {
         let row = format!(
             "| `{}` | {} | `{}` | {} |",

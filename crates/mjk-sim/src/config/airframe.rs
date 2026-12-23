@@ -15,7 +15,7 @@ use mjk_core::{EngineError, FieldPath};
 use mjk_dynamics::mass::MassProperties;
 use serde::{Deserialize, Serialize};
 
-use super::body::{BodyDrag, Controller, ControllerConfig, DragConfig, Visual, VisualConfig};
+use super::body::{BodyDrag, Controller, ControllerConfig, DragConfig};
 use super::document::{DocumentKind, parse_document};
 use super::drive::check_drive_trains;
 use super::mass::MassConfig;
@@ -26,6 +26,7 @@ use super::propulsion::{
 };
 use super::rotors::{Catalog, Propeller, PropellerConfig, Rotor, RotorConfig, resolve_propellers};
 use super::sources::{Source, check_sources};
+use super::visual::{Visual, VisualConfig};
 
 /// An airframe document as written.
 #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]

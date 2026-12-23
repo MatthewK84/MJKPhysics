@@ -2,6 +2,110 @@
 /* eslint-disable */
 
 /**
+ * An airframe's shape.
+ */
+export class AirframeDrawing {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * Width of the arms.
+     */
+    readonly arm_width: number;
+    /**
+     * The battery, a box, if the file says where it is.
+     */
+    readonly battery: Float64Array | undefined;
+    /**
+     * The central body, a box.
+     */
+    readonly body: Float64Array;
+    /**
+     * The body's color, `#rrggbb`, if the file gives one.
+     */
+    readonly color: string | undefined;
+    /**
+     * What the body and arms are made of, as `[visual]` names it.
+     */
+    readonly frame_material: string;
+    /**
+     * What the vehicle stands on, as `[visual]` names it, if the file says.
+     */
+    readonly landing_gear: string | undefined;
+    /**
+     * From the underside of the body to the ground, if the vehicle stands on anything.
+     */
+    readonly landing_gear_height: number | undefined;
+    /**
+     * Diameter of each motor.
+     */
+    readonly motor_diameter: number;
+    /**
+     * Height of each motor.
+     */
+    readonly motor_height: number;
+    /**
+     * The propellers that rotors carry.
+     */
+    readonly propellers: PropellerDrawing[];
+}
+
+/**
+ * A propeller, and the rotors that carry one.
+ */
+export class PropellerDrawing {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * Number of blades.
+     */
+    readonly blades: number;
+    /**
+     * Tip radius.
+     */
+    readonly radius: number;
+    /**
+     * The rotors that carry it.
+     */
+    readonly rotors: RotorDrawing[];
+    /**
+     * The outline of the blade's section, in chords: two numbers a point, aft and up.
+     */
+    readonly section: Float64Array;
+    /**
+     * The blade's stations, root to tip. Three numbers each: radius and chord over the tip
+     * radius, and twist.
+     */
+    readonly stations: Float64Array;
+}
+
+/**
+ * A rotor's place and direction.
+ */
+export class RotorDrawing {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * The direction of its thrust, of length 1.
+     */
+    readonly axis: Float64Array;
+    /**
+     * The hub, where its thrust acts.
+     */
+    readonly hub: Float64Array;
+    /**
+     * Its place in the airframe file, from 0, which is also its place in the state.
+     */
+    readonly index: number;
+    /**
+     * Which way it turns, seen from the side its thrust points to: `cw` or `ccw`.
+     */
+    readonly spin: string;
+}
+
+/**
  * A scenario in flight, with a copy of its state for JavaScript to read in place.
  */
 export class Sim {
@@ -43,6 +147,15 @@ export class Sim {
 }
 
 /**
+ * The shape of the airframe a scenario names, from the text of both files.
+ *
+ * # Errors
+ *
+ * Throws a `ConfigError` if either text is malformed.
+ */
+export function airframe_drawing(scenario_toml: string, airframe_toml: string): AirframeDrawing;
+
+/**
  * The airframe file a scenario names, relative to the scenario's own file.
  *
  * # Errors
@@ -60,8 +173,31 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
+    readonly __wbg_airframedrawing_free: (a: number, b: number) => void;
+    readonly __wbg_propellerdrawing_free: (a: number, b: number) => void;
+    readonly __wbg_rotordrawing_free: (a: number, b: number) => void;
     readonly __wbg_sim_free: (a: number, b: number) => void;
+    readonly airframe_drawing: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly airframe_file: (a: number, b: number) => [number, number, number, number];
+    readonly airframedrawing_arm_width: (a: number) => number;
+    readonly airframedrawing_battery: (a: number) => [number, number];
+    readonly airframedrawing_body: (a: number) => [number, number];
+    readonly airframedrawing_color: (a: number) => [number, number];
+    readonly airframedrawing_frame_material: (a: number) => [number, number];
+    readonly airframedrawing_landing_gear: (a: number) => [number, number];
+    readonly airframedrawing_landing_gear_height: (a: number) => [number, number];
+    readonly airframedrawing_motor_diameter: (a: number) => number;
+    readonly airframedrawing_motor_height: (a: number) => number;
+    readonly airframedrawing_propellers: (a: number) => [number, number];
+    readonly propellerdrawing_blades: (a: number) => number;
+    readonly propellerdrawing_radius: (a: number) => number;
+    readonly propellerdrawing_rotors: (a: number) => [number, number];
+    readonly propellerdrawing_section: (a: number) => [number, number];
+    readonly propellerdrawing_stations: (a: number) => [number, number];
+    readonly rotordrawing_axis: (a: number) => [number, number];
+    readonly rotordrawing_hub: (a: number) => [number, number];
+    readonly rotordrawing_index: (a: number) => number;
+    readonly rotordrawing_spin: (a: number) => [number, number];
     readonly sim_finished: (a: number) => number;
     readonly sim_new: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly sim_snapshot_ptr: (a: number) => number;

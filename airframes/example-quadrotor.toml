@@ -332,7 +332,15 @@ gains.roll_rate_p = { value = 240, unit = "1/s", source = "illustrative" }
 gains.attitude_p = { value = 12, unit = "1/s", source = "illustrative" }
 gains.velocity_p = { value = 4, unit = "1/s", source = "illustrative" }
 
+# For drawing only: nothing here changes a flight. The battery is the mass component above.
 [visual]
 body_size = { value = [120, 120, 40], unit = "mm", source = "illustrative" }
 arm_width = { value = 20, unit = "mm", source = "illustrative" }
+frame_material = "plastic"
 color = "#2f6fde"
+motor_diameter = { value = 28, unit = "mm", source = "illustrative" }
+motor_height = { value = 26, unit = "mm", source = "illustrative" }
+battery_size = { value = [140, 45, 35], unit = "mm", source = "illustrative" }
+battery_position = { value = [0, 0, 35], unit = "mm", source = "illustrative" }
+landing_gear = "skids"
+landing_gear_height = { value = 120, unit = "mm", source = "illustrative" }

@@ -19,3 +19,13 @@ pub fn rows(name: &str) -> Option<Vec<PolarRow<'static>>> {
         _ => None,
     }
 }
+
+/// The outline of the airfoil named `name`, in chords, if it is built in: from the trailing edge over
+/// the upper surface to the leading edge and back, the first number pointing aft.
+#[must_use]
+pub fn outline(name: &str) -> Option<&'static [[f64; 2]]> {
+    match name {
+        "e63" => Some(&e63::OUTLINE),
+        _ => None,
+    }
+}

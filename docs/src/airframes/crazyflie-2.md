@@ -120,6 +120,14 @@ The rotor model's tier, as the file names it; a run may choose another.
 | `controller.gains.yaw_rate_d` | 0 | `1` | 0 | — | `bitcraze-gains` |
 | `controller.gains.yaw_rate_i` | 1.429 | `1/s^2` | 1.429 1/s² | — | `bitcraze-gains` |
 | `controller.gains.yaw_rate_p` | 10.26 | `1/s` | 10.26 1/s | — | `bitcraze-gains` |
+| `visual.arm_width` | 8 | `mm` | 0.008 m | — | `estimates` |
+| `visual.motor_diameter` | 7 | `mm` | 0.007 m | — | `bitcraze-size` |
+| `visual.motor_height` | 16 | `mm` | 0.016 m | — | `estimates` |
+| `visual.body_size` | [34, 34, 1.6] | `mm` | [0.034, 0.034, 0.0016] m | — | `estimates` |
+| `visual.body_position` | [0, 0, 10] | `mm` | [0, 0, 0.01] m | — | `estimates` |
+| `visual.battery_position` | [0, 0, 5.7] | `mm` | [0, 0, 0.0057] m | — | `estimates` |
+| `visual.battery_size` | [30, 20, 7] | `mm` | [0.03, 0.02, 0.007] m | — | `bitcraze-size` |
+| `visual.landing_gear_height` | 16.7 | `mm` | 0.0167 m | — | `estimates` |
 
 ## Sources
 
@@ -128,5 +136,7 @@ The rotor model's tier, as the file names it; a run may choose another.
 | `bitcraze-datasheets` | Crazyflie 2.0 and propeller pack datasheets, Bitcraze AB, <https://github.com/bitcraze/hardware>. Propeller diameter and battery capacity. |
 | `bitcraze-firmware` | crazyflie-firmware, release 2026.08, Bitcraze AB, 2026, <https://github.com/bitcraze/crazyflie-firmware/blob/2026.08/src/platform/interface/platform_defaults_cf2.h>. Arm: ARM_LENGTH, 46 mm at 45 degrees. Order and spin: power_distribution_quadrotor.c. Cutoff: DEFAULT_BAT_CRITICAL_LOW_VOLTAGE. Open-circuit voltage: LiPoTypicalChargeCurve in pm_stm32f4.c. |
 | `bitcraze-gains` | crazyflie-firmware, release 2026.08: PID defaults, converted, Bitcraze AB, 2026, <https://github.com/bitcraze/crazyflie-firmware/blob/2026.08/src/platform/interface/platform_defaults_cf2.h>. From degrees and motor command units to angular and linear acceleration, through the firmware's 0.12 N at full command and this file's mass, inertia and arm. |
+| `bitcraze-size` | Crazyflie 2.1 and 250 mAh battery datasheets, Bitcraze AB, <https://www.bitcraze.io/documentation/hardware/crazyflie_2_1/crazyflie_2_1-datasheet.pdf>. For drawing only. 92 x 92 x 29 mm with the motor mounts' feet; motors 7 mm across. Battery 20 x 7 x 30 mm, the same as the vehicle ships with. |
+| `estimates` | Estimates for MJKPhysics. For drawing only. The board, 10 mm below the hubs, and its arms; motors 16 mm high, the usual length at 7 mm; feet that make the whole 29 mm high; the battery on the board. |
 | `forster-2015` | System Identification of the Crazyflie 2.0 Nano Quadrocopter, J. Förster, 2015, <https://hdl.handle.net/20.500.11850/214143>. B.Sc. thesis, ETH Zurich. Mass: appendix A. Inertia: eq. 2.18, its diagonal, from x right and y forward to FRD. Center of mass: section 2.4.2, assumed at the geometric center. Blades: figure 2.4. |
 | `forster-fits` | Fits to Förster (2015), equations 3.3 to 3.5 and 3.16, J. Förster, 2015, <https://hdl.handle.net/20.500.11850/214143>. Speed map: the speed that gives eq. 3.3's thrust at each command, by the thrust coefficient. Thrust coefficient: fits eq. 3.4's speeds. Torque: eq. 3.5's slope. Time constant: eq. 3.16 at 500 Hz. Largest thrust: eq. 3.3 at full command. |

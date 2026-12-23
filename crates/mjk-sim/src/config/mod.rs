@@ -31,12 +31,10 @@ mod rotors;
 mod scenario;
 mod sources;
 pub mod units;
+mod visual;
 
 pub use airframe::{Airframe, AirframeConfig, LoadedAirframe, load_airframe};
-pub use body::{
-    BodyDrag, CASCADED_PID, Controller, ControllerConfig, DragConfig, GEOMETRIC_SE3, Visual,
-    VisualConfig,
-};
+pub use body::{BodyDrag, CASCADED_PID, Controller, ControllerConfig, DragConfig, GEOMETRIC_SE3};
 pub use document::{DocumentKind, NEWEST_SCHEMA_VERSION, OLDEST_SCHEMA_VERSION, field_path};
 pub use drive::{DriveError, DriveTrain, battery_model, drive_train};
 pub use inflow::{InflowKind, RotorChoice, inflow_profile};
@@ -61,3 +59,4 @@ pub use scenario::{
     ScenarioConfig, StepConfig, load_scenario, tick_at_or_after,
 };
 pub use sources::Source;
+pub use visual::{Cuboid, FrameMaterial, LandingGear, Visual, VisualConfig};

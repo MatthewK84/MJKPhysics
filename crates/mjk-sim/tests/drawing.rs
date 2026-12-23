@@ -1,0 +1,187 @@
+//! An airframe's shape (#36): rotors drawn where their thrust acts, blades as the file gives
+//! them, and what stands in for a field that is left out.
+
+use mjk_math::{Body, Vec3};
+use mjk_sim::airfoils;
+use mjk_sim::config::{Airframe, FrameMaterial, LandingGear, RotorChoice, load_airframe};
+use mjk_sim::drawing::Drawing;
+use mjk_sim::vehicle::Multirotor;
+
+const CRAZYFLIE: &str = include_str!("../../../airframes/crazyflie-2.toml");
+const EXAMPLE: &str = include_str!("../../../airframes/example-quadrotor.toml");
+const X500: &str = include_str!("../../../airframes/holybro-x500-v2.toml");
+const E63: &str = include_str!("../src/airfoils/xfoil/e63.dat");
+
+fn airframe(text: &str) -> Option<Airframe> {
+    let loaded = load_airframe("test.toml", text).ok()?;
+    Some(loaded.airframe)
+}
+
+/// `text` without its `[visual]` table, the last of the file.
+fn without_looks(text: &str) -> Option<&str> {
+    text.split_once("\n[visual]\n").map(|(before, _)| before)
+}
+
+/// The hubs as drawn and as flown, in the file's order.
+fn hubs(airframe: &Airframe) -> Option<[Vec<Vec3<Body>>; 2]> {
+    let drawing = Drawing::new(airframe);
+    let mut rotors: Vec<_> = drawing.rotors().copied().collect();
+    rotors.sort_by_key(|rotor| rotor.index);
+    let vehicle = Multirotor::from_airframe(airframe, RotorChoice::default()).ok()?;
+    let flown = vehicle.rotors().iter().map(|rotor| rotor.hub_b).collect();
+    Some([rotors.iter().map(|rotor| rotor.hub_m).collect(), flown])
+}
+
+fn close(found: f64, expected: f64) -> bool {
+    (found - expected).abs() < 1e-12
+}
+
+fn all_close(found: [f64; 3], expected: [f64; 3]) -> bool {
+    found.iter().zip(expected).all(|(a, b)| close(*a, b))
+}
+
+#[test]
+fn every_rotor_is_drawn_where_its_thrust_acts() {
+    for text in [CRAZYFLIE, EXAMPLE, X500] {
+        let airframe = airframe(text).expect("loads");
+        let [drawn, flown] = hubs(&airframe).expect("flies");
+        assert_eq!(drawn.len(), 4);
+        assert_eq!(drawn, flown);
+        for rotor in Drawing::new(&airframe).rotors() {
+            assert_eq!(rotor.axis, airframe.rotors[rotor.index].axis);
+            assert_eq!(rotor.spin, airframe.rotors[rotor.index].spin);
+        }
+    }
+}
+
+#[test]
+fn moving_a_rotor_in_the_file_moves_the_drawn_and_the_flown_one() {
+    let moved = EXAMPLE.replacen("[159.1, 159.1, -35]", "[179.1, 164.1, -45]", 1);
+    assert_ne!(moved, EXAMPLE);
+    let before = hubs(&airframe(EXAMPLE).expect("loads")).expect("flies");
+    let after = hubs(&airframe(&moved).expect("loads")).expect("flies");
+    for (old, new) in before.iter().zip(&after) {
+        let by = (new[0] - old[0]).to_array();
+        assert!(all_close(by, [0.02, 0.005, -0.01]));
+        assert_eq!(old[1..], new[1..]);
+    }
+}
+
+#[test]
+fn the_looks_of_the_file_are_drawn_from_the_center_of_mass() {
+    let airframe = airframe(X500).expect("loads");
+    let cg_m = airframe.mass.cg_m();
+    assert!(
+        cg_m.to_array()[2] < -1e-3,
+        "a center of mass that is not at 0"
+    );
+    let drawing = Drawing::new(&airframe);
+    assert_eq!(drawing.frame_material, FrameMaterial::CarbonFiber);
+    assert_eq!(drawing.color.as_deref(), Some("#2b2b2b"));
+    assert_eq!(drawing.body.center_m, Vec3::zero() - cg_m);
+    assert!(all_close(drawing.body.size_m, [0.144, 0.144, 0.032]));
+    let sizes = [
+        drawing.arm_width_m,
+        drawing.motor_diameter_m,
+        drawing.motor_height_m,
+    ];
+    assert!(all_close(sizes, [0.016, 0.028, 0.03]));
+    let battery = drawing.battery.expect("a battery");
+    assert_eq!(battery.center_m, Vec3::new(0.0, 0.0, 0.044) - cg_m);
+    assert!(all_close(battery.size_m, [0.145, 0.045, 0.035]));
+    assert_eq!(drawing.landing_gear, Some((LandingGear::Skids, 0.215)));
+}
+
+#[test]
+fn a_file_without_looks_gets_sizes_from_its_rotors() {
+    let bare = without_looks(CRAZYFLIE).expect("has looks");
+    let drawing = Drawing::new(&airframe(bare).expect("loads"));
+    let reach_m = 0.032_527 * core::f64::consts::SQRT_2;
+    assert_eq!(drawing.frame_material, FrameMaterial::Plastic);
+    assert_eq!(drawing.color, None);
+    assert_eq!(drawing.body.center_m, Vec3::zero());
+    let [length, width, height] = drawing.body.size_m;
+    assert!(close(length, 0.5 * reach_m) && close(width, 0.5 * reach_m));
+    assert!(close(height, 0.12 * reach_m));
+    assert!(close(drawing.arm_width_m, 0.07 * reach_m));
+    assert!(close(drawing.motor_diameter_m, 0.11 * 0.045));
+    assert!(close(drawing.motor_height_m, 0.11 * 0.045));
+    assert_eq!(drawing.battery, None);
+    assert_eq!(drawing.landing_gear, None);
+}
+
+#[test]
+fn blades_are_the_ones_that_fly() {
+    let airframe = airframe(X500).expect("loads");
+    let drawing = Drawing::new(&airframe);
+    let [propeller] = drawing.propellers.as_slice() else {
+        panic!("one kind of propeller");
+    };
+    let flown = airframe.propellers["t1045"].model.blade.as_ref();
+    assert_eq!(propeller.stations, flown.expect("blades").stations);
+    assert_eq!((propeller.radius_m, propeller.blades), (0.13, 2));
+    assert_eq!(propeller.section, airfoils::e63::OUTLINE);
+    let order: Vec<usize> = propeller.rotors.iter().map(|rotor| rotor.index).collect();
+    assert_eq!(order, [0, 1, 2, 3]);
+}
+
+#[test]
+fn blades_the_file_does_not_have_are_twisted_like_a_screw() {
+    let pitched = CRAZYFLIE.replacen(
+        "[propellers.45mm]\n",
+        "[propellers.45mm]\npitch = { value = 30, unit = \"mm\", source = \"estimates\" }\n",
+        1,
+    );
+    for (text, pitch_m) in [(CRAZYFLIE, 0.0225), (pitched.as_str(), 0.03)] {
+        let drawing = Drawing::new(&airframe(text).expect("loads"));
+        let propeller = drawing.propellers.first().expect("a propeller");
+        assert_eq!(propeller.section, airfoils::e63::OUTLINE);
+        assert_eq!(propeller.stations.len(), 7);
+        for station in &propeller.stations {
+            // A turn of the screw advances by the pitch wherever on the blade it is measured.
+            let radius_m = station.radius_ratio * propeller.radius_m;
+            let advance = 2.0 * core::f64::consts::PI * radius_m * libm::tan(station.twist_rad);
+            assert!(close(advance, pitch_m), "{advance}");
+        }
+    }
+}
+
+#[test]
+fn a_propeller_no_rotor_carries_is_not_drawn() {
+    let spare = EXAMPLE.replacen(
+        "[visual]",
+        "[propellers.spare]\n\
+         diameter = { value = 5, unit = \"in\", source = \"illustrative\" }\n\
+         blades = { value = 3, unit = \"1\", source = \"illustrative\" }\n\
+         max_thrust = { value = 5, unit = \"N\", source = \"illustrative\" }\n[visual]",
+        1,
+    );
+    let airframe = airframe(&spare).expect("loads");
+    assert_eq!(airframe.propellers.len(), 2);
+    assert_eq!(Drawing::new(&airframe).propellers.len(), 1);
+}
+
+#[test]
+fn the_outline_is_the_one_the_polars_were_made_from() {
+    let points: Vec<Vec<f64>> = E63
+        .lines()
+        .skip(1)
+        .map(|line| {
+            line.split_whitespace()
+                .filter_map(|x| x.parse().ok())
+                .collect()
+        })
+        .collect();
+    let outline = airfoils::outline("e63").expect("built in");
+    assert_eq!(
+        points,
+        outline
+            .iter()
+            .map(|point| point.to_vec())
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(airfoils::outline("e64"), None);
+    for name in airfoils::NAMES {
+        assert!(airfoils::outline(name).is_some());
+    }
+}
