@@ -12,6 +12,7 @@
 - [Configuration files](configuration.md)
 - [Scenario files](scenarios.md)
 - [Command-line tool](cli.md)
+- [Browser bindings](bindings.md)
 
 # Physics
 

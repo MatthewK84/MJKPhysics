@@ -14,7 +14,8 @@ a simulated result.
 
 - The engine compiles to WebAssembly (`mjk-wasm`) and runs in a Web Worker. It exchanges
   fixed-layout state snapshots and pilot inputs with the page as transferable buffers. GitHub
-  Pages cannot send the headers that `SharedArrayBuffer` requires.
+  Pages cannot send the headers that `SharedArrayBuffer` requires. The
+  [Browser bindings](../bindings.md) page describes the interface.
 - The viewer is TypeScript with three.js, using the WebGPU renderer and falling back to WebGL2.
   Conversion from world coordinates happens in one module (CONV-4, CONV-5).
 - The documentation and the live demo share one GitHub Pages site: the book at the root and the

@@ -13,7 +13,18 @@ publish.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+mjk-core.workspace = true
 mjk-sim.workspace = true
+wasm-bindgen.workspace = true
+
+[dev-dependencies]
+mjk-alloc-counter.workspace = true
+
+# Measures allocations with a counting global allocator; without the test harness, no other
+# thread allocates while it measures.
+[[test]]
+name = "step_allocations"
+harness = false
 
 [lints]
 workspace = true

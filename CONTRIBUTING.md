@@ -61,6 +61,18 @@ Viewer, README hero and book scripts (Node 22 or newer):
 cd viewer && npm ci && npm run check
 ```
 
+The engine for the browser needs the `wasm-bindgen` tool, at the version `Cargo.lock` names
+(`cargo install --locked wasm-bindgen-cli --version 0.2.130`). After changing `crates/mjk-wasm`,
+rebuild it and commit `viewer/src/wasm/mjk_wasm.d.ts`, the only generated file kept:
+
+```bash
+cd viewer && npm run build:wasm
+```
+
+```bash
+cargo build -p mjk-cli --release --locked && cd viewer && npm run test:engine
+```
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` and `.github/workflows/docs.yml` run on every pull request and every
@@ -79,7 +91,7 @@ fails within a day. Each check is its own job, so each can be required before me
 | `Coverage` | engine line coverage of at least 90 %, reported in the job summary |
 | `Mutation testing (changed lines)` | `cargo mutants --in-diff` on the lines the change touches, in two passes; any surviving mutant fails |
 | `API docs` | `cargo doc --workspace --no-deps --locked` with `RUSTDOCFLAGS=-D warnings` |
-| `WebAssembly build` | release build of `mjk-wasm` for `wasm32-unknown-unknown`; raw and gzip sizes go to the job summary |
+| `WebAssembly build` | `npm run build:wasm`: the browser's engine, its JavaScript bindings and `wasm-opt`; fails if the committed type definitions are stale, the result is 500 KB gzipped or more, or `npm run test:engine` finds a difference from a native flight |
 | `Native and WebAssembly agree` | builds `mjk` natively and for `wasm32-wasip1`, runs both (the WASI build under Node, `viewer/scripts/run-wasi.mjs`), and requires each study's output to match the other and the book's table byte for byte |
 | `Viewer` | `npm audit`; typecheck, lint and format check of `viewer/`, the README hero and the book scripts; `npm run lint:ui` |
 | `Docs site` | `cargo xtask equations`, type-check of `docs/theme/math.js`, `mdbook build docs` (workflow `docs.yml`) |
