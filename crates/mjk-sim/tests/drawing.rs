@@ -185,3 +185,41 @@ fn the_outline_is_the_one_the_polars_were_made_from() {
         assert!(airfoils::outline(name).is_some());
     }
 }
+
+#[test]
+fn sizes_left_out_are_measured_from_the_bodys_own_center() {
+    let bare = without_looks(EXAMPLE).expect("has looks");
+    let lower = format!(
+        "{bare}\n[visual]\n\
+         body_position = {{ value = [0, 0, 10], unit = \"mm\", source = \"illustrative\" }}\n"
+    );
+    let airframe = airframe(&lower).expect("loads");
+    let drawing = Drawing::new(&airframe);
+    let center_m = Vec3::new(0.0, 0.0, 0.01) - airframe.mass.cg_m();
+    assert_eq!(drawing.body.center_m, center_m);
+    // The hubs are 35 mm above the reference point, so 45 mm above the body.
+    let reach_m = libm::sqrt(2.0 * 0.1591 * 0.1591 + 0.045 * 0.045);
+    assert!(close(drawing.arm_width_m, 0.07 * reach_m));
+}
+
+#[test]
+fn materials_and_landing_gear_are_named_as_the_file_writes_them() {
+    let looks = |text: &str| Some(Drawing::new(&airframe(text)?));
+    for material in [
+        FrameMaterial::CarbonFiber,
+        FrameMaterial::Aluminum,
+        FrameMaterial::CircuitBoard,
+        FrameMaterial::Foam,
+        FrameMaterial::Plastic,
+    ] {
+        let named = format!("frame_material = \"{}\"", material.name());
+        let text = EXAMPLE.replacen("frame_material = \"plastic\"", &named, 1);
+        assert_eq!(looks(&text).expect("loads").frame_material, material);
+    }
+    for gear in [LandingGear::Feet, LandingGear::Skids] {
+        let named = format!("landing_gear = \"{}\"", gear.name());
+        let text = EXAMPLE.replacen("landing_gear = \"skids\"", &named, 1);
+        let drawn = looks(&text).expect("loads").landing_gear;
+        assert_eq!(drawn.map(|(kind, _)| kind), Some(gear));
+    }
+}
