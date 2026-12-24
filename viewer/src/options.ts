@@ -18,6 +18,8 @@ export interface Options {
   /** The camera to begin with. */
   readonly camera: CameraName;
   readonly mounted: Mounted;
+  /** Begin with the instruments and plots. */
+  readonly instruments: boolean;
 }
 
 const DEFAULT_SCENARIO = 'square';
@@ -71,6 +73,14 @@ function lens(text: string): Lens {
   return text;
 }
 
+/** Whether something is shown. */
+function isOn(name: string, text: string): boolean {
+  if (text !== 'on' && text !== 'off') {
+    throw new Error(`"${name}" must be on or off, not "${text}"`);
+  }
+  return text === 'on';
+}
+
 /** Reads the options from the address's query. Throws if a number makes no sense. */
 export function readOptions(query: string): Options {
   const values = new URLSearchParams(query);
@@ -89,5 +99,6 @@ export function readOptions(query: string): Options {
       tiltDeg: up === undefined ? DEFAULT_TILT_DEG : tilt(up),
       lens: lens(values.get('lens') ?? 'ordinary'),
     },
+    instruments: isOn('instruments', values.get('instruments') ?? 'on'),
   };
 }

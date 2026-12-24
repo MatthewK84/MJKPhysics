@@ -347,6 +347,213 @@ body {
   touch-action: none;
 }
 
+.stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+/* Over the scene. A drag that begins on it still turns the camera. */
+.hud {
+  position: absolute;
+  bottom: var(--space-3);
+  left: var(--space-3);
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--border);
+  background: var(--bg-panel);
+  pointer-events: none;
+}
+
+.horizon {
+  display: block;
+  width: var(--horizon-w);
+  height: var(--horizon-w);
+}
+
+.sky {
+  fill: var(--hud-sky);
+}
+
+.ground {
+  fill: var(--hud-ground);
+}
+
+.rung,
+.vehicle {
+  fill: none;
+  stroke: var(--text-primary);
+}
+
+.vehicle {
+  stroke-linecap: square;
+  stroke-width: 3;
+}
+
+.rung-label {
+  dominant-baseline: central;
+  fill: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 9px;
+}
+
+.dials {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  align-content: space-between;
+  gap: 0 var(--space-4);
+  margin: 0;
+}
+
+.dials dt {
+  text-transform: none;
+}
+
+.dials dd:not(.word),
+.keys dd {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.telemetry {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: var(--panel-w);
+  border-left: var(--border-width) solid var(--border);
+  background: var(--bg-panel);
+}
+
+/* The setup takes the plots' place while it is open. */
+.panel:not([hidden]) ~ .telemetry {
+  display: none;
+}
+
+.telemetry-heading {
+  display: flex;
+  flex: none;
+  height: var(--space-8);
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border-bottom: var(--border-width) solid var(--border);
+}
+
+.telemetry-heading h2,
+.plot h3 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+.telemetry-heading .note {
+  font-size: var(--text-xs);
+}
+
+.cost {
+  margin-left: auto;
+}
+
+.cost span,
+#span {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.plots {
+  display: flex;
+  overflow-y: auto;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.plot {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: var(--plot-h);
+  padding: var(--space-1) var(--space-1) 0 var(--space-3);
+}
+
+.plot + .plot {
+  border-top: var(--border-width) solid var(--border);
+}
+
+.plot-heading {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  justify-content: space-between;
+  padding-right: var(--space-1);
+}
+
+.plot h3 {
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.unit {
+  color: var(--text-muted);
+  font-weight: var(--weight-medium);
+}
+
+.keys {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-xs);
+}
+
+.keys div {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.keys dt {
+  color: var(--text-secondary);
+}
+
+/* As wide as the longest usual value, so the names hold still. */
+.keys dd {
+  min-width: 5ch;
+  margin: 0;
+  text-align: right;
+}
+
+/* With one line, the heading is its name. */
+.hidden-name {
+  display: none;
+}
+
+.line-key {
+  width: var(--space-2);
+  border-top: var(--focus-width) solid var(--line, var(--text-secondary));
+}
+
+.line-key.dashed {
+  display: inline-block;
+  width: var(--space-4);
+  margin-right: var(--space-1);
+  border-top-style: dashed;
+  vertical-align: middle;
+}
+
+.plot-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.plot-area canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+
 .message {
   display: flex;
   flex: none;
@@ -398,6 +605,10 @@ input:disabled {
   border-color: var(--border);
   color: var(--text-muted);
   cursor: default;
+}
+
+button[aria-pressed='true']:enabled {
+  background: var(--bg-hover);
 }
 
 button:hover:enabled,

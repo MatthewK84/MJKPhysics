@@ -98,3 +98,13 @@ export interface ShadowView {
   /** Its width along east, in meters. */
   readonly widthM: number;
 }
+
+/** What the instruments and plots take of a picture, in milliseconds. */
+export interface InstrumentCost {
+  readonly pictures: number;
+  readonly meanMs: number;
+  /** 99 of 100 pictures take less. */
+  readonly nearlyAllMs: number;
+  readonly worstMs: number;
+  readonly plots: number;
+}

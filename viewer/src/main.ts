@@ -11,6 +11,7 @@ import { loadAirframe } from './airframe/load.ts';
 import type { AirframeShape } from './airframe/shape.ts';
 import { cameraOfKey } from './cameras/names.ts';
 import type { CameraName } from './cameras/names.ts';
+import { Instruments } from './instruments.ts';
 import { FrameRateMeter } from './frame-rate.ts';
 import { withShutter } from './light/camera.ts';
 import { daylightCalled } from './light/presets.ts';
@@ -39,6 +40,7 @@ class Viewer {
   readonly #strip: Strip;
   readonly #cockpit: Cockpit;
   readonly #time: TimeControls;
+  readonly #instruments: Instruments;
   readonly #rate = new FrameRateMeter();
   #worker: Worker | undefined;
   /** None until the worker says what flies. */
@@ -46,10 +48,11 @@ class Viewer {
   /** One page flies one airframe, so a flight flown again has its vehicle already. */
   #hasVehicle = false;
 
-  constructor(flight: FlyMessage, scene: FlightScene, strip: Strip) {
+  constructor(flight: FlyMessage, scene: FlightScene, strip: Strip, instruments: Instruments) {
     this.#flight = flight;
     this.#scene = scene;
     this.#strip = strip;
+    this.#instruments = instruments;
     this.#cockpit = new Cockpit(flight.scenario, {
       command: (command): void => {
         this.#tell({ kind: 'command', command });
@@ -105,6 +108,7 @@ class Viewer {
       this.#scene.show(pose, timeMs);
       this.#strip.showTime(pose.timeS);
       this.#time.showMoment({ timeMs: flightMs, flownMs, lengthMs });
+      this.#instruments.frame(timeMs, playback.history, flightMs);
     }
   }
 
@@ -152,6 +156,7 @@ class Viewer {
     switch (message.kind) {
       case 'ready':
         this.#playback = new Playback(message);
+        this.#instruments.begin(message.airframe, message.fields);
         this.#cockpit.flying();
         this.#tell({ kind: 'speed', speed: this.#time.speed });
         this.#place(message.airframe).catch((error: unknown) => {
@@ -266,7 +271,7 @@ async function start(strip: Strip): Promise<void> {
     scenario,
     ...(pauseAtS === undefined ? {} : { pauseAtS }),
   };
-  const viewer = new Viewer(flight, scene, strip);
+  const viewer = new Viewer(flight, scene, strip, new Instruments(options.instruments));
   strip.onAgain(() => {
     viewer.fly();
   });

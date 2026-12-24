@@ -15,7 +15,8 @@ function sameChoices(listed: HTMLSelectElement, choices: readonly InputChoice[])
 /** Shows what it is given, and passes on what is pressed. */
 export class PilotBar {
   readonly #input = menu('input');
-  readonly #mode = element('mode');
+  /** In the bar, and among the instruments. */
+  readonly #modes = [element('mode'), element('hud-mode')];
   readonly #note = element('note');
   readonly #touchdown = element('touchdown');
   readonly #take = button('take');
@@ -26,7 +27,7 @@ export class PilotBar {
   /** Shows who flies: which buttons there are, and the mode until a pilot's is known. */
   show(hands: Hands): void {
     const names = { nobody: '–', mission: 'Mission', pilot: 'Position', recording: 'Replay' };
-    write(this.#mode, names[hands]);
+    this.#writeMode(names[hands]);
     this.#take.disabled = hands === 'nobody';
     this.#take.hidden = hands === 'pilot';
     this.#end.hidden = hands !== 'pilot';
@@ -34,7 +35,7 @@ export class PilotBar {
 
   /** The mode that the pilot flies in. */
   showMode(name: string): void {
-    write(this.#mode, name);
+    this.#writeMode(name);
   }
 
   /** Says something about the input: its keys, that it is gone, or that a recording has no more. */
@@ -90,5 +91,11 @@ export class PilotBar {
 
   onSave(action: () => void): void {
     this.#save.addEventListener('click', action);
+  }
+
+  #writeMode(name: string): void {
+    for (const place of this.#modes) {
+      write(place, name);
+    }
   }
 }
