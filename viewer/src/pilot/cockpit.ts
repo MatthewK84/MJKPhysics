@@ -1,0 +1,177 @@
+/** Who flies: hands the vehicle to a pilot, passes the sticks on, and keeps the flight they flew. */
+import type { PilotCommand } from '../engine.ts';
+import type { PilotedFlight } from '../physics/messages.ts';
+import type { Recording } from '../physics/recording.ts';
+import { PilotBar } from './bar.ts';
+import type { Hands } from './bar.ts';
+import { Controls, KEYBOARD } from './controls.ts';
+import type { Reading } from './controls.ts';
+import { SetupPanel } from './panel.ts';
+import { HOLD, sameCommand } from './pilot.ts';
+import { MODE_NAMES } from './sticks.ts';
+
+/** What the cockpit has the rest of the page do. */
+export interface CockpitActions {
+  readonly command: (command: PilotCommand) => void;
+  readonly end: () => void;
+  readonly replay: (recording: Recording) => void;
+  /** True if the letter keys move the camera now, and not the sticks. */
+  readonly cameraHasLetters: () => boolean;
+}
+
+/** A piloted flight that is over, and its fingerprint. */
+interface Flown extends PilotedFlight {
+  readonly fingerprint: string;
+}
+
+/** Offers `text` as a download called `name`. */
+function download(name: string, text: string): void {
+  const link = document.createElement('a');
+  const address = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  link.href = address;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(address);
+}
+
+export class Cockpit {
+  readonly #actions: CockpitActions;
+  readonly #scenario: string;
+  readonly #bar = new PilotBar();
+  readonly #controls: Controls;
+  readonly #panel: SetupPanel;
+  #hands: Hands = 'nobody';
+  #asked: PilotCommand | undefined;
+  #flown: Flown | undefined;
+
+  constructor(scenario: string, actions: CockpitActions) {
+    this.#scenario = scenario;
+    this.#actions = actions;
+    this.#controls = new Controls(() => !actions.cameraHasLetters());
+    this.#panel = new SetupPanel(this.#controls);
+    this.#listenToBar();
+    this.#listenToPage();
+    this.#listInputs();
+    this.#hand('nobody');
+  }
+
+  /** The flight is under way: its mission's, or a recording's. */
+  flying(replaying: boolean): void {
+    this.#hand(replaying ? 'recording' : 'mission');
+  }
+
+  /** A flight is about to load. Only a replay keeps the flight that was flown before. */
+  loading(replaying: boolean): void {
+    if (!replaying) {
+      this.#flown = undefined;
+    }
+    this.#hand('nobody');
+  }
+
+  /**
+   * The flight ended with `fingerprint`, flown by a pilot if it is `piloted`. Throws if it was a
+   * replay and did not end as the recorded flight did.
+   */
+  ended(fingerprint: string, piloted: PilotedFlight | undefined): void {
+    const replayed = this.#hands === 'recording';
+    this.#hand('nobody');
+    if (piloted !== undefined) {
+      this.#flown = { ...piloted, fingerprint };
+    }
+    this.#bar.showFlown(this.#flown !== undefined, this.#flown?.touchdownMS);
+    if (replayed && this.#flown?.fingerprint !== fingerprint) {
+      throw new Error('The replay did not end as the recorded flight did.');
+    }
+  }
+
+  /** The flight could not start or go on. */
+  failed(): void {
+    this.#hand('nobody');
+  }
+
+  /** Reads the input, once for each picture, and asks the engine for what has changed. */
+  frame(nowMs: number): void {
+    const reading = this.#controls.read(nowMs);
+    this.#panel.show(reading);
+    if (this.#hands === 'pilot') {
+      this.#bar.showMode(MODE_NAMES[reading.mode]);
+      this.#showNote(reading);
+      this.#ask(reading.command);
+    }
+  }
+
+  #hand(hands: Hands): void {
+    this.#hands = hands;
+    this.#asked = undefined;
+    this.#controls.fly(hands === 'pilot');
+    this.#bar.show(hands);
+    this.#bar.showFlown(false);
+    this.#bar.showNote('device');
+  }
+
+  #ask(command: PilotCommand): void {
+    if (this.#asked === undefined || !sameCommand(this.#asked, command)) {
+      this.#asked = command;
+      this.#actions.command(command);
+    }
+  }
+
+  #showNote({ device }: Reading): void {
+    const connected = this.#controls.choice === KEYBOARD ? 'keyboard' : 'device';
+    this.#bar.showNote(device === undefined ? 'lost' : connected);
+  }
+
+  #listInputs(): void {
+    this.#bar.showInputs(this.#controls.choices(), this.#controls.choice);
+  }
+
+  #choose(input: string): void {
+    this.#controls.choose(input);
+    this.#panel.refresh();
+    this.#listInputs();
+  }
+
+  #listenToBar(): void {
+    this.#bar.onInput((input) => {
+      this.#choose(input);
+    });
+    this.#bar.onTake(() => {
+      this.#hand('pilot');
+      // The keys belong to the flight now, and not to a menu that was used before.
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+    });
+    this.#bar.onEnd(this.#actions.end);
+    this.#bar.onReplay(() => {
+      if (this.#flown !== undefined) {
+        this.#actions.replay(this.#flown.recording);
+      }
+    });
+    this.#bar.onSave(() => {
+      if (this.#flown !== undefined) {
+        download(`${this.#scenario}-flight.json`, this.#flown.log);
+      }
+    });
+  }
+
+  #listenToPage(): void {
+    addEventListener('gamepadconnected', () => {
+      const newest = this.#controls.choices().at(-1);
+      const free = this.#controls.choice === KEYBOARD && this.#hands !== 'pilot';
+      if (free && newest !== undefined) {
+        this.#choose(newest.value);
+      }
+      this.#listInputs();
+    });
+    addEventListener('gamepaddisconnected', () => {
+      this.#listInputs();
+    });
+    // A page that is not shown draws no pictures, so nothing reads the sticks.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && this.#hands === 'pilot') {
+        this.#ask(HOLD);
+      }
+    });
+  }
+}

@@ -2,34 +2,16 @@
 import { CAMERA_NAMES, cameraCalled } from './cameras/names.ts';
 import type { CameraName } from './cameras/names.ts';
 import type { FrameRate } from './frame-rate.ts';
-
-/** The element with this id, which index.html has. */
-function element(id: string): HTMLElement {
-  const found = document.getElementById(id);
-  if (found === null) {
-    throw new Error(`index.html has no element #${id}`);
-  }
-  return found;
-}
+import { element, menu, write } from './page.ts';
 
 /** The menu of cameras, whose entries' values are the cameras' names. */
 function cameraMenu(): HTMLSelectElement {
-  const menu = element('camera');
-  if (!(menu instanceof HTMLSelectElement)) {
-    throw new Error('#camera in index.html is not a menu');
-  }
-  const values = Array.from(menu.options, ({ value }) => value);
+  const cameras = menu('camera');
+  const values = Array.from(cameras.options, ({ value }) => value);
   if (values.join() !== CAMERA_NAMES.join()) {
     throw new Error('the menu in index.html does not have the cameras there are');
   }
-  return menu;
-}
-
-/** Changes an element's text only when it differs, so an idle strip costs no layout. */
-function write(target: HTMLElement, text: string): void {
-  if (target.textContent !== text) {
-    target.replaceChildren(text);
-  }
+  return cameras;
 }
 
 /** Shown where there is no value yet. */
