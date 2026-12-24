@@ -67,9 +67,12 @@ export class LiveFlight {
     }
   }
 
+  /** Stands still. A flight that does so already, or has just ended, has nothing to add. */
   pause(): void {
-    this.#pacer = undefined;
-    this.#send(this.#row());
+    if (this.#pacer !== undefined) {
+      this.#pacer = undefined;
+      this.#send(this.#row());
+    }
   }
 
   /** Flies `ticks` more at once, and stands still there. */
