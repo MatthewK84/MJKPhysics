@@ -40,6 +40,9 @@ Here `text`, `resolve` and `draw` stand for the page's own code.
 | `engine.fields`, `engine.fieldIndex(name)` | the state's field names in order, and one field's place |
 | `flight.step(ticks)` | advances 1 ms a tick, stops at the scenario's end, returns the ticks flown |
 | `flight.state()` | the state now, read in place |
+| `flight.telemetry()` | [what the instruments show](#the-telemetry) now, read in place |
+| `engine.telemetryFields` | the telemetry's field names in order |
+| `flight.length()` | the scenario's length in ticks, which are milliseconds |
 | `flight.command(command)` | hands the vehicle to a pilot, or moves the sticks |
 | `flight.runLog()` | the flight so far as a [run log](cli.md#run-logs) |
 | `flight.touchdownSpeed()` | how fast a piloted flight came down, in m/s, once it has |
@@ -96,6 +99,25 @@ When WebAssembly memory grows, for example because another flight starts, every 
 its contents. `flight.state()` notices and makes a new one, so call it after each step instead of
 keeping its result.
 
+## The telemetry
+
+`flight.telemetry()` returns a second view, of 19 floats that follow from the state and the controller.
+They are computed once for each call of `flight.step`, and never change the flight.
+
+| Fields | Meaning | Unit |
+|---|---|---|
+| `roll`, `pitch`, `yaw` | the attitude as [angles](conventions.md) | rad |
+| `roll_setpoint`, `pitch_setpoint`, `yaw_setpoint` | the attitude the controller asks for | rad |
+| `roll_rate_setpoint`, `pitch_rate_setpoint`, `yaw_rate_setpoint` | the angular velocity it asks for | rad/s |
+| `rotor_thrust_0`, `rotor_thrust_1`, `rotor_thrust_2`, `rotor_thrust_3` | each rotor's thrust | N |
+| `rotor_current_0`, `rotor_current_1`, `rotor_current_2`, `rotor_current_3` | the current each motor draws from the battery | A |
+| `airspeed` | speed through the air; there is no wind yet, so it is the vehicle's speed | m/s |
+| `ground_speed` | speed over the ground, without climb or descent | m/s |
+
+A number that a flight does not have is NaN, never 0: an attitude asked for in acro, an angular velocity
+asked for by the [geometric controller](models/flight-control.md), or the current of a motor in the
+`lag` tier. The order is defined in `crates/mjk-sim/src/telemetry.rs`.
+
 ## An airframe's shape
 
 `engine.airframeShape` returns plain objects, copied out of WebAssembly memory: the body, arms,
@@ -124,9 +146,10 @@ otherwise turn −1 into the largest count and fly to the end.
 | Property | Check |
 |---|---|
 | A step allocates nothing | `crates/mjk-wasm/tests/step_allocations.rs` flies 30 s under a counting allocator, natively, and 6 s with a pilot |
-| Every flight is the native one | `viewer/tests/scenarios.test.ts` flies every file in `scenarios/` in both builds; at every tick the fingerprint and all 25 fields must be equal to the bit |
+| Every flight is the native one | `viewer/tests/scenarios.test.ts` flies every file in `scenarios/` in both builds; at every tick the fingerprint and every field of the state and the telemetry must be equal to the bit |
 | A flight flown by hand is the native one | `viewer/tests/pilot.test.ts` flies three airframes through every mode and has `mjk replay` fly the logs again |
 | The size of a step changes nothing | `viewer/tests/engine.test.ts` flies the 60 s square in one step, and in the 16 and 17 ticks of a 60 Hz display |
+| Pausing, slowing or turning back changes nothing | `viewer/tests/time.test.ts` ([Time controls](viewer.md#time-controls)) |
 | The state survives memory growing | `viewer/tests/engine.test.ts` makes memory grow in mid-flight |
 | The type definitions are current | they are generated again and compared with the committed file, which the viewer's type check covers |
 | The download is small | the module and its JavaScript must stay under 500 KB gzipped |

@@ -1,16 +1,37 @@
 /** What the page and the physics worker say to each other. */
 import type { AirframeShape } from '../airframe/shape.ts';
 import type { PilotCommand } from '../engine.ts';
-import type { Recording } from './recording.ts';
+import type { FlightClock } from './pacer.ts';
 
 /** From the page: fly the scenario called `scenario`. Sent once to each worker. */
 export interface FlyMessage {
   readonly kind: 'fly';
   readonly scenario: string;
-  /** Fly to this many seconds at once, show that moment and stop. If absent, fly to the end. */
+  /** Fly to this many seconds at once, show that moment and stand still. If absent, fly on. */
   readonly pauseAtS?: number;
-  /** Fly this piloted flight again. */
-  readonly replay?: Recording;
+}
+
+/** From the page: stand still, or go on. */
+export interface PauseMessage {
+  readonly kind: 'pause' | 'resume';
+}
+
+/** From the page: fly this many ticks more at once, and stand still. */
+export interface StepMessage {
+  readonly kind: 'step';
+  readonly ticks: number;
+}
+
+/** From the page: let the flight's time go this many times as fast as the clock. */
+export interface SpeedMessage {
+  readonly kind: 'speed';
+  readonly speed: number;
+}
+
+/** From the page: go to this tick, which has been flown before, and stand still. */
+export interface SeekMessage {
+  readonly kind: 'seek';
+  readonly tick: number;
 }
 
 /** From the page: the pilot's sticks have moved. The first one takes over from the mission. */
@@ -25,31 +46,37 @@ export interface EndMessage {
 }
 
 /** From the page. */
-export type PageMessage = FlyMessage | CommandMessage | EndMessage;
+export type PageMessage =
+  | FlyMessage
+  | PauseMessage
+  | StepMessage
+  | SpeedMessage
+  | SeekMessage
+  | CommandMessage
+  | EndMessage;
 
-/** The flight is about to start: the names of the state's numbers, in order, and what flies. */
+/** The flight is about to start: the names of a row's numbers, in order, and what flies. */
 export interface ReadyMessage {
   readonly kind: 'ready';
   readonly fields: readonly string[];
+  /** The scenario's length, in milliseconds of flight. */
+  readonly lengthMs: number;
   readonly airframe: AirframeShape;
 }
 
-/** The state after an update. The worker gives its buffer away, so nothing is copied twice. */
+/** What was flown since the last one. The worker gives its buffer away, so nothing is copied twice. */
 export interface StateMessage {
   readonly kind: 'state';
-  readonly state: Float64Array<ArrayBuffer>;
-  /** When flight time 0 was, in milliseconds since 1970: the page's clock counts from the same. */
-  readonly startedMs: number;
-}
-
-/** The flight stands still at the moment asked for. */
-export interface PausedMessage {
-  readonly kind: 'paused';
+  /** At least one row, one after another: the state and then the telemetry, oldest first. */
+  readonly rows: Float64Array<ArrayBuffer>;
+  /** How the flight's time goes from here. The page's clock counts from 1970 too. */
+  readonly clock: FlightClock;
+  /** How much of the flight there is to go back and forth in. */
+  readonly flownMs: number;
 }
 
 /** What is left of a flight that a pilot flew. */
 export interface PilotedFlight {
-  readonly recording: Recording;
   /** The flight as a run log, which `mjk replay` flies again and checks. */
   readonly log: string;
   /** How fast it came down, in m/s, if it did. */
@@ -63,7 +90,7 @@ export interface PilotedFlight {
 export interface EndedMessage {
   readonly kind: 'ended';
   readonly fingerprint: string;
-  /** Absent if nobody took over. */
+  /** Absent if nobody took over, or if this flight was reported before and is flown again. */
   readonly piloted?: PilotedFlight;
 }
 
@@ -74,5 +101,4 @@ export interface FailedMessage {
 }
 
 /** From the worker. */
-export type WorkerMessage =
-  ReadyMessage | StateMessage | PausedMessage | EndedMessage | FailedMessage;
+export type WorkerMessage = ReadyMessage | StateMessage | EndedMessage | FailedMessage;

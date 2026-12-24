@@ -35,23 +35,44 @@ The strip above the scene shows the frame rate and the longest wait between two 
 the last second, and which graphics interface is in use. When the flight ends, it shows the
 fingerprint, which must be the one `mjk run` prints for the same file.
 
+## Time controls
+
+The bar under the scene changes how the flight's time goes, never the flight:
+
+| Control | Key | Effect |
+|---|---|---|
+| **Pause**, **Play** | Space | stands still, or goes on |
+| **Step** | `.` | flies 1 ms more and stands still |
+| **Step** with Shift | Shift and `.` | flies 20 ms, one reading of a pilot's sticks |
+| **Speed** | | 0.1, 0.25, 0.5, 1, 2 or 4 times real time |
+| the slider | arrow keys | goes to any moment that has been flown |
+
+The brighter part of the slider's line has been flown. While you move the slider, the page shows the
+rows it has kept, one for each 8 ms. When it rests, the engine flies to that very millisecond again from
+the start, with the same commands, so you can go on from there. The 60 s square takes about a second to
+fly again in full.
+
+A mission goes on past the point it had reached. A flight you flew yourself stands still there until you
+[take control](pilot-input.md#flying-a-part-again).
+
 ## From the engine to the screen
 
 Physics and drawing keep their own time, so neither can delay or change the other:
 
-1. **A worker flies.** Every 8 ms, `src/physics/worker.ts` takes the 1 ms steps the clock has made
-   due. It then copies the state and hands the copy over: the buffer moves to the page without
-   being copied again. The page shares no memory with the worker, because GitHub Pages can't send
+1. **A worker flies.** Every 8 ms, `src/physics/live-flight.ts` takes the 1 ms steps the clock has made
+   due, at the speed that is chosen. It copies the state and the telemetry after every eighth step and
+   after the last, and hands the copies over: the buffer moves to the page without being copied again. The page shares no memory with the worker, because GitHub Pages can't send
    the headers that sharing needs.
 2. **The page draws.** Before each repaint, `src/playback.ts` finds the moment to show, 8 ms ago,
-   and blends the two latest states to it. If the worker is late, the vehicle waits at the latest
+   and blends the two rows around it. `src/time/history.ts` keeps every row, about 3 MB for a
+   minute of flight. If the worker is late, the vehicle waits at the latest
    state; it is never drawn where it has not been.
 
 Which steps are taken together depends on the clock, but the flight does not: the engine flies the
 same ticks one at a time or thirty at once.
 
-A flight that falls behind catches up at no more than 32 steps an update. If it is more than 250 ms
-behind, for example because the computer slept, it pauses and goes on from where it was. No step is
+A flight that falls behind catches up at no more than 32 steps an update, or 128 at 4×. If it is more
+than 250 ms behind, for example because the computer slept, it pauses and goes on from where it was. No step is
 skipped, so the fingerprint is the same.
 
 ## Axes
@@ -76,8 +97,9 @@ Attitudes are blended linearly and scaled back to length 1. Over one update, 8 m
 | The vehicle is the one the file describes | see [Airframe shapes](airframe-shapes.md#what-ci-checks) |
 | Cameras change over without a jump, and change nothing about the flight | see [Cameras](cameras.md#what-ci-checks) |
 | A flight flown by hand replays to the same fingerprint | see [Pilot input](pilot-input.md#what-ci-checks) |
+| Time controls change nothing about the flight | `viewer/tests/browser/time.spec.ts` pauses, steps, slows, speeds up and turns back a flight, which must end with the fingerprint of `mjk run` |
 | Axes are converted correctly | `viewer/tests/unit/frames.test.ts`: each axis, roll, pitch and yaw, and 200 attitudes for which turning then converting must equal converting then turning |
-| Blending and pacing | `viewer/tests/unit/playback.test.ts` and `timing.test.ts` |
+| Blending and pacing | `viewer/tests/unit/playback.test.ts`, `history.test.ts` and `timing.test.ts` |
 
 CI's machines have no graphics card, so it can't show that drawing keeps up with a 60 Hz display, and
 it draws with WebGL2 only. Those two are checked by hand, on a computer with one, by reading the

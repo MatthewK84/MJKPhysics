@@ -137,6 +137,10 @@ export class Sim {
      */
     finished(): boolean;
     /**
+     * The ticks from the scenario's start to its end.
+     */
+    length(): number;
+    /**
      * Starts a scenario from the text of its file and of the airframe file it names
      * (`airframe_file` says which).
      *
@@ -165,7 +169,7 @@ export class Sim {
     state_hash(): string;
     /**
      * Advances by `ticks` milliseconds of flight, or by as many as are left, updates the
-     * snapshot, and returns how many were flown. Allocates nothing.
+     * snapshot and the telemetry, and returns how many were flown. Allocates nothing.
      *
      * # Errors
      *
@@ -173,6 +177,11 @@ export class Sim {
      * snapshot then shows the state at that tick.
      */
     step(ticks: number): number;
+    /**
+     * The address of the telemetry, one 64-bit float for each of `telemetry_fields`, as
+     * `snapshot_ptr`. A quantity the flight does not have is NaN.
+     */
+    telemetry_ptr(): number;
     /**
      * How fast a piloted flight was, in m/s, when it came down to height 0 and so ended.
      */
@@ -201,6 +210,11 @@ export function airframe_file(scenario_toml: string): string;
  * The names of the snapshot's fields, in order.
  */
 export function snapshot_fields(): string[];
+
+/**
+ * The names of the telemetry's fields, in order.
+ */
+export function telemetry_fields(): string[];
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
@@ -235,13 +249,16 @@ export interface InitOutput {
     readonly rotordrawing_spin: (a: number) => [number, number];
     readonly sim_command: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly sim_finished: (a: number) => number;
+    readonly sim_length: (a: number) => number;
     readonly sim_new: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly sim_run_log: (a: number) => [number, number, number, number];
     readonly sim_snapshot_ptr: (a: number) => number;
     readonly sim_state_hash: (a: number) => [number, number];
     readonly sim_step: (a: number, b: number) => [number, number, number];
+    readonly sim_telemetry_ptr: (a: number) => number;
     readonly sim_touchdown_speed: (a: number) => [number, number];
     readonly snapshot_fields: () => [number, number];
+    readonly telemetry_fields: () => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
