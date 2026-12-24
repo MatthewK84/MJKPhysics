@@ -56,6 +56,29 @@
       </label>
       <button id="again" type="button" hidden>Fly again</button>
     </header>
+    <section class="bar" aria-label="Pilot">
+      <label class="choice">
+        <span>Input</span>
+        <select id="input">
+          <option value="keyboard">Keyboard</option>
+        </select>
+      </label>
+      <dl class="metrics">
+        <div class="metric value inline">
+          <dt>Mode</dt>
+          <dd id="mode">–</dd>
+        </div>
+      </dl>
+      <p id="note" class="note" role="status"></p>
+      <p id="touchdown" class="note" role="status"></p>
+      <button id="replay" type="button" hidden>Replay</button>
+      <button id="save" type="button" title="As a run log, which mjk replay flies again" hidden>
+        Save flight
+      </button>
+      <button id="take" type="button" disabled>Take control</button>
+      <button id="end" type="button" hidden>End flight</button>
+      <button id="setup" type="button" aria-expanded="false" aria-controls="panel">Setup</button>
+    </section>
     <section id="message" class="message" role="alert" hidden>
       <h2>The flight failed</h2>
       <p id="reason"></p>
@@ -66,6 +89,54 @@
         id="scene"
         aria-label="The vehicle in flight over concrete with joints 1 m apart"
       ></canvas>
+      <aside id="panel" class="panel" aria-label="Input setup" hidden>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Stick</th>
+              <th scope="col">Now</th>
+              <th scope="col">Axis</th>
+              <th scope="col" title="Reversed">Rev.</th>
+              <th
+                scope="col"
+                title="The share of the travel around the middle that counts as released"
+              >
+                Dead %
+              </th>
+              <th scope="col" title="How much gentler the middle is than the ends">Expo %</th>
+              <th scope="col" title="The body rate at full stick in acro">Acro °/s</th>
+            </tr>
+          </thead>
+          <tbody id="sticks"></tbody>
+        </table>
+        <div id="device-setup">
+          <h2>Mode</h2>
+          <label class="choice">
+            <span>Changed by</span>
+            <select id="mode-input"></select>
+          </label>
+          <div id="switch" class="switch" hidden>
+            <label class="choice"
+              ><span>Low</span
+              ><select id="switch-low"></select
+            ></label>
+            <label class="choice"
+              ><span>Middle</span
+              ><select id="switch-middle"></select
+            ></label>
+            <label class="choice"
+              ><span>High</span
+              ><select id="switch-high"></select
+            ></label>
+          </div>
+          <p>Buttons pressed now: <span id="pressed">none</span></p>
+          <h2>Travel</h2>
+          <p id="calibrate-hint" role="status"></p>
+          <button id="calibrate" type="button">Calibrate</button>
+        </div>
+        <button id="defaults" type="button">Use the usual settings</button>
+        <p id="kept" role="status"></p>
+      </aside>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
