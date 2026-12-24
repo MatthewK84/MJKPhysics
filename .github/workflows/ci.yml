@@ -391,3 +391,31 @@ jobs:
           npm run format:scripts
       - name: Banned interface patterns (operator-grade-ui, ADR 0007)
         run: npm run lint:ui
+      # The quick checks are done. The rest draws the page, for which it needs the engine (#42).
+      - name: Install pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Read the wasm-bindgen version from Cargo.lock, which its tool must match
+        id: bindgen
+        run: |
+          version=$(grep -A1 '^name = "wasm-bindgen"$' ../Cargo.lock | sed -n 's/^version = "\(.*\)"$/\1/p')
+          test -n "$version"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
+        with:
+          tool: wasm-bindgen@${{ steps.bindgen.outputs.version }}
+      - name: Build the engine and the page
+        run: |
+          npm run build:wasm
+          npm run build
+          npx playwright install --with-deps --only-shell chromium
+      - name: Every example scenario flies without an error, and the pictures are as expected (#42)
+        run: npm run pictures
+      - name: Keep the pictures that differ, as they are, should be and compare
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: pictures
+          path: viewer/dist/test-results
+          if-no-files-found: ignore
+          retention-days: 14

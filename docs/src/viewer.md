@@ -107,6 +107,7 @@ Attitudes are blended linearly and scaled back to length 1. Over one update, 8 m
 | Time controls change nothing about the flight | `viewer/tests/browser/time.spec.ts` pauses, steps, slows, speeds up and turns back a flight, which must end with the fingerprint of `mjk run` |
 | Instruments and plots show the engine's numbers, in less than 1 ms of a picture | see [Instruments and telemetry](instruments.md#what-ci-checks) |
 | Overlays show the engine's forces, in less than 1 ms of a picture | see [Debug overlays](overlays.md#what-ci-checks) |
+| The viewer looks as it did | see [Expected pictures](pictures.md) |
 | Axes are converted correctly | `viewer/tests/unit/frames.test.ts`: each axis, roll, pitch and yaw, and 200 attitudes for which turning then converting must equal converting then turning |
 | Blending and pacing | `viewer/tests/unit/playback.test.ts`, `history.test.ts` and `timing.test.ts` |
 

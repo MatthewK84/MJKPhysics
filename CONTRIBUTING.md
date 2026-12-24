@@ -86,7 +86,17 @@ Its browser test flies a scenario in Chromium, which Playwright downloads once
 cargo build -p mjk-cli --release --locked && cd viewer && npm run build && npm run test:browser
 ```
 
-After a change to how the scene looks, `npm run screenshots` takes the book's pictures of it again.
+CI also compares [pictures of the viewer](https://matthewk84.github.io/MJKPhysics/pictures.html) with
+the ones in `viewer/tests/pictures/expected/`. After a change that is meant to be seen, on Linux, accept the
+new ones with the first command, look at them, and commit them. The second takes the book's pictures again:
+
+```bash
+cd viewer && npm run pictures:update
+```
+
+```bash
+cd viewer && npm run screenshots
+```
 
 ## Continuous integration
 
@@ -108,7 +118,7 @@ fails within a day. Each check is its own job, so each can be required before me
 | `API docs` | `cargo doc --workspace --no-deps --locked` with `RUSTDOCFLAGS=-D warnings` |
 | `WebAssembly build` | `npm run build:wasm`: the browser's engine, its JavaScript bindings and `wasm-opt`; fails if the committed type definitions are stale, the result is 500 KB gzipped or more, or `npm run test:engine` finds any tick of an example scenario that differs from its native flight; then `npm run build` and `npm run test:browser`: the built page flies a scenario in Chromium to the fingerprint `mjk run` prints, and its light and shadows are measured |
 | `Native and WebAssembly agree` | builds `mjk` natively and for `wasm32-wasip1`, runs both (the WASI build under Node, `viewer/scripts/run-wasi.mjs`), and requires each study's output to match the other and the book's table byte for byte |
-| `Viewer` | `npm audit`; typecheck, lint, format check and unit tests of `viewer/`, the README hero and the book scripts; `npm run lint:ui` |
+| `Viewer` | `npm audit`; typecheck, lint, format check and unit tests of `viewer/`, the README hero and the book scripts; `npm run lint:ui`; then `npm run pictures`: every example scenario flies without an error, and the viewer looks as in `viewer/tests/pictures/expected/` |
 | `Docs site` | `cargo xtask equations`, type-check of `docs/theme/math.js`, `mdbook build docs` (workflow `docs.yml`) |
 
 All Rust jobs build with `RUSTFLAGS=-D warnings` (except mutation testing, where a mutant that only
