@@ -316,8 +316,8 @@ impl Session {
         let period = u64::from(TICKS_PER_READING);
         let reading = self.tick().next_multiple_of(period);
         if last.is_none() {
-            // Room for one command at every reading to come.
-            let readings = self.ticks.saturating_sub(reading) / period + 1;
+            // Room for one command at every reading of the scenario, its last tick included.
+            let readings = self.ticks.div_ceil(period) + 1;
             let room = usize::try_from(readings).unwrap_or(usize::MAX);
             self.commands = InputLog::with_capacity(room);
         }
@@ -395,7 +395,7 @@ impl Session {
         }
         let body = &self.world.current().body;
         let height_m = -body.position.z;
-        self.airborne = self.airborne || height_m > CLEAR_M;
+        self.airborne = self.airborne || height_m.total_cmp(&CLEAR_M).is_gt();
         let floor_m = if self.airborne { 0.0 } else { -CLEAR_M };
         if height_m <= floor_m {
             let speed_m_s = body.velocity.norm();

@@ -14,6 +14,7 @@
 //! ([#39](https://github.com/MatthewK84/MJKPhysics/issues/39)); the log then has the pilot's
 //! commands, and may end before the scenario does.
 
+use std::cmp::Ordering;
 use std::fmt;
 
 use mjk_control::multirotor::{PilotCommand, Sticks};
@@ -584,8 +585,13 @@ fn replay_scenario(
     }
     let inputs = input_log(document, &log.inputs, LoggedCommand::piloted)?;
     check_commands(document, &inputs)?;
-    let cut_short = log.ticks < scenario.ticks && !log.inputs.is_empty();
-    if log.ticks != scenario.ticks && !cut_short {
+    let possible = match log.ticks.cmp(&scenario.ticks) {
+        // A pilot's flight may have come down, or have been recorded before its end.
+        Ordering::Less => !log.inputs.is_empty(),
+        Ordering::Equal => true,
+        Ordering::Greater => false,
+    };
+    if !possible {
         let reason = format!(
             "the scenario in the log takes {} ticks; found {}",
             scenario.ticks, log.ticks
@@ -609,12 +615,16 @@ fn refuse(document: &str, field: &str, reason: String) -> EngineError {
 /// The format and rates must be this build's, and the channels the run's.
 fn check_supported(document: &str, log: &RunLog) -> Result<(), EngineError> {
     let version = log.format_version;
-    if version != FORMAT_VERSION {
-        let reason = if version < FORMAT_VERSION {
-            format!("format version {version} is no longer replayed; record the run again")
-        } else {
-            format!("this build replays only {FORMAT_VERSION}; found {version}")
-        };
+    let unsupported = match version.cmp(&FORMAT_VERSION) {
+        Ordering::Less => Some(format!(
+            "format version {version} is no longer replayed; record the run again"
+        )),
+        Ordering::Equal => None,
+        Ordering::Greater => Some(format!(
+            "this build replays only {FORMAT_VERSION}; found {version}"
+        )),
+    };
+    if let Some(reason) = unsupported {
         return Err(refuse(document, "format_version", reason));
     }
     let rates = [
