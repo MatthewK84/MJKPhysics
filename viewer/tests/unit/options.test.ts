@@ -12,12 +12,16 @@ void test('an empty address flies the square in the afternoon', () => {
     pauseAtS: undefined,
     shutterS: undefined,
     readoutS: 0,
+    camera: 'chase',
+    tiltDeg: 10,
   });
 });
 
 void test('every option is read', () => {
   assert.deepEqual(
-    readOptions('?scenario=hover&graphics=webgl2&light=noon&at=12.5&shutter=500&readout=16'),
+    readOptions(
+      '?scenario=hover&graphics=webgl2&light=noon&at=12.5&shutter=500&readout=16&camera=fpv&tilt=-5',
+    ),
     {
       scenario: 'hover',
       forceWebGl2: true,
@@ -25,6 +29,8 @@ void test('every option is read', () => {
       pauseAtS: 12.5,
       shutterS: 1 / 500,
       readoutS: 0.016,
+      camera: 'fpv',
+      tiltDeg: -5,
     },
   );
 });
@@ -41,5 +47,12 @@ void test('a shutter or readout that no camera has is refused', () => {
   }
   for (const readout of ['', 'slow', '-1', '101', 'Infinity']) {
     assert.throws(() => readOptions(`?readout=${readout}`), /"readout" must be .* from 0 to 100/);
+  }
+});
+
+void test('a camera that is not there, or tilted too far, is refused', () => {
+  assert.throws(() => readOptions('?camera=drone'), /no camera called "drone"/);
+  for (const tilt of ['', 'up', '91', '-91', 'Infinity']) {
+    assert.throws(() => readOptions(`?tilt=${tilt}`), /"tilt" must be .* from -90 to 90/);
   }
 });

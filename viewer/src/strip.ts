@@ -1,4 +1,6 @@
 /** The page's text: the status strip above the scene, and the message under it. */
+import { CAMERA_NAMES, cameraCalled } from './cameras/names.ts';
+import type { CameraName } from './cameras/names.ts';
 import type { FrameRate } from './frame-rate.ts';
 
 /** The element with this id, which index.html has. */
@@ -8,6 +10,19 @@ function element(id: string): HTMLElement {
     throw new Error(`index.html has no element #${id}`);
   }
   return found;
+}
+
+/** The menu of cameras, whose entries' values are the cameras' names. */
+function cameraMenu(): HTMLSelectElement {
+  const menu = element('camera');
+  if (!(menu instanceof HTMLSelectElement)) {
+    throw new Error('#camera in index.html is not a menu');
+  }
+  const values = Array.from(menu.options, ({ value }) => value);
+  if (values.join() !== CAMERA_NAMES.join()) {
+    throw new Error('the menu in index.html does not have the cameras there are');
+  }
+  return menu;
 }
 
 /** Changes an element's text only when it differs, so an idle strip costs no layout. */
@@ -28,6 +43,7 @@ export class Strip {
   readonly #slowest = element('slowest');
   readonly #graphics = element('graphics');
   readonly #fingerprint = element('fingerprint');
+  readonly #camera = cameraMenu();
   readonly #again = element('again');
   readonly #message = element('message');
   readonly #reason = element('reason');
@@ -81,6 +97,18 @@ export class Strip {
   showRate({ framesPerSecond, slowestMs }: FrameRate): void {
     write(this.#rate, `${framesPerSecond.toFixed(0)} fps`);
     write(this.#slowest, `${slowestMs.toFixed(0)} ms`);
+  }
+
+  /** Shows which camera is in use. */
+  showCamera(name: CameraName): void {
+    this.#camera.value = name;
+  }
+
+  /** Calls `action` with the camera that is chosen in the menu. */
+  onCamera(action: (name: CameraName) => void): void {
+    this.#camera.addEventListener('change', () => {
+      action(cameraCalled(this.#camera.value));
+    });
   }
 
   /** Calls `action` when "Fly again" is pressed. */
