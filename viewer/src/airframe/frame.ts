@@ -9,7 +9,7 @@ import type { BufferGeometry } from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import type { NedVector } from '../frames.ts';
-import { HUB } from './blade.ts';
+import { HUB } from './coverage.ts';
 import { rotorsOf } from './shape.ts';
 import type { AirframeShape, Box, LandingGear, RotorShape } from './shape.ts';
 import { bar, between, block, moved, rod } from './solids.ts';

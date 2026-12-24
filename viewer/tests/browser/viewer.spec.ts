@@ -67,6 +67,20 @@ test('a scenario that is not there is refused, with the names that are', async (
   await expect(page.getByRole('alert')).toContainText('square');
 });
 
+test('a short, rolling shutter is taken from the address, and an odd one is refused', async ({
+  page,
+  baseURL,
+}) => {
+  const problems = watch(page, baseURL ?? '');
+  await page.goto('?scenario=x500-hover&shutter=2000&readout=16');
+  await expect(page.locator('#status')).toHaveText('Flying');
+  await expect(page.locator('#time')).toHaveText(/^[1-9]\d*\.\d s$/);
+  expect(problems).toEqual([]);
+  await page.goto('?shutter=0');
+  await expect(page.locator('#status')).toHaveText('Failed');
+  await expect(page.getByRole('alert')).toContainText('"shutter" must be a number from 1');
+});
+
 test('an engine that does not load is reported, and trying again flies', async ({ page }) => {
   await page.route('**/*.wasm', (route) => route.abort());
   await page.goto('');

@@ -3,7 +3,8 @@
  *
  * `?measure=card` lights a gray card with the sky and with the sun. `?measure=shadow` moves a
  * camera past the shadow of a Crazyflie. `?measure=calls` counts what each airframe costs to draw
- * (#36), and `?measure=outside&picture=` tries a model whose picture is outside it. The answer is JSON in `#result`.
+ * (#36). `?measure=blur` and `?measure=steps` look along the axis of a turning propeller (#37), and
+ * `?measure=outside&picture=` tries a model whose picture is outside it. The answer is JSON in `#result`.
  */
 import {
   LinearToneMapping,
@@ -16,10 +17,12 @@ import {
 import type { Group, WebGPURenderer } from 'three/webgpu';
 
 import '../../../src/styles/tokens.css';
+import type { Vehicle } from '../../../src/airframe/build.ts';
 import { loadAirframe } from '../../../src/airframe/load.ts';
-import type { AirframeShape } from '../../../src/airframe/shape.ts';
+import type { AirframeShape, PropellerShape } from '../../../src/airframe/shape.ts';
 import { loadEngine } from '../../../src/engine.ts';
 import { toRenderPosition } from '../../../src/frames.ts';
+import type { RotorTurn } from '../../../src/interpolate.ts';
 import { daylightCalled } from '../../../src/light/presets.ts';
 import type { Daylight } from '../../../src/light/presets.ts';
 import { buildOutdoors, startRenderer } from '../../../src/outdoors.ts';
@@ -29,10 +32,17 @@ import { airframeText, scenarioText } from '../../../src/physics/scenario-files.
 import { airframeColors } from '../../../src/tokens.ts';
 import { testModel } from '../../test-model.ts';
 import type { TestModel } from '../../test-model.ts';
-import type { AirframeCalls, CardLight, Refusal, ShadowView } from './results.ts';
+import { HEIGHT, WIDTH, luminances } from './picture.ts';
+import { blurSteps, blurViews } from './propeller.ts';
+import type {
+  AirframeCalls,
+  BlurSteps,
+  BlurViews,
+  CardLight,
+  Refusal,
+  ShadowView,
+} from './results.ts';
 
-const WIDTH = 480;
-const HEIGHT = 320;
 /** Pictures drawn before the first one measured: shaders and shadow maps take a few to be ready. */
 const WARM_UP = 5;
 
@@ -49,6 +59,13 @@ const CARD_ALBEDO = 0.5;
 const AIRFRAMES = ['hover', 'crazyflie-hover', 'x500-hover'] as const;
 /** The X500 with the test model for its body. */
 const MODELED = 'x500-hover with a model';
+
+/** A pair that turns each way standing still, and one that turns fast. */
+const MIXED_TURNS: readonly RotorTurn[] = [0, 9000, 0, 9000].map((speedRadS) => ({
+  angleRad: 0,
+  speedRadS,
+}));
+const OPEN_S = 1 / 125;
 
 interface Bench {
   readonly renderer: WebGPURenderer;
@@ -67,12 +84,21 @@ async function shapeOf(name: string): Promise<AirframeShape> {
 }
 
 /** The vehicle that the scenario called `name` flies. */
-async function vehicleOf(name: string): Promise<Group> {
+async function vehicleOf(name: string): Promise<Vehicle> {
   return loadAirframe(await shapeOf(name), airframeColors());
 }
 
+/** The X500's propeller. */
+async function x500Propeller(): Promise<PropellerShape> {
+  const [propeller] = (await shapeOf('x500-hover')).propellers;
+  if (propeller === undefined) {
+    throw new Error('the X500 has no propeller');
+  }
+  return propeller;
+}
+
 /** The X500's propellers around the test model with `contents`. */
-async function modeledVehicle(contents: TestModel): Promise<Group> {
+async function modeledVehicle(contents: TestModel): Promise<Vehicle> {
   const url = URL.createObjectURL(new Blob([testModel(contents)]));
   const shape = { ...(await shapeOf('x500-hover')), model: 'test.glb' };
   return loadAirframe(shape, airframeColors(), { 'test.glb': url });
@@ -87,21 +113,7 @@ async function draw({ renderer, outdoors, camera }: Bench): Promise<void> {
 /** Linear luminance from 0 to 1 of each point of the picture as it is now, row by row. */
 async function picture(bench: Bench): Promise<Float64Array> {
   await draw(bench);
-  const copy = new OffscreenCanvas(WIDTH, HEIGHT).getContext('2d');
-  if (copy === null) {
-    throw new Error('no 2D canvas');
-  }
-  copy.drawImage(bench.canvas, 0, 0);
-  const { data } = copy.getImageData(0, 0, WIDTH, HEIGHT);
-  const linear = (index: number): number => {
-    const value = (data[index] ?? 0) / 255;
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  };
-  return Float64Array.from(
-    { length: WIDTH * HEIGHT },
-    (_, point) =>
-      0.2126 * linear(4 * point) + 0.7152 * linear(4 * point + 1) + 0.0722 * linear(4 * point + 2),
-  );
+  return luminances(bench.canvas);
 }
 
 /** Draws until everything in the scene shows. */
@@ -188,7 +200,7 @@ async function measureShadow(
   bench: Bench,
   { altitudeDeg }: Daylight,
 ): Promise<readonly ShadowView[]> {
-  const vehicle = await vehicleOf('crazyflie-hover');
+  const { group: vehicle } = await vehicleOf('crazyflie-hover');
   vehicle.position.set(...toRenderPosition([0, 0, -VEHICLE_HEIGHT_M]));
   bench.outdoors.scene.add(vehicle);
   const north = VEHICLE_HEIGHT_M / Math.tan((altitudeDeg * Math.PI) / 180);
@@ -220,9 +232,12 @@ async function measureCalls(bench: Bench): Promise<readonly AirframeCalls[]> {
   bench.camera.lookAt(0, 2, 0);
   const counts: AirframeCalls[] = [];
   for (const scenario of [...AIRFRAMES, MODELED]) {
-    const vehicle = await (scenario === MODELED
+    const modeled = scenario === MODELED;
+    const { group: vehicle, turn } = await (modeled
       ? modeledVehicle({ picture: true })
       : vehicleOf(scenario));
+    // One slow rotor and faster ones show everything there is: blades and blur.
+    turn(MIXED_TURNS, { openS: OPEN_S, readoutS: 0 });
     vehicle.position.set(0, 2, 0);
     const added = async (shadows: boolean): Promise<number> => {
       sunlight.lamp.castShadow = shadows;
@@ -247,7 +262,8 @@ async function refusal(pictureUrl: string): Promise<Refusal> {
   }
 }
 
-type Answer = CardLight | readonly ShadowView[] | readonly AirframeCalls[] | Refusal;
+type Answer =
+  BlurSteps | BlurViews | CardLight | readonly ShadowView[] | readonly AirframeCalls[] | Refusal;
 
 async function run(): Promise<Answer> {
   const query = new URLSearchParams(location.search);
@@ -263,6 +279,10 @@ async function run(): Promise<Answer> {
   switch (query.get('measure')) {
     case 'card':
       return measureCard(bench);
+    case 'blur':
+      return blurViews(renderer, await x500Propeller());
+    case 'steps':
+      return blurSteps(renderer, await x500Propeller());
     case 'calls':
       return measureCalls(bench);
     case 'outside':

@@ -13,8 +13,11 @@ import type { AirframeShape } from './airframe/shape.ts';
 import { FrameRateMeter } from './frame-rate.ts';
 import { poseLayout, readPose } from './interpolate.ts';
 import type { PoseLayout } from './interpolate.ts';
+import { withShutter } from './light/camera.ts';
 import { daylightCalled } from './light/presets.ts';
+import type { Daylight } from './light/presets.ts';
 import { readOptions } from './options.ts';
+import type { Options } from './options.ts';
 import type { FlyMessage, StateMessage, WorkerMessage } from './physics/messages.ts';
 import { Playback } from './playback.ts';
 import { FlightScene } from './scene.ts';
@@ -123,11 +126,25 @@ function sceneCanvas(): HTMLCanvasElement {
   return canvas;
 }
 
+/** The daylight that the options name, for a camera with their shutter time. */
+function daylightFor({ light, shutterS }: Options): Daylight {
+  const daylight = daylightCalled(light);
+  return shutterS === undefined
+    ? daylight
+    : { ...daylight, camera: withShutter(daylight.camera, shutterS) };
+}
+
 /** Reads what the address asks for, starts the graphics, then the flight. */
 async function start(strip: Strip): Promise<void> {
-  const { scenario, light, forceWebGl2, pauseAtS } = readOptions(location.search);
+  const options = readOptions(location.search);
+  const { scenario, readoutS, forceWebGl2, pauseAtS } = options;
   strip.showScenario(scenario);
-  const scene = await FlightScene.create(sceneCanvas(), daylightCalled(light), forceWebGl2);
+  const scene = await FlightScene.create(
+    sceneCanvas(),
+    daylightFor(options),
+    readoutS,
+    forceWebGl2,
+  );
   strip.showGraphics(scene.graphics);
   const flight: FlyMessage = {
     kind: 'fly',

@@ -1,10 +1,12 @@
 /** The scene: the outdoors, the vehicle, and a camera that follows it. */
 import { PerspectiveCamera, Vector3 } from 'three/webgpu';
-import type { Group, WebGPURenderer } from 'three/webgpu';
+import type { WebGPURenderer } from 'three/webgpu';
 
+import type { Vehicle } from './airframe/build.ts';
 import { toRenderAttitude, toRenderPosition } from './frames.ts';
 import type { NedVector } from './frames.ts';
 import type { Pose } from './interpolate.ts';
+import type { Shutter } from './light/camera.ts';
 import type { Daylight } from './light/presets.ts';
 import { buildOutdoors, startRenderer } from './outdoors.ts';
 import type { Outdoors } from './outdoors.ts';
@@ -27,24 +29,35 @@ export class FlightScene {
   readonly #outdoors: Outdoors;
   /** Where the vehicle is, and how far across. */
   readonly #place = new Vector3();
+  readonly #shutter: Shutter;
   #spanM = USUAL_SPAN_M;
-  #vehicle: Group | undefined;
+  #vehicle: Vehicle | undefined;
 
-  private constructor(renderer: WebGPURenderer, canvas: HTMLCanvasElement, daylight: Daylight) {
+  private constructor(
+    renderer: WebGPURenderer,
+    canvas: HTMLCanvasElement,
+    daylight: Daylight,
+    readoutS: number,
+  ) {
+    this.#shutter = { openS: daylight.camera.shutterS, readoutS };
     this.#renderer = renderer;
     this.#canvas = canvas;
     this.#outdoors = buildOutdoors(renderer, daylight);
     this.#follow();
   }
 
-  /** Starts the graphics. Fails if the browser has neither WebGPU nor WebGL2. */
+  /**
+   * Starts the graphics, seen by a camera that takes `readoutS` to read a picture. Fails if the
+   * browser has neither WebGPU nor WebGL2.
+   */
   static async create(
     canvas: HTMLCanvasElement,
     daylight: Daylight,
+    readoutS: number,
     forceWebGL: boolean,
   ): Promise<FlightScene> {
     const renderer = await startRenderer(canvas, daylight, forceWebGL);
-    return new FlightScene(renderer, canvas, daylight);
+    return new FlightScene(renderer, canvas, daylight, readoutS);
   }
 
   /** The browser's graphics interface in use. */
@@ -61,20 +74,22 @@ export class FlightScene {
    * Chooses what flies: `vehicle`, drawn around its center of mass and `acrossM` across. It appears
    * at the next pose; until then there is only ground.
    */
-  place(vehicle: Group, acrossM: number): void {
+  place(vehicle: Vehicle, acrossM: number): void {
     this.#vehicle = vehicle;
-    this.#vehicle.visible = false;
+    this.#vehicle.group.visible = false;
     this.#spanM = acrossM;
-    this.#outdoors.scene.add(vehicle);
+    this.#outdoors.scene.add(vehicle.group);
   }
 
   /** Puts the vehicle at `pose`, with the camera behind it. */
   show(pose: Pose): void {
     this.#place.set(...toRenderPosition(pose.position));
     if (this.#vehicle !== undefined) {
-      this.#vehicle.position.copy(this.#place);
-      this.#vehicle.quaternion.set(...toRenderAttitude(pose.attitude));
-      this.#vehicle.visible = true;
+      const { group, turn } = this.#vehicle;
+      group.position.copy(this.#place);
+      group.quaternion.set(...toRenderAttitude(pose.attitude));
+      group.visible = true;
+      turn(pose.rotors, this.#shutter);
     }
     this.#follow();
   }

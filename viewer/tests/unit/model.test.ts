@@ -74,7 +74,7 @@ function count(group: Group): number {
 }
 
 void test('a model faces forward, its origin at the reference point, in meters', async () => {
-  const vehicle = buildAirframe(SHAPE, COLORS, await loaded({}));
+  const vehicle = buildAirframe(SHAPE, COLORS, await loaded({})).group;
   vehicle.updateMatrixWorld(true);
   const model = vehicle.getObjectByName('model');
   assert.ok(model !== undefined);
@@ -93,9 +93,10 @@ void test('a model faces forward, its origin at the reference point, in meters',
 });
 
 void test('a model takes the place of every part but the propellers', async () => {
-  const vehicle = buildAirframe(SHAPE, COLORS, await loaded({}));
-  assert.equal(count(vehicle), 3);
-  assert.ok(vehicle.getObjectByName('propellers-cw') !== undefined);
+  const vehicle = buildAirframe(SHAPE, COLORS, await loaded({})).group;
+  // The model's two parts, the hub, the blades and their blur.
+  assert.equal(count(vehicle), 5);
+  assert.ok(vehicle.getObjectByName('blades-cw') !== undefined);
   assert.equal(vehicle.getObjectByName('motor'), undefined);
   vehicle.traverse((part) => {
     assert.ok(!(part instanceof Mesh) || (part.castShadow && part.receiveShadow));
@@ -103,10 +104,10 @@ void test('a model takes the place of every part but the propellers', async () =
 });
 
 void test('a model that would take the vehicle over its budget is refused', async () => {
-  // The plate and the propellers are two draw calls.
-  const most = await loaded({ arrows: DRAW_CALL_BUDGET - 2 });
-  assert.equal(count(buildAirframe(SHAPE, COLORS, most)), DRAW_CALL_BUDGET);
-  const more = await loaded({ arrows: DRAW_CALL_BUDGET - 1 });
+  // The plate is one draw call; the hub, the blades and their blur are three.
+  const most = await loaded({ arrows: DRAW_CALL_BUDGET - 4 });
+  assert.equal(count(buildAirframe(SHAPE, COLORS, most).group), DRAW_CALL_BUDGET);
+  const more = await loaded({ arrows: DRAW_CALL_BUDGET - 3 });
   assert.throws(() => buildAirframe(SHAPE, COLORS, more), /takes 11 draw calls, more than 10/);
 });
 

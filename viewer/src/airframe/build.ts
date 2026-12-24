@@ -1,49 +1,24 @@
 /** Builds a vehicle to draw from its airframe's shape (#36). */
-import { Color, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Vector3 } from 'three/webgpu';
+import { Color, Group, Mesh } from 'three/webgpu';
 import type { BufferGeometry, Material, Object3D } from 'three/webgpu';
 
 import { toRenderPosition } from '../frames.ts';
-import { propellerGeometry } from './blade.ts';
+import type { RotorTurn } from '../interpolate.ts';
+import type { Shutter } from '../light/camera.ts';
 import { frameGeometries } from './frame.ts';
 import type { PartKind } from './frame.ts';
 import { aluminum, frameMaterial, plastic } from './materials.ts';
 import type { AirframeColors } from './materials.ts';
-import type { AirframeShape, PropellerShape, RotorShape, Spin } from './shape.ts';
+import { buildPropellers } from './propeller.ts';
+import type { AirframeShape } from './shape.ts';
 
 /** The most draw calls an airframe may take, shadows apart. */
 export const DRAW_CALL_BUDGET = 10;
-
-const SPINS: readonly Spin[] = ['cw', 'ccw'];
-const UP = new Vector3(0, 1, 0);
 
 function part(geometry: BufferGeometry, material: Material, name: string): Mesh {
   const mesh = new Mesh(geometry, material);
   mesh.name = name;
   return mesh;
-}
-
-/** From a propeller around the origin, thrust upward, to its place on the vehicle. */
-function placed({ hub, axis }: RotorShape): Matrix4 {
-  const thrust = new Vector3(...toRenderPosition(axis));
-  return new Matrix4().compose(
-    new Vector3(...toRenderPosition(hub)),
-    new Quaternion().setFromUnitVectors(UP, thrust),
-    new Vector3(1, 1, 1),
-  );
-}
-
-/** The propellers of one kind that turn `spin`, drawn in one call; none if there are none. */
-function propellers(shape: PropellerShape, spin: Spin, material: Material): readonly Mesh[] {
-  const rotors = shape.rotors.filter((rotor) => rotor.spin === spin);
-  if (rotors.length === 0) {
-    return [];
-  }
-  const mesh = new InstancedMesh(propellerGeometry(shape, spin), material, rotors.length);
-  rotors.forEach((rotor, place) => {
-    mesh.setMatrixAt(place, placed(rotor));
-  });
-  mesh.name = `propellers-${spin}`;
-  return [mesh];
 }
 
 function partMaterials(
@@ -86,30 +61,49 @@ function meshes(vehicle: Object3D): readonly Object3D[] {
   return found;
 }
 
-/**
- * The vehicle around its center of mass, at its real size. A `model`, on the screen's axes, takes the
- * place of every part that does not turn. Fails if the vehicle would take too many draw calls.
- */
-export function buildAirframe(shape: AirframeShape, colors: AirframeColors, model?: Group): Group {
-  const blades = plastic(colors.propeller, 0.35);
-  const parts = model === undefined ? generatedParts(shape, colors) : [placedModel(model, shape)];
-  const group = new Group();
-  group.add(
-    ...parts,
-    ...shape.propellers.flatMap((propeller) =>
-      SPINS.flatMap((spin) => propellers(propeller, spin, blades)),
-    ),
-  );
-  const drawn = meshes(group);
+/** A vehicle to draw. */
+export interface Vehicle {
+  /** Around the center of mass, at its real size. */
+  readonly group: Group;
+  /** Turns the propellers to `turns`, in the airframe file's order, as `shutter` sees them. */
+  readonly turn: (turns: readonly RotorTurn[], shutter: Shutter) => void;
+}
+
+/** Fails if `drawn` is too much to draw. */
+function checkBudget(drawn: readonly Object3D[]): void {
   if (drawn.length > DRAW_CALL_BUDGET) {
     throw new RangeError(
       `The vehicle takes ${String(drawn.length)} draw calls, more than ${String(DRAW_CALL_BUDGET)}. ` +
         'Merge the parts of its model that share a material.',
     );
   }
+}
+
+/**
+ * Builds the vehicle, its propellers standing still. A `model`, on the screen's axes, takes the place
+ * of every part that does not turn. Fails if the vehicle would take too many draw calls.
+ */
+export function buildAirframe(
+  shape: AirframeShape,
+  colors: AirframeColors,
+  model?: Group,
+): Vehicle {
+  const parts = model === undefined ? generatedParts(shape, colors) : [placedModel(model, shape)];
+  const propellers = shape.propellers.map((kind) => buildPropellers(kind, colors.propeller));
+  const group = new Group();
+  group.add(...parts, ...propellers.flatMap(({ meshes: turning }) => turning));
+  const drawn = meshes(group);
+  checkBudget(drawn);
   for (const mesh of drawn) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
   }
-  return group;
+  return {
+    group,
+    turn: (turns, shutter): void => {
+      for (const kind of propellers) {
+        kind.turn(turns, shutter);
+      }
+    },
+  };
 }

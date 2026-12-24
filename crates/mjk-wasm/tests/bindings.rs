@@ -98,7 +98,7 @@ fn the_field_names_are_distinct_and_in_the_book() {
     }
     names.sort();
     names.dedup();
-    assert_eq!(names.len(), 25);
+    assert_eq!(names.len(), 29);
 }
 
 fn near(found: &[f64], expected: &[f64]) -> bool {

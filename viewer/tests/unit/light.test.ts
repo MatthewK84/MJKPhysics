@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { exposure, exposureValue } from '../../src/light/camera.ts';
+import { exposure, exposureValue, withShutter } from '../../src/light/camera.ts';
 import { CASCADE_ENDS_M, cascadeShares } from '../../src/light/cascades.ts';
 import {
   airMass,
@@ -61,6 +61,9 @@ void test('exposure follows the camera: one stop less light is half the brightne
   near(exposure(wide) / exposure({ ...wide, shutterS: 1 / 200 }), 2, 1e-12);
   near(exposure({ aperture: 1, shutterS: 1, iso: 100 }), 1000 / 1.2, 1e-9);
   assert.throws(() => exposure({ ...wide, shutterS: 0 }), RangeError);
+  const short = withShutter(wide, 1 / 2000);
+  assert.equal(short.shutterS, 1 / 2000);
+  near(exposure(short) / exposure(wide), 1, 1e-12);
 });
 
 void test('each time of day exposes a gray card as a gray', () => {

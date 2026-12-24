@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { Color, InstancedMesh, Matrix4, Mesh, Vector3 } from 'three/webgpu';
 import type { BufferGeometry, Group } from 'three/webgpu';
 
-import { HUB, bladePoint, propellerGeometry } from '../../src/airframe/blade.ts';
+import { bladePoint, bladesGeometry, hubGeometry } from '../../src/airframe/blade.ts';
 import { DRAW_CALL_BUDGET, buildAirframe } from '../../src/airframe/build.ts';
 import { frameGeometries } from '../../src/airframe/frame.ts';
 import type { AirframeColors } from '../../src/airframe/materials.ts';
@@ -132,7 +132,7 @@ function moveFirstRotor(shape: AirframeShape, by: NedVector): AirframeShape {
 
 /** Where the propeller at `place` among those that turn `spin` is drawn. */
 function drawnAt(vehicle: Group, spin: Spin, place: number): Vector3 {
-  const mesh = vehicle.getObjectByName(`propellers-${spin}`);
+  const mesh = vehicle.getObjectByName(`blades-${spin}`);
   assert.ok(mesh instanceof InstancedMesh);
   const matrix = new Matrix4();
   mesh.getMatrixAt(place, matrix);
@@ -171,15 +171,11 @@ void test('a blade has the chord and twist of each station, and leads with its r
 });
 
 void test('every surface faces outward', () => {
-  // The hub is a prism with 24 sides; blades that face outward add their volume to it.
-  const hubRadiusM = HUB.radius * PROPELLER.radiusM;
-  const sides = 24;
-  const hubArea = (sides / 2) * Math.sin((2 * Math.PI) / sides) * hubRadiusM ** 2;
-  const hubVolume = hubArea * HUB.height * PROPELLER.radiusM;
   // The area of the diamond is half its chord times its thickness; integrated from root to tip.
   const middleArea = 0.5 * 0.12 * (0.2 * PROPELLER.radiusM) ** 2;
+  assert.ok(volume(hubGeometry(PROPELLER)) > 0);
   for (const spin of SPINS) {
-    const blades = volume(propellerGeometry(PROPELLER, spin)) - hubVolume;
+    const blades = volume(bladesGeometry(PROPELLER, spin));
     assert.ok(blades > middleArea * PROPELLER.radiusM * 0.5, spin);
     assert.ok(blades < middleArea * PROPELLER.radiusM * 2, spin);
   }
@@ -194,7 +190,7 @@ void test('moving a rotor moves its motor, its arm and its propeller, and no oth
   const by: NedVector = [0.03, -0.02, -0.01];
   const moved = moveFirstRotor(SHAPE, by);
   const offset = new Vector3(...toRenderPosition(by));
-  const [before, after] = [buildAirframe(SHAPE, COLORS), buildAirframe(moved, COLORS)];
+  const [before, after] = [buildAirframe(SHAPE, COLORS).group, buildAirframe(moved, COLORS).group];
   const change = drawnAt(after, 'ccw', 0).sub(drawnAt(before, 'ccw', 0));
   near(change.distanceTo(offset), 0);
   near(drawnAt(after, 'ccw', 1).distanceTo(drawnAt(before, 'ccw', 1)), 0);
@@ -210,15 +206,15 @@ void test('moving a rotor moves its motor, its arm and its propeller, and no oth
 void test('propellers are where their thrust acts, and tilt with its direction', () => {
   const tilted: RotorShape = { index: 0, hub: [0.1, 0.2, -0.3], axis: [0.6, 0, -0.8], spin: 'cw' };
   const shape = { ...SHAPE, propellers: [{ ...PROPELLER, rotors: [tilted] }] };
-  const vehicle = buildAirframe(shape, COLORS);
+  const vehicle = buildAirframe(shape, COLORS).group;
   near(drawnAt(vehicle, 'cw', 0).distanceTo(new Vector3(0.2, 0.3, -0.1)), 0);
-  const mesh = vehicle.getObjectByName('propellers-cw');
+  const mesh = vehicle.getObjectByName('blades-cw');
   assert.ok(mesh instanceof InstancedMesh);
   const matrix = new Matrix4();
   mesh.getMatrixAt(0, matrix);
   const up = new Vector3(0, 1, 0).transformDirection(matrix);
   near(up.distanceTo(new Vector3(...toRenderPosition(tilted.axis))), 0);
-  assert.equal(vehicle.getObjectByName('propellers-ccw'), undefined);
+  assert.equal(vehicle.getObjectByName('blades-ccw'), undefined);
 });
 
 void test('the vehicle stands its landing gear height above the ground', () => {
@@ -239,7 +235,7 @@ void test('every material and landing gear stays inside the draw-call budget', (
   for (const frameMaterial of MATERIALS) {
     for (const landingGear of GEARS) {
       const gear = landingGear === undefined ? {} : { landingGear };
-      const vehicle = buildAirframe({ ...SHAPE, frameMaterial, ...gear }, COLORS);
+      const vehicle = buildAirframe({ ...SHAPE, frameMaterial, ...gear }, COLORS).group;
       assert.ok(vehicle.children.length <= DRAW_CALL_BUDGET);
       for (const child of vehicle.children) {
         assert.ok(child instanceof Mesh && !Array.isArray(child.material));

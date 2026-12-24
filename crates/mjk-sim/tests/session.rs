@@ -99,7 +99,7 @@ fn the_snapshot_holds_the_state_the_rotors_and_the_battery() {
     let start = session.snapshot();
     let at = |row: &Snapshot, name: &str| field(row, name).expect("a field");
     assert_eq!(fields().count(), LEN);
-    assert_eq!(LEN, 25);
+    assert_eq!(LEN, 29);
     assert_eq!(
         [
             at(&start, "time"),
@@ -192,4 +192,44 @@ fn a_session_needs_a_quadrotor() {
     tricopter.rotors.pop();
     let refused = Session::new(&scenario().expect("the scenario loads"), &tricopter).err();
     assert!(matches!(refused, Some(FlyError::Rotors { found: 3 })));
+}
+
+#[test]
+fn rotors_turn_as_far_as_their_speeds_add_up_to() {
+    let mut session = session().expect("starts");
+    let at = |row: &Snapshot, name: &str| field(row, name).expect("a field");
+    let hover_rad_s = at(&session.snapshot(), "rotor_speed_0");
+    let mut turned = [0.0; 4];
+    // Past the push and the knock, which change the speeds.
+    for _ in 0..1500 {
+        let before = session.snapshot();
+        session.step(1).expect("finite");
+        let after = session.snapshot();
+        for (rotor, angle) in turned.iter_mut().enumerate() {
+            let name = format!("rotor_speed_{rotor}");
+            *angle += f64::midpoint(at(&before, &name), at(&after, &name)) * 0.001;
+        }
+    }
+    let end = session.snapshot();
+    for (rotor, angle) in turned.iter().enumerate() {
+        let found = at(&end, &format!("rotor_angle_{rotor}"));
+        assert!(
+            (found - angle).abs() < 1e-9 * angle,
+            "{found} rad, not {angle}"
+        );
+    }
+    let [first, ..] = turned;
+    let steady = 1.5 * hover_rad_s;
+    assert!((first - steady).abs() > 0.1, "the knock changes the speeds");
+}
+
+#[test]
+fn rotors_turn_the_same_whatever_the_steps() {
+    let [mut one, mut many] = [session(), session()].map(|session| session.expect("starts"));
+    one.step(1000).expect("finite");
+    for _ in 0..100 {
+        many.step(10).expect("finite");
+    }
+    let at = |session: &Session| field(&session.snapshot(), "rotor_angle_2").map(f64::to_bits);
+    assert_eq!(at(&one), at(&many));
 }
