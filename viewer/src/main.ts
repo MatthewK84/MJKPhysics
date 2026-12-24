@@ -4,6 +4,7 @@
  * The worker flies by its own clock, so a slow frame here delays nothing there, and nothing drawn
  * can change the flight. Only a pilot can, through the commands that the page sends.
  */
+import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/shell.css';
 
@@ -12,6 +13,7 @@ import type { AirframeShape } from './airframe/shape.ts';
 import { cameraOfKey } from './cameras/names.ts';
 import type { CameraName } from './cameras/names.ts';
 import { Instruments } from './instruments.ts';
+import { fontsLoaded } from './fonts.ts';
 import { FrameRateMeter } from './frame-rate.ts';
 import { exposure, withShutter } from './light/camera.ts';
 import { daylightCalled } from './light/presets.ts';
@@ -306,6 +308,7 @@ async function start(strip: Strip): Promise<void> {
     scenario,
     ...(pauseAtS === undefined ? {} : { pauseAtS }),
   };
+  await fontsLoaded();
   const instruments = new Instruments(options.instruments);
   const overlays = new Overlays(exposure(daylight.camera), options.overlays);
   const viewer = new Viewer(flight, { scene, strip, instruments, overlays });

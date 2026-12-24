@@ -141,6 +141,21 @@ async function hang(page: Page, ms: number): Promise<void> {
   }, ms);
 }
 
+test('the page brings its own fonts, and flies without them if it must', async ({ page }) => {
+  const [status, fonts] = [page.locator('#status'), '**/*.woff2'];
+  const loaded = (): Promise<readonly string[]> =>
+    page.evaluate(() =>
+      Array.from(document.fonts, ({ family, status: state }) => `${family} ${state}`),
+    );
+  await page.goto('?scenario=hover');
+  await expect(status).toHaveText('Flying');
+  expect(await loaded()).toEqual(['Inter loaded', 'JetBrains Mono loaded']);
+  await page.route(fonts, (route) => route.abort());
+  await page.reload();
+  await expect(status).toHaveText('Flying');
+  expect(await loaded()).toEqual(['Inter error', 'JetBrains Mono error']);
+});
+
 test('a flight that is not heard from is stale, until it is heard again', async ({ page }) => {
   const [status, age] = [page.locator('#status'), page.locator('#age')];
   await page.goto('?scenario=hover');

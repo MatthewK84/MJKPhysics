@@ -22,7 +22,8 @@ The four states are the ones that [ADR 0007](adr/0007-interface-standard.md) ask
 | Stale | the physics worker stops answering just as the flight goes on |
 
 Every picture is of a flight standing still, drawn with WebGL2 in the Chromium that Playwright pins, without a
-graphics card. What the page measures of itself, such as the frame rate, is left out.
+graphics card. What the page measures of itself, such as the frame rate, is left out. The page brings
+[its own fonts](viewer.md#fonts), so the text is the same on every computer, too.
 
 ## How much may differ
 

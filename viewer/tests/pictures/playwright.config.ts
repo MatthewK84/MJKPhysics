@@ -28,7 +28,12 @@ export default defineConfig({
   ],
   workers: 2,
   reporter: 'list',
-  use: { baseURL: ADDRESS, viewport: { width: 640, height: 360 } },
+  use: {
+    baseURL: ADDRESS,
+    viewport: { width: 640, height: 360 },
+    // The computer's own settings for the edges of letters would otherwise show in the pictures.
+    launchOptions: { args: ['--disable-lcd-text', '--font-render-hinting=none'] },
+  },
   webServer: {
     command: 'npm run preview',
     cwd: path.join(HERE, '../..'),

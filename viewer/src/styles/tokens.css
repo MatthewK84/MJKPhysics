@@ -11,7 +11,7 @@
   --space-6: 24px;
   --space-8: 32px;
 
-  /* Type: fonts already on the reader's computer, so none is loaded */
+  /* Type: the first of each comes with the page (fonts.css); the rest are for when it does not arrive */
   --font-ui: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
   --text-xs: 11px; /* labels */
