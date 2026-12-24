@@ -367,6 +367,88 @@ body {
   pointer-events: none;
 }
 
+/* Over the scene, in a corner, since the cameras keep the vehicle in the middle. */
+.overlay-list {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  /* Chromium leaves out the wrong part of a canvas behind a large opaque box. */
+  opacity: 0.99;
+  border: var(--border-width) solid var(--border);
+  background: var(--bg-panel);
+}
+
+.overlay-list table {
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+}
+
+.overlay-list tr + tr {
+  border-top: var(--border-width) solid var(--border);
+}
+
+.overlay-list th {
+  padding: 0;
+  font-weight: var(--weight-medium);
+  text-align: left;
+}
+
+.overlay-list thead tr {
+  height: var(--row-h);
+  color: var(--text-muted);
+}
+
+.overlay-list thead th {
+  padding-left: var(--space-3);
+  font-weight: var(--weight-semibold);
+}
+
+#overlay-cost {
+  font-family: var(--font-mono);
+}
+
+.overlay-list button {
+  width: 100%;
+  height: var(--row-h);
+  border-color: transparent;
+  border-radius: 0;
+  color: var(--text-secondary);
+  text-align: left;
+}
+
+/* On is said by a bar as well as by the text's color. */
+.overlay-list button[aria-pressed='true']:enabled {
+  border-left: var(--focus-width) solid var(--focus-ring);
+  color: var(--text-primary);
+}
+
+.overlay-list td {
+  padding: 0 var(--space-3) 0 var(--space-2);
+  white-space: nowrap;
+}
+
+.overlay-keys .key {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-right: var(--space-2);
+  color: var(--text-secondary);
+}
+
+.overlay-keys output {
+  min-width: 5ch;
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.overlay-scale {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  text-align: right;
+}
+
 .horizon {
   display: block;
   width: var(--horizon-w);

@@ -13,16 +13,18 @@ import { cameraOfKey } from './cameras/names.ts';
 import type { CameraName } from './cameras/names.ts';
 import { Instruments } from './instruments.ts';
 import { FrameRateMeter } from './frame-rate.ts';
-import { withShutter } from './light/camera.ts';
+import { exposure, withShutter } from './light/camera.ts';
 import { daylightCalled } from './light/presets.ts';
 import type { Daylight } from './light/presets.ts';
 import { readOptions } from './options.ts';
 import type { Options } from './options.ts';
+import { Overlays } from './overlays.ts';
 import { isFilledIn } from './page.ts';
 import type {
   EndedMessage,
   FlyMessage,
   PageMessage,
+  ReadyMessage,
   StateMessage,
   WorkerMessage,
 } from './physics/messages.ts';
@@ -33,6 +35,14 @@ import { Strip } from './strip.ts';
 import { TimeControls } from './time/controls.ts';
 import { airframeColors } from './tokens.ts';
 
+/** What shows a flight. */
+interface Parts {
+  readonly scene: FlightScene;
+  readonly strip: Strip;
+  readonly instruments: Instruments;
+  readonly overlays: Overlays;
+}
+
 /** One flight at a time, from the worker to the screen. */
 class Viewer {
   readonly #flight: FlyMessage;
@@ -41,6 +51,7 @@ class Viewer {
   readonly #cockpit: Cockpit;
   readonly #time: TimeControls;
   readonly #instruments: Instruments;
+  readonly #overlays: Overlays;
   readonly #rate = new FrameRateMeter();
   #worker: Worker | undefined;
   /** None until the worker says what flies. */
@@ -48,11 +59,13 @@ class Viewer {
   /** One page flies one airframe, so a flight flown again has its vehicle already. */
   #hasVehicle = false;
 
-  constructor(flight: FlyMessage, scene: FlightScene, strip: Strip, instruments: Instruments) {
+  constructor(flight: FlyMessage, { scene, strip, instruments, overlays }: Parts) {
     this.#flight = flight;
     this.#scene = scene;
     this.#strip = strip;
     this.#instruments = instruments;
+    this.#overlays = overlays;
+    scene.annotate(overlays.group);
     this.#cockpit = new Cockpit(flight.scenario, {
       command: (command): void => {
         this.#tell({ kind: 'command', command });
@@ -108,7 +121,13 @@ class Viewer {
       this.#scene.show(pose, timeMs);
       this.#strip.showTime(pose.timeS);
       this.#time.showMoment({ timeMs: flightMs, flownMs, lengthMs });
-      this.#instruments.frame(timeMs, playback.history, flightMs);
+      const { history } = playback;
+      this.#instruments.frame(timeMs, history, flightMs);
+      const row = history.before(flightMs);
+      if (row !== undefined) {
+        const { perPixel } = this.#scene;
+        this.#overlays.frame(timeMs, { row, pose, history, flightMs, perPixel });
+      }
     }
   }
 
@@ -155,13 +174,7 @@ class Viewer {
   #receive(message: WorkerMessage): void {
     switch (message.kind) {
       case 'ready':
-        this.#playback = new Playback(message);
-        this.#instruments.begin(message.airframe, message.fields);
-        this.#cockpit.flying();
-        this.#tell({ kind: 'speed', speed: this.#time.speed });
-        this.#place(message.airframe).catch((error: unknown) => {
-          this.#stop(error instanceof Error ? error.message : String(error));
-        });
+        this.#begin(message);
         break;
       case 'state':
         this.#receiveState(message);
@@ -173,6 +186,18 @@ class Viewer {
         this.#fail(message.reason);
         break;
     }
+  }
+
+  #begin(message: ReadyMessage): void {
+    const { airframe, fields } = message;
+    this.#playback = new Playback(message);
+    this.#instruments.begin(airframe, fields);
+    this.#overlays.begin(airframe, fields, this.#playback.history.slots);
+    this.#cockpit.flying();
+    this.#tell({ kind: 'speed', speed: this.#time.speed });
+    this.#place(airframe).catch((error: unknown) => {
+      this.#stop(error instanceof Error ? error.message : String(error));
+    });
   }
 
   #end({ fingerprint, piloted }: EndedMessage): void {
@@ -262,7 +287,8 @@ async function start(strip: Strip): Promise<void> {
   const options = readOptions(location.search);
   const { scenario, readoutS, forceWebGl2, pauseAtS, camera, mounted } = options;
   strip.showScenario(scenario);
-  const look = { daylight: daylightFor(options), readoutS, camera, mounted };
+  const daylight = daylightFor(options);
+  const look = { daylight, readoutS, camera, mounted };
   const scene = await FlightScene.create(sceneCanvas(), look, forceWebGl2);
   strip.showGraphics(scene.graphics);
   offerCameras(scene, strip, camera);
@@ -271,7 +297,9 @@ async function start(strip: Strip): Promise<void> {
     scenario,
     ...(pauseAtS === undefined ? {} : { pauseAtS }),
   };
-  const viewer = new Viewer(flight, scene, strip, new Instruments(options.instruments));
+  const instruments = new Instruments(options.instruments);
+  const overlays = new Overlays(exposure(daylight.camera), options.overlays);
+  const viewer = new Viewer(flight, { scene, strip, instruments, overlays });
   strip.onAgain(() => {
     viewer.fly();
   });
