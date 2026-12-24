@@ -34,8 +34,25 @@ export async function drawn(page: Page): Promise<void> {
   });
 }
 
+/**
+ * Has the browser lay out the menus again. Chromium places a menu's text by the font it has at first, and
+ * may leave it there when the page's own font arrives: a pixel higher or lower, as it happens.
+ */
+async function layOutMenus(page: Page): Promise<void> {
+  await page.locator('select').evaluateAll((menus) => {
+    for (const { style } of menus) {
+      style.setProperty('display', 'none');
+    }
+    document.body.getBoundingClientRect();
+    for (const { style } of menus) {
+      style.removeProperty('display');
+    }
+  });
+}
+
 /** A picture of `shown`, without what the page measures of itself. */
-async function pictureOf(shown: Page | Locator): Promise<Buffer> {
+async function pictureOf(page: Page, shown: Page | Locator): Promise<Buffer> {
+  await layOutMenus(page);
   return shown.screenshot({
     animations: 'disabled',
     style: WITHOUT_MEASURED,
@@ -45,22 +62,22 @@ async function pictureOf(shown: Page | Locator): Promise<Buffer> {
 
 /** Fails unless the scene is as in expected/`name`.png. */
 export async function expectScene(page: Page, name: string): Promise<void> {
-  const picture = await pictureOf(page.locator('#scene'));
+  const picture = await pictureOf(page, page.locator('#scene'));
   expect(picture).toMatchSnapshot(`${name}.png`, TOLERANCE);
 }
 
 /** Fails unless the whole page is as in expected/`name`.png. */
 export async function expectPage(page: Page, name: string): Promise<void> {
-  expect(await pictureOf(page)).toMatchSnapshot(`${name}.png`, TOLERANCE);
+  expect(await pictureOf(page, page)).toMatchSnapshot(`${name}.png`, TOLERANCE);
 }
 
 /** Fails if the scene could pass for expected/`name`.png. */
 export async function expectOtherScene(page: Page, name: string): Promise<void> {
-  const picture = await pictureOf(page.locator('#scene'));
+  const picture = await pictureOf(page, page.locator('#scene'));
   expect(picture).not.toMatchSnapshot(`${name}.png`, TOLERANCE);
 }
 
 /** Fails if the whole page could pass for expected/`name`.png. */
 export async function expectOtherPage(page: Page, name: string): Promise<void> {
-  expect(await pictureOf(page)).not.toMatchSnapshot(`${name}.png`, TOLERANCE);
+  expect(await pictureOf(page, page)).not.toMatchSnapshot(`${name}.png`, TOLERANCE);
 }
