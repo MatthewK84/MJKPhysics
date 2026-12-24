@@ -12,20 +12,25 @@
 //! A [`Session`] is the same flight a few ticks at a time, for a front end that draws it as it
 //! goes ([#32](https://github.com/MatthewK84/MJKPhysics/issues/32)). [`fly`] flies a session too,
 //! so both end with the same fingerprint.
+//!
+//! A pilot can take a session over ([#39](https://github.com/MatthewK84/MJKPhysics/issues/39)):
+//! from the first [`Session::command`] on, the pilot's commands replace the mission. The session
+//! records each with the tick it took effect at, and [`fly_recorded`] flies them again. There is
+//! no ground contact yet, so a piloted flight ends when it comes down to height 0.
 
 use std::fmt;
 
-use mjk_control::multirotor::{Mode, Trajectory};
+use mjk_control::multirotor::{Mode, PilotCommand, PilotError, Trajectory};
 use mjk_core::EngineError;
 use mjk_dynamics::{
-    Checkpoint, Checkpoints, Clock, Model, Rate, RateError, RecordError, RigidBodyCoordinates,
-    Rkmk4, World,
+    Checkpoint, Checkpoints, Clock, InputLog, Model, Rate, RateError, RecordError, Replay,
+    RigidBodyCoordinates, Rkmk4, World,
 };
 use mjk_math::{StateHash, StateHasher};
 
 use crate::config::{Action, Airframe, Assertion, Check, Event, RotorChoice, Scenario, sea_level};
 use crate::flight::plant::{PlantState, VehiclePlant};
-use crate::flight::vehicle::{Flight, FlightError};
+use crate::flight::vehicle::{Flight, FlightError, OUTER_HZ};
 use crate::log::{ColumnLog, LogError};
 use crate::snapshot::{Snapshot, first_not_finite, snapshot};
 use crate::validation::determinism::{CHANNELS, CHECKPOINT_HZ, PHYSICS_HZ, SAMPLE_HZ, state_row};
@@ -33,6 +38,13 @@ use crate::validation::geometric_control::tilt_deg;
 
 /// The rotors of the vehicles a scenario can fly so far.
 pub const ROTORS: usize = 4;
+
+/// The ticks from one reading of the pilot's sticks to the next: the outer loops read them.
+pub const TICKS_PER_READING: u32 = PHYSICS_HZ / OUTER_HZ;
+
+/// A pilot who takes over near height 0 is flying once this high, m, and at the ground once this
+/// far below it.
+const CLEAR_M: f64 = 0.05;
 
 /// A vehicle following its mission, with the events still to come.
 #[derive(Clone, Debug, PartialEq)]
@@ -120,6 +132,10 @@ pub enum FlyError {
     Record(RecordError),
     /// The state could not be logged, which the sizing rules out.
     Log(LogError),
+    /// A pilot's command is out of range.
+    Command(PilotError),
+    /// The state stopped being finite.
+    State(EngineError),
 }
 
 impl fmt::Display for FlyError {
@@ -133,6 +149,8 @@ impl fmt::Display for FlyError {
             Self::Rate(error) => write!(f, "{error}"),
             Self::Record(error) => write!(f, "{error}"),
             Self::Log(error) => write!(f, "{error}"),
+            Self::Command(error) => write!(f, "{error}"),
+            Self::State(error) => write!(f, "{error}"),
         }
     }
 }
@@ -191,6 +209,8 @@ impl fmt::Display for Verdict {
 /// A flown scenario: its fingerprints, its state log and its verdicts.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Flown {
+    /// The ticks flown.
+    pub ticks: u64,
     /// The state hash at each checkpoint, one a second from tick 0 to the end.
     pub checkpoints: Vec<Checkpoint>,
     /// The state hash at the end of the run.
@@ -204,13 +224,28 @@ pub struct Flown {
 /// The scenario in the simulation loop.
 type MissionWorld = World<Mission, Rkmk4>;
 
+/// Where a piloted flight came down.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Touchdown {
+    /// The tick, which is the flight's last.
+    pub tick: u64,
+    /// How fast the vehicle was, m/s.
+    pub speed_m_s: f64,
+}
+
 /// A scenario in flight, advanced a few ticks at a time.
 pub struct Session {
     world: MissionWorld,
     ticks: u64,
+    trajectory: Trajectory,
+    observer: Observer,
     /// How far each rotor has turned since tick 0, in its own direction. No force depends on it, so
     /// it is beside the state and not in its fingerprint.
     rotor_angles_rad: [f64; ROTORS],
+    commands: InputLog<PilotCommand>,
+    /// True once a piloted vehicle has been clear of the ground.
+    airborne: bool,
+    touchdown: Option<Touchdown>,
 }
 
 impl Session {
@@ -247,11 +282,70 @@ impl Session {
             events,
             applied,
         };
-        Ok(Self {
+        let mut session = Self {
             world: World::new(mission, Rkmk4, start, PHYSICS_HZ)?,
             ticks: scenario.ticks,
+            trajectory: scenario.trajectory.clone(),
+            observer: Observer::new(scenario)?,
             rotor_angles_rad: [0.0; ROTORS],
-        })
+            commands: InputLog::with_capacity(0),
+            airborne: false,
+            touchdown: None,
+        };
+        session.observe()?;
+        Ok(session)
+    }
+
+    /// Hands the vehicle to the pilot, who asks for `command` until the next one. It takes effect
+    /// at the outer loops' next reading, at most [`TICKS_PER_READING`] ticks on; of several before
+    /// a reading, the last counts. After the flight's end it does nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`FlyError::Command`] if a part of it is out of range, and [`FlyError::Flight`] unless the
+    /// airframe flies the cascade, which alone has a pilot's modes.
+    pub fn command(&mut self, command: PilotCommand) -> Result<(), FlyError> {
+        command.check().map_err(FlyError::Command)?;
+        if self.world.model().flight.controller().cascade().is_none() {
+            return Err(FlyError::Flight(FlightError::Mode));
+        }
+        let last = self.commands.events().last();
+        if self.finished() || last.is_some_and(|event| event.input == command) {
+            return Ok(());
+        }
+        let period = u64::from(TICKS_PER_READING);
+        let reading = self.tick().next_multiple_of(period);
+        if last.is_none() {
+            // Room for one command at every reading to come.
+            let readings = self.ticks.saturating_sub(reading) / period + 1;
+            let room = usize::try_from(readings).unwrap_or(usize::MAX);
+            self.commands = InputLog::with_capacity(room);
+        }
+        Ok(self.commands.record_held(reading, command)?)
+    }
+
+    /// The pilot's commands so far, each with the tick it took effect at.
+    #[must_use]
+    pub const fn commands(&self) -> &InputLog<PilotCommand> {
+        &self.commands
+    }
+
+    /// Where a piloted flight came down, once it has.
+    #[must_use]
+    pub const fn touchdown(&self) -> Option<Touchdown> {
+        self.touchdown
+    }
+
+    /// The flight so far, as recorded: whole ticks and samples up to now.
+    #[must_use]
+    pub fn flown(&self) -> Flown {
+        Flown {
+            ticks: self.tick(),
+            checkpoints: self.observer.checkpoints.records().to_vec(),
+            final_hash: self.state_hash(),
+            log: self.observer.log.clone(),
+            verdicts: self.observer.verdicts.clone(),
+        }
     }
 
     /// Advances by `ticks`, or by as many as are left, and returns how many were flown. Allocates
@@ -259,19 +353,56 @@ impl Session {
     ///
     /// # Errors
     ///
-    /// [`EngineError::Numerical`], naming the first field of the [`Session::snapshot`] that is
-    /// not finite. The session stays at that tick, and every later call gives the same error.
-    pub fn step(&mut self, ticks: u32) -> Result<u32, EngineError> {
+    /// [`FlyError::State`] with an [`EngineError::Numerical`] naming the first field of the
+    /// [`Session::snapshot`] that is not finite. The session stays at that tick, and every later
+    /// call gives the same error.
+    pub fn step(&mut self, ticks: u32) -> Result<u32, FlyError> {
         self.check()?;
-        let left = self.ticks.saturating_sub(self.tick());
-        let due = u32::try_from(left).unwrap_or(u32::MAX).min(ticks);
-        for _ in 0..due {
-            let before = self.rotor_speeds_rad_s();
-            self.world.step();
-            self.turn_rotors(before);
+        for flown in 0..ticks {
+            if self.finished() {
+                return Ok(flown);
+            }
+            self.tick_once()?;
             self.check()?;
         }
-        Ok(due)
+        Ok(ticks)
+    }
+
+    /// One tick: a command that is due, the step, and what is recorded after it.
+    fn tick_once(&mut self) -> Result<(), FlyError> {
+        let tick = self.tick();
+        let due = self.commands.events().last();
+        if let Some(event) = due.filter(|event| event.tick == tick) {
+            let flight = &mut self.world.model_mut().flight;
+            flight.ask(event.input).map_err(FlyError::Flight)?;
+        }
+        let before = self.rotor_speeds_rad_s();
+        self.world.step();
+        self.turn_rotors(before);
+        self.watch_ground();
+        self.observe()
+    }
+
+    /// Takes a checkpoint, a sample and the assertions' measurements, whichever are due.
+    fn observe(&mut self) -> Result<(), FlyError> {
+        self.observer.observe(&self.world, &self.trajectory)
+    }
+
+    /// Ends a piloted flight that has come down to height 0.
+    fn watch_ground(&mut self) {
+        if self.world.model().flight.pilot().is_none() {
+            return;
+        }
+        let body = &self.world.current().body;
+        let height_m = -body.position.z;
+        self.airborne = self.airborne || height_m > CLEAR_M;
+        let floor_m = if self.airborne { 0.0 } else { -CLEAR_M };
+        if height_m <= floor_m {
+            let speed_m_s = body.velocity.norm();
+            let tick = self.tick();
+            self.ticks = tick;
+            self.touchdown = Some(Touchdown { tick, speed_m_s });
+        }
     }
 
     fn rotor_speeds_rad_s(&self) -> [f64; ROTORS] {
@@ -291,14 +422,14 @@ impl Session {
     }
 
     /// An error if the state is not finite.
-    fn check(&self) -> Result<(), EngineError> {
+    fn check(&self) -> Result<(), FlyError> {
         match first_not_finite(&self.snapshot()) {
             None => Ok(()),
-            Some((field, value)) => Err(EngineError::Numerical {
+            Some((field, value)) => Err(FlyError::State(EngineError::Numerical {
                 sim_time_s: Some(self.world.clock().time_s()),
                 quantity: field.name,
                 value,
-            }),
+            })),
         }
     }
 
@@ -323,7 +454,7 @@ impl Session {
         self.world.clock().tick()
     }
 
-    /// True at the scenario's end.
+    /// True at the scenario's end, or where a piloted flight came down.
     #[must_use]
     pub const fn finished(&self) -> bool {
         self.tick() >= self.ticks
@@ -344,19 +475,38 @@ impl Session {
 ///
 /// A [`FlyError`] if the session cannot start, as [`Session::new`].
 pub fn fly(scenario: &Scenario, airframe: &Airframe) -> Result<Flown, FlyError> {
-    let mut world = Session::new(scenario, airframe)?.world;
-    let mut observer = Observer::new(scenario)?;
-    for _ in 0..scenario.ticks {
-        observer.observe(&world, &scenario.trajectory)?;
-        world.step();
+    fly_recorded(
+        scenario,
+        airframe,
+        &InputLog::with_capacity(0),
+        scenario.ticks,
+    )
+}
+
+/// Flies `scenario` as [`fly`] does, for `ticks` or to its end, with a pilot who gives each of
+/// `commands` at its tick.
+///
+/// # Errors
+///
+/// As [`fly`], and as [`Session::command`] for a command that cannot be flown.
+pub fn fly_recorded(
+    scenario: &Scenario,
+    airframe: &Airframe,
+    commands: &InputLog<PilotCommand>,
+    ticks: u64,
+) -> Result<Flown, FlyError> {
+    let mut session = Session::new(scenario, airframe)?;
+    let mut replay = Replay::new(commands);
+    for _ in 0..ticks {
+        if session.finished() {
+            break;
+        }
+        for event in replay.due(session.tick()) {
+            session.command(event.input)?;
+        }
+        session.tick_once()?;
     }
-    observer.observe(&world, &scenario.trajectory)?;
-    Ok(Flown {
-        checkpoints: observer.checkpoints.records().to_vec(),
-        final_hash: world.state_hash(),
-        log: observer.log,
-        verdicts: observer.verdicts,
-    })
+    Ok(session.flown())
 }
 
 /// What is recorded and checked as the run goes.

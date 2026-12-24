@@ -10,25 +10,26 @@
 //! [#14](https://github.com/MatthewK84/MJKPhysics/issues/14), flown with its recorded pilot
 //! inputs, or of a scenario file ([#28](https://github.com/MatthewK84/MJKPhysics/issues/28)),
 //! whose log carries the text of the scenario and of its airframe so that it can be flown again
-//! without either file.
+//! without either file. A pilot may have taken the scenario over
+//! ([#39](https://github.com/MatthewK84/MJKPhysics/issues/39)); the log then has the pilot's
+//! commands, and may end before the scenario does.
 
 use std::fmt;
 
+use mjk_control::multirotor::{PilotCommand, Sticks};
 use mjk_core::{EngineError, FieldPath};
-use mjk_dynamics::{Checkpoint, InputLog, RecordError};
+use mjk_dynamics::{Checkpoint, InputLog};
 use mjk_math::Vec3;
 use serde::{Deserialize, Serialize};
 
 use crate::config::{Airframe, Scenario, load_airframe, load_scenario};
 use crate::log::{ChannelLog, ColumnLog, Sample};
-use crate::scenario::{FlyError, Verdict, fly};
-use crate::validation::determinism::{
-    self, CHANNELS, PHYSICS_HZ, PilotCommand, SAMPLE_HZ, ScenarioError, TICKS,
-};
+use crate::scenario::{Flown, FlyError, Session, Verdict, fly, fly_recorded};
+use crate::validation::determinism::{self, CHANNELS, PHYSICS_HZ, SAMPLE_HZ, ScenarioError, TICKS};
 
 /// The format version this build writes, and the only one it reads. Version 2 added the
-/// scenario source; version 1 logs, all of the reference scenario, are not read.
-pub const FORMAT_VERSION: u32 = 2;
+/// scenario source, and version 3 a pilot's commands; older logs are not read.
+pub const FORMAT_VERSION: u32 = 3;
 
 /// The name of the built-in reference scenario.
 pub const REFERENCE: &str = "reference";
@@ -53,8 +54,8 @@ pub struct RunLog {
     /// scenario.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<ScenarioSource>,
-    /// The inputs applied, in order; none for a scenario file.
-    pub inputs: Vec<LoggedCommand>,
+    /// The commands applied, in order; none for a scenario nobody took over.
+    pub inputs: Vec<LoggedInput>,
     /// The state fingerprint at each checkpoint.
     pub checkpoints: Vec<LoggedCheckpoint>,
     /// The state fingerprint at the end of the run, 16 hexadecimal digits.
@@ -78,16 +79,126 @@ pub struct ScenarioSource {
     pub airframe_text: String,
 }
 
-/// A pilot command and the tick it was applied at.
+/// A command and the tick it was applied at.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct LoggedCommand {
+pub struct LoggedInput {
     /// The tick it was applied at.
     pub tick: u64,
-    /// Commanded body rates, rad/s.
-    pub rate_rad_s: [f64; 3],
-    /// Commanded thrust along body −z, N.
-    pub thrust_n: f64,
+    /// The command.
+    pub command: LoggedCommand,
+}
+
+/// A command, by its mode.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+pub enum LoggedCommand {
+    /// Body rates and thrust, which only the reference scenario takes.
+    Reference {
+        /// Commanded body rates, rad/s.
+        rate_rad_s: [f64; 3],
+        /// Commanded thrust along body −z, N.
+        thrust_n: f64,
+    },
+    /// A pilot in acro.
+    Acro {
+        /// Commanded body rates, rad/s.
+        rates_rad_s: [f64; 3],
+        /// The throttle stick, from −1 to 1.
+        throttle: f64,
+    },
+    /// A pilot in angle mode.
+    Angle(LoggedSticks),
+    /// A pilot in altitude hold.
+    Altitude(LoggedSticks),
+    /// A pilot in position hold.
+    Position(LoggedSticks),
+}
+
+/// The sticks, each from −1 to 1.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LoggedSticks {
+    /// Right is positive.
+    pub roll: f64,
+    /// Back is positive.
+    pub pitch: f64,
+    /// Right is positive.
+    pub yaw: f64,
+    /// Up is positive.
+    pub throttle: f64,
+}
+
+impl From<Sticks> for LoggedSticks {
+    fn from(sticks: Sticks) -> Self {
+        Self {
+            roll: sticks.roll,
+            pitch: sticks.pitch,
+            yaw: sticks.yaw,
+            throttle: sticks.throttle,
+        }
+    }
+}
+
+impl From<LoggedSticks> for Sticks {
+    fn from(sticks: LoggedSticks) -> Self {
+        Self {
+            roll: sticks.roll,
+            pitch: sticks.pitch,
+            yaw: sticks.yaw,
+            throttle: sticks.throttle,
+        }
+    }
+}
+
+impl From<PilotCommand> for LoggedCommand {
+    fn from(command: PilotCommand) -> Self {
+        match command {
+            PilotCommand::Acro {
+                rates_rad_s,
+                throttle,
+            } => Self::Acro {
+                rates_rad_s: rates_rad_s.to_array(),
+                throttle,
+            },
+            PilotCommand::Angle(sticks) => Self::Angle(sticks.into()),
+            PilotCommand::Altitude(sticks) => Self::Altitude(sticks.into()),
+            PilotCommand::Position(sticks) => Self::Position(sticks.into()),
+        }
+    }
+}
+
+impl LoggedCommand {
+    /// The pilot's command, or `None` for one of the reference scenario.
+    fn piloted(self) -> Option<PilotCommand> {
+        match self {
+            Self::Reference { .. } => None,
+            Self::Acro {
+                rates_rad_s,
+                throttle,
+            } => Some(PilotCommand::Acro {
+                rates_rad_s: Vec3::from_array(rates_rad_s),
+                throttle,
+            }),
+            Self::Angle(sticks) => Some(PilotCommand::Angle(sticks.into())),
+            Self::Altitude(sticks) => Some(PilotCommand::Altitude(sticks.into())),
+            Self::Position(sticks) => Some(PilotCommand::Position(sticks.into())),
+        }
+    }
+
+    /// The reference scenario's command, or `None` for a pilot's.
+    fn reference(self) -> Option<determinism::PilotCommand> {
+        match self {
+            Self::Reference {
+                rate_rad_s,
+                thrust_n,
+            } => Some(determinism::PilotCommand {
+                rate_rad_s: Vec3::from_array(rate_rad_s),
+                thrust_n,
+            }),
+            _ => None,
+        }
+    }
 }
 
 /// A state fingerprint at one tick.
@@ -110,10 +221,12 @@ pub fn record_reference(seed: u64) -> Result<RunLog, ScenarioError> {
     let commands = inputs
         .events()
         .iter()
-        .map(|event| LoggedCommand {
+        .map(|event| LoggedInput {
             tick: event.tick,
-            rate_rad_s: event.input.rate_rad_s.to_array(),
-            thrust_n: event.input.thrust_n,
+            command: LoggedCommand::Reference {
+                rate_rad_s: event.input.rate_rad_s.to_array(),
+                thrust_n: event.input.thrust_n,
+            },
         })
         .collect();
     Ok(RunLog {
@@ -184,23 +297,46 @@ pub fn record_scenario(
             .map_err(RecordScenarioError::Config)?;
     scenario.seed = seed.unwrap_or(scenario.seed);
     let flown = fly(&scenario, &airframe).map_err(RecordScenarioError::Fly)?;
-    let log = RunLog {
+    Ok(ScenarioRecord {
+        log: scenario_log(source, &scenario, &flown, Vec::new()),
+        verdicts: flown.verdicts,
+    })
+}
+
+/// The log of the flight so far of `session`, which flies the `scenario` that `source` loads.
+#[must_use]
+pub fn record_session(source: &ScenarioSource, scenario: &Scenario, session: &Session) -> RunLog {
+    let inputs = session
+        .commands()
+        .events()
+        .iter()
+        .map(|event| LoggedInput {
+            tick: event.tick,
+            command: event.input.into(),
+        })
+        .collect();
+    scenario_log(source, scenario, &session.flown(), inputs)
+}
+
+fn scenario_log(
+    source: &ScenarioSource,
+    scenario: &Scenario,
+    flown: &Flown,
+    inputs: Vec<LoggedInput>,
+) -> RunLog {
+    RunLog {
         format_version: FORMAT_VERSION,
-        scenario: scenario.name,
+        scenario: scenario.name.clone(),
         seed: scenario.seed,
         physics_hz: PHYSICS_HZ,
-        ticks: scenario.ticks,
+        ticks: flown.ticks,
         sample_hz: SAMPLE_HZ,
         source: Some(source.clone()),
-        inputs: Vec::new(),
+        inputs,
         checkpoints: logged(&flown.checkpoints),
         final_hash: hex(flown.final_hash),
         channels: flown.log.channel_logs(),
-    };
-    Ok(ScenarioRecord {
-        log,
-        verdicts: flown.verdicts,
-    })
+    }
 }
 
 /// The scenario and the airframe in `source`, named in errors as given.
@@ -343,15 +479,15 @@ impl From<EngineError> for ReplayError {
 }
 
 /// Flies the run recorded in `log` again and compares the two: every sample, every checkpoint
-/// and the final fingerprint. The reference scenario is flown with its recorded inputs; a
-/// scenario file, from the scenario and airframe text the log carries. `document` names the
-/// log in errors.
+/// and the final fingerprint. Both the reference scenario and a scenario file, which is flown from
+/// the scenario and airframe text the log carries, are flown with their recorded inputs.
+/// `document` names the log in errors.
 ///
 /// # Errors
 ///
 /// [`ReplayError::Log`] naming the field at fault if the log is malformed or describes a run
 /// this build cannot fly: another format version, scenario, rate or length, other channels,
-/// inputs out of order, a fingerprint that is not 16 hexadecimal digits, or a scenario or
+/// inputs out of order, out of range or of another kind of run, a fingerprint that is not 16 hexadecimal digits, or a scenario or
 /// airframe text that does not load. [`ReplayError::Fly`] if its scenario cannot be flown.
 pub fn replay_run(document: &str, log: &RunLog) -> Result<ReplayReport, ReplayError> {
     check_supported(document, log)?;
@@ -365,16 +501,24 @@ pub fn replay_run(document: &str, log: &RunLog) -> Result<ReplayReport, ReplayEr
         None => replay_reference(document, log)?,
         Some(source) => replay_scenario(document, log, source)?,
     };
-    check_lengths(
-        document,
-        log,
-        &recorded_checkpoints,
-        &replayed.checkpoints,
-        &replayed.log,
-    )?;
-    let candidates = [
+    let on_the_way = [
         first_sample_difference(&log.channels, &replayed.log),
         first_checkpoint_difference(&recorded_checkpoints, &replayed.checkpoints),
+    ];
+    // A piloted flight that differs may also come down at another time, and so be shorter.
+    if on_the_way.iter().all(Option::is_none) {
+        check_lengths(
+            document,
+            log,
+            &recorded_checkpoints,
+            &replayed.checkpoints,
+            &replayed.log,
+        )?;
+    }
+    let [sample, checkpoint] = on_the_way;
+    let candidates = [
+        sample,
+        checkpoint,
         (recorded_final != replayed.final_hash).then_some(Divergence::Final {
             tick: log.ticks,
             recorded: recorded_final,
@@ -412,7 +556,7 @@ fn replay_reference(document: &str, log: &RunLog) -> Result<Replayed, ReplayErro
         let reason = format!("this build replays only {TICKS}; found {}", log.ticks);
         return Err(refuse(document, "ticks", reason).into());
     }
-    let inputs = input_log(document, &log.inputs)?;
+    let inputs = input_log(document, &log.inputs, LoggedCommand::reference)?;
     let (run, replayed) =
         determinism::replay_logged(log.seed, &inputs).map_err(ReplayError::Scenario)?;
     Ok(Replayed {
@@ -438,22 +582,18 @@ fn replay_scenario(
         );
         return Err(refuse(document, "scenario", reason).into());
     }
-    if log.ticks != scenario.ticks {
+    let inputs = input_log(document, &log.inputs, LoggedCommand::piloted)?;
+    check_commands(document, &inputs)?;
+    let cut_short = log.ticks < scenario.ticks && !log.inputs.is_empty();
+    if log.ticks != scenario.ticks && !cut_short {
         let reason = format!(
             "the scenario in the log takes {} ticks; found {}",
             scenario.ticks, log.ticks
         );
         return Err(refuse(document, "ticks", reason).into());
     }
-    if !log.inputs.is_empty() {
-        let reason = format!(
-            "a scenario file's run has no recorded inputs; found {}",
-            log.inputs.len()
-        );
-        return Err(refuse(document, "inputs", reason).into());
-    }
     scenario.seed = log.seed;
-    let flown = fly(&scenario, &airframe).map_err(ReplayError::Fly)?;
+    let flown = fly_recorded(&scenario, &airframe, &inputs, log.ticks).map_err(ReplayError::Fly)?;
     Ok(Replayed {
         checkpoints: flown.checkpoints,
         final_hash: flown.final_hash,
@@ -470,8 +610,8 @@ fn refuse(document: &str, field: &str, reason: String) -> EngineError {
 fn check_supported(document: &str, log: &RunLog) -> Result<(), EngineError> {
     let version = log.format_version;
     if version != FORMAT_VERSION {
-        let reason = if version == 1 {
-            "format version 1 is no longer replayed; record the run again with `mjk run`".to_owned()
+        let reason = if version < FORMAT_VERSION {
+            format!("format version {version} is no longer replayed; record the run again")
         } else {
             format!("this build replays only {FORMAT_VERSION}; found {version}")
         };
@@ -541,26 +681,48 @@ fn parse_hash(document: &str, path: FieldPath, text: &str) -> Result<u64, Engine
     })
 }
 
-fn input_log(
+/// The logged commands as `kind` reads them; a command it does not know is refused.
+fn input_log<I: Copy>(
     document: &str,
-    commands: &[LoggedCommand],
-) -> Result<InputLog<PilotCommand>, EngineError> {
-    let mut inputs = InputLog::with_capacity(commands.len());
-    for (index, command) in commands.iter().enumerate() {
-        let input = PilotCommand {
-            rate_rad_s: Vec3::from_array(command.rate_rad_s),
-            thrust_n: command.thrust_n,
-        };
+    logged: &[LoggedInput],
+    kind: fn(LoggedCommand) -> Option<I>,
+) -> Result<InputLog<I>, EngineError> {
+    let mut inputs = InputLog::with_capacity(logged.len());
+    for (index, input) in logged.iter().enumerate() {
+        let command = kind(input.command).ok_or_else(|| {
+            input_error(
+                document,
+                index,
+                "command",
+                "this scenario takes other commands",
+            )
+        })?;
         inputs
-            .record(command.tick, input)
-            .map_err(|error| input_error(document, index, error))?;
+            .record(input.tick, command)
+            .map_err(|error| input_error(document, index, "tick", error))?;
     }
     Ok(inputs)
 }
 
-fn input_error(document: &str, index: usize, error: RecordError) -> EngineError {
-    let path = FieldPath::root().key("inputs").index(index).key("tick");
-    EngineError::config(document, path, error.to_string())
+/// Every command must be one that [`Session::command`] takes.
+fn check_commands(document: &str, inputs: &InputLog<PilotCommand>) -> Result<(), EngineError> {
+    for (index, event) in inputs.events().iter().enumerate() {
+        event
+            .input
+            .check()
+            .map_err(|error| input_error(document, index, "command", error))?;
+    }
+    Ok(())
+}
+
+fn input_error(
+    document: &str,
+    index: usize,
+    field: &str,
+    reason: impl fmt::Display,
+) -> EngineError {
+    let path = FieldPath::root().key("inputs").index(index).key(field);
+    EngineError::config(document, path, reason.to_string())
 }
 
 /// The record must have as many checkpoints and samples as the replay: a shorter record is a

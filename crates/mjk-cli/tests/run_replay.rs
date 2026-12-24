@@ -103,7 +103,7 @@ fn logs_go_to_standard_output_and_replay_reads_standard_input() {
         "the summary moves aside"
     );
     let log: Value = serde_json::from_slice(&first.stdout).expect("one JSON document");
-    assert_eq!(log["format_version"], 2);
+    assert_eq!(log["format_version"], 3);
     assert_eq!(
         log.get("source"),
         None,
@@ -127,8 +127,9 @@ fn the_seed_changes_the_run() {
 #[test]
 fn a_changed_record_diverges_with_exit_code_1() {
     let log = changed_log(|log| {
-        let thrust = log["inputs"][1]["thrust_n"].as_f64().unwrap_or_default();
-        log["inputs"][1]["thrust_n"] = Value::from(thrust * (1.0 + 1e-9));
+        let command = &mut log["inputs"][1]["command"]["reference"];
+        let thrust = command["thrust_n"].as_f64().unwrap_or_default();
+        command["thrust_n"] = Value::from(thrust * (1.0 + 1e-9));
     });
     let replay = mjk_reading(&["replay", "-"], &log).expect("runs");
     assert_eq!(replay.status.code(), Some(1));
@@ -142,8 +143,8 @@ fn a_changed_record_diverges_with_exit_code_1() {
 #[test]
 fn a_malformed_or_unsupported_record_exits_with_code_3_naming_the_field() {
     let unknown = changed_log(|log| log["inputs"][2]["tikc"] = Value::from(1));
-    let version = changed_log(|log| log["format_version"] = Value::from(3));
-    let old = changed_log(|log| log["format_version"] = Value::from(1));
+    let version = changed_log(|log| log["format_version"] = Value::from(4));
+    let old = changed_log(|log| log["format_version"] = Value::from(2));
     let mut trailing = reference_log();
     trailing.extend_from_slice(b"{}");
     let cases = [
@@ -153,12 +154,12 @@ fn a_malformed_or_unsupported_record_exits_with_code_3_naming_the_field() {
         ),
         (
             version,
-            "error: standard input: format_version: this build replays only 2; found 3",
+            "error: standard input: format_version: this build replays only 3; found 4",
         ),
         (
             old,
-            "error: standard input: format_version: format version 1 is no longer replayed; \
-             record the run again with `mjk run`",
+            "error: standard input: format_version: format version 2 is no longer replayed; \
+             record the run again",
         ),
         (
             trailing,

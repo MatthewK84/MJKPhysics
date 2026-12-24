@@ -169,6 +169,22 @@ impl<I: Copy> InputLog<I> {
         Ok(())
     }
 
+    /// Records `input` as [`InputLog::record`] does, but in the place of the last input if that has
+    /// the same tick: for an input that is held, only the last at a tick counts.
+    ///
+    /// # Errors
+    ///
+    /// As [`InputLog::record`].
+    pub fn record_held(&mut self, tick: u64, input: I) -> Result<(), RecordError> {
+        match self.events.last_mut() {
+            Some(last) if last.tick == tick => {
+                last.input = input;
+                Ok(())
+            }
+            _ => self.record(tick, input),
+        }
+    }
+
     /// The inputs, in the order they were applied.
     #[must_use]
     pub fn events(&self) -> &[InputEvent<I>] {

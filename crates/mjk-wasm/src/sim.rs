@@ -1,12 +1,14 @@
 //! A scenario flown from JavaScript.
 
-use mjk_sim::config::{load_airframe, load_scenario};
-use mjk_sim::run_log::hex;
+use mjk_control::multirotor::{PilotCommand, Sticks};
+use mjk_math::Vec3;
+use mjk_sim::config::{Scenario, load_airframe, load_scenario};
+use mjk_sim::run_log::{ScenarioSource, hex, record_session};
 use mjk_sim::scenario::Session;
 use mjk_sim::snapshot::{Snapshot, fields};
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::failure::Failure;
+use crate::failure::{Failure, FailureKind};
 
 /// What errors call the scenario, whose own file name the engine never sees.
 pub(crate) const SCENARIO_NAME: &str = "scenario";
@@ -14,6 +16,8 @@ pub(crate) const SCENARIO_NAME: &str = "scenario";
 /// A scenario in flight, with a copy of its state for JavaScript to read in place.
 #[wasm_bindgen]
 pub struct Sim {
+    scenario: Scenario,
+    source: ScenarioSource,
     session: Session,
     /// On the heap, so its address holds for as long as the `Sim` lives.
     snapshot: Box<Snapshot>,
@@ -34,7 +38,18 @@ impl Sim {
         let airframe = load_airframe(&scenario.airframe, airframe_toml)?.airframe;
         let session = Session::new(&scenario, &airframe)?;
         let snapshot = Box::new(session.snapshot());
-        Ok(Self { session, snapshot })
+        let source = ScenarioSource {
+            scenario_file: SCENARIO_NAME.to_owned(),
+            scenario_text: scenario_toml.to_owned(),
+            airframe_file: scenario.airframe.clone(),
+            airframe_text: airframe_toml.to_owned(),
+        };
+        Ok(Self {
+            scenario,
+            source,
+            session,
+            snapshot,
+        })
     }
 
     /// Advances by `ticks` milliseconds of flight, or by as many as are left, updates the
@@ -50,6 +65,70 @@ impl Sim {
         Ok(flown?)
     }
 
+    /// Hands the vehicle to a pilot, whose sticks stand like this until the next call: each from −1
+    /// to 1, positive to the right, back for `pitch` and up for `throttle`. `mode` is `"angle"`,
+    /// `"altitude"` or `"position"`, or `"acro"`, in which `roll`, `pitch` and `yaw` are body rates
+    /// in rad/s instead. The engine reads them every 20 ticks and records what it reads.
+    ///
+    /// # Errors
+    ///
+    /// Throws a `ConfigError` for another mode or a value out of range, and a `SimulationError` if the airframe's
+    /// controller has no pilot's modes.
+    pub fn command(
+        &mut self,
+        mode: &str,
+        roll: f64,
+        pitch: f64,
+        yaw: f64,
+        throttle: f64,
+    ) -> Result<(), Failure> {
+        let sticks = Sticks {
+            roll,
+            pitch,
+            yaw,
+            throttle,
+        };
+        let command = match mode {
+            "acro" => PilotCommand::Acro {
+                rates_rad_s: Vec3::new(roll, pitch, yaw),
+                throttle,
+            },
+            "angle" => PilotCommand::Angle(sticks),
+            "altitude" => PilotCommand::Altitude(sticks),
+            "position" => PilotCommand::Position(sticks),
+            other => {
+                return Err(Failure {
+                    kind: FailureKind::Config,
+                    message: format!(
+                        "a pilot flies acro, angle, altitude or position; found \"{other}\""
+                    ),
+                });
+            }
+        };
+        Ok(self.session.command(command)?)
+    }
+
+    /// How fast a piloted flight was, in m/s, when it came down to height 0 and so ended.
+    #[must_use]
+    pub fn touchdown_speed(&self) -> Option<f64> {
+        self.session
+            .touchdown()
+            .map(|touchdown| touchdown.speed_m_s)
+    }
+
+    /// The flight so far as a run log, which `mjk replay` flies again and checks.
+    ///
+    /// # Errors
+    ///
+    /// Throws a `SimulationError` if the log cannot be written as JSON, which its types rule out.
+    pub fn run_log(&self) -> Result<String, Failure> {
+        let log = record_session(&self.source, &self.scenario, &self.session);
+        serde_json::to_string(&log).map_err(|error| Failure {
+            kind: FailureKind::Simulation,
+            message: error.to_string(),
+        })
+    }
+
     /// The address of the snapshot in WebAssembly memory: 64-bit floats, one for each of
     /// `snapshot_fields`, in that order. It holds until `free`.
     #[must_use]
@@ -57,7 +136,7 @@ impl Sim {
         self.snapshot.as_ptr()
     }
 
-    /// True at the scenario's end.
+    /// True at the scenario's end, or where a piloted flight came down.
     #[must_use]
     pub fn finished(&self) -> bool {
         self.session.finished()

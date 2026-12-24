@@ -1,5 +1,5 @@
 //! `Sim::step` allocates nothing (#32): steps of 1 to 16 ticks, then one into the scenario's end,
-//! under a counting global allocator.
+//! under a counting global allocator. Nor does it, or a command after the first, with a pilot (#39).
 //!
 //! This test runs without the test harness (`harness = false`), so no other thread allocates
 //! while it measures; `main` panics through an assertion on any allocation.
@@ -29,4 +29,27 @@ fn main() {
     assert!(sim.finished());
     assert_eq!(sim.snapshot_ptr(), address, "the snapshot stays put");
     println!("step_allocations: 30000 ticks with no allocation");
+    piloted_steps();
+}
+
+/// 6 s with a new command before every step, once the first has made room for them all.
+fn piloted_steps() {
+    let sim = Sim::new(SCENARIO, AIRFRAME);
+    assert!(sim.is_ok(), "the hover scenario loads");
+    let Ok(mut sim) = sim else { return };
+    assert!(sim.command("position", 0.0, 0.0, 0.0, 1.0).is_ok());
+    let before = allocations();
+    for step in 0..750_u32 {
+        let roll = 0.2 * f64::from(step % 5);
+        let mode = if step % 200 < 100 {
+            "position"
+        } else {
+            "altitude"
+        };
+        assert!(sim.command(mode, roll, -0.1, 0.1, 0.5).is_ok());
+        assert_eq!(sim.step(8).ok(), Some(8));
+    }
+    let during = allocations() - before;
+    assert_eq!(during, 0, "piloted stepping allocated {during} times");
+    println!("step_allocations: 6000 piloted ticks with no allocation");
 }

@@ -14,7 +14,10 @@ crate-type = ["cdylib", "rlib"]
 
 [dependencies]
 mjk-core.workspace = true
+mjk-control.workspace = true
+mjk-math.workspace = true
 mjk-sim.workspace = true
+serde_json.workspace = true
 wasm-bindgen.workspace = true
 
 [dev-dependencies]
