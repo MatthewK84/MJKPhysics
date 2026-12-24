@@ -19,6 +19,7 @@
   - [Rotor appearance](rotor-appearance.md)
   - [Cameras](cameras.md)
   - [Pilot input](pilot-input.md)
+  - [Instruments and telemetry](instruments.md)
 
 # Physics
 

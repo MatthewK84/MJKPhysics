@@ -9,6 +9,7 @@
   --space-3: 12px;
   --space-4: 16px;
   --space-6: 24px;
+  --space-8: 32px;
 
   /* Type: fonts already on the reader's computer, so none is loaded */
   --font-ui: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -30,6 +31,8 @@
   --strip-h: 52px;
   --bar-h: 36px;
   --panel-w: 400px;
+  --plot-h: 84px;
+  --horizon-w: 112px;
   --live-w: 56px; /* a stick's travel in the setup panel */
 
   /* Motion */
@@ -48,6 +51,24 @@
   --focus-ring: #8abbff;
   --status-caution: #e3a008; /* the pilot's input is lost, always beside its message */
   --status-critical: #ea696d; /* a flight that cannot start or go on, always beside its message */
+
+  /*
+   * Lines in the plots: one color for each axis, in every plot that has it, and one for each rotor.
+   * Among the axes and among the rotors, any two can be told apart with any usual color vision; each
+   * line's name and value are written beside its key.
+   */
+  --line-roll: #338ced;
+  --line-pitch: #e76624;
+  --line-yaw: #00a888;
+  --line-rotor-0: #b44157;
+  --line-rotor-1: #6e53d4;
+  --line-rotor-2: #b37ab8;
+  --line-rotor-3: #879f18;
+  --line-vehicle: #a1aab8;
+
+  /* The attitude indicator: what is above the horizon, and what is below */
+  --hud-sky: #2b5c8a;
+  --hud-ground: #6a5038;
 
   /* The scene: each surface's color in even white light. The renderer adds the daylight. */
   --scene-grass: #59693f;
