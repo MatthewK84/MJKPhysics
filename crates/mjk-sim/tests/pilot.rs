@@ -265,10 +265,13 @@ fn changing_modes_in_hover_moves_nothing() {
             PilotCommand::Position(RELEASED),
         ];
         for mode in modes {
-            let duty = field(&flight, "command_0");
+            let motors = ["command_0", "command_1", "command_2", "command_3"];
+            let before = values(&flight, motors);
             for _ in 0..50 {
                 hold(&mut flight, mode, 10);
-                near(field(&flight, "command_0"), duty, 0.005);
+                for (now, duty) in values(&flight, motors).into_iter().zip(before) {
+                    near(now, duty, 0.005);
+                }
             }
             let [roll, pitch, _] = angles(&flight);
             assert!(libm::hypot(roll, pitch) < 0.01, "{mode:?}: {roll}, {pitch}");
