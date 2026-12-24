@@ -685,7 +685,7 @@ fn parse_hash(document: &str, path: FieldPath, text: &str) -> Result<u64, Engine
 fn input_log<I: Copy>(
     document: &str,
     logged: &[LoggedInput],
-    kind: fn(LoggedCommand) -> Option<I>,
+    kind: impl Fn(LoggedCommand) -> Option<I>,
 ) -> Result<InputLog<I>, EngineError> {
     let mut inputs = InputLog::with_capacity(logged.len());
     for (index, input) in logged.iter().enumerate() {
