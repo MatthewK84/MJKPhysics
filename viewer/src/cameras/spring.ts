@@ -20,7 +20,7 @@ export interface PointSpring {
 
 /**
  * The spring after `dtS` seconds in which what it follows went steadily from `from` to `to`:
- * Eq. (CAM-1). A greater `rate`, in 1/s, follows more closely.
+ * Eq. (CAM-2), which solves Eq. (CAM-1). A greater `rate`, in 1/s, follows more closely.
  */
 export function springStep(
   { value, speed }: Spring,

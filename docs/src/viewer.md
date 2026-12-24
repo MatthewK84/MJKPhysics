@@ -3,8 +3,8 @@
 The viewer flies an example scenario in the browser, in real time, and draws it. It is the first
 part of the renderer ([ADR 0004](adr/0004-renderer-stack.md)): a sunlit helipad and runway
 ([Daylight](daylight.md)), the scenario's own vehicle at its real size
-([Airframe shapes](airframe-shapes.md)), and a camera that follows it. The camera's distance grows
-with the vehicle's, so a Crazyflie and an X500 look equally big. Yellow bands mark the arms in front.
+([Airframe shapes](airframe-shapes.md)), and [five cameras](cameras.md) that watch it. Yellow bands mark
+the arms in front.
 
 It needs Node 22 or newer and the engine's [WebAssembly build](bindings.md):
 
@@ -20,6 +20,8 @@ Then open the address it prints. The address chooses what to fly and how to draw
 | `?scenario=hover` | flies `scenarios/hover.toml`; any file in `scenarios/` works |
 | `?light=noon` | sets the time of day: `noon`, `afternoon` or `evening` |
 | `?at=12` | shows the flight standing still, 12 s after its start |
+| `?camera=orbit` | begins with another [camera](cameras.md): `chase`, `orbit`, `fpv`, `observer` or `free` |
+| `?tilt=25` | tilts the camera on the vehicle up by 25° |
 | `?shutter=2000` | opens the camera's shutter for 1/2000 s, at the same brightness ([Rotor appearance](rotor-appearance.md#two-other-cameras)) |
 | `?readout=16` | reads the picture from top to bottom over 16 ms, as a rolling shutter does |
 | `?graphics=webgl2` | draws with WebGL2 even where the browser has WebGPU |
@@ -70,6 +72,7 @@ Attitudes are blended linearly and scaled back to length 1. Over one update, 8 m
 | Light and shadows | `viewer/tests/browser/light.spec.ts` measures them in the picture ([Daylight](daylight.md#what-was-measured)) |
 | Propellers look as their speed and the shutter have it | see [Rotor appearance](rotor-appearance.md#what-ci-checks) |
 | The vehicle is the one the file describes | see [Airframe shapes](airframe-shapes.md#what-ci-checks) |
+| Cameras change over without a jump, and change nothing about the flight | see [Cameras](cameras.md#what-ci-checks) |
 | Axes are converted correctly | `viewer/tests/unit/frames.test.ts`: each axis, roll, pitch and yaw, and 200 attitudes for which turning then converting must equal converting then turning |
 | Blending and pacing | `viewer/tests/unit/playback.test.ts` and `timing.test.ts` |
 
