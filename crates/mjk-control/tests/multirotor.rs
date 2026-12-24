@@ -4,10 +4,10 @@
 //! limits; the position loop's limits; missions; and the gains read by name.
 
 use mjk_control::multirotor::{
-    AttitudeGains, Cascade, Feedback, GAIN_NAMES, GainError, GainKind, Gains, MIN_THRUST_FRACTION,
-    Mission, Pid, PidGains, PositionGains, RateLoop, Setpoint, ThrustLimits, VehicleLimits,
-    VelocityLoop, Waypoint, attitude_for_thrust, attitude_rates, gain_kind, split_error,
-    thrust_vector, velocity_for_position,
+    AttitudeGains, Cascade, Feedback, FlatOutput, GAIN_NAMES, GainError, GainKind, Gains,
+    MIN_THRUST_FRACTION, Mission, Pid, PidGains, PositionGains, RateLoop, Setpoint, ThrustLimits,
+    VehicleLimits, VelocityLoop, Waypoint, attitude_for_thrust, attitude_rates, gain_kind,
+    split_error, thrust_vector, velocity_for_position,
 };
 use mjk_dynamics::RigidBodyState;
 use mjk_math::{Body, EulerAngles, Mat3, Quat, Rotation, UnitQuat, Vec3, World};
@@ -803,5 +803,42 @@ fn hold_position() -> Setpoint {
     Setpoint::Position {
         position_m: Vec3::new(1.0, 0.0, -12.0),
         yaw_rad: 0.0,
+    }
+}
+
+#[test]
+fn only_a_held_place_and_a_point_on_a_path_ask_for_a_position() {
+    let place = Vec3::new(3.0, -4.0, -12.0);
+    let held = Setpoint::Position {
+        position_m: place,
+        yaw_rad: 0.2,
+    };
+    let on_a_path = Setpoint::Track(FlatOutput::hold(place, 0.2));
+    assert_eq!(held.position_m(), Some(place));
+    assert_eq!(on_a_path.position_m(), Some(place));
+    let elsewhere = [
+        Setpoint::Acro {
+            rates_rad_s: Vec3::zero(),
+            thrust_n: 1.0,
+        },
+        Setpoint::Angle {
+            roll_rad: 0.1,
+            pitch_rad: 0.1,
+            yaw_rate_rad_s: 0.0,
+            thrust_n: 1.0,
+        },
+        Setpoint::AltitudeHold {
+            roll_rad: 0.1,
+            pitch_rad: 0.1,
+            yaw_rate_rad_s: 0.0,
+            climb_m_s: 1.0,
+        },
+        Setpoint::Velocity {
+            velocity_m_s: place,
+            yaw_rad: 0.2,
+        },
+    ];
+    for setpoint in elsewhere {
+        assert_eq!(setpoint.position_m(), None, "{setpoint:?}");
     }
 }
