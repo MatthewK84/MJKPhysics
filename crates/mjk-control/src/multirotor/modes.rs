@@ -59,6 +59,21 @@ pub enum Setpoint {
     Track(FlatOutput),
 }
 
+impl Setpoint {
+    /// The position asked for, world axes, m, if one is.
+    #[must_use]
+    pub const fn position_m(&self) -> Option<Vec3<World>> {
+        match self {
+            Self::Position { position_m, .. } => Some(*position_m),
+            Self::Track(point) => Some(point.position_m),
+            Self::Acro { .. }
+            | Self::Angle { .. }
+            | Self::AltitudeHold { .. }
+            | Self::Velocity { .. } => None,
+        }
+    }
+}
+
 /// A mission's waypoint.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Waypoint {

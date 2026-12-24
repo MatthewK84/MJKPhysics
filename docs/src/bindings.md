@@ -101,7 +101,7 @@ keeping its result.
 
 ## The telemetry
 
-`flight.telemetry()` returns a second view, of 19 floats that follow from the state and the controller.
+`flight.telemetry()` returns a second view, of 43 floats that follow from the state and the controller.
 They are computed once for each call of `flight.step`, and never change the flight.
 
 | Fields | Meaning | Unit |
@@ -113,10 +113,24 @@ They are computed once for each call of `flight.step`, and never change the flig
 | `rotor_current_0`, `rotor_current_1`, `rotor_current_2`, `rotor_current_3` | the current each motor draws from the battery | A |
 | `airspeed` | speed through the air; there is no wind yet, so it is the vehicle's speed | m/s |
 | `ground_speed` | speed over the ground, without climb or descent | m/s |
+| `rotor_force_x_0`, `rotor_force_y_0`, `rotor_force_z_0` | rotor 0's force on the body, body axes | N |
+| `rotor_force_x_1`, `rotor_force_y_1`, `rotor_force_z_1` | rotor 1's force on the body, body axes | N |
+| `rotor_force_x_2`, `rotor_force_y_2`, `rotor_force_z_2` | rotor 2's force on the body, body axes | N |
+| `rotor_force_x_3`, `rotor_force_y_3`, `rotor_force_z_3` | rotor 3's force on the body, body axes | N |
+| `drag_x`, `drag_y`, `drag_z` | the airframe's drag, body axes | N |
+| `aero_force_north`, `aero_force_east`, `aero_force_down` | the force of the air in all, the rotors' and the drag, world axes | N |
+| `aero_moment_x`, `aero_moment_y`, `aero_moment_z` | its moment about the center of mass, body axes | N·m |
+| `position_setpoint_north`, `position_setpoint_east`, `position_setpoint_down` | where the controller is told to be | m |
+
+The loads are the ones the flight is computed with, Eqs. (BODY-7) and (BODY-8) of
+[body aerodynamics](models/body-aero.md). A rotor's thrust is the part of its force along its axis.
+The moment has the air's torque on the turning rotors, but not the reaction to speeding them up nor
+their gyroscopic moment, Eq. (VEH-3) of [the vehicle](models/vehicle.md), which are not the air's.
 
 A number that a flight does not have is NaN, never 0: an attitude asked for in acro, an angular velocity
-asked for by the [geometric controller](models/flight-control.md), or the current of a motor in the
-`lag` tier. The order is defined in `crates/mjk-sim/src/telemetry.rs`.
+asked for by the [geometric controller](models/flight-control.md), the current of a motor in the `lag`
+tier, the drag of an airframe whose file has none, or a position asked for while a pilot flies by
+angles. The order is defined in `crates/mjk-sim/src/telemetry.rs`.
 
 ## An airframe's shape
 
@@ -124,7 +138,8 @@ asked for by the [geometric controller](models/flight-control.md), or the curren
 motors, battery and landing gear, and each propeller with its blade stations, its airfoil's outline and
 the rotors that carry it (`viewer/src/airframe/shape.ts`). Lengths are in meters. Positions are in body
 axes from the center of mass, the point the state's position gives. A rotor's `index` is the number in
-its `rotor_speed_` field. `reference` is the airframe's reference point, where a model's origin goes. [Airframe shapes](airframe-shapes.md) describes how the viewer draws it.
+its `rotor_speed_` field. `reference` is the airframe's reference point, where a model's origin goes, and
+`centerOfPressure` is where the drag acts, if the file gives any. [Airframe shapes](airframe-shapes.md) describes how the viewer draws it.
 
 ## Errors
 

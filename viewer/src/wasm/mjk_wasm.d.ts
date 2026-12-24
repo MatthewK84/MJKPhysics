@@ -21,6 +21,10 @@ export class AirframeDrawing {
      */
     readonly body: Float64Array;
     /**
+     * Where the airframe's drag acts, if the file gives it any.
+     */
+    readonly center_of_pressure: Float64Array | undefined;
+    /**
      * The body's color, `#rrggbb`, if the file gives one.
      */
     readonly color: string | undefined;
@@ -229,6 +233,7 @@ export interface InitOutput {
     readonly airframedrawing_arm_width: (a: number) => number;
     readonly airframedrawing_battery: (a: number) => [number, number];
     readonly airframedrawing_body: (a: number) => [number, number];
+    readonly airframedrawing_center_of_pressure: (a: number) => [number, number];
     readonly airframedrawing_color: (a: number) => [number, number];
     readonly airframedrawing_frame_material: (a: number) => [number, number];
     readonly airframedrawing_landing_gear: (a: number) => [number, number];
