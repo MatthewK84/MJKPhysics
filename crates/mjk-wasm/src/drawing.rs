@@ -123,6 +123,13 @@ impl AirframeDrawing {
         self.0.reference_m.to_array().to_vec()
     }
 
+    /// The mass in kilograms, for the scale of the forces drawn on the airframe.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn mass(&self) -> f64 {
+        self.0.mass_kg
+    }
+
     /// Where the airframe's drag acts, if the file gives it any.
     #[wasm_bindgen(getter)]
     #[must_use]

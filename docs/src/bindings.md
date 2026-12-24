@@ -138,8 +138,9 @@ angles. The order is defined in `crates/mjk-sim/src/telemetry.rs`.
 motors, battery and landing gear, and each propeller with its blade stations, its airfoil's outline and
 the rotors that carry it (`viewer/src/airframe/shape.ts`). Lengths are in meters. Positions are in body
 axes from the center of mass, the point the state's position gives. A rotor's `index` is the number in
-its `rotor_speed_` field. `reference` is the airframe's reference point, where a model's origin goes, and
-`centerOfPressure` is where the drag acts, if the file gives any. [Airframe shapes](airframe-shapes.md) describes how the viewer draws it.
+its `rotor_speed_` field. `reference` is the airframe's reference point, where a model's origin goes,
+`massKg` is its mass, and `centerOfPressure` is where the drag acts, if the file gives any.
+[Airframe shapes](airframe-shapes.md) describes how the viewer draws it.
 
 ## Errors
 

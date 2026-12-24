@@ -41,6 +41,7 @@ const SHAPE: AirframeShape = {
   motorHeightM: 0.03,
   model: 'test.glb',
   reference: REFERENCE,
+  massKg: 1,
   propellers: [
     {
       radiusM: 0.1,
