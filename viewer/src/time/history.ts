@@ -59,6 +59,12 @@ export class History {
       : this.#rows.subarray(slot * this.width, (slot + 1) * this.width);
   }
 
+  /** The number at `column` of the row in `slot`; NaN if there is no such row. */
+  value(slot: number, column: number): number {
+    const kept = !Number.isNaN(this.#times[slot] ?? Number.NaN);
+    return kept ? (this.#rows[slot * this.width + column] ?? Number.NaN) : Number.NaN;
+  }
+
   /** The last row at or before `timeMs`, or else the first after it. */
   before(timeMs: number): Float64Array | undefined {
     for (let slot = this.slotOf(timeMs); slot >= 0; slot -= 1) {

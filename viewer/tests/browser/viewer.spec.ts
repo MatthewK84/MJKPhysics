@@ -89,7 +89,7 @@ async function picture(page: Page): Promise<string> {
 test('switching through every camera in flight changes nothing about the flight', async ({
   page,
 }) => {
-  await page.goto('?scenario=crazyflie-hover&camera=free');
+  await page.goto('?scenario=crazyflie-hover&camera=free&instruments=off');
   const menu = page.getByRole('combobox', { name: 'Camera' });
   await expect(menu).toHaveValue('free');
   await expect(page.locator('#status')).toHaveText('Flying');
@@ -108,7 +108,7 @@ test('switching through every camera in flight changes nothing about the flight'
 });
 
 test('a camera chosen from the menu ends up where the address would put it', async ({ page }) => {
-  const still = '?scenario=hover&at=12';
+  const still = '?scenario=hover&at=12&instruments=off';
   const views: string[] = [];
   for (const query of [`${still}&camera=observer`, still]) {
     await page.goto(query);
@@ -126,7 +126,7 @@ test('a camera chosen from the menu ends up where the address would put it', asy
 });
 
 test('dragging turns the orbit', async ({ page }) => {
-  await page.goto('?scenario=hover&at=12&camera=orbit');
+  await page.goto('?scenario=hover&at=12&camera=orbit&instruments=off');
   await expect(page.locator('#rate')).toHaveText(/^\d+ fps$/);
   const before = await picture(page);
   await page.mouse.move(300, 200);

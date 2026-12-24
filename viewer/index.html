@@ -78,6 +78,9 @@
       </button>
       <button id="take" type="button" disabled>Take control</button>
       <button id="end" type="button" hidden>End flight</button>
+      <button id="instruments" type="button" title="Key I" aria-pressed="true" disabled>
+        Instruments
+      </button>
       <button id="setup" type="button" aria-expanded="false" aria-controls="panel" disabled>
         Setup
       </button>
@@ -88,10 +91,44 @@
       <button id="retry" type="button">Try again</button>
     </section>
     <main class="workspace">
-      <canvas
-        id="scene"
-        aria-label="The vehicle in flight over concrete with joints 1 m apart"
-      ></canvas>
+      <div class="stage">
+        <canvas
+          id="scene"
+          aria-label="The vehicle in flight over concrete with joints 1 m apart"
+        ></canvas>
+        <section id="hud" class="hud" aria-label="Instruments" hidden>
+          <svg id="horizon" class="horizon" viewBox="-50 -50 100 100" role="img">
+            <title>Attitude</title>
+            <path class="vehicle" d="M-34 0h16l6 6M34 0h-16l-6 6M0 0v0" />
+          </svg>
+          <dl class="dials">
+            <div class="metric">
+              <dt>Height m</dt>
+              <dd id="height">–</dd>
+            </div>
+            <div class="metric">
+              <dt>Mode</dt>
+              <dd id="hud-mode" class="word">–</dd>
+            </div>
+            <div class="metric">
+              <dt>Airspeed m/s</dt>
+              <dd id="airspeed">–</dd>
+            </div>
+            <div class="metric">
+              <dt>Ground speed m/s</dt>
+              <dd id="ground-speed">–</dd>
+            </div>
+            <div class="metric">
+              <dt>Battery V</dt>
+              <dd id="voltage">–</dd>
+            </div>
+            <div class="metric">
+              <dt>Battery A</dt>
+              <dd id="current">–</dd>
+            </div>
+          </dl>
+        </section>
+      </div>
       <aside id="panel" class="panel" aria-label="Input setup" hidden>
         <table>
           <thead>
@@ -139,6 +176,20 @@
         </div>
         <button id="defaults" type="button">Use the usual settings</button>
         <p id="kept" role="status"></p>
+      </aside>
+      <aside id="telemetry" class="telemetry" aria-label="Telemetry" hidden>
+        <header class="telemetry-heading">
+          <h2>Telemetry</h2>
+          <p id="span" class="note">10 s, grid 2 s</p>
+          <p class="note"><i class="line-key dashed"></i>target</p>
+          <p
+            class="note cost"
+            title="What the instruments and plots take of each picture, on average"
+          >
+            <span id="cost">–</span> a frame
+          </p>
+        </header>
+        <div id="plots" class="plots"></div>
       </aside>
     </main>
     <section class="bar timeline" aria-label="Time">
