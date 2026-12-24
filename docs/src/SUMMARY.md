@@ -17,6 +17,7 @@
   - [Daylight](daylight.md)
   - [Airframe shapes](airframe-shapes.md)
   - [Rotor appearance](rotor-appearance.md)
+  - [Cameras](cameras.md)
 
 # Physics
 
