@@ -123,9 +123,9 @@ fn rotor_forces_n(loads: Option<&VehicleLoads>) -> [[f64; 3]; ROTORS] {
 fn sums(plant: &VehiclePlant<ROTORS>, loads: Option<&VehicleLoads>) -> [[f64; 3]; 3] {
     let drag = plant.vehicle().drag().and(loads);
     [
-        coordinates(drag.map(|loads| loads.drag_b)),
-        coordinates(loads.map(|loads| loads.loads.force_w)),
-        coordinates(loads.map(|loads| loads.loads.moment_b)),
+        coordinates(drag.map(|air| air.drag_b)),
+        coordinates(loads.map(|air| air.loads.force_w)),
+        coordinates(loads.map(|air| air.loads.moment_b)),
     ]
 }
 

@@ -183,10 +183,8 @@ fn what_a_flight_does_not_have_is_not_a_number() {
     assert_eq!(geometric.step(10).expect("finite"), 10);
     let attitude = axes(&geometric, "_setpoint");
     assert!(attitude.iter().all(|angle| angle.abs() < 0.01));
-    assert_eq!(
-        vector(&geometric, "position_setpoint", NED),
-        [0.0, 0.0, -10.0]
-    );
+    let asked = vector(&geometric, "position_setpoint", NED);
+    assert!(close(asked, [0.0, 0.0, -10.0], 1e-12), "{asked:?}");
     let rates = axes(&geometric, "_rate_setpoint");
     assert!(rates.iter().all(|rate| rate.is_nan()));
 }
@@ -227,15 +225,16 @@ fn summed(session: &Session, drawing: &Drawing) -> Option<[Vec3<Body>; 2]> {
     let mut moment = drawing.center_of_pressure_m?.cross(drag);
     for rotor in drawing.rotors() {
         let share = rotor_force(session, rotor.index);
-        force = force + share;
-        moment = moment + rotor.hub_m.cross(share);
+        force += share;
+        moment += rotor.hub_m.cross(share);
     }
     Some([force, moment])
 }
 
-fn furthest(found: [f64; 3], expected: [f64; 3]) -> f64 {
-    let gaps = found.iter().zip(expected).map(|(a, b)| (a - b).abs());
-    gaps.fold(0.0, f64::max)
+/// Whether each number is less than `within` from the one expected; not if it is NaN.
+fn close(found: [f64; 3], expected: [f64; 3], within: f64) -> bool {
+    let mut pairs = found.iter().zip(expected);
+    pairs.all(|(a, b)| (a - b).abs() < within)
 }
 
 #[test]
@@ -246,21 +245,15 @@ fn the_rotors_and_the_drag_make_up_the_force_and_moment_of_the_air() {
     let [force, moment] = summed(&session, &drawing).expect("has drag");
     let total = vector(&session, "aero_force", NED);
     let expected = attitude(&session).rotate(force).to_array();
-    assert!(
-        furthest(total, expected) < 1e-9,
-        "{total:?}, not {expected:?}"
-    );
+    assert!(close(total, expected, 1e-9), "{total:?}, not {expected:?}");
     // This rotor model has no hub moment, so where the forces act gives all of it but the air's torque
     // on the rotors, about their upright axes.
     let [x, y, torque] = vector(&session, "aero_moment", XYZ);
     let found = [x, y, 0.0];
-    let expected = [moment.x, moment.y, 0.0];
+    let level = [moment.x, moment.y, 0.0];
     assert!(moment.x.abs() > 1e-3, "{moment:?}");
     assert!(moment.z.abs() < 1e-9 && torque.abs() > 1e-3, "{torque} N m");
-    assert!(
-        furthest(found, expected) < 1e-9,
-        "{found:?}, not {expected:?}"
-    );
+    assert!(close(found, level, 1e-9), "{found:?}, not {level:?}");
 }
 
 #[test]
@@ -283,10 +276,7 @@ fn a_blade_element_rotor_pushes_sideways_as_well() {
     let [force, _] = summed(&session, &drawing).expect("has drag");
     let total = vector(&session, "aero_force", NED);
     let expected = attitude(&session).rotate(force).to_array();
-    assert!(
-        furthest(total, expected) < 1e-9,
-        "{total:?}, not {expected:?}"
-    );
+    assert!(close(total, expected, 1e-9), "{total:?}, not {expected:?}");
 }
 
 #[test]
@@ -302,12 +292,13 @@ fn an_airframe_without_drag_data_has_no_drag_and_a_hover_carries_the_weight() {
 
 #[test]
 fn the_position_asked_for_is_the_missions_until_a_pilot_flies_by_angles() {
+    let asked = |flown: &Session| vector(flown, "position_setpoint", NED);
     let mut session = session(EXAMPLE, "").expect("starts");
-    let asked = |session: &Session| vector(session, "position_setpoint", NED);
     // The controller has not run yet.
     assert!(asked(&session).iter().all(|place| place.is_nan()));
     assert_eq!(session.step(1).expect("finite"), 1);
-    assert_eq!(asked(&session), [0.0, 0.0, -10.0]);
+    let hovering = asked(&session);
+    assert!(close(hovering, [0.0, 0.0, -10.0], 1e-12), "{hovering:?}");
     session
         .command(PilotCommand::Angle(Sticks::default()))
         .expect("a pilot flies it");
