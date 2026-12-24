@@ -11,6 +11,8 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
+import { watch } from '../watch.ts';
+
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
 /** The fingerprint `mjk run` prints at the end of the scenario called `name`. */
@@ -24,23 +26,6 @@ function nativeFingerprint(name: string): string {
     throw new Error(`mjk run printed no fingerprint:\n${output}`);
   }
   return found;
-}
-
-/** Collects what must not happen on `page`: errors, and requests to anywhere else. */
-function watch(page: Page, address: string): readonly string[] {
-  const problems: string[] = [];
-  page.on('pageerror', (error) => problems.push(`error: ${error.message}`));
-  page.on('console', (message) => {
-    if (message.type() === 'error') {
-      problems.push(`console: ${message.text()}`);
-    }
-  });
-  page.on('request', (request) => {
-    if (!request.url().startsWith(address) && !request.url().startsWith('data:')) {
-      problems.push(`request: ${request.url()}`);
-    }
-  });
-  return problems;
 }
 
 test('a flight watched in the browser is the flight mjk run flies', async ({ page, baseURL }) => {
