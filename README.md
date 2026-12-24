@@ -240,8 +240,8 @@ The viewer aims for the look of a modern game engine while staying honest to the
 
 ## Roadmap
 
-52 issues remain open, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1): the
-51 of milestones M2 to M8, and the roadmap issue itself. Each issue lists its scope, acceptance
+46 issues remain open, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1): the
+45 of milestones M2 to M8, and the roadmap issue itself. Each issue lists its scope, acceptance
 criteria, references and dependencies.
 
 | Milestone | Delivers | Issues in total |
