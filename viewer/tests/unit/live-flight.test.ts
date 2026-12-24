@@ -217,3 +217,12 @@ void test('a pilot who turns back finds the flight still where it had got to, an
   bench.wait(80);
   assert.equal(bench.ends.at(-1)?.fingerprint, '0:1 40:2 end 100');
 });
+
+void test('a pause that comes after the end leaves the end as it is', () => {
+  const bench = new Bench();
+  bench.live.resume();
+  bench.wait(800);
+  assert.equal(bench.said.at(-1)?.kind, 'ended');
+  bench.live.pause();
+  assert.equal(bench.said.at(-1)?.kind, 'ended');
+});
