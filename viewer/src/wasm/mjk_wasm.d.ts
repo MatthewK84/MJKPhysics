@@ -121,7 +121,19 @@ export class Sim {
     free(): void;
     [Symbol.dispose](): void;
     /**
-     * True at the scenario's end.
+     * Hands the vehicle to a pilot, whose sticks stand like this until the next call: each from −1
+     * to 1, positive to the right, back for `pitch` and up for `throttle`. `mode` is `"angle"`,
+     * `"altitude"` or `"position"`, or `"acro"`, in which `roll`, `pitch` and `yaw` are body rates
+     * in rad/s instead. The engine reads them every 20 ticks and records what it reads.
+     *
+     * # Errors
+     *
+     * Throws a `ConfigError` for another mode or a value out of range, and a `SimulationError` if the airframe's
+     * controller has no pilot's modes.
+     */
+    command(mode: string, roll: number, pitch: number, yaw: number, throttle: number): void;
+    /**
+     * True at the scenario's end, or where a piloted flight came down.
      */
     finished(): boolean;
     /**
@@ -134,6 +146,14 @@ export class Sim {
      * a `SimulationError` if the vehicle cannot be built or trimmed in hover.
      */
     constructor(scenario_toml: string, airframe_toml: string);
+    /**
+     * The flight so far as a run log, which `mjk replay` flies again and checks.
+     *
+     * # Errors
+     *
+     * Throws a `SimulationError` if the log cannot be written as JSON, which its types rule out.
+     */
+    run_log(): string;
     /**
      * The address of the snapshot in WebAssembly memory: 64-bit floats, one for each of
      * `snapshot_fields`, in that order. It holds until `free`.
@@ -153,6 +173,10 @@ export class Sim {
      * snapshot then shows the state at that tick.
      */
     step(ticks: number): number;
+    /**
+     * How fast a piloted flight was, in m/s, when it came down to height 0 and so ended.
+     */
+    touchdown_speed(): number | undefined;
 }
 
 /**
@@ -209,11 +233,14 @@ export interface InitOutput {
     readonly rotordrawing_hub: (a: number) => [number, number];
     readonly rotordrawing_index: (a: number) => number;
     readonly rotordrawing_spin: (a: number) => [number, number];
+    readonly sim_command: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly sim_finished: (a: number) => number;
     readonly sim_new: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly sim_run_log: (a: number) => [number, number, number, number];
     readonly sim_snapshot_ptr: (a: number) => number;
     readonly sim_state_hash: (a: number) => [number, number];
     readonly sim_step: (a: number, b: number) => [number, number, number];
+    readonly sim_touchdown_speed: (a: number) => [number, number];
     readonly snapshot_fields: () => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;

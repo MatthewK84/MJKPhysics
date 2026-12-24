@@ -153,3 +153,55 @@ fn a_shape_needs_two_good_files() {
         assert_eq!(refused.kind, FailureKind::Config);
     }
 }
+
+#[test]
+fn a_pilot_flies_in_each_mode_and_the_log_says_so() {
+    let mut sim = Sim::new(SCENARIO, AIRFRAME).expect("starts");
+    // Up and away from the ground first.
+    assert_eq!(sim.step(8000).expect("finite"), 8000);
+    for mode in ["position", "altitude", "angle", "acro"] {
+        sim.command(mode, 0.1, -0.2, 0.3, 0.4).expect("in range");
+        assert_eq!(sim.step(20).expect("finite"), 20);
+    }
+    assert_eq!(sim.touchdown_speed(), None);
+    let log = sim.run_log().expect("writes");
+    let sticks = r#"{"roll":0.1,"pitch":-0.2,"yaw":0.3,"throttle":0.4}"#;
+    let inputs = format!(
+        r#""inputs":[{{"tick":8000,"command":{{"position":{sticks}}}}},{{"tick":8020,"command":{{"altitude":{sticks}}}}},{{"tick":8040,"command":{{"angle":{sticks}}}}},{{"tick":8060,"command":{{"acro":{{"rates_rad_s":[0.1,-0.2,0.3],"throttle":0.4}}}}}}]"#
+    );
+    assert!(log.contains(&inputs), "{inputs} is not in {log:.200}");
+    assert!(log.contains(r#""format_version":3,"scenario":"hover","seed":14,"#));
+    assert!(log.contains(r#""ticks":8080,"#));
+    assert!(log.contains(r#""airframe_file":"../airframes/example-quadrotor.toml""#));
+    assert!(log.contains(&format!(r#""final_hash":"{}""#, sim.state_hash())));
+}
+
+#[test]
+fn a_command_that_makes_no_sense_is_a_config_error() {
+    let mut sim = Sim::new(SCENARIO, AIRFRAME).expect("starts");
+    let mode = sim
+        .command("manual", 0.0, 0.0, 0.0, 0.0)
+        .expect_err("refused");
+    assert_eq!(mode.kind, FailureKind::Config);
+    assert_eq!(
+        mode.message,
+        "a pilot flies acro, angle, altitude or position; found \"manual\""
+    );
+    let range = sim
+        .command("angle", 0.0, 1.5, 0.0, 0.0)
+        .expect_err("refused");
+    assert_eq!(range.kind, FailureKind::Config);
+    assert_eq!(range.message, "pitch must be from -1 to 1; found 1.5");
+}
+
+#[test]
+fn a_piloted_flight_that_comes_down_says_how_fast() {
+    let mut sim = Sim::new(SCENARIO, AIRFRAME).expect("starts");
+    assert_eq!(sim.step(8000).expect("finite"), 8000);
+    sim.command("angle", 0.0, 0.0, 0.0, -1.0).expect("in range");
+    let flown = sim.step(u32::MAX).expect("finite");
+    assert!(sim.finished());
+    let speed = sim.touchdown_speed().expect("came down");
+    // From 5 m, nearly in free fall: at most √(2 · 9.81 · 5) = 9.9 m/s.
+    assert!((8.0..9.9).contains(&speed), "{speed} m/s after {flown} ms");
+}

@@ -303,8 +303,11 @@ name = "mjk-wasm"
 version = "0.0.0"
 dependencies = [
  "mjk-alloc-counter",
+ "mjk-control",
  "mjk-core",
+ "mjk-math",
  "mjk-sim",
+ "serde_json",
  "wasm-bindgen",
 ]
 

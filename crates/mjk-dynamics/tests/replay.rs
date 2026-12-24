@@ -337,3 +337,21 @@ fn record_errors_explain_themselves() {
         "tick 3 comes before tick 7, the last one recorded"
     );
 }
+
+#[test]
+fn a_held_input_replaces_one_at_the_same_tick() {
+    let mut log = InputLog::with_capacity(2);
+    assert_eq!(log.record_held(10, 1), Ok(()));
+    assert_eq!(log.record_held(10, 2), Ok(()));
+    assert_eq!(log.record_held(20, 3), Ok(()));
+    // Full, but the last can still be replaced.
+    assert_eq!(log.record_held(20, 4), Ok(()));
+    let events: Vec<_> = log
+        .events()
+        .iter()
+        .map(|event| (event.tick, event.input))
+        .collect();
+    assert_eq!(events, [(10, 2), (20, 4)]);
+    assert!(log.record_held(30, 5).is_err(), "there is no more room");
+    assert!(log.record_held(15, 5).is_err(), "that is in the past");
+}

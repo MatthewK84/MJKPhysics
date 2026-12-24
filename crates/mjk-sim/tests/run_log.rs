@@ -3,13 +3,17 @@
 //! replaying either reproduces every sample to the bit; and any change to the record is found at
 //! the first tick it affects, or rejected with the field at fault.
 
+use mjk_control::multirotor::{PilotCommand, Sticks};
 use mjk_core::EngineError;
+use mjk_math::Vec3;
+use mjk_sim::config::{load_airframe, load_scenario};
 use mjk_sim::log::{LogError, Sample};
 use mjk_sim::run_log::{
-    Divergence, FORMAT_VERSION, REFERENCE, RecordScenarioError, ReplayError, ReplayReport, RunLog,
-    ScenarioSource, hex, record_reference, record_scenario, replay_run,
+    Divergence, FORMAT_VERSION, LoggedCommand, LoggedSticks, REFERENCE, RecordScenarioError,
+    ReplayError, ReplayReport, RunLog, ScenarioSource, hex, record_reference, record_scenario,
+    record_session, replay_run,
 };
-use mjk_sim::scenario::FlyError;
+use mjk_sim::scenario::{FlyError, Session};
 use mjk_sim::validation::determinism::{
     CHANNELS, MASTER_SEED, PHYSICS_HZ, SAMPLE_HZ, ScenarioError, TICKS, determinism_study,
 };
@@ -108,7 +112,11 @@ fn a_replay_reproduces_its_record_to_the_bit() {
 
 #[test]
 fn a_changed_input_is_found_at_the_first_sample_after_it() {
-    let divergence = divergence_after(|log| log.inputs[1].thrust_n *= 1.0 + 1e-9);
+    let divergence = divergence_after(|log| {
+        if let LoggedCommand::Reference { thrust_n, .. } = &mut log.inputs[1].command {
+            *thrust_n *= 1.0 + 1e-9;
+        }
+    });
     assert!(
         matches!(&divergence, Some(Divergence::Sample { tick: 510, channel, .. }) if channel == "north"),
         "{divergence:?}"
@@ -231,7 +239,7 @@ fn divergences_explain_themselves() {
 #[test]
 fn a_run_this_build_cannot_fly_is_refused_with_the_field_at_fault() {
     let cases: [(&str, &str, Change); 5] = [
-        ("format_version", "2; found 3", |log| log.format_version = 3),
+        ("format_version", "3; found 4", |log| log.format_version = 4),
         ("scenario", "reference; found hover", |log| {
             log.scenario = "hover".to_owned();
         }),
@@ -345,15 +353,15 @@ fn replay_errors_explain_themselves() {
 }
 
 #[test]
-fn a_version_1_record_is_refused_with_a_way_forward() {
+fn an_older_record_is_refused_with_a_way_forward() {
     assert_eq!(
-        refusal_after(|log| log.format_version = 1),
+        refusal_after(|log| log.format_version = 2),
         Some(refusal(
             "format_version",
-            "format version 1 is no longer replayed; record the run again with `mjk run`"
+            "format version 2 is no longer replayed; record the run again"
         ))
     );
-    assert_eq!(FORMAT_VERSION, 2);
+    assert_eq!(FORMAT_VERSION, 3);
 }
 
 #[test]
@@ -473,8 +481,8 @@ fn a_scenario_record_that_does_not_match_its_source_is_refused() {
             |log| log.ticks = 999,
         ),
         (
-            "inputs",
-            "a scenario file's run has no recorded inputs; found 1",
+            "inputs[0].command",
+            "this scenario takes other commands",
             |log| {
                 log.inputs = recorded()
                     .map(|reference| reference.inputs)
@@ -571,5 +579,167 @@ fn a_scenario_that_cannot_be_flown_is_an_error() {
     assert_eq!(
         error.as_deref(),
         Some("scenarios fly quadrotors only so far; the airframe has 3 rotors")
+    );
+}
+
+/// The pushed scenario, made 5 s long, flown by hand through every mode for `ticks`.
+fn piloted(ticks: u32) -> Option<RunLog> {
+    let long = source(&SCENARIO.replacen("duration_s = 1.0", "duration_s = 5.0", 1));
+    let scenario = load_scenario(&long.scenario_file, &long.scenario_text).ok()?;
+    let airframe = load_airframe(&long.airframe_file, &long.airframe_text).ok()?;
+    let mut session = Session::new(&scenario, &airframe.airframe).ok()?;
+    let sticks = Sticks {
+        roll: 0.3,
+        pitch: -0.4,
+        yaw: 0.5,
+        throttle: 0.1,
+    };
+    let acro = PilotCommand::Acro {
+        rates_rad_s: Vec3::new(0.2, 0.1, -0.3),
+        throttle: 0.2,
+    };
+    let commands = [
+        PilotCommand::Position(sticks),
+        PilotCommand::Altitude(sticks),
+        PilotCommand::Angle(sticks),
+        acro,
+    ];
+    for command in commands {
+        session.command(command).ok()?;
+        session.step(ticks / 4).ok()?;
+    }
+    Some(record_session(&long, &scenario, &session))
+}
+
+fn piloted_refusal_after(change: impl FnOnce(&mut RunLog)) -> Option<(String, String)> {
+    let mut log = piloted(1000)?;
+    change(&mut log);
+    match replay_run("run.json", &log) {
+        Err(ReplayError::Log(EngineError::Config { path, reason, .. })) => {
+            Some((path.to_string(), reason))
+        }
+        _ => None,
+    }
+}
+
+#[test]
+fn a_piloted_record_holds_the_commands_and_ends_where_the_flight_did() {
+    let log = piloted(1700).expect("flies");
+    assert_eq!((log.scenario.as_str(), log.ticks), ("pushed", 1700));
+    assert_eq!(log.seed, MASTER_SEED);
+    let sticks = LoggedSticks {
+        roll: 0.3,
+        pitch: -0.4,
+        yaw: 0.5,
+        throttle: 0.1,
+    };
+    let inputs: Vec<_> = log
+        .inputs
+        .iter()
+        .map(|input| (input.tick, input.command))
+        .collect();
+    let acro = LoggedCommand::Acro {
+        rates_rad_s: [0.2, 0.1, -0.3],
+        throttle: 0.2,
+    };
+    assert_eq!(
+        inputs,
+        [
+            (0, LoggedCommand::Position(sticks)),
+            (440, LoggedCommand::Altitude(sticks)),
+            (860, LoggedCommand::Angle(sticks)),
+            (1280, acro),
+        ]
+    );
+    let checkpoints: Vec<u64> = log.checkpoints.iter().map(|point| point.tick).collect();
+    assert_eq!(checkpoints, [0, 1000]);
+    assert_eq!(log.channels[0].values.len(), 171);
+}
+
+#[test]
+fn a_piloted_record_replays_to_the_bit() {
+    let log = piloted(1700).expect("flies");
+    let report = replay_run("run.json", &log).expect("replays");
+    assert_eq!(
+        report,
+        ReplayReport {
+            ticks: 1700,
+            checkpoints: 2,
+            samples: 14 * 171,
+            divergence: None,
+        }
+    );
+}
+
+#[test]
+fn a_changed_command_is_found_even_if_the_flight_then_ends_at_another_time() {
+    let mut log = piloted(1700).expect("flies");
+    if let LoggedCommand::Altitude(sticks) = &mut log.inputs[1].command {
+        sticks.roll = 0.31;
+    }
+    let report = replay_run("run.json", &log).expect("replays");
+    let divergence = report.divergence.expect("diverges");
+    assert!(
+        (441..=460).contains(&divergence.tick()),
+        "found at {divergence}"
+    );
+    let mut falling = piloted(3000).expect("flies");
+    falling.inputs[1].command = LoggedCommand::Angle(LoggedSticks {
+        roll: 0.0,
+        pitch: 0.0,
+        yaw: 0.0,
+        throttle: -1.0,
+    });
+    let fallen = replay_run("run.json", &falling).expect("replays");
+    let fall = fallen.divergence.expect("diverges");
+    assert!((751..800).contains(&fall.tick()), "found at {fall}");
+}
+
+#[test]
+fn commands_a_pilot_cannot_give_are_refused_naming_them() {
+    let range = piloted_refusal_after(|log| {
+        if let LoggedCommand::Position(sticks) = &mut log.inputs[0].command {
+            sticks.yaw = 1.5;
+        }
+    });
+    assert_eq!(
+        range,
+        Some(refusal(
+            "inputs[0].command",
+            "yaw must be from -1 to 1; found 1.5"
+        ))
+    );
+    let order = piloted_refusal_after(|log| log.inputs[2].tick = 3);
+    assert_eq!(
+        order.map(|(field, _)| field),
+        Some("inputs[2].tick".to_owned())
+    );
+    let long = piloted_refusal_after(|log| log.ticks = 5001);
+    assert_eq!(
+        long,
+        Some(refusal(
+            "ticks",
+            "the scenario in the log takes 5000 ticks; found 5001"
+        ))
+    );
+    let none = piloted_refusal_after(|log| log.inputs.clear());
+    assert_eq!(none.map(|(field, _)| field), Some("ticks".to_owned()));
+}
+
+#[test]
+fn the_reference_scenario_takes_no_pilots_commands() {
+    assert_eq!(
+        refusal_after(|log| {
+            log.inputs[3].command = LoggedCommand::Angle(LoggedSticks {
+                roll: 0.0,
+                pitch: 0.0,
+                yaw: 0.0,
+                throttle: 0.0,
+            });
+        }),
+        Some(refusal(
+            "inputs[3].command",
+            "this scenario takes other commands"
+        ))
     );
 }
