@@ -242,6 +242,14 @@ fn a_released_throttle_is_the_thrust_of_hover_and_its_ends_are_the_most_and_the_
     assert!((7.0..9.81).contains(&least), "{least}");
 }
 
+/// Every motor's command, 0 to 1.
+fn motors(session: &Session) -> [f64; 4] {
+    values(
+        session,
+        ["command_0", "command_1", "command_2", "command_3"],
+    )
+}
+
 #[test]
 fn changing_modes_in_hover_moves_nothing() {
     for text in [EXAMPLE, CRAZYFLIE, X500] {
@@ -265,13 +273,11 @@ fn changing_modes_in_hover_moves_nothing() {
             PilotCommand::Position(RELEASED),
         ];
         for mode in modes {
-            let motors = ["command_0", "command_1", "command_2", "command_3"];
-            let before = values(&flight, motors);
+            let before = motors(&flight);
             for _ in 0..50 {
                 hold(&mut flight, mode, 10);
-                for (now, duty) in values(&flight, motors).into_iter().zip(before) {
-                    near(now, duty, 0.005);
-                }
+                let mut pairs = motors(&flight).into_iter().zip(before);
+                assert!(pairs.all(|(now, duty)| (now - duty).abs() <= 0.005));
             }
             let [roll, pitch, _] = angles(&flight);
             assert!(libm::hypot(roll, pitch) < 0.01, "{mode:?}: {roll}, {pitch}");
