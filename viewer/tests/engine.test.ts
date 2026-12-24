@@ -124,6 +124,7 @@ void test('an airframe is drawn as its file says, and a bad file is a ConfigErro
   assert.equal(shape.frameMaterial, 'plastic');
   assert.equal(shape.color, '#2f6fde');
   assert.equal(shape.landingGear?.kind, 'skids');
+  assert.ok(shape.massKg > 1 && shape.massKg < 2, String(shape.massKg));
   // The file puts the center of pressure 10 mm above the reference point.
   const [forward, right, down] = shape.reference;
   const pressure = shape.centerOfPressure ?? [];

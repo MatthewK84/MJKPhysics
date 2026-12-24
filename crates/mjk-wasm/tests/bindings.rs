@@ -132,6 +132,7 @@ fn the_airframe_is_drawn_as_its_file_says() {
     assert_eq!(drawing.model(), None);
     assert!(near(&drawing.reference(), &[0.0, 0.0, 0.0]));
     assert_eq!(drawing.center_of_pressure(), None);
+    assert!(near(&[drawing.mass()], &[0.028]), "{}", drawing.mass());
     let propellers = drawing.propellers();
     assert_eq!(propellers.len(), 1);
     let propeller = propellers.first().expect("a propeller");

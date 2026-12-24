@@ -88,6 +88,7 @@ const SHAPE: AirframeShape = {
   motorHeightM: 0.03,
   battery: { center: [0, 0, 0.04], size: [0.1, 0.04, 0.03] },
   reference: [0, 0, 0],
+  massKg: 1,
   propellers: [PROPELLER],
 };
 
