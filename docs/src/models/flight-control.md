@@ -283,6 +283,46 @@ figure-eight below is tracked as well to within 5 mm, and the roll and pitch rat
 - **No wind, no ground.** A vehicle that reaches the ground keeps falling until contact arrives
   with [#55](https://github.com/MatthewK84/MJKPhysics/issues/55).
 
+## A pilot at the sticks
+
+- **Issue:** [#39](https://github.com/MatthewK84/MJKPhysics/issues/39)
+- **Code:** `mjk_control::multirotor::{Pilot, PilotCommand, Sticks}`, flown by
+  `mjk_sim::scenario::Session::command`
+
+A pilot has four sticks, each from −1 to 1 and 0 when released. Roll and yaw to the right, pitch back
+and throttle up are positive. A pilot takes over the cascade, whose outer loops read the sticks at
+50 Hz and turn them into one of its setpoints:
+
+| Mode | Roll and pitch | Yaw | Throttle |
+|---|---|---|---|
+| `acro` | body rates, given in rad/s | body rate, given in rad/s | thrust |
+| `angle` | tilt | yaw rate | thrust |
+| `altitude` | tilt | yaw rate | climb rate |
+| `position` | speed over the ground, along the heading | yaw rate | climb rate |
+
+- **A full stick is the airframe's limit:** its largest tilt, yaw rate, speed, climb or descent, from
+  the [parameters](#parameters). Roll and pitch together ask for no more than either alone. Acro's rates
+  have no such limit; more than 2000°/s is refused, what common rate gyroscopes measure.
+- **A released throttle is hover.** Where the throttle is thrust, 0 gives the vehicle's weight, 1 the
+  most thrust there is and −1 the 5 % that the controller keeps so that it can still turn. The weight is
+  not divided by the cosine of the tilt, so a tilted vehicle sinks in acro and angle mode, as a real one
+  does.
+- **What is released stops, then holds.** In altitude and position mode the vehicle first brakes to
+  0.3 m/s and then holds the height or place it has. Heading is held from the moment the yaw stick is
+  released. Each is by itself: turning does not give up the place.
+- **Changing modes in hover moves nothing.** With the sticks released every mode asks for the thrust and
+  attitude of hover, and the loops' integrals carry over.
+
+The geometric controller has no such modes, so an airframe that names it is refused a pilot.
+
+The tests fly each mode on the three airframes: the tilt, rate, speed and climb that the sticks ask for,
+the place, height and heading held after they are released, the sticks in a corner, the thrust at the
+throttle's ends, and nine changes of mode in hover, over which no motor's command moves by more than half a
+percent of its range.
+
+**Limitations.** There is no arming, takeoff or landing on the ground, and no trim. A piloted flight ends
+where it comes down.
+
 ## Geometric controller
 
 - **Issue:** [#27](https://github.com/MatthewK84/MJKPhysics/issues/27)
