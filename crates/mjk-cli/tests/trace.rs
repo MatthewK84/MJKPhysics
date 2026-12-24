@@ -6,10 +6,11 @@ use std::path::PathBuf;
 use std::process::{Command, Output};
 
 use mjk_sim::snapshot::LEN;
+use mjk_sim::telemetry::TELEMETRY_LEN;
 
 const HOVER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../scenarios/hover.toml");
-/// Bytes in a row: a fingerprint and the snapshot.
-const ROW: usize = 8 * (1 + LEN);
+/// Bytes in a row: a fingerprint, the snapshot and the telemetry.
+const ROW: usize = 8 * (1 + LEN + TELEMETRY_LEN);
 
 fn mjk(args: &[&str]) -> io::Result<Output> {
     Command::new(env!("CARGO_BIN_EXE_mjk")).args(args).output()

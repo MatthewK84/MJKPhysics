@@ -36,13 +36,14 @@ pub struct BusRotor<L: LoadTorque> {
 
 impl<L: LoadTorque> BusRotor<L> {
     /// The current this rotor draws from a bus at `bus_v`, Eq. (MOT-10): `d·i` through a
-    /// lossless ESC. The lag tier has no electrical model and draws none.
-    fn supply_current_a(&self, speed_rad_s: f64, bus_v: f64) -> f64 {
+    /// lossless ESC. The lag tier has no electrical model, so it has no current.
+    #[must_use]
+    pub fn supply_current_a(&self, speed_rad_s: f64, bus_v: f64) -> Option<f64> {
         match &self.motor {
             MotorModel::Dc(motor) => {
-                self.duty * motor.current_a(speed_rad_s, self.duty * bus_v, self.drive)
+                Some(self.duty * motor.current_a(speed_rad_s, self.duty * bus_v, self.drive))
             }
-            MotorModel::Lag(_) => 0.0,
+            MotorModel::Lag(_) => None,
         }
     }
 
@@ -188,7 +189,11 @@ impl<L: LoadTorque, const N: usize> PowerSystem<L, N> {
         self.rotors
             .iter()
             .zip(speeds)
-            .map(|(rotor, speed)| rotor.supply_current_a(speed.speed_rad_s, bus_v))
+            .map(|(rotor, speed)| {
+                rotor
+                    .supply_current_a(speed.speed_rad_s, bus_v)
+                    .unwrap_or(0.0)
+            })
             .sum()
     }
 

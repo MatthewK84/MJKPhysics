@@ -6,6 +6,7 @@ use mjk_sim::config::{Scenario, load_airframe, load_scenario};
 use mjk_sim::run_log::{ScenarioSource, hex, record_session};
 use mjk_sim::scenario::Session;
 use mjk_sim::snapshot::{Snapshot, fields};
+use mjk_sim::telemetry::{TELEMETRY_FIELDS, Telemetry};
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::failure::{Failure, FailureKind};
@@ -21,6 +22,8 @@ pub struct Sim {
     session: Session,
     /// On the heap, so its address holds for as long as the `Sim` lives.
     snapshot: Box<Snapshot>,
+    /// As the snapshot.
+    telemetry: Box<Telemetry>,
 }
 
 #[wasm_bindgen]
@@ -38,6 +41,7 @@ impl Sim {
         let airframe = load_airframe(&scenario.airframe, airframe_toml)?.airframe;
         let session = Session::new(&scenario, &airframe)?;
         let snapshot = Box::new(session.snapshot());
+        let telemetry = Box::new(session.telemetry());
         let source = ScenarioSource {
             scenario_file: SCENARIO_NAME.to_owned(),
             scenario_text: scenario_toml.to_owned(),
@@ -49,11 +53,12 @@ impl Sim {
             source,
             session,
             snapshot,
+            telemetry,
         })
     }
 
     /// Advances by `ticks` milliseconds of flight, or by as many as are left, updates the
-    /// snapshot, and returns how many were flown. Allocates nothing.
+    /// snapshot and the telemetry, and returns how many were flown. Allocates nothing.
     ///
     /// # Errors
     ///
@@ -62,6 +67,7 @@ impl Sim {
     pub fn step(&mut self, ticks: u32) -> Result<u32, Failure> {
         let flown = self.session.step(ticks);
         *self.snapshot = self.session.snapshot();
+        *self.telemetry = self.session.telemetry();
         Ok(flown?)
     }
 
@@ -136,6 +142,19 @@ impl Sim {
         self.snapshot.as_ptr()
     }
 
+    /// The address of the telemetry, one 64-bit float for each of `telemetry_fields`, as
+    /// `snapshot_ptr`. A quantity the flight does not have is NaN.
+    #[must_use]
+    pub fn telemetry_ptr(&self) -> *const f64 {
+        self.telemetry.as_ptr()
+    }
+
+    /// The ticks from the scenario's start to its end.
+    #[must_use]
+    pub fn length(&self) -> u32 {
+        u32::try_from(self.scenario.ticks).unwrap_or(u32::MAX)
+    }
+
     /// True at the scenario's end, or where a piloted flight came down.
     #[must_use]
     pub fn finished(&self) -> bool {
@@ -164,4 +183,12 @@ pub fn airframe_file(scenario_toml: &str) -> Result<String, Failure> {
 #[must_use]
 pub fn snapshot_fields() -> Vec<String> {
     fields().map(|field| field.name.to_owned()).collect()
+}
+
+/// The names of the telemetry's fields, in order.
+#[wasm_bindgen]
+#[must_use]
+pub fn telemetry_fields() -> Vec<String> {
+    let names = TELEMETRY_FIELDS.iter().map(|field| field.name.to_owned());
+    names.collect()
 }

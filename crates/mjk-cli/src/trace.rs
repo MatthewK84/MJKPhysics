@@ -13,7 +13,8 @@ use crate::run::{fly_failure, source};
 
 /// Flies the scenario file at `scenario` and writes its trace to `out`: one row for each tick
 /// from 0 to the end, each the fingerprint and then the fields of a snapshot
-/// ([`mjk_sim::snapshot`]), all 64-bit and little-endian.
+/// ([`mjk_sim::snapshot`]) and of its telemetry ([`mjk_sim::telemetry`]), all 64-bit and
+/// little-endian.
 ///
 /// # Errors
 ///
@@ -38,10 +39,10 @@ pub fn run(scenario: &str, out: &str) -> Result<Exit, Failure> {
     Ok(Exit::Success)
 }
 
-/// Appends the fingerprint and state of `session` now.
+/// Appends the fingerprint, state and telemetry of `session` now.
 fn push_row(trace: &mut Vec<u8>, session: &Session) {
     trace.extend(session.state_hash().to_le_bytes());
-    for value in session.snapshot() {
+    for value in session.snapshot().into_iter().chain(session.telemetry()) {
         trace.extend(value.to_le_bytes());
     }
 }
