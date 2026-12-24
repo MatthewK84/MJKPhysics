@@ -1,5 +1,5 @@
 /**
- * A propeller's blades, lofted through the stations that blade element theory flies (#36).
+ * A propeller's hub, and its blades, lofted through the stations that blade element theory flies (#36).
  *
  * The propeller lies around the screen's origin with its thrust upward and its first blade to the
  * right. Each station is the airfoil's outline at the station's chord, turned by its twist about
@@ -9,15 +9,10 @@ import { BufferGeometry, CylinderGeometry, Float32BufferAttribute } from 'three/
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import type { RenderVector } from '../frames.ts';
+import { HUB, QUARTER_CHORD, bladeRings } from './coverage.ts';
 import type { BladeStation, PropellerShape, SectionPoint, Spin } from './shape.ts';
 
-/** The hub's radius and height, over the tip radius. */
-export const HUB = { radius: 0.07, height: 0.09 } as const;
-/** Where the blade starts, inside the hub, over the tip radius. */
-const ROOT_RATIO = 0.03;
 const HUB_SEGMENTS = 24;
-/** Of the chord, from the leading edge: where blade element theory puts a section's forces. */
-const QUARTER_CHORD = 0.25;
 
 /** A point of the blade's surface, on the screen's axes. */
 export function bladePoint(
@@ -49,18 +44,10 @@ function tip(first: number, ring: number, spin: Spin): readonly number[] {
   }).flat();
 }
 
-function rootOf(stations: readonly BladeStation[]): readonly BladeStation[] {
-  const [first] = stations;
-  if (first === undefined) {
-    return [];
-  }
-  const chordRatio = Math.min(first.chordRatio, HUB.radius);
-  return [{ ...first, radiusRatio: ROOT_RATIO, chordRatio }];
-}
-
 /** One blade, to the right. */
-function blade({ stations, section, radiusM }: PropellerShape, spin: Spin): BufferGeometry {
-  const rings = [...rootOf(stations), ...stations];
+function blade(propeller: PropellerShape, spin: Spin): BufferGeometry {
+  const { section, radiusM } = propeller;
+  const rings = bladeRings(propeller);
   const ring = section.length;
   const points = rings.flatMap((station) =>
     section.flatMap((point) => bladePoint(station, point, radiusM, spin)),
@@ -79,16 +66,18 @@ function blade({ stations, section, radiusM }: PropellerShape, spin: Spin): Buff
   return geometry;
 }
 
-/** A propeller that turns `spin`: its blades, evenly around its hub. */
-export function propellerGeometry(propeller: PropellerShape, spin: Spin): BufferGeometry {
-  const { radiusM, blades } = propeller;
+/** The blades of a propeller that turns `spin`, evenly around its hub. */
+export function bladesGeometry(propeller: PropellerShape, spin: Spin): BufferGeometry {
   const first = blade(propeller, spin);
-  const turned = Array.from({ length: blades }, (_, index) =>
-    first.clone().rotateY((2 * Math.PI * index) / blades),
+  return mergeGeometries(
+    Array.from({ length: propeller.blades }, (_, index) =>
+      first.clone().rotateY((2 * Math.PI * index) / propeller.blades),
+    ),
   );
+}
+
+/** A propeller's hub. */
+export function hubGeometry({ radiusM }: PropellerShape): BufferGeometry {
   const hubRadiusM = HUB.radius * radiusM;
-  return mergeGeometries([
-    new CylinderGeometry(hubRadiusM, hubRadiusM, HUB.height * radiusM, HUB_SEGMENTS),
-    ...turned,
-  ]);
+  return new CylinderGeometry(hubRadiusM, hubRadiusM, HUB.height * radiusM, HUB_SEGMENTS);
 }

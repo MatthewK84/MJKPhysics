@@ -5,24 +5,13 @@
  * whether a new version of three.js still draws the sky that the viewer expects.
  */
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
 
 import { DRAW_CALL_BUDGET } from '../../src/airframe/build.ts';
 import { CASCADE_ENDS_M } from '../../src/light/cascades.ts';
 import { skyIlluminance, sunIlluminance } from '../../src/light/daylight.ts';
 import { daylightCalled } from '../../src/light/presets.ts';
 import type { AirframeCalls, CardLight, Refusal, ShadowView } from './bench/results.ts';
-
-const BENCH = 'http://localhost:4174/tests/browser/bench/index.html';
-
-async function measured(page: Page, query: string): Promise<unknown> {
-  await page.goto(`${BENCH}?${query}`);
-  const result = page.locator('#result');
-  await expect(result).not.toBeEmpty({ timeout: 60_000 });
-  const answer: unknown = JSON.parse((await result.textContent()) ?? '');
-  expect(answer).not.toHaveProperty('error');
-  return answer;
-}
+import { measured } from './measured.ts';
 
 for (const name of ['noon', 'afternoon', 'evening']) {
   test(`a card outdoors gets the light of the formulas: ${name}`, async ({ page }) => {
@@ -61,8 +50,8 @@ test("a Crazyflie's shadow from 2 m up is visible, steady and in place", async (
 test('every airframe keeps to its budget of draw calls', async ({ page }) => {
   const counts = (await measured(page, 'measure=calls&light=noon')) as readonly AirframeCalls[];
   expect(counts).toHaveLength(4);
-  // The test model is two parts; the X500's propellers turn two ways.
-  expect(counts.at(-1)?.calls).toBe(4);
+  // The test model is two parts; the X500's propellers are hubs, blades each way, and their blur.
+  expect(counts.at(-1)?.calls).toBe(6);
   for (const { calls, withShadows } of counts) {
     expect(calls).toBeGreaterThan(0);
     expect(calls).toBeLessThanOrEqual(DRAW_CALL_BUDGET);

@@ -208,6 +208,9 @@ type MissionWorld = World<Mission, Rkmk4>;
 pub struct Session {
     world: MissionWorld,
     ticks: u64,
+    /// How far each rotor has turned since tick 0, in its own direction. No force depends on it, so
+    /// it is beside the state and not in its fingerprint.
+    rotor_angles_rad: [f64; ROTORS],
 }
 
 impl Session {
@@ -247,6 +250,7 @@ impl Session {
         Ok(Self {
             world: World::new(mission, Rkmk4, start, PHYSICS_HZ)?,
             ticks: scenario.ticks,
+            rotor_angles_rad: [0.0; ROTORS],
         })
     }
 
@@ -262,10 +266,28 @@ impl Session {
         let left = self.ticks.saturating_sub(self.tick());
         let due = u32::try_from(left).unwrap_or(u32::MAX).min(ticks);
         for _ in 0..due {
+            let before = self.rotor_speeds_rad_s();
             self.world.step();
+            self.turn_rotors(before);
             self.check()?;
         }
         Ok(due)
+    }
+
+    fn rotor_speeds_rad_s(&self) -> [f64; ROTORS] {
+        let speeds = self.world.current().power.speeds;
+        speeds.map(|speed| speed.speed_rad_s)
+    }
+
+    /// Turns the rotors by the last tick, over which their speeds changed from `before_rad_s`
+    /// (the trapezoidal rule).
+    fn turn_rotors(&mut self, before_rad_s: [f64; ROTORS]) {
+        let after_rad_s = self.rotor_speeds_rad_s();
+        let half_tick_s = 0.5 / f64::from(PHYSICS_HZ);
+        let speeds = before_rad_s.into_iter().zip(after_rad_s);
+        for (angle, (before, after)) in self.rotor_angles_rad.iter_mut().zip(speeds) {
+            *angle += (before + after) * half_tick_s;
+        }
     }
 
     /// An error if the state is not finite.
@@ -280,13 +302,19 @@ impl Session {
         }
     }
 
-    /// The state now, and the ESC commands held over the last tick.
+    /// The state now, the ESC commands held over the last tick, and how far the rotors have turned.
     #[must_use]
     pub fn snapshot(&self) -> Snapshot {
         let state = self.world.current();
         let flight = &self.world.model().flight;
         let bus = flight.plant().bus(state);
-        snapshot(self.world.clock().time_s(), state, flight.commands(), bus)
+        snapshot(
+            self.world.clock().time_s(),
+            state,
+            flight.commands(),
+            bus,
+            self.rotor_angles_rad,
+        )
     }
 
     /// The ticks flown.

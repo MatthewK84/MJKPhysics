@@ -48,7 +48,7 @@ with [#39](https://github.com/MatthewK84/MJKPhysics/issues/39), which also recor
 
 ## The state
 
-The state is 25 64-bit floats in WebAssembly memory. `flight.state()` returns a view of them, not a
+The state is 29 64-bit floats in WebAssembly memory. `flight.state()` returns a view of them, not a
 copy, so the next step changes the numbers in it. Copy the view to keep a moment of the flight.
 
 | Fields | Meaning | Unit |
@@ -62,6 +62,7 @@ copy, so the next step changes the numbers in it. Copy the view to keep a moment
 | `command_0`, `command_1`, `command_2`, `command_3` | ESC commands held over the last tick, 0 to 1 | 1 |
 | `bus_voltage`, `battery_current` | the battery's terminal voltage and the current it delivers | V, A |
 | `charge_drawn` | charge drawn since full | A·s |
+| `rotor_angle_0`, `rotor_angle_1`, `rotor_angle_2`, `rotor_angle_3` | how far each rotor has turned since the start, in its own direction | rad |
 
 The order is defined once, in `crates/mjk-sim/src/snapshot.rs`. Find a field by its name, not by a
 number written in the page.

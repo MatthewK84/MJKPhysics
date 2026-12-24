@@ -28,3 +28,16 @@ export function exposureValue({ aperture, shutterS, iso }: CameraSettings): numb
 export function exposure(settings: CameraSettings): number {
   return 1000 / (FULL_AT_EV0 * 2 ** exposureValue(settings));
 }
+
+/** What a camera does to things that move fast. */
+export interface Shutter {
+  /** How long each row of the picture sees light, in seconds. */
+  readonly openS: number;
+  /** How long after the top row the bottom row is read, in seconds; 0 if all are read at once. */
+  readonly readoutS: number;
+}
+
+/** `settings` with the shutter open for `shutterS`, and the sensitivity that keeps the brightness. */
+export function withShutter(settings: CameraSettings, shutterS: number): CameraSettings {
+  return { ...settings, shutterS, iso: (settings.iso * settings.shutterS) / shutterS };
+}

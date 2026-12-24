@@ -13,8 +13,9 @@ use crate::log::Channel;
 use crate::scenario::ROTORS;
 use crate::validation::determinism::{CHANNELS, state_row};
 
-/// What a snapshot holds beyond the state log: the rotors, their ESCs' commands and the battery.
-const VEHICLE_FIELDS: [Channel; 11] = [
+/// What a snapshot holds beyond the state log: the rotors, their ESCs' commands, the battery, and
+/// how far each rotor has turned.
+const VEHICLE_FIELDS: [Channel; 15] = [
     Channel {
         name: "rotor_speed_0",
         unit: "rad/s",
@@ -59,6 +60,22 @@ const VEHICLE_FIELDS: [Channel; 11] = [
         name: "charge_drawn",
         unit: "A·s",
     },
+    Channel {
+        name: "rotor_angle_0",
+        unit: "rad",
+    },
+    Channel {
+        name: "rotor_angle_1",
+        unit: "rad",
+    },
+    Channel {
+        name: "rotor_angle_2",
+        unit: "rad",
+    },
+    Channel {
+        name: "rotor_angle_3",
+        unit: "rad",
+    },
 ];
 
 /// The numbers in a snapshot.
@@ -72,14 +89,15 @@ pub fn fields() -> impl Iterator<Item = Channel> {
     CHANNELS.into_iter().chain(VEHICLE_FIELDS)
 }
 
-/// The snapshot at `time_s` of a vehicle in `state`, whose ESCs hold `commands` (0 to 1) on
-/// `bus`.
+/// The snapshot at `time_s` of a vehicle in `state`, whose ESCs hold `commands` (0 to 1) on `bus`
+/// and whose rotors have turned by `angles_rad`, each in its own direction.
 #[must_use]
 pub fn snapshot(
     time_s: f64,
     state: &PlantState<ROTORS>,
     commands: [f64; ROTORS],
     bus: Bus,
+    angles_rad: [f64; ROTORS],
 ) -> Snapshot {
     let speeds = state.power.speeds.map(|speed| speed.speed_rad_s);
     let battery = [
@@ -91,7 +109,8 @@ pub fn snapshot(
         .into_iter()
         .chain(speeds)
         .chain(commands)
-        .chain(battery);
+        .chain(battery)
+        .chain(angles_rad);
     let mut row = [0.0; LEN];
     for (slot, value) in row.iter_mut().zip(values) {
         *slot = value;

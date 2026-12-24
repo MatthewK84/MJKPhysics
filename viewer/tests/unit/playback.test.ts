@@ -17,12 +17,21 @@ const FIELDS = [
   'attitude_x',
   'attitude_y',
   'attitude_z',
+  'rotor_speed_0',
+  'rotor_speed_1',
+  'rotor_angle_0',
+  'rotor_angle_1',
 ];
 
 /** A pose at `timeS`, `timeS` meters north and yawed by `degrees`. */
 function pose(timeS: number, degrees: number): Pose {
   const half = (degrees * Math.PI) / 360;
-  return { timeS, position: [timeS, 0, -1], attitude: [Math.cos(half), 0, 0, Math.sin(half)] };
+  return {
+    timeS,
+    position: [timeS, 0, -1],
+    attitude: [Math.cos(half), 0, 0, Math.sin(half)],
+    rotors: [{ angleRad: 100 * timeS, speedRadS: 100 + timeS }],
+  };
 }
 
 /** The yaw of a pose that only yaws, in degrees. */
@@ -31,11 +40,15 @@ function yawOf({ attitude: [w, , , z] }: Pose): number {
 }
 
 void test("a pose is read from the state by its fields' names", () => {
-  const state = Float64Array.of(0.25, 1, 2, -3, 99, 0.5, -0.5, 0.5, -0.5);
+  const state = Float64Array.of(0.25, 1, 2, -3, 99, 0.5, -0.5, 0.5, -0.5, 400, 500, 7, 8);
   assert.deepEqual(readPose(state, poseLayout(FIELDS)), {
     timeS: 0.25,
     position: [1, 2, -3],
     attitude: [0.5, -0.5, 0.5, -0.5],
+    rotors: [
+      { angleRad: 7, speedRadS: 400 },
+      { angleRad: 8, speedRadS: 500 },
+    ],
   });
   assert.throws(() => poseLayout(['time', 'north']), /no field called east/);
   assert.throws(() => readPose(new Float64Array(3), poseLayout(FIELDS)), RangeError);
@@ -46,6 +59,8 @@ void test('halfway in time is halfway in place and turn', () => {
   assert.equal(middle.timeS, 2);
   assert.equal(middle.position[0], 2);
   assert.ok(Math.abs(yawOf(middle) - 20) < 1e-9);
+  // 100 rad in between are 16 turns, and none is lost.
+  assert.deepEqual(middle.rotors, [{ angleRad: 200, speedRadS: 102 }]);
   assert.ok(Math.abs(Math.hypot(...middle.attitude) - 1) < 1e-15);
 });
 
