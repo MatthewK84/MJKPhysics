@@ -91,6 +91,7 @@ export class Strip {
     this.#camera.addEventListener('change', () => {
       action(cameraCalled(this.#camera.value));
     });
+    this.#camera.disabled = false;
   }
 
   /** Calls `action` when "Fly again" is pressed. */

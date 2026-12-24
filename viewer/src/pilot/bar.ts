@@ -72,6 +72,7 @@ export class PilotBar {
     this.#input.addEventListener('change', () => {
       action(this.#input.value);
     });
+    this.#input.disabled = false;
   }
 
   onTake(action: () => void): void {

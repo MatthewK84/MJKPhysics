@@ -51,8 +51,9 @@ export class Cockpit {
     this.#panel = new SetupPanel(this.#controls);
     this.#listenToBar();
     this.#listenToPage();
-    this.#listInputs();
     this.#hand('nobody');
+    // A device may have come before the page listened for one.
+    this.#offerNewest();
   }
 
   /** The flight is under way: its mission's, or a recording's. */
@@ -125,6 +126,16 @@ export class Cockpit {
     this.#bar.showInputs(this.#controls.choices(), this.#controls.choice);
   }
 
+  /** Lists the inputs, and takes the newest one in place of the keyboard unless a pilot flies. */
+  #offerNewest(): void {
+    const newest = this.#controls.choices().at(-1);
+    const free = this.#controls.choice === KEYBOARD && this.#hands !== 'pilot';
+    if (free && newest !== undefined) {
+      this.#choose(newest.value);
+    }
+    this.#listInputs();
+  }
+
   #choose(input: string): void {
     this.#controls.choose(input);
     this.#panel.refresh();
@@ -157,12 +168,7 @@ export class Cockpit {
 
   #listenToPage(): void {
     addEventListener('gamepadconnected', () => {
-      const newest = this.#controls.choices().at(-1);
-      const free = this.#controls.choice === KEYBOARD && this.#hands !== 'pilot';
-      if (free && newest !== undefined) {
-        this.#choose(newest.value);
-      }
-      this.#listInputs();
+      this.#offerNewest();
     });
     addEventListener('gamepaddisconnected', () => {
       this.#listInputs();
