@@ -28,6 +28,9 @@
   --focus-width: 2px;
   --control-h: 28px;
   --strip-h: 52px;
+  --bar-h: 36px;
+  --panel-w: 400px;
+  --live-w: 56px; /* a stick's travel in the setup panel */
 
   /* Motion */
   --duration-fast: 100ms;
@@ -43,6 +46,7 @@
   --text-secondary: #a1aab8;
   --text-muted: #8992a0; /* 4.5:1 or better on both surfaces */
   --focus-ring: #8abbff;
+  --status-caution: #e3a008; /* the pilot's input is lost, always beside its message */
   --status-critical: #ea696d; /* a flight that cannot start or go on, always beside its message */
 
   /* The scene: each surface's color in even white light. The renderer adds the daylight. */

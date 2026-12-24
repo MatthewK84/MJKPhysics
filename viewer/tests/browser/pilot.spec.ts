@@ -1,0 +1,224 @@
+/**
+ * Flying by hand in the built page (#39): from the keyboard, a gamepad and a radio, and that a
+ * flight flown by hand is the same flight when it is flown again, here and by `mjk replay`.
+ *
+ * Needs `npm run build`, and `cargo build -p mjk-cli --release --locked`. The devices are simulated:
+ * CI has none.
+ */
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+
+const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+
+/** What a simulated device reports. */
+interface SimulatedPad {
+  readonly id: string;
+  readonly mapping: string;
+  readonly axes: readonly number[];
+  readonly pressed: readonly number[];
+}
+
+const GAMEPAD: SimulatedPad = {
+  id: 'Test pad (STANDARD GAMEPAD Vendor: 0000 Product: 0000)',
+  mapping: 'standard',
+  axes: [0, 0, 0, 0],
+  pressed: [],
+};
+
+/** Eight channels, as EdgeTX sends them. */
+const RADIO: SimulatedPad = {
+  id: 'EdgeTX Test radio Joystick (Vendor: 1209 Product: 4f54)',
+  mapping: '',
+  axes: [0, 0, 0, 0, -1, 0, 0, 0],
+  pressed: [],
+};
+
+/** Has the page's Gamepad API show what `move` last sent, before any script runs. */
+async function simulateDevices(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    let shown: readonly object[] = [];
+    Object.defineProperty(navigator, 'getGamepads', { value: () => shown });
+    addEventListener('simulated-pads', (event) => {
+      if (event instanceof CustomEvent && Array.isArray(event.detail)) {
+        shown = event.detail;
+      }
+    });
+  });
+}
+
+/** Moves the simulated device to `pad`, or takes it away. */
+async function move(page: Page, pad: SimulatedPad | undefined): Promise<void> {
+  const pads =
+    pad === undefined
+      ? []
+      : [
+          {
+            ...pad,
+            index: 0,
+            connected: true,
+            buttons: Array.from({ length: 12 }, (_, index) => ({
+              pressed: pad.pressed.includes(index),
+            })),
+          },
+        ];
+  await page.evaluate((detail) => {
+    dispatchEvent(new CustomEvent('simulated-pads', { detail }));
+  }, pads);
+}
+
+async function connect(page: Page, pad: SimulatedPad): Promise<void> {
+  await move(page, pad);
+  await page.evaluate(() => {
+    dispatchEvent(new Event('gamepadconnected'));
+  });
+}
+
+/** Presses "Save flight" and returns the file's path. */
+async function savedFlight(page: Page): Promise<string> {
+  const waiting = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Save flight' }).click();
+  const download = await waiting;
+  expect(download.suggestedFilename()).toBe('crazyflie-hover-flight.json');
+  return download.path();
+}
+
+/** The names of the commands in the run log at `file`, in order, each once in a row. */
+function modesFlown(file: string): readonly string[] {
+  const names = readFileSync(file, 'utf8').matchAll(/"command":\{"([a-z]+)"/g);
+  const all = Array.from(names, ([, name]) => name ?? '');
+  return all.filter((name, index) => name !== all[index - 1]);
+}
+
+test('a flight flown from the keyboard replays to the same fingerprint, here and natively', async ({
+  page,
+}) => {
+  const problems: string[] = [];
+  page.on('pageerror', (error) => problems.push(error.message));
+  await page.goto('?scenario=crazyflie-hover');
+  await expect(page.locator('#mode')).toHaveText('Mission');
+  await page.getByRole('button', { name: 'Take control' }).click();
+  await expect(page.locator('#mode')).toHaveText('Position');
+  for (const mode of ['Altitude', 'Angle', 'Acro', 'Position']) {
+    const keys = ['KeyW', 'ArrowRight', 'KeyD', 'ArrowUp'];
+    for (const key of keys) {
+      await page.keyboard.down(key);
+    }
+    await page.waitForTimeout(300);
+    for (const key of keys) {
+      await page.keyboard.up(key);
+    }
+    await page.keyboard.press('KeyM');
+    await expect(page.locator('#mode')).toHaveText(mode);
+  }
+  await page.getByRole('button', { name: 'End flight' }).click();
+  await expect(page.locator('#status')).toHaveText('Ended');
+  const fingerprint = await page.locator('#fingerprint').innerText();
+
+  const file = await savedFlight(page);
+  expect(modesFlown(file)).toEqual(['position', 'altitude', 'angle', 'acro', 'position']);
+  expect(readFileSync(file, 'utf8')).toContain(`"final_hash":"${fingerprint}"`);
+  // Fails, and so does this test, if any sample, checkpoint or the end differs.
+  execFileSync(path.join(ROOT, 'target/release/mjk'), ['replay', file]);
+
+  await page.getByRole('button', { name: 'Replay' }).click();
+  await expect(page.locator('#mode')).toHaveText('Replay');
+  await page.keyboard.press('3');
+  await expect(page.locator('#status')).toHaveText('Ended', { timeout: 60_000 });
+  await expect(page.locator('#fingerprint')).toHaveText(fingerprint);
+  await expect(page.getByRole('alert')).toBeHidden();
+  expect(problems).toEqual([]);
+});
+
+test('a gamepad is chosen when it appears, changes modes, and holds the place when it is gone', async ({
+  page,
+}) => {
+  await simulateDevices(page);
+  await page.goto('?scenario=crazyflie-hover');
+  await expect(page.locator('#mode')).toHaveText('Mission');
+  await connect(page, GAMEPAD);
+  await expect(page.locator('#input option:checked')).toHaveText('Test pad');
+  await page.getByRole('button', { name: 'Take control' }).click();
+  await move(page, { ...GAMEPAD, axes: [0, -1, 0, 0], pressed: [3] });
+  await expect(page.locator('#mode')).toHaveText('Altitude');
+  await page.waitForTimeout(300);
+  await move(page, undefined);
+  await expect(page.locator('#note')).toContainText('Input lost');
+  await expect(page.locator('#mode')).toHaveText('Position');
+  await move(page, GAMEPAD);
+  await expect(page.locator('#note')).toHaveText('');
+  await page.getByRole('button', { name: 'End flight' }).click();
+  const file = await savedFlight(page);
+  expect(modesFlown(file)).toEqual(['position', 'altitude', 'position']);
+  const log = readFileSync(file, 'utf8');
+  expect(log).toContain('{"altitude":{"roll":0.0,"pitch":0.0,"yaw":0.0,"throttle":1.0}}');
+  expect(log).toMatch(/"inputs":\[.*\{"position":\{"roll":0\.0,[^}]*\}\}\}\]/);
+});
+
+test('a radio is calibrated, given a switch for its modes, and known again', async ({ page }) => {
+  await simulateDevices(page);
+  await page.goto('?scenario=crazyflie-hover');
+  await connect(page, RADIO);
+  await page.getByRole('button', { name: 'Setup' }).click();
+  const calibrate = page.locator('#calibrate');
+  await calibrate.click();
+  await calibrate.click();
+  await expect(page.locator('#calibrate-hint')).toContainText('Not moved to both ends: roll');
+  await calibrate.click();
+  for (const end of [-0.5, 0.5]) {
+    await move(page, { ...RADIO, axes: [end, end, end, end, -1, 0, 0, 0] });
+    // A few pictures, so that the page has read the axes.
+    await page.waitForTimeout(200);
+  }
+  await calibrate.click();
+  await expect(page.locator('#calibrate-hint')).toContainText('Calibrated.');
+  // Half of the axis is the whole stick now.
+  await expect(page.locator('.live').first()).toHaveAttribute('title', '100%');
+  await page.locator('#mode-input').selectOption({ label: 'Axis 5 as a switch' });
+  await page.locator('#switch-low').selectOption('Acro');
+  await page.getByRole('spinbutton', { name: 'Yaw rate in acro' }).fill('360');
+  await page.getByRole('spinbutton', { name: 'Yaw rate in acro' }).blur();
+
+  await page.reload();
+  await expect(page.locator('#mode')).toHaveText('Mission');
+  await connect(page, { ...RADIO, axes: [0, 0, 0, 0.5, -1, 0, 0, 0] });
+  await page.getByRole('button', { name: 'Take control' }).click();
+  await expect(page.locator('#mode')).toHaveText('Acro');
+  await page.waitForTimeout(100);
+  await move(page, { ...RADIO, axes: [0, 0, 0, 0, 0, 0, 0, 0] });
+  await expect(page.locator('#mode')).toHaveText('Altitude');
+  await page.getByRole('button', { name: 'End flight' }).click();
+  const log = readFileSync(await savedFlight(page), 'utf8');
+  expect(log).toContain('{"acro":{"rates_rad_s":[0.0,0.0,6.283185307179586],"throttle":0.0}}');
+});
+
+test('with the free camera the letters move the camera and the arrows still fly', async ({
+  page,
+}) => {
+  await page.goto('?scenario=crazyflie-hover&camera=free');
+  await expect(page.locator('#mode')).toHaveText('Mission');
+  await page.getByRole('button', { name: 'Take control' }).click();
+  await page.keyboard.down('KeyW');
+  await page.keyboard.down('ArrowUp');
+  await page.waitForTimeout(600);
+  await page.getByRole('button', { name: 'End flight' }).click();
+  const log = readFileSync(await savedFlight(page), 'utf8');
+  expect(log).toContain('"pitch":-1.0,"yaw":0.0,"throttle":0.0');
+  expect(log).not.toMatch(/"throttle":-?(0\.\d*[1-9]|1\.0)/);
+});
+
+test('a flight that comes down ends there, and says how fast it was', async ({ page }) => {
+  await page.goto('?scenario=crazyflie-hover');
+  await expect(page.locator('#mode')).toHaveText('Mission');
+  await page.getByRole('button', { name: 'Take control' }).click();
+  await page.keyboard.press('KeyM');
+  await page.keyboard.press('KeyM');
+  await expect(page.locator('#mode')).toHaveText('Angle');
+  await page.keyboard.down('KeyS');
+  await expect(page.locator('#status')).toHaveText('Ended');
+  await expect(page.locator('#touchdown')).toHaveText(/^Came down at \d+\.\d m\/s$/);
+});

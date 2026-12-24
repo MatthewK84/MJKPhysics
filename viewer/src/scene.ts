@@ -86,6 +86,11 @@ export class FlightScene {
     return 'isWebGPUBackend' in this.#renderer.backend ? 'WebGPU' : 'WebGL2';
   }
 
+  /** The camera in use. */
+  get camera(): CameraName {
+    return this.#rig.name;
+  }
+
   /** Calls `frame` before every repaint of the screen, with the page's clock in milliseconds. */
   async start(frame: (timeMs: number) => void): Promise<void> {
     await this.#renderer.setAnimationLoop(frame);
