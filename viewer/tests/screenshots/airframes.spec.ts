@@ -1,4 +1,4 @@
-/** The two real airframes, for the book's Airframe shapes page (#36). */
+/** The two real airframes with sharp blades, for the book's Airframe shapes page (#36). */
 import { fileURLToPath } from 'node:url';
 
 import { expect, test } from '@playwright/test';
@@ -14,7 +14,7 @@ for (const [scenario, name] of [
   ['crazyflie-hover', 'crazyflie'],
 ] as const) {
   test(`picture of the ${name}`, async ({ page }) => {
-    await page.goto(`?scenario=${scenario}&at=2.5&graphics=webgl2`);
+    await page.goto(`?scenario=${scenario}&at=2.5&shutter=8000&graphics=webgl2`);
     await expect(page.locator('#status')).toHaveText('Paused');
     await expect(page.locator('#rate')).toHaveText(/^\d+ fps$/, { timeout: 60_000 });
     await page.screenshot({ path: `${PICTURES}airframe-${name}.png`, clip: MIDDLE });

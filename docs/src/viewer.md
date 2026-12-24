@@ -20,6 +20,8 @@ Then open the address it prints. The address chooses what to fly and how to draw
 | `?scenario=hover` | flies `scenarios/hover.toml`; any file in `scenarios/` works |
 | `?light=noon` | sets the time of day: `noon`, `afternoon` or `evening` |
 | `?at=12` | shows the flight standing still, 12 s after its start |
+| `?shutter=2000` | opens the camera's shutter for 1/2000 s, at the same brightness ([Rotor appearance](rotor-appearance.md#two-other-cameras)) |
+| `?readout=16` | reads the picture from top to bottom over 16 ms, as a rolling shutter does |
 | `?graphics=webgl2` | draws with WebGL2 even where the browser has WebGPU |
 
 Join two with `&`. The scenario and airframe files are built into the page, so a changed file needs
@@ -66,6 +68,7 @@ Attitudes are blended linearly and scaled back to length 1. Over one update, 8 m
 | A failure is shown, and can be retried | the engine's download is blocked, then allowed |
 | A chosen moment stands still, and a wrong address is refused | `?at=` and `?light=` in the same file |
 | Light and shadows | `viewer/tests/browser/light.spec.ts` measures them in the picture ([Daylight](daylight.md#what-was-measured)) |
+| Propellers look as their speed and the shutter have it | see [Rotor appearance](rotor-appearance.md#what-ci-checks) |
 | The vehicle is the one the file describes | see [Airframe shapes](airframe-shapes.md#what-ci-checks) |
 | Axes are converted correctly | `viewer/tests/unit/frames.test.ts`: each axis, roll, pitch and yaw, and 200 attitudes for which turning then converting must equal converting then turning |
 | Blending and pacing | `viewer/tests/unit/playback.test.ts` and `timing.test.ts` |

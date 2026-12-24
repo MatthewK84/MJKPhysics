@@ -16,6 +16,7 @@
 - [Viewer](viewer.md)
   - [Daylight](daylight.md)
   - [Airframe shapes](airframe-shapes.md)
+  - [Rotor appearance](rotor-appearance.md)
 
 # Physics
 
