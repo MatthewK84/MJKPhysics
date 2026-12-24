@@ -100,11 +100,55 @@ export interface ShadowView {
 }
 
 /** What the instruments and plots take of a picture, in milliseconds. */
-export interface InstrumentCost {
+export interface InstrumentCost extends PictureCost {
+  readonly plots: number;
+}
+
+/** What a part of the page takes of a picture, in milliseconds. */
+export interface PictureCost {
   readonly pictures: number;
   readonly meanMs: number;
   /** 99 of 100 pictures take less. */
   readonly nearlyAllMs: number;
   readonly worstMs: number;
-  readonly plots: number;
+}
+
+/** What all the overlays take. */
+export interface OverlayCost {
+  /** Finding out where everything goes, and writing the list. */
+  readonly update: PictureCost;
+  /** Handing a picture of them and nothing else to the graphics interface. */
+  readonly drawn: PictureCost;
+  /** The same for a picture of nothing. */
+  readonly empty: PictureCost;
+}
+
+/** The size of the pictures of a made-up moment. */
+export const ARROWS_PICTURE = { width: 1440, height: 960 };
+
+/** From the camera to the vehicle of that moment, in meters. */
+export const AWAY_M = 3;
+
+/** A moment that no flight has: the forces are not each other's sum. Everything else is 0. */
+export const MADE_UP: Readonly<Record<string, number>> = {
+  drag_x: -0.6,
+  aero_force_north: 6,
+  aero_force_east: 9,
+  aero_force_down: -14,
+  aero_moment_x: 0.3,
+  aero_moment_z: 0.2,
+  velocity_east: -3,
+  velocity_down: 1,
+  rotor_force_x_0: 4,
+  rotor_force_z_0: -10,
+};
+
+/** Where one arrow was painted in a picture. */
+export interface ArrowView {
+  /** The engine's name of its vector, without the axes. */
+  readonly name: string;
+  readonly bend: number;
+  readonly fovDeg: number;
+  /** Every point of its color, in points right of and above the middle. */
+  readonly points: readonly (readonly [right: number, up: number])[];
 }

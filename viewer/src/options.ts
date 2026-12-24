@@ -1,6 +1,8 @@
 import { cameraCalled } from './cameras/names.ts';
 import type { Lens, Mounted } from './cameras/fpv.ts';
 import type { CameraName } from './cameras/names.ts';
+import { overlaysCalled } from './overlays/names.ts';
+import type { OverlayName } from './overlays/names.ts';
 
 /** What the page's address asks for, such as `?scenario=hover&graphics=webgl2`. */
 export interface Options {
@@ -20,6 +22,8 @@ export interface Options {
   readonly mounted: Mounted;
   /** Begin with the instruments and plots. */
   readonly instruments: boolean;
+  /** The debug overlays to begin with. */
+  readonly overlays: readonly OverlayName[];
 }
 
 const DEFAULT_SCENARIO = 'square';
@@ -100,5 +104,6 @@ export function readOptions(query: string): Options {
       lens: lens(values.get('lens') ?? 'ordinary'),
     },
     instruments: isOn('instruments', values.get('instruments') ?? 'on'),
+    overlays: overlaysCalled(values.get('overlays')),
   };
 }

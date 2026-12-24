@@ -28,6 +28,7 @@
   --border-width: 1px;
   --focus-width: 2px;
   --control-h: 28px;
+  --row-h: 24px;
   --strip-h: 52px;
   --bar-h: 36px;
   --panel-w: 400px;
@@ -65,6 +66,16 @@
   --line-rotor-2: #b37ab8;
   --line-rotor-3: #879f18;
   --line-vehicle: #a1aab8;
+
+  /*
+   * Arrows in the scene, which share the axes' and rotors' colors above. The three that are only here
+   * can be told apart with any usual color vision, and each has its name at its tip.
+   */
+  --overlay-force: #c08a10;
+  --overlay-moment: #d55181;
+  --overlay-velocity: #1a9fc0;
+  --overlay-world: #a1aab8;
+  --overlay-trail: #e3e7ed;
 
   /* The attitude indicator: what is above the horizon, and what is below */
   --hud-sky: #2b5c8a;

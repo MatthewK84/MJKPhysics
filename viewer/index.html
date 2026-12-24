@@ -81,6 +81,16 @@
       <button id="instruments" type="button" title="Key I" aria-pressed="true" disabled>
         Instruments
       </button>
+      <button
+        id="overlays"
+        type="button"
+        title="Key O"
+        aria-expanded="false"
+        aria-controls="overlay-list"
+        disabled
+      >
+        Overlays
+      </button>
       <button id="setup" type="button" aria-expanded="false" aria-controls="panel" disabled>
         Setup
       </button>
@@ -96,6 +106,92 @@
           id="scene"
           aria-label="The vehicle in flight over concrete with joints 1 m apart"
         ></canvas>
+        <section id="overlay-list" class="overlay-list" aria-label="Overlays" hidden>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Overlay</th>
+                <td title="What the overlays take of each picture, on average">
+                  <span id="overlay-cost">–</span> a frame
+                </td>
+                <td class="overlay-scale">1 m is</td>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">
+                  <button id="overlay-body" type="button" aria-pressed="false">Body axes</button>
+                </th>
+                <td id="overlay-body-keys" class="overlay-keys"></td>
+                <td id="overlay-body-scale" class="overlay-scale"></td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <button id="overlay-world" type="button" aria-pressed="false">World axes</button>
+                </th>
+                <td id="overlay-world-keys" class="overlay-keys"></td>
+                <td id="overlay-world-scale" class="overlay-scale"></td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <button id="overlay-thrust" type="button" aria-pressed="false">
+                    Rotor forces
+                  </button>
+                </th>
+                <td id="overlay-thrust-keys" class="overlay-keys"></td>
+                <td id="overlay-thrust-scale" class="overlay-scale"></td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <button id="overlay-drag" type="button" aria-pressed="false">
+                    Airframe drag
+                  </button>
+                </th>
+                <td id="overlay-drag-keys" class="overlay-keys"></td>
+                <td id="overlay-drag-scale" class="overlay-scale"></td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <button id="overlay-force" type="button" aria-pressed="false">
+                    Force of the air
+                  </button>
+                </th>
+                <td id="overlay-force-keys" class="overlay-keys"></td>
+                <td id="overlay-force-scale" class="overlay-scale"></td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <button id="overlay-moment" type="button" aria-pressed="false">
+                    Moment of the air
+                  </button>
+                </th>
+                <td id="overlay-moment-keys" class="overlay-keys"></td>
+                <td id="overlay-moment-scale" class="overlay-scale"></td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <button id="overlay-velocity" type="button" aria-pressed="false">Velocity</button>
+                </th>
+                <td id="overlay-velocity-keys" class="overlay-keys"></td>
+                <td id="overlay-velocity-scale" class="overlay-scale"></td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <button id="overlay-centers" type="button" aria-pressed="false">Centers</button>
+                </th>
+                <td id="overlay-centers-keys" class="overlay-keys"></td>
+                <td id="overlay-centers-scale" class="overlay-scale"></td>
+              </tr>
+              <tr>
+                <th scope="row">
+                  <button id="overlay-trails" type="button" aria-pressed="false">Trails</button>
+                </th>
+                <td id="overlay-trails-keys" class="overlay-keys"></td>
+                <td id="overlay-trails-scale" class="overlay-scale"></td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
         <section id="hud" class="hud" aria-label="Instruments" hidden>
           <svg id="horizon" class="horizon" viewBox="-50 -50 100 100" role="img">
             <title>Attitude</title>
