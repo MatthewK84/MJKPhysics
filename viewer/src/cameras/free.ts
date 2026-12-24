@@ -3,7 +3,7 @@ import { Euler, Quaternion, Vector3 } from 'three/webgpu';
 
 import { atRest, pointSpringStep } from './spring.ts';
 import type { PointSpring } from './spring.ts';
-import { USUAL_FOV_DEG, aboveGround, lookingAt } from './view.ts';
+import { USUAL_LENS, aboveGround, lookingAt } from './view.ts';
 import type { CameraKind, View } from './view.ts';
 
 /** How fast a held key moves the camera, in meters a second. */
@@ -63,6 +63,6 @@ export const free: CameraKind<Free> = {
   view: (state) => ({
     position: state.spring.value,
     attitude: attitudeOf(state),
-    fovDeg: USUAL_FOV_DEG,
+    ...USUAL_LENS,
   }),
 };

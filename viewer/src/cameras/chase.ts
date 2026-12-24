@@ -4,7 +4,7 @@ import { Quaternion, Vector3 } from 'three/webgpu';
 import { toRenderPosition } from '../frames.ts';
 import { atRest, pointSpringStep } from './spring.ts';
 import type { PointSpring } from './spring.ts';
-import { USUAL_FOV_DEG, aboveGround, lookingAt } from './view.ts';
+import { USUAL_LENS, aboveGround, lookingAt } from './view.ts';
 import type { CameraKind, Subject } from './view.ts';
 
 /**
@@ -53,6 +53,6 @@ export const chase: CameraKind<Chase> = {
   },
   view: ({ spring }, { place }) => {
     const position = aboveGround(spring.value);
-    return { position, attitude: lookingAt(position, place), fovDeg: USUAL_FOV_DEG };
+    return { position, attitude: lookingAt(position, place), ...USUAL_LENS };
   },
 };

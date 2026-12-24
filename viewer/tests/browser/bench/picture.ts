@@ -3,14 +3,19 @@
 export const WIDTH = 480;
 export const HEIGHT = 320;
 
-/** Linear luminance from 0 to 1 of each point of the picture on `canvas`, row by row. */
-export function luminances(canvas: HTMLCanvasElement): Float64Array {
+/** The levels of red, green, blue and alpha, from 0 to 255, of each point on `canvas`. */
+export function levels(canvas: HTMLCanvasElement): Uint8ClampedArray {
   const copy = new OffscreenCanvas(WIDTH, HEIGHT).getContext('2d');
   if (copy === null) {
     throw new Error('no 2D canvas');
   }
   copy.drawImage(canvas, 0, 0);
-  const { data } = copy.getImageData(0, 0, WIDTH, HEIGHT);
+  return copy.getImageData(0, 0, WIDTH, HEIGHT).data;
+}
+
+/** Linear luminance from 0 to 1 of each point of the picture on `canvas`, row by row. */
+export function luminances(canvas: HTMLCanvasElement): Float64Array {
+  const data = levels(canvas);
   const linear = (index: number): number => {
     const value = (data[index] ?? 0) / 255;
     return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;

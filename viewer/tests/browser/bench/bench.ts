@@ -3,8 +3,8 @@
  *
  * `?measure=card` lights a gray card with the sky and with the sun. `?measure=shadow` moves a
  * camera past the shadow of a Crazyflie. `?measure=calls` counts what each airframe costs to draw
- * (#36). `?measure=blur` and `?measure=steps` look along the axis of a turning propeller (#37), and
- * `?measure=outside&picture=` tries a model whose picture is outside it. The answer is JSON in `#result`.
+ * (#36). `?measure=blur` and `?measure=steps` look along the axis of a turning propeller (#37),
+ * `?measure=lens` through a fisheye (#38), and `?measure=outside&picture=` tries a model whose picture is outside it. The answer is JSON in `#result`.
  */
 import {
   LinearToneMapping,
@@ -32,6 +32,7 @@ import { airframeText, scenarioText } from '../../../src/physics/scenario-files.
 import { airframeColors } from '../../../src/tokens.ts';
 import { testModel } from '../../test-model.ts';
 import type { TestModel } from '../../test-model.ts';
+import { measureLens } from './lens.ts';
 import { HEIGHT, WIDTH, luminances } from './picture.ts';
 import { blurSteps, blurViews } from './propeller.ts';
 import type {
@@ -39,6 +40,7 @@ import type {
   BlurSteps,
   BlurViews,
   CardLight,
+  LensViews,
   Refusal,
   ShadowView,
 } from './results.ts';
@@ -252,6 +254,19 @@ async function measureCalls(bench: Bench): Promise<readonly AirframeCalls[]> {
   return counts;
 }
 
+/** Looks at the X500 through several lenses. */
+async function lensViews({ renderer, outdoors, camera }: Bench): Promise<LensViews> {
+  const { group, turn } = await vehicleOf('x500-hover');
+  group.position.set(0, 2, 0);
+  // Partly blurred blades, bent by the rolling shutter, show if their rows go wrong.
+  const turns = MIXED_TURNS.map((rotor) => ({ ...rotor, speedRadS: 600 }));
+  turn(turns, { openS: 1 / 2000, readoutS: 1 / 50 });
+  outdoors.scene.add(group);
+  camera.position.set(0.8, 2.6, 1.4);
+  camera.lookAt(group.position);
+  return measureLens(renderer, outdoors.scene, camera);
+}
+
 /** What the viewer says to a model with a picture at `pictureUrl`, outside its file. */
 async function refusal(pictureUrl: string): Promise<Refusal> {
   try {
@@ -263,7 +278,13 @@ async function refusal(pictureUrl: string): Promise<Refusal> {
 }
 
 type Answer =
-  BlurSteps | BlurViews | CardLight | readonly ShadowView[] | readonly AirframeCalls[] | Refusal;
+  | BlurSteps
+  | BlurViews
+  | CardLight
+  | LensViews
+  | readonly ShadowView[]
+  | readonly AirframeCalls[]
+  | Refusal;
 
 async function run(): Promise<Answer> {
   const query = new URLSearchParams(location.search);
@@ -283,6 +304,8 @@ async function run(): Promise<Answer> {
       return blurViews(renderer, await x500Propeller());
     case 'steps':
       return blurSteps(renderer, await x500Propeller());
+    case 'lens':
+      return lensViews(bench);
     case 'calls':
       return measureCalls(bench);
     case 'outside':

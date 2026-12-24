@@ -4,7 +4,7 @@ import { Vector3 } from 'three/webgpu';
 import { toRenderPosition } from '../frames.ts';
 import { atRest, pointSpringStep } from './spring.ts';
 import type { PointSpring } from './spring.ts';
-import { USUAL_FOV_DEG, lookingAt } from './view.ts';
+import { USUAL_LENS, lookingAt } from './view.ts';
 import type { CameraKind } from './view.ts';
 
 /** 8 m southwest of the start, with eyes 1.7 m above the ground. */
@@ -31,7 +31,7 @@ export const observer: CameraKind<Observer> = {
   }),
   view: ({ aim }, { spanM }) => {
     const half = Math.atan((HEIGHT_SPANS * spanM) / 2 / EYES.distanceTo(aim.value));
-    const fovDeg = Math.min(Math.max((2 * half * 180) / Math.PI, NARROWEST_DEG), USUAL_FOV_DEG);
-    return { position: EYES.clone(), attitude: lookingAt(EYES, aim.value), fovDeg };
+    const fovDeg = Math.min(Math.max((2 * half * 180) / Math.PI, NARROWEST_DEG), USUAL_LENS.fovDeg);
+    return { position: EYES.clone(), attitude: lookingAt(EYES, aim.value), fovDeg, bend: 0 };
   },
 };

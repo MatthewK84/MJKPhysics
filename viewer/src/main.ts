@@ -155,9 +155,9 @@ function offerCameras(scene: FlightScene, strip: Strip, first: CameraName): void
 /** Reads what the address asks for, starts the graphics, then the flight. */
 async function start(strip: Strip): Promise<void> {
   const options = readOptions(location.search);
-  const { scenario, readoutS, forceWebGl2, pauseAtS, camera, tiltDeg } = options;
+  const { scenario, readoutS, forceWebGl2, pauseAtS, camera, mounted } = options;
   strip.showScenario(scenario);
-  const look = { daylight: daylightFor(options), readoutS, camera, tiltDeg };
+  const look = { daylight: daylightFor(options), readoutS, camera, mounted };
   const scene = await FlightScene.create(sceneCanvas(), look, forceWebGl2);
   strip.showGraphics(scene.graphics);
   offerCameras(scene, strip, camera);
