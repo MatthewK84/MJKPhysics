@@ -98,6 +98,7 @@ export class SetupPanel {
       this.#open.setAttribute('aria-expanded', String(!this.#panel.hidden));
       this.refresh();
     });
+    this.#open.disabled = false;
     this.#modeInput.addEventListener('change', () => {
       this.#changeModeInput();
     });
