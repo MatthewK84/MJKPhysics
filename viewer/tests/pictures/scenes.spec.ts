@@ -12,7 +12,7 @@ const SCENES = {
   evening: 'scenario=square&at=2.5&light=evening',
   orbit: 'scenario=x500-hover&at=2.5&camera=orbit&shutter=8000',
   'rolling-shutter': 'scenario=x500-hover&at=2.5&camera=orbit&shutter=4000&readout=30',
-  fpv: 'scenario=square&at=10&camera=fpv',
+  fpv: 'scenario=square&at=10&camera=fpv&tilt=-30',
   fisheye: 'scenario=square&at=10&camera=fpv&lens=fisheye',
   observer: 'scenario=square&at=2.5&camera=observer',
   free: 'scenario=square&at=2.5&camera=free',

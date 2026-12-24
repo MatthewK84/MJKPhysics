@@ -21,7 +21,12 @@ export default defineConfig({
   timeout: 300_000,
   expect: { timeout: 120_000 },
   forbidOnly: process.env['CI'] !== undefined,
-  workers: 1,
+  // The smoke check measures time, so it has the processor to itself; then two pictures at a time.
+  projects: [
+    { name: 'smoke', testMatch: 'smoke.spec.ts' },
+    { name: 'pictures', testIgnore: 'smoke.spec.ts', dependencies: ['smoke'] },
+  ],
+  workers: 2,
   reporter: 'list',
   use: { baseURL: ADDRESS, viewport: { width: 640, height: 360 } },
   webServer: {

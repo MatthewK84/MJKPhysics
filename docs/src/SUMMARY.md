@@ -21,6 +21,7 @@
   - [Pilot input](pilot-input.md)
   - [Instruments and telemetry](instruments.md)
   - [Debug overlays](overlays.md)
+  - [Expected pictures](pictures.md)
 
 # Physics
 

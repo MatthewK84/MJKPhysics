@@ -9,8 +9,11 @@ import type { Locator, Page } from '@playwright/test';
  */
 const TOLERANCE = { threshold: 0.02, maxDiffPixels: 25 } as const;
 
-/** What the page measures of itself, which is different every time. */
-const MEASURED = ['#rate', '#slowest', '#age', '#overlay-cost', '#cost'] as const;
+/**
+ * Leaves out what the page measures of itself, which is different every time. It takes no room either,
+ * because its width would move what is beside it.
+ */
+const WITHOUT_MEASURED = '#rate, #slowest, #age, #overlay-cost, #cost { display: none; }';
 
 /** Opens `query` in WebGL2, which every computer can draw, and waits until it shows `status`. */
 export async function open(page: Page, query: string, status = 'Paused'): Promise<void> {
@@ -32,32 +35,32 @@ export async function drawn(page: Page): Promise<void> {
 }
 
 /** A picture of `shown`, without what the page measures of itself. */
-async function pictureOf(page: Page, shown: Page | Locator): Promise<Buffer> {
+async function pictureOf(shown: Page | Locator): Promise<Buffer> {
   return shown.screenshot({
     animations: 'disabled',
-    mask: MEASURED.map((id) => page.locator(id)),
+    style: WITHOUT_MEASURED,
     timeout: 120_000,
   });
 }
 
 /** Fails unless the scene is as in expected/`name`.png. */
 export async function expectScene(page: Page, name: string): Promise<void> {
-  const picture = await pictureOf(page, page.locator('#scene'));
+  const picture = await pictureOf(page.locator('#scene'));
   expect(picture).toMatchSnapshot(`${name}.png`, TOLERANCE);
 }
 
 /** Fails unless the whole page is as in expected/`name`.png. */
 export async function expectPage(page: Page, name: string): Promise<void> {
-  expect(await pictureOf(page, page)).toMatchSnapshot(`${name}.png`, TOLERANCE);
+  expect(await pictureOf(page)).toMatchSnapshot(`${name}.png`, TOLERANCE);
 }
 
 /** Fails if the scene could pass for expected/`name`.png. */
 export async function expectOtherScene(page: Page, name: string): Promise<void> {
-  const picture = await pictureOf(page, page.locator('#scene'));
+  const picture = await pictureOf(page.locator('#scene'));
   expect(picture).not.toMatchSnapshot(`${name}.png`, TOLERANCE);
 }
 
 /** Fails if the whole page could pass for expected/`name`.png. */
 export async function expectOtherPage(page: Page, name: string): Promise<void> {
-  expect(await pictureOf(page, page)).not.toMatchSnapshot(`${name}.png`, TOLERANCE);
+  expect(await pictureOf(page)).not.toMatchSnapshot(`${name}.png`, TOLERANCE);
 }

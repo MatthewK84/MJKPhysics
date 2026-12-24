@@ -46,12 +46,13 @@ fixed-wing aircraft.
 > the rotor tiers up to forward flight, allocation, two controllers, scenario files, the first
 > two real airframes, the Crazyflie 2.x and the Holybro X500 V2, and the
 > [multirotor validation report](https://matthewk84.github.io/MJKPhysics/validation/multirotor-report.html)
-> are done. [M3 · Renderer foundation](https://github.com/MatthewK84/MJKPhysics/milestone/4) has
-> begun: the [browser bindings](https://matthewk84.github.io/MJKPhysics/bindings.html), whose
+> are done. [M3 · Renderer foundation](https://github.com/MatthewK84/MJKPhysics/milestone/4) is
+> complete: the [browser bindings](https://matthewk84.github.io/MJKPhysics/bindings.html), whose
 > flights CI compares with native ones at every tick, and a
-> [viewer](https://matthewk84.github.io/MJKPhysics/viewer.html) that flies a scenario in real time and
-> lets you [take it over](https://matthewk84.github.io/MJKPhysics/pilot-input.html) from the keyboard, a
-> gamepad or a radio.
+> [viewer](https://matthewk84.github.io/MJKPhysics/viewer.html) that flies a scenario in real time,
+> with daylight, five cameras, instruments and force overlays, and lets you
+> [take it over](https://matthewk84.github.io/MJKPhysics/pilot-input.html) from the keyboard, a gamepad
+> or a radio.
 > The banner above is a concept illustration generated from code in [`assets/readme/`](assets/readme/):
 > a true perspective projection whose frames, vectors and rotor spin directions follow the project's
 > conventions. Screenshots from the engine will replace it once the renderer milestone lands.
@@ -240,8 +241,8 @@ The viewer aims for the look of a modern game engine while staying honest to the
 
 ## Roadmap
 
-46 issues remain open, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1): the
-45 of milestones M2 to M8, and the roadmap issue itself. Each issue lists its scope, acceptance
+45 issues remain open, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1): the
+44 of milestones M2 to M8, and the roadmap issue itself. Each issue lists its scope, acceptance
 criteria, references and dependencies.
 
 | Milestone | Delivers | Issues in total |
