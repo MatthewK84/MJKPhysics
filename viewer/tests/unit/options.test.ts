@@ -15,6 +15,7 @@ void test('an empty address flies the square in the afternoon', () => {
     camera: 'chase',
     mounted: { tiltDeg: 10, lens: 'ordinary' },
     instruments: true,
+    overlays: [],
   });
 });
 
@@ -33,6 +34,7 @@ void test('every option is read', () => {
       camera: 'fpv',
       mounted: { tiltDeg: -5, lens: 'fisheye' },
       instruments: false,
+      overlays: [],
     },
   );
 });
@@ -57,5 +59,14 @@ void test('a camera, tilt or lens that is not there is refused', () => {
   assert.throws(() => readOptions('?lens=zoom'), /"lens" must be ordinary or fisheye/);
   for (const tilt of ['', 'up', '91', '-91', 'Infinity']) {
     assert.throws(() => readOptions(`?tilt=${tilt}`), /"tilt" must be .* from -90 to 90/);
+  }
+});
+
+void test('overlays are named in the address, and one that is not there is refused', () => {
+  assert.deepEqual(readOptions('?overlays=thrust,trails').overlays, ['thrust', 'trails']);
+  assert.equal(readOptions('?overlays=all').overlays.length, 9);
+  assert.deepEqual(readOptions('').overlays, []);
+  for (const overlays of ['', 'wind', 'thrust,', 'Thrust']) {
+    assert.throws(() => readOptions(`?overlays=${overlays}`), /"overlays" must be all or some of/);
   }
 });

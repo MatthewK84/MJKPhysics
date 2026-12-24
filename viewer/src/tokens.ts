@@ -3,10 +3,15 @@ import { Color } from 'three/webgpu';
 
 import type { AirframeColors } from './airframe/materials.ts';
 
+/** The color in tokens.css called `--<name>`. */
+export function tokenColor(name: string): Color {
+  const value = getComputedStyle(document.documentElement).getPropertyValue(`--${name}`);
+  return new Color(value.trim());
+}
+
 /** The color in tokens.css called `--scene-<name>`. */
 export function sceneColor(name: string): Color {
-  const value = getComputedStyle(document.documentElement).getPropertyValue(`--scene-${name}`);
-  return new Color(value.trim());
+  return tokenColor(`scene-${name}`);
 }
 
 /** The colors of a vehicle's parts. */

@@ -1,6 +1,6 @@
 /** The scene: the outdoors, the vehicle, and the cameras that watch it. */
 import { PerspectiveCamera, Quaternion, Vector3 } from 'three/webgpu';
-import type { WebGPURenderer } from 'three/webgpu';
+import type { Group, WebGPURenderer } from 'three/webgpu';
 
 import type { Vehicle } from './airframe/build.ts';
 import { spanM } from './airframe/shape.ts';
@@ -9,6 +9,7 @@ import { mountOf } from './cameras/fpv.ts';
 import type { Mounted } from './cameras/fpv.ts';
 import { CameraInput } from './cameras/input.ts';
 import { LensPass } from './cameras/lens-pass.ts';
+import { frameOf, straightness } from './cameras/lens.ts';
 import type { CameraName } from './cameras/names.ts';
 import { CameraRig } from './cameras/rig.ts';
 import { NO_STEERING } from './cameras/view.ts';
@@ -109,6 +110,18 @@ export class FlightScene {
     this.#vehicle = vehicle;
     this.#vehicle.group.visible = false;
     this.#outdoors.scene.add(vehicle.group);
+  }
+
+  /** Puts `group` in the scene: drawings that are no part of the world. */
+  annotate(group: Group): void {
+    this.#outdoors.scene.add(group);
+  }
+
+  /** The height of a point of the page, 1 m in front of the middle of the camera's lens. */
+  get perPixel(): number {
+    const { bend, fovDeg } = this.#rig.view;
+    const k = straightness(Math.min(Math.max(bend, 0), 1));
+    return (2 * frameOf(fovDeg, this.#camera.aspect, k).shown) / this.#canvas.clientHeight;
   }
 
   /** Looks through the camera called `name` from now on. */

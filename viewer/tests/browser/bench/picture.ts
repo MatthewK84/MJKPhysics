@@ -5,12 +5,13 @@ export const HEIGHT = 320;
 
 /** The levels of red, green, blue and alpha, from 0 to 255, of each point on `canvas`. */
 export function levels(canvas: HTMLCanvasElement): Uint8ClampedArray {
-  const copy = new OffscreenCanvas(WIDTH, HEIGHT).getContext('2d');
+  const { width, height } = canvas;
+  const copy = new OffscreenCanvas(width, height).getContext('2d');
   if (copy === null) {
     throw new Error('no 2D canvas');
   }
   copy.drawImage(canvas, 0, 0);
-  return copy.getImageData(0, 0, WIDTH, HEIGHT).data;
+  return copy.getImageData(0, 0, width, height).data;
 }
 
 /** Linear luminance from 0 to 1 of each point of the picture on `canvas`, row by row. */
