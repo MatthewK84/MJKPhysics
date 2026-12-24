@@ -84,6 +84,8 @@ pub struct Drawing {
     pub model: Option<String>,
     /// The airframe's reference point, where a model's origin goes, from the center of mass, m.
     pub reference_m: Vec3<Body>,
+    /// The mass, kg, for the scale of the forces drawn on it.
+    pub mass_kg: f64,
     /// Where the airframe's drag acts, from the center of mass, m, if the file gives it any.
     pub center_of_pressure_m: Option<Vec3<Body>>,
     /// Every propeller that a rotor carries, by its key's order.
@@ -120,6 +122,7 @@ impl Drawing {
             color: visual.color,
             model: visual.model,
             reference_m: Vec3::zero() - cg_m,
+            mass_kg: airframe.mass.mass_kg(),
             center_of_pressure_m: airframe
                 .drag
                 .as_ref()

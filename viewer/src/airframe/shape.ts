@@ -74,6 +74,8 @@ export interface AirframeShape {
   readonly model?: string;
   /** The airframe's reference point, where a model's origin goes. */
   readonly reference: NedVector;
+  /** For the scale of the forces drawn on it. */
+  readonly massKg: number;
   /** Where the airframe's drag acts, if its file gives it any. */
   readonly centerOfPressure?: NedVector;
   readonly propellers: readonly PropellerShape[];

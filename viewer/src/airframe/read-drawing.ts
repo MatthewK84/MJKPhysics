@@ -101,6 +101,7 @@ export function readDrawing(drawing: AirframeDrawing): AirframeShape {
     ...(landingGear === undefined ? {} : { landingGear }),
     ...(model === undefined ? {} : { model }),
     reference: vector(drawing.reference),
+    massKg: drawing.mass,
     ...(pressure === undefined ? {} : { centerOfPressure: vector(pressure) }),
     propellers: drawing.propellers.map(readPropeller),
   };

@@ -41,6 +41,10 @@ export class AirframeDrawing {
      */
     readonly landing_gear_height: number | undefined;
     /**
+     * The mass in kilograms, for the scale of the forces drawn on the airframe.
+     */
+    readonly mass: number;
+    /**
      * The file name of a glTF model to draw instead of the body, arms, motors, battery and landing
      * gear, if the file gives one.
      */
@@ -238,6 +242,7 @@ export interface InitOutput {
     readonly airframedrawing_frame_material: (a: number) => [number, number];
     readonly airframedrawing_landing_gear: (a: number) => [number, number];
     readonly airframedrawing_landing_gear_height: (a: number) => [number, number];
+    readonly airframedrawing_mass: (a: number) => number;
     readonly airframedrawing_model: (a: number) => [number, number];
     readonly airframedrawing_motor_diameter: (a: number) => number;
     readonly airframedrawing_motor_height: (a: number) => number;
