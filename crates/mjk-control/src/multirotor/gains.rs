@@ -38,10 +38,12 @@ pub struct Gains {
 }
 
 impl Default for Gains {
-    /// Gains that meet the documented step-response targets on the example quadrotor.
+    /// Gains that meet the documented step-response targets on the example quadrotor, and with which
+    /// it settles after large steps. A higher roll and pitch rate P is quicker, but its slow motors
+    /// can then leave it rocking for good.
     fn default() -> Self {
         let roll_pitch = PidGains {
-            p: 240.0,
+            p: 140.0,
             i: 150.0,
             d: 4.8,
             ff: 0.0,
@@ -58,7 +60,7 @@ impl Default for Gains {
         };
         Self {
             rate: [roll_pitch, roll_pitch, yaw],
-            tilt_p: 12.0,
+            tilt_p: 11.0,
             yaw_p: 4.0,
             max_tilt_rate_rad_s: 3.0,
             max_yaw_rate_rad_s: 2.0,

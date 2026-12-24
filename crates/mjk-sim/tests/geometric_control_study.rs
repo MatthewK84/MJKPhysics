@@ -22,7 +22,7 @@ fn the_published_table_matches_the_code_and_the_study_passes() -> Result<(), Geo
     lost.geometric.rms_m = lost.cascade.rms_m;
     assert!(!passed(&lost), "a tie with the cascade fails the study");
     assert!(
-        markdown(&lost).contains("| geometric | 69.1 mm | 29.3 mm | FAIL |"),
+        markdown(&lost).contains("| geometric | 74.2 mm | 29.3 mm | FAIL |"),
         "and is shown as failed"
     );
     let mut slow = study.clone();

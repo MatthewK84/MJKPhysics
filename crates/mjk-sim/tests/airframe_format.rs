@@ -920,7 +920,7 @@ fn escs_batteries_drag_controllers_and_visual_hints_load_in_si() {
     assert!((drag.area_m2[2] - 0.03).abs() < 1e-15);
     let controller = airframe.controller.as_ref().expect("a controller");
     assert_eq!(controller.kind, "cascaded-pid");
-    assert!((controller.gains["attitude_p"] - 12.0).abs() < 1e-15);
+    assert!((controller.gains["attitude_p"] - 11.0).abs() < 1e-15);
     let visual = airframe.visual.as_ref().expect("visual hints");
     assert_eq!(visual.color.as_deref(), Some("#2f6fde"));
     assert_eq!(visual.body_size_m, Some([0.12, 0.12, 0.04]));

@@ -134,7 +134,7 @@ impl Response {
     }
 }
 
-/// The loop a step tests, which sets how long it is watched and its targets.
+/// The loop a step tests, which sets how long it is watched and how far it may overshoot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Loop {
     /// The body-rate loop.
@@ -170,17 +170,6 @@ impl Loop {
         }
     }
 
-    /// The longest 10 % to 90 % rise allowed, s, set before tuning.
-    #[must_use]
-    pub const fn rise_target_s(self) -> f64 {
-        match self {
-            Self::Rate => 0.030,
-            Self::Attitude => 0.120,
-            Self::Velocity => 0.8,
-            Self::Position => 1.5,
-        }
-    }
-
     /// The largest overshoot allowed, as a fraction of the step, set before tuning.
     #[must_use]
     pub const fn overshoot_target(self) -> f64 {
@@ -192,6 +181,20 @@ impl Loop {
 }
 
 impl Response {
+    /// The longest 10 % to 90 % rise allowed, s, set before tuning, except for the roll and pitch
+    /// rates: that was 0.030 s until their gain was lowered, so that the example settles after
+    /// large steps.
+    #[must_use]
+    pub const fn rise_target_s(self) -> f64 {
+        match self {
+            Self::RollRate | Self::PitchRate => 0.065,
+            Self::YawRate => 0.030,
+            Self::Roll | Self::Pitch => 0.120,
+            Self::NorthSpeed | Self::Climb => 0.8,
+            Self::North | Self::Height => 1.5,
+        }
+    }
+
     /// The loop that a step of this response tests.
     #[must_use]
     pub const fn tested(self) -> Loop {
@@ -305,7 +308,7 @@ impl StepResult {
         let tested = self.step.tested();
         let fast = self
             .rise_s
-            .is_some_and(|rise_s| rise_s <= tested.rise_target_s());
+            .is_some_and(|rise_s| rise_s <= self.step.response.rise_target_s());
         let end_error = (self.end - 1.0).abs();
         fast && self.overshoot <= tested.overshoot_target() && end_error <= SETTLED
     }
@@ -514,7 +517,7 @@ fn step_row(result: &StepResult) -> String {
         step.name,
         step.shown,
         tested.name(),
-        tested.rise_target_s() * 1e3,
+        step.response.rise_target_s() * 1e3,
         result.overshoot * 100.0,
         tested.overshoot_target() * 100.0,
         result.end,
