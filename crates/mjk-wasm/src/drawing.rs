@@ -123,6 +123,14 @@ impl AirframeDrawing {
         self.0.reference_m.to_array().to_vec()
     }
 
+    /// Where the airframe's drag acts, if the file gives it any.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn center_of_pressure(&self) -> Option<Vec<f64>> {
+        let center = self.0.center_of_pressure_m;
+        center.map(|place| place.to_array().to_vec())
+    }
+
     /// The propellers that rotors carry.
     #[wasm_bindgen(getter)]
     #[must_use]

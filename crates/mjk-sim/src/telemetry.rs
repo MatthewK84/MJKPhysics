@@ -1,19 +1,22 @@
 //! What a flight's instruments show, as a fixed row of numbers
-//! ([#40](https://github.com/MatthewK84/MJKPhysics/issues/40)).
+//! ([#40](https://github.com/MatthewK84/MJKPhysics/issues/40)), and its overlays
+//! ([#41](https://github.com/MatthewK84/MJKPhysics/issues/41)).
 //!
 //! A [`Snapshot`](crate::snapshot::Snapshot) is the state itself, checked on every tick. This is what
-//! follows from it: the attitude as angles, what the controller asks for, and what each rotor gives
-//! and draws. It takes the rotor models once more, so it is computed only when it is asked for.
+//! follows from it: the attitude as angles, what the controller asks for, what each rotor gives and
+//! draws, and the forces of the air. It takes the rotor models once more, so it is computed only when
+//! it is asked for.
 //!
 //! Some flights lack some of these: a rate-controlled vehicle has no attitude asked for, a motor of
-//! the lag tier no current. Such a number is NaN, never 0.
+//! the lag tier no current, an airframe without drag data no drag. Such a number is NaN, never 0.
 
-use mjk_math::{Body, EulerAngles, Rotation, Vec3, World};
+use mjk_math::{Body, EulerAngles, Frame, Rotation, Vec3, World};
 
-use crate::flight::plant::PlantState;
+use crate::flight::plant::{PlantState, VehiclePlant};
 use crate::flight::vehicle::Flight;
 use crate::log::Channel;
 use crate::scenario::ROTORS;
+use crate::vehicle::VehicleLoads;
 
 /// A channel called `name` in `unit`.
 const fn channel(name: &'static str, unit: &'static str) -> Channel {
@@ -21,7 +24,7 @@ const fn channel(name: &'static str, unit: &'static str) -> Channel {
 }
 
 /// The numbers in a row of telemetry.
-pub const TELEMETRY_LEN: usize = 19;
+pub const TELEMETRY_LEN: usize = 43;
 
 /// Each number's name and unit, in order.
 pub const TELEMETRY_FIELDS: [Channel; TELEMETRY_LEN] = [
@@ -44,6 +47,30 @@ pub const TELEMETRY_FIELDS: [Channel; TELEMETRY_LEN] = [
     channel("rotor_current_3", "A"),
     channel("airspeed", "m/s"),
     channel("ground_speed", "m/s"),
+    channel("rotor_force_x_0", "N"),
+    channel("rotor_force_y_0", "N"),
+    channel("rotor_force_z_0", "N"),
+    channel("rotor_force_x_1", "N"),
+    channel("rotor_force_y_1", "N"),
+    channel("rotor_force_z_1", "N"),
+    channel("rotor_force_x_2", "N"),
+    channel("rotor_force_y_2", "N"),
+    channel("rotor_force_z_2", "N"),
+    channel("rotor_force_x_3", "N"),
+    channel("rotor_force_y_3", "N"),
+    channel("rotor_force_z_3", "N"),
+    channel("drag_x", "N"),
+    channel("drag_y", "N"),
+    channel("drag_z", "N"),
+    channel("aero_force_north", "N"),
+    channel("aero_force_east", "N"),
+    channel("aero_force_down", "N"),
+    channel("aero_moment_x", "N·m"),
+    channel("aero_moment_y", "N·m"),
+    channel("aero_moment_z", "N·m"),
+    channel("position_setpoint_north", "m"),
+    channel("position_setpoint_east", "m"),
+    channel("position_setpoint_down", "m"),
 ];
 
 /// One moment of a flight's telemetry, in the order of [`TELEMETRY_FIELDS`]. NaN where the flight has
@@ -63,6 +90,45 @@ fn angles(attitude: Option<Rotation<World, Body>>) -> [f64; 3] {
     [roll_rad, pitch_rad, yaw_rad]
 }
 
+/// The coordinates of `vector`; NaN without one.
+fn coordinates<F: Frame>(vector: Option<Vec3<F>>) -> [f64; 3] {
+    vector.map_or([f64::NAN; 3], Vec3::to_array)
+}
+
+/// The force of each rotor along its axis, N; NaN without `loads`.
+fn thrusts_n(plant: &VehiclePlant<ROTORS>, loads: Option<&VehicleLoads>) -> [f64; ROTORS] {
+    let mut thrusts = [f64::NAN; ROTORS];
+    let shares = loads.into_iter().flat_map(|loads| &loads.rotors);
+    let rotors = plant.vehicle().rotors().iter().zip(shares);
+    for (thrust, (rotor, share)) in thrusts.iter_mut().zip(rotors) {
+        *thrust = share.force_b.dot(rotor.axis_b);
+    }
+    thrusts
+}
+
+/// Each rotor's force on the body, body axes, N, Eq. (BODY-7); NaN without `loads`.
+fn rotor_forces_n(loads: Option<&VehicleLoads>) -> [[f64; 3]; ROTORS] {
+    let mut forces = [[f64::NAN; 3]; ROTORS];
+    let shares = loads.into_iter().flat_map(|loads| &loads.rotors);
+    for (force, share) in forces.iter_mut().zip(shares) {
+        *force = share.force_b.to_array();
+    }
+    forces
+}
+
+/// The airframe's drag, body axes, the force of the air in all, world axes, and its moment about the
+/// center of mass, body axes, Eq. (BODY-8). The moment has the air's torque on the turning rotors, but
+/// not the reaction to speeding them up nor their gyroscopic moment, Eq. (VEH-3), which are not the
+/// air's. NaN without `loads`, and for the drag of a `plant` without any.
+fn sums(plant: &VehiclePlant<ROTORS>, loads: Option<&VehicleLoads>) -> [[f64; 3]; 3] {
+    let drag = plant.vehicle().drag().and(loads);
+    [
+        coordinates(drag.map(|loads| loads.drag_b)),
+        coordinates(loads.map(|loads| loads.loads.force_w)),
+        coordinates(loads.map(|loads| loads.loads.moment_b)),
+    ]
+}
+
 /// The telemetry of `flight` in state `y`.
 #[must_use]
 pub fn telemetry(flight: &Flight<ROTORS>, y: &PlantState<ROTORS>) -> Telemetry {
@@ -70,6 +136,7 @@ pub fn telemetry(flight: &Flight<ROTORS>, y: &PlantState<ROTORS>) -> Telemetry {
     let plant = flight.plant();
     let velocity: Vec3<World> = y.body.velocity;
     let rates = controller.rate_setpoint();
+    let loads = plant.loads(y);
     let speeds = [
         // The air does not move yet, so the vehicle's speed through it is its speed.
         velocity.norm(),
@@ -78,14 +145,17 @@ pub fn telemetry(flight: &Flight<ROTORS>, y: &PlantState<ROTORS>) -> Telemetry {
     let values = angles(y.body.to_state().map(|state| state.q_wb))
         .into_iter()
         .chain(angles(controller.attitude_setpoint()))
-        .chain(rates.map_or([f64::NAN; 3], |wanted| [wanted.x, wanted.y, wanted.z]))
-        .chain(plant.rotor_thrusts_n(y))
+        .chain(coordinates(rates))
+        .chain(thrusts_n(plant, loads.as_ref()))
         .chain(
             plant
                 .rotor_currents_a(y)
                 .map(|current| current.unwrap_or(f64::NAN)),
         )
-        .chain(speeds);
+        .chain(speeds)
+        .chain(rotor_forces_n(loads.as_ref()).into_iter().flatten())
+        .chain(sums(plant, loads.as_ref()).into_iter().flatten())
+        .chain(coordinates(flight.position_setpoint()));
     let mut row = [f64::NAN; TELEMETRY_LEN];
     for (slot, value) in row.iter_mut().zip(values) {
         *slot = value;

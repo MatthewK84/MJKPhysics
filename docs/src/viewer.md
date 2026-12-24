@@ -65,7 +65,7 @@ Physics and drawing keep their own time, so neither can delay or change the othe
    after the last, and hands the copies over: the buffer moves to the page without being copied again. The page shares no memory with the worker, because GitHub Pages can't send
    the headers that sharing needs.
 2. **The page draws.** Before each repaint, `src/playback.ts` finds the moment to show, 8 ms ago,
-   and blends the two rows around it. `src/time/history.ts` keeps every row, about 3 MB for a
+   and blends the two rows around it. `src/time/history.ts` keeps every row, about 4 MB for a
    minute of flight. If the worker is late, the vehicle waits at the latest
    state; it is never drawn where it has not been.
 

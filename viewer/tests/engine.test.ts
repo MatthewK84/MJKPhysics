@@ -124,6 +124,11 @@ void test('an airframe is drawn as its file says, and a bad file is a ConfigErro
   assert.equal(shape.frameMaterial, 'plastic');
   assert.equal(shape.color, '#2f6fde');
   assert.equal(shape.landingGear?.kind, 'skids');
+  // The file puts the center of pressure 10 mm above the reference point.
+  const [forward, right, down] = shape.reference;
+  const pressure = shape.centerOfPressure ?? [];
+  assert.deepEqual(pressure.slice(0, 2), [forward, right]);
+  assert.ok(Math.abs((pressure[2] ?? Number.NaN) - (down - 0.01)) < 1e-12);
   const [propeller] = shape.propellers;
   assert.equal(propeller?.blades, 2);
   assert.equal(propeller.stations.length, 18);

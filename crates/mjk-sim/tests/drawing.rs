@@ -240,3 +240,25 @@ fn a_model_is_placed_at_the_reference_point() {
     assert_eq!(before.model, None);
     assert_eq!(drawing.propellers, before.propellers);
 }
+
+#[test]
+fn the_center_of_pressure_is_where_the_drag_acts() {
+    let center = |text: &str| {
+        let airframe = airframe(text)?;
+        Some((
+            Drawing::new(&airframe).center_of_pressure_m,
+            airframe.mass.cg_m(),
+        ))
+    };
+    let (found, cg_m) = center(EXAMPLE).expect("loads");
+    assert_eq!(found, Some(Vec3::new(0.0, 0.0, -0.01) - cg_m));
+    // Without a place of its own the drag acts at the center of mass; without drag there is no place.
+    let line =
+        "center_of_pressure = { value = [0, 0, -10], unit = \"mm\", source = \"illustrative\" }\n";
+    let unplaced = EXAMPLE.replacen(line, "", 1);
+    assert_ne!(unplaced, EXAMPLE);
+    let (at_mass, _) = center(&unplaced).expect("loads");
+    assert_eq!(at_mass, Some(Vec3::zero()));
+    let (none, _) = center(CRAZYFLIE).expect("loads");
+    assert_eq!(none, None);
+}

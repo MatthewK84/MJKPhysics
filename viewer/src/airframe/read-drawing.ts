@@ -88,7 +88,7 @@ function readGear({
 
 /** Reads `drawing` and frees its memory in the engine. */
 export function readDrawing(drawing: AirframeDrawing): AirframeShape {
-  const { color, battery, model } = drawing;
+  const { color, battery, model, center_of_pressure: pressure } = drawing;
   const landingGear = readGear(drawing);
   const shape: AirframeShape = {
     frameMaterial: oneOf(MATERIALS, drawing.frame_material),
@@ -101,6 +101,7 @@ export function readDrawing(drawing: AirframeDrawing): AirframeShape {
     ...(landingGear === undefined ? {} : { landingGear }),
     ...(model === undefined ? {} : { model }),
     reference: vector(drawing.reference),
+    ...(pressure === undefined ? {} : { centerOfPressure: vector(pressure) }),
     propellers: drawing.propellers.map(readPropeller),
   };
   drawing.free();

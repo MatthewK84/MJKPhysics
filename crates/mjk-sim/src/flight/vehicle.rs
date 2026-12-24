@@ -240,6 +240,8 @@ pub struct Flight<const N: usize> {
     schedule: Schedule,
     escs: Vec<EscState>,
     commands: [f64; N],
+    /// Where the controller was last told to be, if it was told a place.
+    position_setpoint: Option<Vec3<World>>,
     limits: VehicleLimits,
     feedback: Feedback,
     wrench: Wrench,
@@ -310,6 +312,7 @@ impl<const N: usize> Flight<N> {
             schedule,
             escs,
             commands: [0.0; N],
+            position_setpoint: None,
             limits,
             feedback: Feedback::default(),
             wrench: Wrench {
@@ -435,6 +438,13 @@ impl<const N: usize> Flight<N> {
         self.pilot.as_ref()
     }
 
+    /// The position the controller was last told to hold or to pass, world axes, m; none before it
+    /// first runs, and while it is told something else, such as an angle.
+    #[must_use]
+    pub const fn position_setpoint(&self) -> Option<Vec3<World>> {
+        self.position_setpoint
+    }
+
     /// The wrench the rate loop asked for last.
     #[must_use]
     pub const fn wrench(&self) -> Wrench {
@@ -483,6 +493,7 @@ impl<const N: usize> Flight<N> {
                         Some(pilot) => pilot.setpoint(state, &self.limits, cascade.gains()),
                         None => self.mode.setpoint(state.position_m, time_s),
                     };
+                    self.position_setpoint = setpoint.position_m();
                     let dt_s = 1.0 / f64::from(OUTER_HZ);
                     cascade.outer(&setpoint, state, &self.limits, dt_s, self.feedback);
                 }
@@ -494,6 +505,7 @@ impl<const N: usize> Flight<N> {
             }
             FlightController::Geometric(geometric) => rate_due.then(|| {
                 let setpoint = self.mode.setpoint(state.position_m, time_s);
+                self.position_setpoint = setpoint.position_m();
                 let heading = state.q_wb.to_euler().yaw_rad;
                 let reference = reference_for(&setpoint, state)
                     .unwrap_or_else(|| FlatOutput::hold(state.position_m, heading));
