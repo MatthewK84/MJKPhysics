@@ -20,6 +20,7 @@ const NONE = '–';
 /** Writes the flight's status. Everything it shows is given to it. */
 export class Strip {
   readonly #status = element('status');
+  readonly #age = element('age');
   readonly #time = element('time');
   readonly #rate = element('rate');
   readonly #slowest = element('slowest');
@@ -37,7 +38,7 @@ export class Strip {
 
   /** Before a flight's first state. */
   loading(): void {
-    write(this.#status, 'Loading');
+    this.#say('Loading');
     write(this.#time, NONE);
     write(this.#fingerprint, NONE);
     this.#again.hidden = true;
@@ -55,21 +56,33 @@ export class Strip {
 
   /** The flight is under way, so there is no end to show, or no longer. */
   #under(status: string): void {
-    write(this.#status, status);
+    this.#say(status);
     write(this.#fingerprint, NONE);
     this.#again.hidden = true;
   }
 
+  /** The flight should be under way, but was last heard from `ageMs` ago. */
+  stale(ageMs: number): void {
+    write(this.#status, 'Stale');
+    write(this.#age, `${(ageMs / 1000).toFixed(0)} s`);
+  }
+
+  /** Shows a status that is up to date. The age is on its own, so that only the status is read out. */
+  #say(status: string): void {
+    write(this.#status, status);
+    write(this.#age, '');
+  }
+
   /** The flight is over. */
   ended(fingerprint: string): void {
-    write(this.#status, 'Ended');
+    this.#say('Ended');
     write(this.#fingerprint, fingerprint);
     this.#again.hidden = false;
   }
 
   /** The flight could not start or go on. */
   failed(reason: string): void {
-    write(this.#status, 'Failed');
+    this.#say('Failed');
     write(this.#reason, reason);
     this.#again.hidden = true;
     this.#message.hidden = false;

@@ -66,6 +66,12 @@ body {
   white-space: nowrap;
 }
 
+/* The age of the last news, which is there only while the status is "Stale". */
+#status:has(+ #age:not(:empty)),
+#age {
+  color: var(--status-caution);
+}
+
 /* Room for the longest usual values, so the strip holds still as numbers change. */
 .metric.value {
   min-width: calc(5 * var(--space-4));

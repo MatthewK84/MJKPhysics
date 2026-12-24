@@ -31,6 +31,7 @@ import type {
 import { Cockpit } from './pilot/cockpit.ts';
 import { Playback } from './playback.ts';
 import { FlightScene } from './scene.ts';
+import { SilenceMeter } from './silence.ts';
 import { Strip } from './strip.ts';
 import { TimeControls } from './time/controls.ts';
 import { airframeColors } from './tokens.ts';
@@ -53,6 +54,7 @@ class Viewer {
   readonly #instruments: Instruments;
   readonly #overlays: Overlays;
   readonly #rate = new FrameRateMeter();
+  readonly #silence = new SilenceMeter();
   #worker: Worker | undefined;
   /** None until the worker says what flies. */
   #playback: Playback | undefined;
@@ -86,6 +88,7 @@ class Viewer {
   fly(): void {
     this.#worker?.terminate();
     this.#playback = undefined;
+    this.#silence.heard(performance.now(), false);
     this.#strip.loading();
     this.#cockpit.loading();
     this.#time.show('absent');
@@ -110,6 +113,10 @@ class Viewer {
     const rate = this.#rate.frame(timeMs);
     if (rate !== undefined) {
       this.#strip.showRate(rate);
+    }
+    const ageMs = this.#silence.frame(timeMs);
+    if (ageMs !== undefined) {
+      this.#strip.stale(ageMs);
     }
   }
 
@@ -211,6 +218,7 @@ class Viewer {
   }
 
   #fail(reason: string): void {
+    this.#silence.heard(performance.now(), false);
     this.#strip.failed(reason);
     this.#cockpit.failed();
     this.#time.show('absent');
@@ -239,6 +247,7 @@ class Viewer {
   #receiveState(message: StateMessage): void {
     this.#playback?.receive(message);
     const running = message.clock.speed > 0;
+    this.#silence.heard(performance.now(), running);
     if (running) {
       this.#strip.flying();
     } else {

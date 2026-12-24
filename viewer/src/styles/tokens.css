@@ -50,7 +50,7 @@
   --text-secondary: #a1aab8;
   --text-muted: #8992a0; /* 4.5:1 or better on both surfaces */
   --focus-ring: #8abbff;
-  --status-caution: #e3a008; /* the pilot's input is lost, always beside its message */
+  --status-caution: #e3a008; /* the pilot's input or the flight's news is lost, always beside its message */
   --status-critical: #ea696d; /* a flight that cannot start or go on, always beside its message */
 
   /*
