@@ -13,6 +13,8 @@ import { measured } from './measured.ts';
 
 const LARGE = { width: 1920, height: 1080 };
 
+type Point = readonly [right: number, up: number];
+
 /** A place seen from the south: meters east of the vehicle, above it and north of it. */
 type Place = readonly [east: number, up: number, north: number];
 
@@ -21,9 +23,10 @@ type Place = readonly [east: number, up: number, north: number];
  * example quadrotor's scales (20 N, 1 N, 0.5 N m and 5 m/s for 1 m) and a front that points east.
  */
 const ARROWS: Readonly<Record<string, readonly [from: Place, to: Place]>> = {
+  // At the center of pressure. The center of mass is 5.2 mm below the origin of the airframe's file.
   drag: [
-    [0, 0, 0],
-    [-0.6, 0, 0],
+    [0, 0.0152, 0],
+    [-0.6, 0.0152, 0],
   ],
   aero_force: [
     [0, 0, 0],
@@ -37,10 +40,10 @@ const ARROWS: Readonly<Record<string, readonly [from: Place, to: Place]>> = {
     [0, 0, 0],
     [-0.6, -0.2, 0],
   ],
-  // The front right rotor, 159 mm to the front and to the right.
+  // The front right rotor: 159 mm to the front and to the right, and 40 mm up.
   rotor_force_0: [
-    [0.159, 0.03, -0.159],
-    [0.359, 0.53, -0.159],
+    [0.159, 0.0402, -0.159],
+    [0.359, 0.5402, -0.159],
   ],
 };
 
@@ -53,7 +56,7 @@ function isCost(answer: unknown): answer is OverlayCost {
 }
 
 /** Where the lens of `view` puts `place`, in points right of and above the middle. */
-function seen([east, up, north]: Place, { bend, fovDeg }: ArrowView): readonly [number, number] {
+function seen([east, up, north]: Place, { bend, fovDeg }: ArrowView): Point {
   const k = straightness(bend);
   const { shown } = frameOf(fovDeg, PICTURE.width / PICTURE.height, k);
   const across = Math.hypot(east, up);
@@ -62,11 +65,23 @@ function seen([east, up, north]: Place, { bend, fovDeg }: ArrowView): readonly [
   return across === 0 ? [0, 0] : [(radius * east) / across, (radius * up) / across];
 }
 
-/** The painted point farthest from `from`. */
-function end({ points }: ArrowView, from: readonly [number, number]): readonly [number, number] {
-  const away = ([right, up]: readonly [number, number]): number =>
-    Math.hypot(right - from[0], up - from[1]);
-  return points.reduce((most, point) => (away(point) > away(most) ? point : most), from);
+/**
+ * How far the painted points of `view` go past the end of its arrow, and how far they are to a side of
+ * it on average, in points. An arrow is smooth at its edges, so its last few points have less than its
+ * color.
+ */
+function beyondEnd(
+  { points }: ArrowView,
+  [from, to]: readonly [Point, Point],
+): { readonly past: number; readonly aside: number } {
+  const [right, up] = [to[0] - from[0], to[1] - from[1]];
+  const long = Math.hypot(right, up);
+  const places = points.map(([x, y]) => ({
+    past: ((x - to[0]) * right + (y - to[1]) * up) / long,
+    aside: ((x - to[0]) * up - (y - to[1]) * right) / long,
+  }));
+  const aside = places.reduce((sum, place) => sum + place.aside, 0) / places.length;
+  return { past: Math.max(...places.map(({ past }) => past)), aside };
 }
 
 /** The keys of the entry called `name`, as the list says them. */
@@ -88,10 +103,11 @@ test("every arrow shows the engine's own numbers, where either lens puts them", 
     expect(view.points.length, view.name).toBeGreaterThan(40);
     const arrow = ARROWS[view.name];
     if (arrow !== undefined) {
-      const [from, to] = arrow.map((place) => seen(place, view));
-      const tip = end(view, from ?? [0, 0]);
-      const off = Math.hypot(tip[0] - (to?.[0] ?? 0), tip[1] - (to?.[1] ?? 0));
-      expect(off, `${view.name}, bend ${String(view.bend)}: ${tip.join()}`).toBeLessThan(4);
+      const { past, aside } = beyondEnd(view, [seen(arrow[0], view), seen(arrow[1], view)]);
+      const found = `${view.name}, bend ${String(view.bend)}: ${String(past)}, ${String(aside)}`;
+      expect(past, found).toBeLessThan(1);
+      expect(past, found).toBeGreaterThan(-6);
+      expect(Math.abs(aside), found).toBeLessThan(0.5);
     }
   }
 });

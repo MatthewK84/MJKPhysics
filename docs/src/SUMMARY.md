@@ -20,6 +20,7 @@
   - [Cameras](cameras.md)
   - [Pilot input](pilot-input.md)
   - [Instruments and telemetry](instruments.md)
+  - [Debug overlays](overlays.md)
 
 # Physics
 

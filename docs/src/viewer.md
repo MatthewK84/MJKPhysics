@@ -4,8 +4,8 @@ The viewer flies an example scenario in the browser, in real time, and draws it.
 part of the renderer ([ADR 0004](adr/0004-renderer-stack.md)): a sunlit helipad and runway
 ([Daylight](daylight.md)), the scenario's own vehicle at its real size
 ([Airframe shapes](airframe-shapes.md)), and [five cameras](cameras.md) that watch it. You can take the flight over and fly it
-[by hand](pilot-input.md), and [instruments and plots](instruments.md) show its numbers. Yellow bands mark
-the arms in front.
+[by hand](pilot-input.md), [instruments and plots](instruments.md) show its numbers, and [overlays](overlays.md) draw the forces on
+it. Yellow bands mark the arms in front.
 
 It needs Node 22 or newer and the engine's [WebAssembly build](bindings.md):
 
@@ -27,6 +27,7 @@ Then open the address it prints. The address chooses what to fly and how to draw
 | `?shutter=2000` | opens the camera's shutter for 1/2000 s, at the same brightness ([Rotor appearance](rotor-appearance.md#two-other-cameras)) |
 | `?readout=16` | reads the picture from top to bottom over 16 ms, as a rolling shutter does |
 | `?instruments=off` | begins without the [instruments and plots](instruments.md) |
+| `?overlays=thrust,trails` | begins with these [overlays](overlays.md) on; `all` is every one |
 | `?graphics=webgl2` | draws with WebGL2 even where the browser has WebGPU |
 
 Join two with `&`. The scenario and airframe files are built into the page, so a changed file needs
@@ -100,6 +101,7 @@ Attitudes are blended linearly and scaled back to length 1. Over one update, 8 m
 | A flight flown by hand replays to the same fingerprint | see [Pilot input](pilot-input.md#what-ci-checks) |
 | Time controls change nothing about the flight | `viewer/tests/browser/time.spec.ts` pauses, steps, slows, speeds up and turns back a flight, which must end with the fingerprint of `mjk run` |
 | Instruments and plots show the engine's numbers, in less than 1 ms of a picture | see [Instruments and telemetry](instruments.md#what-ci-checks) |
+| Overlays show the engine's forces, in less than 1 ms of a picture | see [Debug overlays](overlays.md#what-ci-checks) |
 | Axes are converted correctly | `viewer/tests/unit/frames.test.ts`: each axis, roll, pitch and yaw, and 200 attitudes for which turning then converting must equal converting then turning |
 | Blending and pacing | `viewer/tests/unit/playback.test.ts`, `history.test.ts` and `timing.test.ts` |
 
