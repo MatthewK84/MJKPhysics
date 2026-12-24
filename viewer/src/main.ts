@@ -12,8 +12,6 @@ import type { AirframeShape } from './airframe/shape.ts';
 import { cameraOfKey } from './cameras/names.ts';
 import type { CameraName } from './cameras/names.ts';
 import { FrameRateMeter } from './frame-rate.ts';
-import { poseLayout, readPose } from './interpolate.ts';
-import type { PoseLayout } from './interpolate.ts';
 import { withShutter } from './light/camera.ts';
 import { daylightCalled } from './light/presets.ts';
 import type { Daylight } from './light/presets.ts';
@@ -27,11 +25,11 @@ import type {
   StateMessage,
   WorkerMessage,
 } from './physics/messages.ts';
-import type { Recording } from './physics/recording.ts';
 import { Cockpit } from './pilot/cockpit.ts';
 import { Playback } from './playback.ts';
 import { FlightScene } from './scene.ts';
 import { Strip } from './strip.ts';
+import { TimeControls } from './time/controls.ts';
 import { airframeColors } from './tokens.ts';
 
 /** One flight at a time, from the worker to the screen. */
@@ -40,13 +38,13 @@ class Viewer {
   readonly #scene: FlightScene;
   readonly #strip: Strip;
   readonly #cockpit: Cockpit;
+  readonly #time: TimeControls;
   readonly #rate = new FrameRateMeter();
   #worker: Worker | undefined;
-  #playback = new Playback();
-  #layout: PoseLayout | undefined;
+  /** None until the worker says what flies. */
+  #playback: Playback | undefined;
   /** One page flies one airframe, so a flight flown again has its vehicle already. */
   #hasVehicle = false;
-  #replaying = false;
 
   constructor(flight: FlyMessage, scene: FlightScene, strip: Strip) {
     this.#flight = flight;
@@ -59,20 +57,22 @@ class Viewer {
       end: (): void => {
         this.#tell({ kind: 'end' });
       },
-      replay: (recording): void => {
-        this.fly(recording);
+      replay: (): void => {
+        this.#seek(0);
+        this.#tell({ kind: 'resume' });
       },
       cameraHasLetters: (): boolean => scene.camera === 'free',
     });
+    this.#time = this.#timeControls();
   }
 
-  /** Flies the scenario from its start in a new worker, as `replay` has it if that is given. */
-  fly(replay?: Recording): void {
+  /** Flies the scenario from its start, in a new worker. */
+  fly(): void {
     this.#worker?.terminate();
-    this.#playback = new Playback();
-    this.#replaying = replay !== undefined;
+    this.#playback = undefined;
     this.#strip.loading();
-    this.#cockpit.loading(this.#replaying);
+    this.#cockpit.loading();
+    this.#time.show('absent');
     const worker = new Worker(new URL('./physics/worker.ts', import.meta.url), { type: 'module' });
     worker.addEventListener('message', (event: MessageEvent<WorkerMessage>) => {
       this.#receive(event.data);
@@ -81,15 +81,13 @@ class Viewer {
       this.#fail(event.message || 'The physics worker could not be loaded.');
     });
     this.#worker = worker;
-    this.#tell(replay === undefined ? this.#flight : { ...this.#flight, replay });
+    this.#tell(this.#flight);
   }
 
   /** Draws the flight as it is at `timeMs` on the page's clock. */
   draw(timeMs: number): void {
-    const pose = this.#playback.at(performance.timeOrigin + timeMs);
-    if (pose !== undefined) {
-      this.#scene.show(pose, timeMs);
-      this.#strip.showTime(pose.timeS);
+    if (this.#playback !== undefined) {
+      this.#show(this.#playback, timeMs);
     }
     this.#cockpit.frame(timeMs);
     this.#scene.draw();
@@ -99,22 +97,69 @@ class Viewer {
     }
   }
 
+  #show(playback: Playback, timeMs: number): void {
+    const flightMs = playback.timeAt(performance.timeOrigin + timeMs);
+    const pose = playback.poseAt(flightMs);
+    if (pose !== undefined) {
+      const { flownMs, lengthMs } = playback;
+      this.#scene.show(pose, timeMs);
+      this.#strip.showTime(pose.timeS);
+      this.#time.showMoment({ timeMs: flightMs, flownMs, lengthMs });
+    }
+  }
+
+  #timeControls(): TimeControls {
+    return new TimeControls({
+      pause: (): void => {
+        this.#tell({ kind: 'pause' });
+      },
+      resume: (): void => {
+        this.#tell({ kind: 'resume' });
+      },
+      step: (ticks): void => {
+        this.#tell({ kind: 'step', ticks });
+      },
+      setSpeed: (speed): void => {
+        this.#tell({ kind: 'speed', speed });
+      },
+      look: (timeMs): void => {
+        this.#look(timeMs);
+      },
+      seek: (timeMs): void => {
+        this.#seek(timeMs);
+      },
+    });
+  }
+
+  /** Shows the moment `timeMs` from what was seen before, while the flight waits. */
+  #look(timeMs: number): void {
+    if (this.#playback?.running === true) {
+      this.#tell({ kind: 'pause' });
+    }
+    this.#playback?.seek(timeMs);
+  }
+
+  /** Has the flight itself go back or forth to `timeMs`, and stand still there. */
+  #seek(timeMs: number): void {
+    const tick = this.#playback?.seek(timeMs);
+    if (tick !== undefined) {
+      this.#cockpit.sought();
+      this.#tell({ kind: 'seek', tick });
+    }
+  }
+
   #receive(message: WorkerMessage): void {
     switch (message.kind) {
       case 'ready':
-        this.#layout = poseLayout(message.fields);
-        this.#strip.flying();
-        this.#cockpit.flying(this.#replaying);
+        this.#playback = new Playback(message);
+        this.#cockpit.flying();
+        this.#tell({ kind: 'speed', speed: this.#time.speed });
         this.#place(message.airframe).catch((error: unknown) => {
           this.#stop(error instanceof Error ? error.message : String(error));
         });
         break;
       case 'state':
         this.#receiveState(message);
-        break;
-      case 'paused':
-        this.#strip.paused();
-        this.#cockpit.loading(false);
         break;
       case 'ended':
         this.#end(message);
@@ -127,6 +172,7 @@ class Viewer {
 
   #end({ fingerprint, piloted }: EndedMessage): void {
     this.#strip.ended(fingerprint);
+    this.#time.show('ended');
     try {
       this.#cockpit.ended(fingerprint, piloted);
     } catch (error) {
@@ -137,6 +183,7 @@ class Viewer {
   #fail(reason: string): void {
     this.#strip.failed(reason);
     this.#cockpit.failed();
+    this.#time.show('absent');
   }
 
   #tell(message: PageMessage): void {
@@ -159,10 +206,16 @@ class Viewer {
     this.#fail(reason);
   }
 
-  #receiveState({ state, startedMs }: StateMessage): void {
-    if (this.#layout !== undefined) {
-      this.#playback.receive(readPose(state, this.#layout), startedMs);
+  #receiveState(message: StateMessage): void {
+    this.#playback?.receive(message);
+    const running = message.clock.speed > 0;
+    if (running) {
+      this.#strip.flying();
+    } else {
+      this.#strip.paused();
     }
+    this.#time.show(running ? 'running' : 'paused');
+    this.#cockpit.atFront(!running && message.clock.flightMs === message.flownMs);
   }
 }
 

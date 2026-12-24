@@ -27,7 +27,7 @@ export class PilotBar {
   show(hands: Hands): void {
     const names = { nobody: '–', mission: 'Mission', pilot: 'Position', recording: 'Replay' };
     write(this.#mode, names[hands]);
-    this.#take.disabled = hands !== 'mission';
+    this.#take.disabled = hands === 'nobody';
     this.#take.hidden = hands === 'pilot';
     this.#end.hidden = hands !== 'pilot';
   }
@@ -37,12 +37,13 @@ export class PilotBar {
     write(this.#mode, name);
   }
 
-  /** Says something about the input: its keys, or that it is gone. */
-  showNote(input: 'keyboard' | 'device' | 'lost'): void {
+  /** Says something about the input: its keys, that it is gone, or that a recording has no more. */
+  showNote(input: 'keyboard' | 'device' | 'lost' | 'recorded'): void {
     const notes = {
       keyboard: KEY_HINT,
       device: '',
       lost: 'Input lost. The vehicle holds its place until the input is back.',
+      recorded: 'This is as far as it was flown. Take control to go on.',
     };
     write(this.#note, notes[input]);
     this.#note.classList.toggle('caution', input === 'lost');

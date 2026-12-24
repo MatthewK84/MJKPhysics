@@ -91,18 +91,82 @@ void test('outside the two states, the nearer one is drawn unchanged', () => {
   assert.equal(poseAt(from, from, 1), from);
 });
 
-void test('the flight is drawn one update late, between the two latest states', () => {
-  const playback = new Playback();
-  assert.equal(playback.at(0), undefined);
-  const started = 5000;
-  const update = UPDATE_MS / 1000;
-  playback.receive(pose(0, 0), started);
-  assert.equal(playback.at(started)?.timeS, 0);
-  playback.receive(pose(update, 0), started);
-  playback.receive(pose(2 * update, 0), started);
-  // Halfway to the next state, the one before the latest is half an update behind what is drawn.
-  const drawn = playback.at(started + 2.5 * UPDATE_MS);
-  assert.ok(Math.abs((drawn?.timeS ?? 0) - 1.5 * update) < 1e-12);
+/** A row whose vehicle is `ms` milliseconds into the flight, and as many meters north. */
+function rowAt(ms: number): Float64Array<ArrayBuffer> {
+  return Float64Array.of(ms / 1000, ms, 0, -1, 0, 1, 0, 0, 0, 400, 400, ms, ms);
+}
+
+function rowsAt(...times: readonly number[]): Float64Array<ArrayBuffer> {
+  return Float64Array.from(times.flatMap((ms) => [...rowAt(ms)]));
+}
+
+/** A playback that has just taken rows at `times`, at 5000 on the clock, at `speed`. */
+function played(speed: number, ...times: readonly number[]): Playback {
+  const playback = new Playback({ fields: FIELDS, lengthMs: 1000 });
+  const flightMs = times.at(-1) ?? 0;
+  const clock = { atMs: 5000, flightMs, speed };
+  playback.receive({ rows: rowsAt(...times), clock, flownMs: flightMs });
+  return playback;
+}
+
+void test('the flight is drawn one update late, between two rows', () => {
+  const playback = played(1, 0, 8, 16);
+  assert.equal(playback.timeAt(5004), 12);
+  assert.ok(Math.abs((playback.poseAt(12)?.position[0] ?? 0) - 12) < 1e-9);
   // A late worker holds the vehicle at the latest state.
-  assert.equal(playback.at(started + 100 * UPDATE_MS)?.timeS, 2 * update);
+  assert.equal(playback.timeAt(5800), 16);
+  assert.equal(playback.poseAt(16)?.position[0], 16);
+  // Before the first row of a flight there is nothing to go back to.
+  assert.equal(played(1, 0).timeAt(5000), 0);
+});
+
+void test('the delay is one update at any speed, and a tick more in slow motion', () => {
+  assert.equal(played(4, 0, 8, 16, 24, 32).timeAt(5002), 32 + 8 - 32);
+  assert.ok(Math.abs(played(0.5, 0, 8, 16).timeAt(5002) - (16 + 1 - 5)) < 1e-9);
+});
+
+void test('a flight that stands still is drawn exactly where it is', () => {
+  const playback = played(0, 0, 8, 13);
+  assert.equal(playback.running, false);
+  assert.equal(playback.timeAt(9999), 13);
+  assert.equal(playback.poseAt(13)?.position[0], 13);
+});
+
+void test('while a moment is sought it is shown, until the flight is there', () => {
+  const playback = played(1, 0, 8, 16, 24);
+  assert.equal(playback.seek(12), 12);
+  assert.equal(playback.timeAt(5000), 12);
+  assert.equal(playback.seek(900), 24, 'not beyond what was flown');
+  assert.equal(playback.seek(9.6), 10);
+  // The answer to an earlier pause changes nothing.
+  playback.receive({
+    rows: rowAt(24),
+    clock: { atMs: 5001, flightMs: 24, speed: 0 },
+    flownMs: 24,
+  });
+  assert.equal(playback.timeAt(5002), 10);
+  playback.receive({
+    rows: rowAt(10),
+    clock: { atMs: 5002, flightMs: 10, speed: 0 },
+    flownMs: 24,
+  });
+  playback.receive({
+    rows: rowAt(16),
+    clock: { atMs: 5002, flightMs: 10, speed: 1 },
+    flownMs: 24,
+  });
+  assert.equal(playback.timeAt(5012), 12);
+  assert.equal(playback.flownMs, 24);
+});
+
+void test('when less has been flown than before, the rest is forgotten', () => {
+  const playback = played(0, 0, 8, 16, 24, 32);
+  playback.receive({
+    rows: rowAt(16),
+    clock: { atMs: 5002, flightMs: 16, speed: 0 },
+    flownMs: 16,
+  });
+  assert.equal(playback.flownMs, 16);
+  assert.equal(playback.history.after(17), undefined);
+  assert.equal(playback.poseAt(30)?.position[0], 16);
 });

@@ -141,6 +141,34 @@
         <p id="kept" role="status"></p>
       </aside>
     </main>
+    <section class="bar timeline" aria-label="Time">
+      <button id="run" type="button" title="Space" disabled>Pause</button>
+      <button id="tick" type="button" title="1 ms: the key . (Shift: 20 ms)" disabled>Step</button>
+      <label class="choice">
+        <span>Speed</span>
+        <select id="speed" disabled>
+          <option value="0.1">0.1×</option>
+          <option value="0.25">0.25×</option>
+          <option value="0.5">0.5×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+        </select>
+      </label>
+      <div class="travel">
+        <div id="flown" class="flown"></div>
+        <input
+          id="moment"
+          type="range"
+          aria-label="Moment of the flight"
+          min="0"
+          step="10"
+          value="0"
+          disabled
+        />
+      </div>
+      <p id="clock" class="clock">–</p>
+    </section>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

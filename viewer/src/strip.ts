@@ -45,12 +45,19 @@ export class Strip {
 
   /** The flight is under way. */
   flying(): void {
-    write(this.#status, 'Flying');
+    this.#under('Flying');
   }
 
   /** The flight stands still. */
   paused(): void {
-    write(this.#status, 'Paused');
+    this.#under('Paused');
+  }
+
+  /** The flight is under way, so there is no end to show, or no longer. */
+  #under(status: string): void {
+    write(this.#status, status);
+    write(this.#fingerprint, NONE);
+    this.#again.hidden = true;
   }
 
   /** The flight is over. */

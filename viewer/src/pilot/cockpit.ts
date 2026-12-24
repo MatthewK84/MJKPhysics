@@ -1,7 +1,6 @@
 /** Who flies: hands the vehicle to a pilot, passes the sticks on, and keeps the flight they flew. */
 import type { PilotCommand } from '../engine.ts';
 import type { PilotedFlight } from '../physics/messages.ts';
-import type { Recording } from '../physics/recording.ts';
 import { PilotBar } from './bar.ts';
 import type { Hands } from './bar.ts';
 import { Controls, KEYBOARD } from './controls.ts';
@@ -14,7 +13,8 @@ import { MODE_NAMES } from './sticks.ts';
 export interface CockpitActions {
   readonly command: (command: PilotCommand) => void;
   readonly end: () => void;
-  readonly replay: (recording: Recording) => void;
+  /** Fly the flight again from its start. */
+  readonly replay: () => void;
   /** True if the letter keys move the camera now, and not the sticks. */
   readonly cameraHasLetters: () => boolean;
 }
@@ -56,17 +56,28 @@ export class Cockpit {
     this.#offerNewest();
   }
 
-  /** The flight is under way: its mission's, or a recording's. */
-  flying(replaying: boolean): void {
-    this.#hand(replaying ? 'recording' : 'mission');
+  /** The scenario's mission is under way. */
+  flying(): void {
+    this.#hand('mission');
   }
 
-  /** A flight is about to load. Only a replay keeps the flight that was flown before. */
-  loading(replaying: boolean): void {
-    if (!replaying) {
-      this.#flown = undefined;
-    }
+  /** A new flight is about to load. */
+  loading(): void {
+    this.#flown = undefined;
     this.#hand('nobody');
+  }
+
+  /** The time was turned back or forth. What a pilot has flown is flown again from there. */
+  sought(): void {
+    const piloted = this.#hands === 'pilot' || this.#flown !== undefined;
+    this.#hand(piloted || this.#hands === 'recording' ? 'recording' : 'mission');
+  }
+
+  /** A flight stands still where nothing more was flown, or it does not. */
+  atFront(stands: boolean): void {
+    if (this.#hands === 'recording') {
+      this.#bar.showNote(stands ? 'recorded' : 'device');
+    }
   }
 
   /**
@@ -75,11 +86,10 @@ export class Cockpit {
    */
   ended(fingerprint: string, piloted: PilotedFlight | undefined): void {
     const replayed = this.#hands === 'recording';
-    this.#hand('nobody');
     if (piloted !== undefined) {
       this.#flown = { ...piloted, fingerprint };
     }
-    this.#bar.showFlown(this.#flown !== undefined, this.#flown?.touchdownMS);
+    this.#hand('nobody');
     if (replayed && this.#flown?.fingerprint !== fingerprint) {
       throw new Error('The replay did not end as the recorded flight did.');
     }
@@ -106,7 +116,7 @@ export class Cockpit {
     this.#asked = undefined;
     this.#controls.fly(hands === 'pilot');
     this.#bar.show(hands);
-    this.#bar.showFlown(false);
+    this.#bar.showFlown(this.#flown !== undefined, this.#flown?.touchdownMS);
     this.#bar.showNote('device');
   }
 
@@ -147,6 +157,8 @@ export class Cockpit {
       this.#choose(input);
     });
     this.#bar.onTake(() => {
+      // What was flown from here on, before the time was turned back, is dropped.
+      this.#flown = undefined;
       this.#hand('pilot');
       // The keys belong to the flight now, and not to a menu that was used before.
       if (document.activeElement instanceof HTMLElement) {
@@ -154,11 +166,7 @@ export class Cockpit {
       }
     });
     this.#bar.onEnd(this.#actions.end);
-    this.#bar.onReplay(() => {
-      if (this.#flown !== undefined) {
-        this.#actions.replay(this.#flown.recording);
-      }
-    });
+    this.#bar.onReplay(this.#actions.replay);
     this.#bar.onSave(() => {
       if (this.#flown !== undefined) {
         download(`${this.#scenario}-flight.json`, this.#flown.log);

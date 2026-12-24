@@ -81,7 +81,7 @@ fn a_hover_is_level_still_and_carried_by_its_rotors() {
         .mass_kg()
         * G0_M_S2;
     let thrust: f64 = rotors(&session, "rotor_thrust").iter().sum();
-    // At 10 m the ground still adds a hundred-thousandth, Eq. (ROTF-18).
+    // At 10 m the ground still adds a hundred-thousandth, Eq. (BODY-3).
     let more = thrust / weight - 1.0;
     assert!((0.0..2e-5).contains(&more), "{thrust} N for {weight} N");
     // The controller has not run yet, so it holds no attitude.

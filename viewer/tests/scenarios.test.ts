@@ -22,8 +22,10 @@ const names = readdirSync(SCENARIOS).filter((name) => name.endsWith('.toml'));
 const engine: Engine = await loadEngine(
   readFileSync(path.join(ROOT, 'viewer/src/wasm/mjk_wasm_bg.wasm')),
 );
+/** The state's and the telemetry's fields. */
+const FIELDS = [...engine.fields, ...engine.telemetryFields];
 /** Entries in a row: the fingerprint and the fields. */
-const WIDTH = engine.fields.length + 1;
+const WIDTH = FIELDS.length + 1;
 
 /** The trace of the scenario file at `file`, flown by the command line. */
 function flyNatively(file: string): Trace {
@@ -34,12 +36,17 @@ function flyNatively(file: string): Trace {
   return new BigUint64Array(output.buffer.slice(start, start + output.byteLength));
 }
 
-/** Writes the fingerprint and state of `flight` now as row `row` of `trace`. */
+/** The 64 bits of each of `numbers`. */
+function bitsOf(numbers: Float64Array): BigUint64Array {
+  return new BigUint64Array(numbers.buffer, numbers.byteOffset, numbers.length);
+}
+
+/** Writes the fingerprint, state and telemetry of `flight` now as row `row` of `trace`. */
 function writeRow(trace: Trace, row: number, flight: Flight): void {
-  const state = flight.state();
-  const bits = new BigUint64Array(state.buffer, state.byteOffset, state.length);
-  trace.set([BigInt(`0x${flight.stateHash()}`)], row * WIDTH);
-  trace.set(bits, row * WIDTH + 1);
+  const start = row * WIDTH;
+  trace.set([BigInt(`0x${flight.stateHash()}`)], start);
+  trace.set(bitsOf(flight.state()), start + 1);
+  trace.set(bitsOf(flight.telemetry()), start + 1 + engine.fields.length);
 }
 
 /** The trace of `flight` to its end, or of its first `most` rows if it is longer. */
@@ -68,7 +75,7 @@ for (const name of names) {
     // Room for one row more than the native flight has, so a longer one shows.
     const browser = flyInWebAssembly(flight, native.length / WIDTH + 1);
     flight.dispose();
-    const difference = firstDifference(native, browser, engine.fields);
+    const difference = firstDifference(native, browser, FIELDS);
     if (difference !== undefined) {
       assert.fail(`${name}: ${describeDifference(difference)}`);
     }
