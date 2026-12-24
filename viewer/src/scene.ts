@@ -1,63 +1,79 @@
-/** The scene: the outdoors, the vehicle, and a camera that follows it. */
-import { PerspectiveCamera, Vector3 } from 'three/webgpu';
+/** The scene: the outdoors, the vehicle, and the cameras that watch it. */
+import { PerspectiveCamera, Quaternion, Vector3 } from 'three/webgpu';
 import type { WebGPURenderer } from 'three/webgpu';
 
 import type { Vehicle } from './airframe/build.ts';
+import { spanM } from './airframe/shape.ts';
+import type { AirframeShape } from './airframe/shape.ts';
+import { mountOf } from './cameras/fpv.ts';
+import { CameraInput } from './cameras/input.ts';
+import type { CameraName } from './cameras/names.ts';
+import { CameraRig } from './cameras/rig.ts';
+import { NO_STEERING } from './cameras/view.ts';
+import type { Subject, View } from './cameras/view.ts';
 import { toRenderAttitude, toRenderPosition } from './frames.ts';
-import type { NedVector } from './frames.ts';
 import type { Pose } from './interpolate.ts';
 import type { Shutter } from './light/camera.ts';
 import type { Daylight } from './light/presets.ts';
 import { buildOutdoors, startRenderer } from './outdoors.ts';
 import type { Outdoors } from './outdoors.ts';
 
-/**
- * From the vehicle to the camera, in spans of the vehicle: to the south, west and up, with the sky
- * in view. A large and a small vehicle look equally big.
- */
-const CAMERA_OFFSET: NedVector = [-2.5, -1.15, -0.8];
-/** Until the engine says what flies, the camera stands as for a vehicle of this span. */
+/** Until the engine says what flies, the cameras stand as for a vehicle of this span. */
 const USUAL_SPAN_M = 0.76;
+/** Nearer than this the usual vehicle is not drawn, in meters. A smaller one is drawn from nearer. */
+const NEAR_M = 0.05;
 /** Sharper than this costs drawing time without looking better. */
 const MAX_PIXEL_RATIO = 2;
+
+/** How a flight is looked at. */
+export interface Look {
+  readonly daylight: Daylight;
+  /** How long the camera takes to read a picture, in seconds. */
+  readonly readoutS: number;
+  /** The camera to begin with. */
+  readonly camera: CameraName;
+  /** How far the camera on the vehicle points up, in degrees. */
+  readonly tiltDeg: number;
+}
 
 /** Draws a flight on a canvas, with WebGPU, or with WebGL2 where the browser has no WebGPU. */
 export class FlightScene {
   readonly #renderer: WebGPURenderer;
   readonly #canvas: HTMLCanvasElement;
-  readonly #camera = new PerspectiveCamera(45, 1, 0.05, 6000);
+  readonly #camera = new PerspectiveCamera(45, 1, NEAR_M, 6000);
   readonly #outdoors: Outdoors;
-  /** Where the vehicle is, and how far across. */
-  readonly #place = new Vector3();
   readonly #shutter: Shutter;
-  #spanM = USUAL_SPAN_M;
+  readonly #input: CameraInput;
+  readonly #rig: CameraRig;
+  #subject: Subject = {
+    place: new Vector3(),
+    attitude: new Quaternion(),
+    spanM: USUAL_SPAN_M,
+    mount: new Vector3(),
+  };
   #vehicle: Vehicle | undefined;
+  /** When the picture before was shown, in milliseconds; none before the first pose. */
+  #shownMs: number | undefined;
 
-  private constructor(
-    renderer: WebGPURenderer,
-    canvas: HTMLCanvasElement,
-    daylight: Daylight,
-    readoutS: number,
-  ) {
+  private constructor(renderer: WebGPURenderer, canvas: HTMLCanvasElement, look: Look) {
+    const { daylight, readoutS, camera, tiltDeg } = look;
     this.#shutter = { openS: daylight.camera.shutterS, readoutS };
     this.#renderer = renderer;
     this.#canvas = canvas;
     this.#outdoors = buildOutdoors(renderer, daylight);
-    this.#follow();
+    this.#input = new CameraInput(canvas);
+    const moment = { subject: this.#subject, steering: NO_STEERING, dtS: 0, aspect: 1 };
+    this.#rig = new CameraRig(camera, tiltDeg, moment);
   }
 
-  /**
-   * Starts the graphics, seen by a camera that takes `readoutS` to read a picture. Fails if the
-   * browser has neither WebGPU nor WebGL2.
-   */
+  /** Starts the graphics. Fails if the browser has neither WebGPU nor WebGL2. */
   static async create(
     canvas: HTMLCanvasElement,
-    daylight: Daylight,
-    readoutS: number,
+    look: Look,
     forceWebGL: boolean,
   ): Promise<FlightScene> {
-    const renderer = await startRenderer(canvas, daylight, forceWebGL);
-    return new FlightScene(renderer, canvas, daylight, readoutS);
+    const renderer = await startRenderer(canvas, look.daylight, forceWebGL);
+    return new FlightScene(renderer, canvas, look);
   }
 
   /** The browser's graphics interface in use. */
@@ -70,42 +86,70 @@ export class FlightScene {
     await this.#renderer.setAnimationLoop(frame);
   }
 
-  /**
-   * Chooses what flies: `vehicle`, drawn around its center of mass and `acrossM` across. It appears
-   * at the next pose; until then there is only ground.
-   */
-  place(vehicle: Vehicle, acrossM: number): void {
+  /** Watches a vehicle of `shape`, before it is there to draw. */
+  expect(shape: AirframeShape): void {
+    this.#subject = { ...this.#subject, spanM: spanM(shape), mount: mountOf(shape) };
+    this.#camera.near = NEAR_M * Math.min(this.#subject.spanM / USUAL_SPAN_M, 1);
+    this.#reshape();
+    this.#shownMs = undefined;
+  }
+
+  /** Puts `vehicle` in the scene. It appears at the next pose; until then there is only ground. */
+  place(vehicle: Vehicle): void {
     this.#vehicle = vehicle;
     this.#vehicle.group.visible = false;
-    this.#spanM = acrossM;
     this.#outdoors.scene.add(vehicle.group);
   }
 
-  /** Puts the vehicle at `pose`, with the camera behind it. */
-  show(pose: Pose): void {
-    this.#place.set(...toRenderPosition(pose.position));
+  /** Looks through the camera called `name` from now on. */
+  choose(name: CameraName): void {
+    this.#rig.choose(name, matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  /** Puts the vehicle at `pose`, and moves the cameras on to `timeMs` on the page's clock. */
+  show(pose: Pose, timeMs: number): void {
+    const place = new Vector3(...toRenderPosition(pose.position));
+    const attitude = new Quaternion(...toRenderAttitude(pose.attitude));
+    this.#subject = { ...this.#subject, place, attitude };
     if (this.#vehicle !== undefined) {
       const { group, turn } = this.#vehicle;
-      group.position.copy(this.#place);
-      group.quaternion.set(...toRenderAttitude(pose.attitude));
+      group.position.copy(place);
+      group.quaternion.copy(attitude);
       group.visible = true;
       turn(pose.rotors, this.#shutter);
     }
-    this.#follow();
+    this.#fit();
+    const dtS = (timeMs - (this.#shownMs ?? timeMs)) / 1000;
+    const steering = this.#input.take();
+    const moment = { subject: this.#subject, steering, dtS, aspect: this.#camera.aspect };
+    if (this.#shownMs === undefined) {
+      this.#rig.restart(moment);
+    } else {
+      this.#rig.step(moment);
+    }
+    this.#shownMs = timeMs;
   }
 
   /** Draws the scene, at the canvas's size now. */
   draw(): void {
     this.#fit();
+    this.#aim(this.#rig.view);
     this.#renderer.render(this.#outdoors.scene, this.#camera);
   }
 
-  #follow(): void {
-    this.#camera.position
-      .set(...toRenderPosition(CAMERA_OFFSET))
-      .multiplyScalar(this.#spanM)
-      .add(this.#place);
-    this.#camera.lookAt(this.#place);
+  #aim({ position, attitude, fovDeg }: View): void {
+    this.#camera.position.copy(position);
+    this.#camera.quaternion.copy(attitude);
+    if (this.#camera.fov !== fovDeg) {
+      this.#camera.fov = fovDeg;
+      this.#reshape();
+    }
+  }
+
+  /** Works out what the camera sees after its shape changes, and fits the shadows to it. */
+  #reshape(): void {
+    this.#camera.updateProjectionMatrix();
+    this.#outdoors.sunlight.refit();
   }
 
   #fit(): void {
@@ -120,7 +164,6 @@ export class FlightScene {
     this.#renderer.setPixelRatio(ratio);
     this.#renderer.setSize(width, height, false);
     this.#camera.aspect = width / height;
-    this.#camera.updateProjectionMatrix();
-    this.#outdoors.sunlight.refit();
+    this.#reshape();
   }
 }

@@ -1,3 +1,6 @@
+import { cameraCalled } from './cameras/names.ts';
+import type { CameraName } from './cameras/names.ts';
+
 /** What the page's address asks for, such as `?scenario=hover&graphics=webgl2`. */
 export interface Options {
   readonly scenario: string;
@@ -11,12 +14,18 @@ export interface Options {
   readonly shutterS: number | undefined;
   /** How long the camera takes to read a picture from top to bottom, in seconds. */
   readonly readoutS: number;
+  /** The camera to begin with. */
+  readonly camera: CameraName;
+  /** How far the camera on the vehicle points up from its forward axis, in degrees. */
+  readonly tiltDeg: number;
 }
 
 const DEFAULT_SCENARIO = 'square';
 const DEFAULT_LIGHT = 'afternoon';
 /** Longer than any video camera takes. */
 const SLOWEST_READOUT_MS = 100;
+const DEFAULT_CAMERA = 'chase';
+const DEFAULT_TILT_DEG = 10;
 
 function seconds(text: string): number {
   const value = Number(text);
@@ -45,10 +54,19 @@ function readout(text: string): number {
   return value / 1000;
 }
 
+/** The mounted camera's tilt. */
+function tilt(text: string): number {
+  const value = Number(text);
+  if (text.trim() === '' || !(Math.abs(value) <= 90)) {
+    throw new Error(`"tilt" must be a number of degrees from -90 to 90, not "${text}"`);
+  }
+  return value;
+}
+
 /** Reads the options from the address's query. Throws if a number makes no sense. */
 export function readOptions(query: string): Options {
   const values = new URLSearchParams(query);
-  const [at, open, read] = ['at', 'shutter', 'readout'].map(
+  const [at, open, read, up] = ['at', 'shutter', 'readout', 'tilt'].map(
     (name) => values.get(name) ?? undefined,
   );
   return {
@@ -58,5 +76,7 @@ export function readOptions(query: string): Options {
     pauseAtS: at === undefined ? undefined : seconds(at),
     shutterS: open === undefined ? undefined : shutter(open),
     readoutS: read === undefined ? 0 : readout(read),
+    camera: cameraCalled(values.get('camera') ?? DEFAULT_CAMERA),
+    tiltDeg: up === undefined ? DEFAULT_TILT_DEG : tilt(up),
   };
 }

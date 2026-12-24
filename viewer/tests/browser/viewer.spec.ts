@@ -81,6 +81,61 @@ test('a short, rolling shutter is taken from the address, and an odd one is refu
   await expect(page.getByRole('alert')).toContainText('"shutter" must be a number from 1');
 });
 
+/** The scene as it is now. */
+async function picture(page: Page): Promise<string> {
+  return (await page.locator('#scene').screenshot()).toString('base64');
+}
+
+test('switching through every camera in flight changes nothing about the flight', async ({
+  page,
+}) => {
+  await page.goto('?scenario=crazyflie-hover&camera=free');
+  const menu = page.getByRole('combobox', { name: 'Camera' });
+  await expect(menu).toHaveValue('free');
+  await expect(page.locator('#status')).toHaveText('Flying');
+  for (const [key, name] of ['chase', 'orbit', 'fpv', 'observer', 'free'].entries()) {
+    await page.keyboard.press(String(key + 1));
+    await expect(menu).toHaveValue(name);
+    await page.mouse.move(300, 200);
+    await page.mouse.down();
+    await page.mouse.move(400, 250);
+    await page.mouse.up();
+    await page.mouse.wheel(0, 100);
+  }
+  await page.keyboard.down('w');
+  await expect(page.locator('#status')).toHaveText('Ended', { timeout: 90_000 });
+  await expect(page.locator('#fingerprint')).toHaveText(nativeFingerprint('crazyflie-hover'));
+});
+
+test('a camera chosen from the menu ends up where the address would put it', async ({ page }) => {
+  const still = '?scenario=hover&at=12';
+  const views: string[] = [];
+  for (const query of [`${still}&camera=observer`, still]) {
+    await page.goto(query);
+    await expect(page.locator('#status')).toHaveText('Paused');
+    await expect(page.locator('#rate')).toHaveText(/^\d+ fps$/);
+    views.push(await picture(page));
+  }
+  const [observed, chased] = views;
+  expect(chased).not.toBe(observed);
+  await page.getByRole('combobox', { name: 'Camera' }).selectOption('observer');
+  await expect.poll(() => picture(page), { timeout: 60_000 }).toBe(observed);
+  await page.goto('?camera=drone');
+  await expect(page.getByRole('alert')).toContainText('There is no camera called "drone"');
+  await expect(page.getByRole('alert')).toContainText('chase, orbit, fpv, observer, free');
+});
+
+test('dragging turns the orbit', async ({ page }) => {
+  await page.goto('?scenario=hover&at=12&camera=orbit');
+  await expect(page.locator('#rate')).toHaveText(/^\d+ fps$/);
+  const before = await picture(page);
+  await page.mouse.move(300, 200);
+  await page.mouse.down();
+  await page.mouse.move(500, 200);
+  await page.mouse.up();
+  await expect.poll(() => picture(page)).not.toBe(before);
+});
+
 test('an engine that does not load is reported, and trying again flies', async ({ page }) => {
   await page.route('**/*.wasm', (route) => route.abort());
   await page.goto('');

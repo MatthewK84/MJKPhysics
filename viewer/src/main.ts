@@ -8,8 +8,9 @@ import './styles/tokens.css';
 import './styles/shell.css';
 
 import { loadAirframe } from './airframe/load.ts';
-import { spanM } from './airframe/shape.ts';
 import type { AirframeShape } from './airframe/shape.ts';
+import { cameraOfKey } from './cameras/names.ts';
+import type { CameraName } from './cameras/names.ts';
 import { FrameRateMeter } from './frame-rate.ts';
 import { poseLayout, readPose } from './interpolate.ts';
 import type { PoseLayout } from './interpolate.ts';
@@ -62,7 +63,7 @@ class Viewer {
   draw(timeMs: number): void {
     const pose = this.#playback.at(performance.timeOrigin + timeMs);
     if (pose !== undefined) {
-      this.#scene.show(pose);
+      this.#scene.show(pose, timeMs);
       this.#strip.showTime(pose.timeS);
     }
     this.#scene.draw();
@@ -102,7 +103,8 @@ class Viewer {
       return;
     }
     this.#hasVehicle = true;
-    this.#scene.place(await loadAirframe(shape, airframeColors()), spanM(shape));
+    this.#scene.expect(shape);
+    this.#scene.place(await loadAirframe(shape, airframeColors()));
   }
 
   /** Ends the flight because of `reason`. */
@@ -134,18 +136,31 @@ function daylightFor({ light, shutterS }: Options): Daylight {
     : { ...daylight, camera: withShutter(daylight.camera, shutterS) };
 }
 
+/** Lets the menu and the keys 1 to 5 change from the camera called `first`. */
+function offerCameras(scene: FlightScene, strip: Strip, first: CameraName): void {
+  const choose = (name: CameraName): void => {
+    scene.choose(name);
+    strip.showCamera(name);
+  };
+  strip.showCamera(first);
+  strip.onCamera(choose);
+  addEventListener('keydown', ({ key, ctrlKey, metaKey, altKey }) => {
+    const name = cameraOfKey(key);
+    if (name !== undefined && !ctrlKey && !metaKey && !altKey) {
+      choose(name);
+    }
+  });
+}
+
 /** Reads what the address asks for, starts the graphics, then the flight. */
 async function start(strip: Strip): Promise<void> {
   const options = readOptions(location.search);
-  const { scenario, readoutS, forceWebGl2, pauseAtS } = options;
+  const { scenario, readoutS, forceWebGl2, pauseAtS, camera, tiltDeg } = options;
   strip.showScenario(scenario);
-  const scene = await FlightScene.create(
-    sceneCanvas(),
-    daylightFor(options),
-    readoutS,
-    forceWebGl2,
-  );
+  const look = { daylight: daylightFor(options), readoutS, camera, tiltDeg };
+  const scene = await FlightScene.create(sceneCanvas(), look, forceWebGl2);
   strip.showGraphics(scene.graphics);
+  offerCameras(scene, strip, camera);
   const flight: FlyMessage = {
     kind: 'fly',
     scenario,
