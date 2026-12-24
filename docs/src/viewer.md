@@ -37,6 +37,10 @@ The strip above the scene shows the frame rate and the longest wait between two 
 the last second, and which graphics interface is in use. When the flight ends, it shows the
 fingerprint, which must be the one `mjk run` prints for the same file.
 
+If a running flight sends nothing for a second, the status reads *Stale* with the age of the last
+update, because the picture is then that old. It clears when the flight is heard from again. A page that
+was hidden or slow to draw is not a silent flight, so no frame counts for more than a quarter of a second.
+
 ## Time controls
 
 The bar under the scene changes how the flight's time goes, never the flight:
@@ -93,6 +97,7 @@ Attitudes are blended linearly and scaled back to length 1. Over one update, 8 m
 | The flight on the screen is the native one | `viewer/tests/browser/viewer.spec.ts` watches the 20 s Crazyflie scenario in Chromium; it must end with the fingerprint of `mjk run` |
 | Nothing is loaded from another site | the same test fails on any request that leaves the page's own address |
 | A failure is shown, and can be retried | the engine's download is blocked, then allowed |
+| Old news is called stale | the same file keeps the worker too busy to answer for a while; `viewer/tests/unit/silence.test.ts` has the limits |
 | A chosen moment stands still, and a wrong address is refused | `?at=` and `?light=` in the same file |
 | Light and shadows | `viewer/tests/browser/light.spec.ts` measures them in the picture ([Daylight](daylight.md#what-was-measured)) |
 | Propellers look as their speed and the shutter have it | see [Rotor appearance](rotor-appearance.md#what-ci-checks) |

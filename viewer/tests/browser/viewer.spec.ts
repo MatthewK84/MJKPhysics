@@ -147,6 +147,33 @@ test('an engine that does not load is reported, and trying again flies', async (
   await expect(page.getByRole('alert')).toBeHidden();
 });
 
+/** Keeps the physics worker of `page` too busy to fly or answer for `ms`. */
+async function hang(page: Page, ms: number): Promise<void> {
+  const worker = page.workers()[0];
+  await worker?.evaluate((busyMs) => {
+    const until = performance.now() + busyMs;
+    while (performance.now() < until);
+  }, ms);
+}
+
+test('a flight that is not heard from is stale, until it is heard again', async ({ page }) => {
+  const [status, age] = [page.locator('#status'), page.locator('#age')];
+  await page.goto('?scenario=hover');
+  await expect(status).toHaveText('Flying');
+  await expect(age).toBeEmpty();
+  const silence = hang(page, 8000);
+  await expect(status).toHaveText('Stale');
+  await expect(age).toHaveText(/^[2-9] s$/);
+  await silence;
+  await expect(status).toHaveText('Flying');
+  await expect(age).toBeEmpty();
+
+  await page.keyboard.press('Space');
+  await expect(status).toHaveText('Paused');
+  await hang(page, 3000);
+  expect(await status.innerText()).toBe('Paused');
+});
+
 test('a flight opened at a moment stands still there', async ({ page }) => {
   await page.goto('?scenario=hover&at=12&light=noon');
   await expect(page.locator('#status')).toHaveText('Paused');
