@@ -4,12 +4,7 @@
  * The blur is a flat ring in the rotor's plane, as opaque at each point as `coverage.ts` says. The
  * picture is taken row by row where the shutter rolls, so each row sees the blades at its own time.
  */
-import {
-  BufferGeometry,
-  DoubleSide,
-  Float32BufferAttribute,
-  MeshStandardNodeMaterial,
-} from 'three/webgpu';
+import { BufferGeometry, Float32BufferAttribute, MeshStandardNodeMaterial } from 'three/webgpu';
 import type { Color, Node } from 'three/webgpu';
 import {
   abs,
@@ -20,7 +15,7 @@ import {
   dFdy,
   float,
   floor,
-  interleavedGradientNoise,
+  fract,
   length,
   max,
   min,
@@ -30,6 +25,8 @@ import {
   uniform,
   vec2,
 } from 'three/tsl';
+
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import { QUARTER_CHORD, bladeRings, bladeSpacing, widthAt } from './coverage.ts';
 import type { PropellerShape } from './shape.ts';
@@ -52,37 +49,44 @@ export const OPACITY = 'shown';
 /** How long the camera takes to read the picture from top to bottom, in seconds. */
 export type Readout = ReturnType<typeof uniform<'float', number>>;
 
-/** A ring from the root to the tip, with the blade's width at each corner. */
-export function blurGeometry(propeller: PropellerShape): BufferGeometry {
+/** One face of the ring, whose normals point along `up`, 1 or -1. */
+function ringFace(propeller: PropellerShape, up: number): BufferGeometry {
+  const { radiusM } = propeller;
   const rings = bladeRings(propeller);
   const corners = SEGMENTS + 1;
-  const around = Array.from({ length: corners }, (_, index) => (2 * Math.PI * index) / SEGMENTS);
+  // The other way around, the same triangles face down.
+  const turn = (up * 2 * Math.PI) / SEGMENTS;
+  const around = Array.from({ length: corners }, (_, index) => index * turn);
   const points = rings.flatMap(({ radiusRatio }) =>
     around.flatMap((angle) => [
-      radiusRatio * propeller.radiusM * Math.cos(angle),
+      radiusRatio * radiusM * Math.cos(angle),
       0,
-      -radiusRatio * propeller.radiusM * Math.sin(angle),
+      -radiusRatio * radiusM * Math.sin(angle),
     ]),
   );
-  const widths = rings.flatMap((station) => around.map(() => widthAt(station, propeller.radiusM)));
-  const facets = Array.from({ length: rings.length - 1 }, (_, ring) =>
+  const normals = rings.flatMap(() => around.flatMap(() => [0, up, 0]));
+  const widths = rings.flatMap((station) => around.map(() => widthAt(station, radiusM)));
+  const facets = rings.slice(1).flatMap((_, ring) =>
     Array.from({ length: SEGMENTS }, (__, segment) => {
       const [a, b] = [ring * corners + segment, (ring + 1) * corners + segment];
       return [a, b, b + 1, a, b + 1, a + 1];
     }).flat(),
-  ).flat();
+  );
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(points, 3));
-  geometry.setAttribute(
-    'normal',
-    new Float32BufferAttribute(
-      points.map((_, index) => (index % 3 === 1 ? 1 : 0)),
-      3,
-    ),
-  );
+  geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
   geometry.setAttribute('width', new Float32BufferAttribute(widths, 1));
   geometry.setIndex(facets);
   return geometry;
+}
+
+/**
+ * A flat ring from the root to the tip, with the blade's width at each corner.
+ *
+ * It has a face each way: three.js would draw a transparent two-sided one twice into shadow maps.
+ */
+export function blurGeometry(propeller: PropellerShape): BufferGeometry {
+  return mergeGeometries([ringFace(propeller, 1), ringFace(propeller, -1)]);
 }
 
 /** The angle at the hub that a point of the picture covers, across the blades. */
@@ -135,9 +139,13 @@ function beside({ swept, still }: Cover, shown: Node<'float'>): Node<'float'> {
   return min(exact, shown.mul(FASTEST_START));
 }
 
-/** True for a share `opacity` of the points of a shadow map, evenly spread. */
+/**
+ * True for a share `opacity` of the points of a shadow map, evenly spread: J. Jimenez's noise for
+ * shadow filters ("Next Generation Post Processing in Call of Duty," SIGGRAPH 2014 course).
+ */
 export function dotted(opacity: Node<'float'>): Node<'bool'> {
-  return interleavedGradientNoise(screenCoordinate.xy).lessThan(opacity);
+  const noise = fract(fract(screenCoordinate.xy.dot(vec2(0.06711056, 0.00583715))).mul(52.9829189));
+  return noise.lessThan(opacity);
 }
 
 /** The blur of blades of `base` color. */
@@ -155,8 +163,6 @@ export function blurMaterial(
     roughness: ROUGHNESS,
     transparent: true,
     depthWrite: false,
-    side: DoubleSide,
-    forceSinglePass: true,
   });
   material.opacityNode = beside(coverage(propeller, speed.mul(rowS)), shown);
   material.maskShadowNode = dotted(coverage(propeller, float(0)).swept.mul(shown));

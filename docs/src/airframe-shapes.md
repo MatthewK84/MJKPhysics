@@ -31,8 +31,8 @@ itself, so units and checks exist once.
 
 Yellow bands mark the arms in front. They are not part of any real airframe.
 
-The blades stand still for now, whatever the rotor speed. Turning blades and their blur come with
-[#37](https://github.com/MatthewK84/MJKPhysics/issues/37).
+Propellers turn with the rotors' speed. [Rotor appearance](rotor-appearance.md) describes when a camera
+sees their blades and when a blur. The pictures here have a short shutter, to show the blades.
 
 ## What stands in for a missing field
 
@@ -89,7 +89,7 @@ or a web address. The page fetches it, and the code that reads it, only when a f
 | not be compressed with Draco or Meshopt, nor have KTX2 pictures | it is refused |
 | be in meters, with its front toward +Z and its top toward +Y, as glTF defines them | it is drawn at the wrong size or angle |
 | have its origin at the airframe's reference point, from which the file gives every position | it is drawn off center |
-| take at most 10 draw calls with the propellers, which take one for each kind and spin | it is refused |
+| take at most 10 draw calls with the propellers, which take up to four for each kind: hubs, blades for each spin, and blur. That leaves 6 with one kind | it is refused |
 | leave out the propellers | they are drawn twice |
 
 A part takes a draw call for each material it has, so parts that share a material should be merged.
@@ -115,7 +115,8 @@ No airframe here uses a model yet. Add one's maker and license to the table in
 | Moving a rotor in the file moves both | the same file, and through WebAssembly in `viewer/tests/engine.test.ts` |
 | The motor and propeller drawn follow the rotor | `viewer/tests/unit/airframe.test.ts` |
 | Blades have each station's chord and twist, and lead with the rounded edge in both spins | the same file |
-| An airframe takes at most 10 draw calls, and 40 with its three shadow maps | `viewer/tests/browser/light.spec.ts` counts them in Chromium: 7 and 28 for each of the three |
+| An airframe takes at most 10 draw calls, and 40 with its three shadow maps | `viewer/tests/browser/light.spec.ts` counts them in Chromium, with blades and blurs at once: at most 9 and 36 |
 | A model has its front ahead and its origin at the reference point, and one that breaks a rule is refused | `viewer/tests/unit/model.test.ts`, and `light.spec.ts` for its pictures |
 
-Propellers that turn the same way are drawn in one call, however many there are.
+The hubs of one kind of propeller take one call, however many there are, and so do the blades that turn
+the same way and all the blurs.

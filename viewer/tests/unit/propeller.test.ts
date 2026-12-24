@@ -92,7 +92,7 @@ void test('one rotor can show blades while another is a blur', () => {
   assert.deepEqual([shown.getX(0), shown.getX(1)], [1, 0]);
 });
 
-void test('the blur is a flat ring as wide as the blade everywhere, facing up', () => {
+void test('the blur is a flat ring as wide as the blade everywhere, with a face up and one down', () => {
   const geometry = blurGeometry(SHAPE);
   const [position, width] = [geometry.getAttribute('position'), geometry.getAttribute('width')];
   for (let corner = 0; corner < position.count; corner += 1) {
@@ -102,10 +102,17 @@ void test('the blur is a flat ring as wide as the blade everywhere, facing up', 
     const inside = Math.max(0.003 + 1e-9, Math.min(atM, 0.1 - 1e-9));
     assert.ok(Math.abs(width.getX(corner) - bladeWidth(SHAPE, inside)) < 1e-6);
   }
-  const index = geometry.getIndex();
-  const [a, b, c] = [0, 1, 2].map((place) =>
-    new Vector3().fromBufferAttribute(position, index?.getX(place) ?? 0),
-  );
-  assert.ok(a !== undefined && b !== undefined && c !== undefined);
-  assert.ok(b.sub(a).cross(c.sub(a)).y > 0);
+  const [index, normal] = [geometry.getIndex(), geometry.getAttribute('normal')];
+  assert.ok(index !== null);
+  const facing = (first: number): number => {
+    const corners = [0, 1, 2].map((place) => index.getX(first + place));
+    const [a, b, c] = corners.map((corner) => new Vector3().fromBufferAttribute(position, corner));
+    assert.ok(a !== undefined && b !== undefined && c !== undefined);
+    const up = Math.sign(b.sub(a).cross(c.sub(a)).y);
+    assert.ok(corners.every((corner) => normal.getY(corner) === up));
+    return up;
+  };
+  const ways = Array.from({ length: index.count / 3 }, (_, triangle) => facing(3 * triangle));
+  assert.equal(ways.filter((up) => up === 1).length, ways.length / 2);
+  assert.equal(ways.filter((up) => up === -1).length, ways.length / 2);
 });
