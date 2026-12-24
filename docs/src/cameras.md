@@ -21,6 +21,9 @@ Cameras read the state that is drawn, blended between two states of the engine
 ([Viewer](viewer.md#from-the-engine-to-the-screen)). They send nothing to the engine, so a flight's
 fingerprint is the same whatever watched it.
 
+While you [fly by hand](pilot-input.md) with the free camera, W A S D move the camera and not the
+vehicle.
+
 Distances grow with the vehicle, by the distance between its farthest blade tips, so a Crazyflie and
 an X500 look equally big. The observer stands still and zooms instead, until the picture is five
 vehicles high, but never closer than 2° from top to bottom.

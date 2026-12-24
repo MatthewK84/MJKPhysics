@@ -13,15 +13,10 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
-const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
+import { RADIO, connect, move, simulateDevices } from '../simulated-pads.ts';
+import type { SimulatedPad } from '../simulated-pads.ts';
 
-/** What a simulated device reports. */
-interface SimulatedPad {
-  readonly id: string;
-  readonly mapping: string;
-  readonly axes: readonly number[];
-  readonly pressed: readonly number[];
-}
+const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
 const GAMEPAD: SimulatedPad = {
   id: 'Test pad (STANDARD GAMEPAD Vendor: 0000 Product: 0000)',
@@ -29,54 +24,6 @@ const GAMEPAD: SimulatedPad = {
   axes: [0, 0, 0, 0],
   pressed: [],
 };
-
-/** Eight channels, as EdgeTX sends them. */
-const RADIO: SimulatedPad = {
-  id: 'EdgeTX Test radio Joystick (Vendor: 1209 Product: 4f54)',
-  mapping: '',
-  axes: [0, 0, 0, 0, -1, 0, 0, 0],
-  pressed: [],
-};
-
-/** Has the page's Gamepad API show what `move` last sent, before any script runs. */
-async function simulateDevices(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    let shown: readonly object[] = [];
-    Object.defineProperty(navigator, 'getGamepads', { value: () => shown });
-    addEventListener('simulated-pads', (event) => {
-      if (event instanceof CustomEvent && Array.isArray(event.detail)) {
-        shown = event.detail;
-      }
-    });
-  });
-}
-
-/** Moves the simulated device to `pad`, or takes it away. */
-async function move(page: Page, pad: SimulatedPad | undefined): Promise<void> {
-  const pads =
-    pad === undefined
-      ? []
-      : [
-          {
-            ...pad,
-            index: 0,
-            connected: true,
-            buttons: Array.from({ length: 12 }, (_, index) => ({
-              pressed: pad.pressed.includes(index),
-            })),
-          },
-        ];
-  await page.evaluate((detail) => {
-    dispatchEvent(new CustomEvent('simulated-pads', { detail }));
-  }, pads);
-}
-
-async function connect(page: Page, pad: SimulatedPad): Promise<void> {
-  await move(page, pad);
-  await page.evaluate(() => {
-    dispatchEvent(new Event('gamepadconnected'));
-  });
-}
 
 /** Presses "Save flight" and returns the file's path. */
 async function savedFlight(page: Page): Promise<string> {
@@ -221,4 +168,25 @@ test('a flight that comes down ends there, and says how fast it was', async ({ p
   await page.keyboard.down('KeyS');
   await expect(page.locator('#status')).toHaveText('Ended');
   await expect(page.locator('#touchdown')).toHaveText(/^Came down at \d+\.\d m\/s$/);
+});
+
+test('a page that is hidden asks the vehicle to hold its place', async ({ page }) => {
+  await page.goto('?scenario=crazyflie-hover');
+  await expect(page.locator('#mode')).toHaveText('Mission');
+  await page.getByRole('button', { name: 'Take control' }).click();
+  await page.keyboard.press('KeyM');
+  await expect(page.locator('#mode')).toHaveText('Altitude');
+  await page.keyboard.down('KeyD');
+  await page.waitForTimeout(500);
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { value: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+    // A hidden page draws nothing. This one does, so it is kept busy for a few readings instead.
+    const until = performance.now() + 200;
+    while (performance.now() < until);
+  });
+  await page.waitForTimeout(100);
+  await page.getByRole('button', { name: 'End flight' }).click();
+  const file = await savedFlight(page);
+  expect(modesFlown(file)).toEqual(['position', 'altitude', 'position', 'altitude']);
 });

@@ -64,6 +64,8 @@ export class PilotBar {
       this.#input.replaceChildren(...all.map(({ value, name }) => new Option(name, value)));
     }
     this.#input.value = chosen;
+    // A long name is cut off in the menu.
+    this.#input.title = all.find(({ value }) => value === chosen)?.name ?? '';
   }
 
   onInput(action: (value: string) => void): void {

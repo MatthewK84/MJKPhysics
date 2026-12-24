@@ -33,8 +33,9 @@ const GAMEPAD: PilotSettings = {
 };
 
 /**
- * Any other device is taken for a radio with EdgeTX's usual channels: aileron, elevator, throttle,
- * rudder. Its elevator grows forward. A radio shapes its sticks itself.
+ * Any other device is taken for a radio that sends aileron, elevator, throttle and rudder on its
+ * first four channels, a common order. Its elevator is taken to grow forward.
+ * A radio shapes its sticks itself.
  */
 const RADIO: PilotSettings = {
   sticks: plainSticks({ roll: 0, pitch: 1, throttle: 2, yaw: 3 }, ['pitch'], {
