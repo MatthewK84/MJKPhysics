@@ -24,5 +24,6 @@ pub mod rotor_inflow;
 pub mod run_log;
 pub mod scenario;
 pub mod snapshot;
+pub mod telemetry;
 pub mod validation;
 pub mod vehicle;

@@ -17,4 +17,4 @@ mod sim;
 
 pub use drawing::{AirframeDrawing, PropellerDrawing, RotorDrawing, airframe_drawing};
 pub use failure::{Failure, FailureKind};
-pub use sim::{Sim, airframe_file, snapshot_fields};
+pub use sim::{Sim, airframe_file, snapshot_fields, telemetry_fields};

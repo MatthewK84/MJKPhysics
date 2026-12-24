@@ -33,6 +33,7 @@ use crate::flight::plant::{PlantState, VehiclePlant};
 use crate::flight::vehicle::{Flight, FlightError, OUTER_HZ};
 use crate::log::{ColumnLog, LogError};
 use crate::snapshot::{Snapshot, first_not_finite, snapshot};
+use crate::telemetry::{Telemetry, telemetry};
 use crate::validation::determinism::{CHANNELS, CHECKPOINT_HZ, PHYSICS_HZ, SAMPLE_HZ, state_row};
 use crate::validation::geometric_control::tilt_deg;
 
@@ -446,6 +447,12 @@ impl Session {
             bus,
             self.rotor_angles_rad,
         )
+    }
+
+    /// What the instruments show now, computed when asked for.
+    #[must_use]
+    pub fn telemetry(&self) -> Telemetry {
+        telemetry(&self.world.model().flight, self.world.current())
     }
 
     /// The ticks flown.

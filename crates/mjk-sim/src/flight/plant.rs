@@ -354,6 +354,33 @@ impl<const N: usize> VehiclePlant<N> {
         self.power.bus(&y.power)
     }
 
+    /// The current each rotor draws from the bus in state `y`, A; none for a motor of the lag tier.
+    #[must_use]
+    pub fn rotor_currents_a(&self, y: &PlantState<N>) -> [Option<f64>; N] {
+        let bus_v = self.bus(y).voltage_v;
+        let mut currents = [None; N];
+        let rotors = self.power.rotors.iter().zip(&y.power.speeds);
+        for (current, (rotor, speed)) in currents.iter_mut().zip(rotors) {
+            *current = rotor.supply_current_a(speed.speed_rad_s, bus_v);
+        }
+        currents
+    }
+
+    /// The force of each rotor along its axis in state `y`, N; NaN if a rotor model refuses `y`.
+    #[must_use]
+    pub fn rotor_thrusts_n(&self, y: &PlantState<N>) -> [f64; N] {
+        let mut thrusts = [f64::NAN; N];
+        let state = y.body.to_state();
+        let Some(loads) = state.and_then(|state| self.aerodynamics(&state, y).ok()) else {
+            return thrusts;
+        };
+        let rotors = self.vehicle.rotors().iter().zip(&loads.rotors);
+        for (thrust, (rotor, share)) in thrusts.iter_mut().zip(rotors) {
+            *thrust = share.force_b.dot(rotor.axis_b);
+        }
+        thrusts
+    }
+
     /// Checks the battery's cutoff at `time_s`, Eq. (BAT-8); once per step, by the model.
     pub fn check_cutoff(&mut self, time_s: f64, y: &PlantState<N>) -> Option<CutoffEvent> {
         self.power.check_cutoff(time_s, &y.power)

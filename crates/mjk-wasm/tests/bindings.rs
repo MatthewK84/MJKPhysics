@@ -6,7 +6,9 @@ use mjk_core::EngineError;
 use mjk_sim::config::{load_airframe, load_scenario};
 use mjk_sim::run_log::hex;
 use mjk_sim::scenario::fly;
-use mjk_wasm::{Failure, FailureKind, Sim, airframe_drawing, airframe_file, snapshot_fields};
+use mjk_wasm::{
+    Failure, FailureKind, Sim, airframe_drawing, airframe_file, snapshot_fields, telemetry_fields,
+};
 
 const SCENARIO: &str = include_str!("../../../scenarios/hover.toml");
 const AIRFRAME: &str = include_str!("../../../airframes/example-quadrotor.toml");
@@ -92,13 +94,14 @@ fn a_scenario_names_its_airframe() {
 #[test]
 fn the_field_names_are_distinct_and_in_the_book() {
     let mut names = snapshot_fields();
+    names.extend(telemetry_fields());
     assert_eq!(names.first().map(String::as_str), Some("time"));
     for name in &names {
         assert!(PAGE.contains(&format!("`{name}`")), "the book lacks {name}");
     }
     names.sort();
     names.dedup();
-    assert_eq!(names.len(), 29);
+    assert_eq!(names.len(), 29 + 19);
 }
 
 fn near(found: &[f64], expected: &[f64]) -> bool {
