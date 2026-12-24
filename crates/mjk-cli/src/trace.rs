@@ -31,7 +31,7 @@ pub fn run(scenario: &str, out: &str) -> Result<Exit, Failure> {
     let mut trace = Vec::new();
     push_row(&mut trace, &session);
     for _ in 0..loaded.ticks {
-        session.step(1).map_err(|error| Failure::engine(&error))?;
+        session.step(1).map_err(|error| fly_failure(&error))?;
         push_row(&mut trace, &session);
     }
     files::write_bytes(out, &trace)?;

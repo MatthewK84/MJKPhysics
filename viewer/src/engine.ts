@@ -21,6 +21,24 @@ const KINDS: readonly EngineErrorKind[] = [
   'SimulationError',
 ];
 
+/**
+ * How a pilot's sticks are read: as body rates, as tilt with the throttle as thrust, as tilt with
+ * the throttle as climb rate, or as speed over the ground.
+ */
+export type PilotMode = 'acro' | 'angle' | 'altitude' | 'position';
+
+/**
+ * A pilot's sticks, each from −1 to 1: right, back and up are positive, and 0 is released. In acro
+ * `roll`, `pitch` and `yaw` are body rates in rad/s instead.
+ */
+export interface PilotCommand {
+  readonly mode: PilotMode;
+  readonly roll: number;
+  readonly pitch: number;
+  readonly yaw: number;
+  readonly throttle: number;
+}
+
 /** The most ticks one step takes: the largest unsigned 32-bit integer. */
 const MAX_TICKS = 0xffffffff;
 
@@ -85,7 +103,34 @@ export class Flight {
     return this.#view;
   }
 
-  /** True at the scenario's end. */
+  /**
+   * Hands the vehicle to a pilot, whose sticks stay as `command` says until the next call. The
+   * engine reads them every 20 ticks and records what it reads.
+   */
+  command(command: PilotCommand): void {
+    const { mode, roll, pitch, yaw, throttle } = command;
+    try {
+      this.#sim.command(mode, roll, pitch, yaw, throttle);
+    } catch (error) {
+      throw converted(error);
+    }
+  }
+
+  /** The flight so far as a run log, which `mjk replay` flies again and checks. */
+  runLog(): string {
+    try {
+      return this.#sim.run_log();
+    } catch (error) {
+      throw converted(error);
+    }
+  }
+
+  /** How fast a piloted flight was, in m/s, when it came down and so ended. */
+  touchdownSpeed(): number | undefined {
+    return this.#sim.touchdown_speed();
+  }
+
+  /** True at the scenario's end, or where a piloted flight came down. */
   finished(): boolean {
     return this.#sim.finished();
   }

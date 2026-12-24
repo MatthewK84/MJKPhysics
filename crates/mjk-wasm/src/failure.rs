@@ -22,7 +22,8 @@ extern "C" {
 /// What kind of failure an exception reports: its `name` in JavaScript.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FailureKind {
-    /// A scenario or airframe is malformed, or not one a scenario can fly.
+    /// A scenario or airframe is malformed, or not one a scenario can fly, or a pilot's command is
+    /// out of range.
     Config,
     /// The state stopped being finite, or left its physical range.
     Numerical,
@@ -79,7 +80,8 @@ impl From<EngineError> for Failure {
 impl From<FlyError> for Failure {
     fn from(error: FlyError) -> Self {
         let kind = match error {
-            FlyError::Rotors { .. } => FailureKind::Config,
+            FlyError::State(state) => return state.into(),
+            FlyError::Rotors { .. } | FlyError::Command(_) => FailureKind::Config,
             FlyError::Flight(_) | FlyError::Rate(_) | FlyError::Record(_) | FlyError::Log(_) => {
                 FailureKind::Simulation
             }
