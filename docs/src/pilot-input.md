@@ -9,12 +9,19 @@ fingerprint.
 2. Press **Take control**. The vehicle stops and holds its place, in position mode.
 3. Fly. The flight ends when you press **End flight**, at the scenario's end, or where the vehicle comes
    down to height 0; the bar then shows how fast it was.
-4. **Replay** flies it again. Any camera can watch. **Save flight** downloads it as a
+4. **Replay** flies it again from the start. Any camera can watch. **Save flight** downloads it as a
    [run log](cli.md#run-logs), which the command line flies again and checks:
 
 ```bash
 mjk replay hover-flight.json
 ```
+
+## Flying a part again
+
+Move the slider under the scene back, and the flight stands still at that moment
+([Time controls](viewer.md#time-controls)). **Play** shows what you flew. **Take control** gives you the
+sticks there instead: what you had flown after that moment is dropped, and **Save flight** then saves the
+new flight. Save the old one first if you want to keep it.
 
 ## Sticks
 
@@ -113,7 +120,8 @@ CI has no gamepad or radio. The tests put simulated ones in the browser's Gamepa
 | A radio is calibrated, given a switch, and known again after the page is loaded anew | the same file |
 | Letters move the free camera and not the vehicle | the same file |
 | Calibration, deadband, expo, modes, kept settings | `viewer/tests/unit/pilot.test.ts`; settings that make no sense give way to the usual ones |
-| Commands are given again at their own ticks | `viewer/tests/unit/recording.test.ts`, for five sizes of step |
+| A flight taken over from an earlier moment replays to its own fingerprint | `viewer/tests/browser/time.spec.ts`, in the page and with `mjk replay`; `viewer/tests/time.test.ts` compares it with one that was never turned back |
+| Commands are given again at their own ticks | `viewer/tests/unit/live-flight.test.ts`, from six moments of one flight |
 
 ## Limitations
 

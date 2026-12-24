@@ -43,15 +43,19 @@ void test('the size of the steps does not change the flight, which stops at its 
 void test('the state is read in place, and survives memory growing', () => {
   const flight = engine.start(scenario, airframe);
   const time = engine.fieldIndex('time');
-  const before = flight.state();
+  const [before, instruments] = [flight.state(), flight.telemetry()];
   flight.step(250);
   assert.equal(flight.state(), before, 'no copy was made');
+  assert.equal(flight.telemetry(), instruments);
   assert.equal(before[time], 0.25);
   // Handing the engine 16 MB of text makes it ask for more memory, which ends every view.
   assert.throws(() => engine.airframeFile('#'.repeat(2 ** 24)), EngineError);
   assert.equal(before.length, 0, 'memory grew');
   assert.equal(flight.state().length, engine.fields.length);
   assert.equal(flight.state()[time], 0.25);
+  assert.equal(flight.telemetry().length, engine.telemetryFields.length);
+  assert.ok((flight.telemetry()[engine.telemetryFields.indexOf('rotor_thrust_0')] ?? 0) > 1);
+  assert.equal(flight.length(), 60_000);
   flight.step(250);
   assert.equal(flight.state()[time], 0.5);
   flight.dispose();

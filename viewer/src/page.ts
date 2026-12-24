@@ -18,6 +18,15 @@ export function menu(id: string): HTMLSelectElement {
   return found;
 }
 
+/** The field with this id. */
+export function field(id: string): HTMLInputElement {
+  const found = element(id);
+  if (!(found instanceof HTMLInputElement)) {
+    throw new Error(`#${id} in index.html is not a field`);
+  }
+  return found;
+}
+
 /** The button with this id. */
 export function button(id: string): HTMLButtonElement {
   const found = element(id);

@@ -7,7 +7,13 @@
  */
 import { readDrawing } from './airframe/read-drawing.ts';
 import type { AirframeShape } from './airframe/shape.ts';
-import init, { Sim, airframe_drawing, airframe_file, snapshot_fields } from './wasm/mjk_wasm.js';
+import init, {
+  Sim,
+  airframe_drawing,
+  airframe_file,
+  snapshot_fields,
+  telemetry_fields,
+} from './wasm/mjk_wasm.js';
 import type { InitInput } from './wasm/mjk_wasm.js';
 
 /** What went wrong: a bad file, a state that is not finite, a solver, or the run itself. */
@@ -62,18 +68,26 @@ function converted(thrown: unknown): Error {
   return kind === undefined ? thrown : new EngineError(kind, thrown);
 }
 
+/** How many numbers there are in a flight's state and in its telemetry. */
+interface RowSizes {
+  readonly state: number;
+  readonly telemetry: number;
+}
+
 /** A scenario in flight. Call `dispose` when done with it, and nothing else after that. */
 export class Flight {
   readonly #sim: Sim;
   readonly #memory: WebAssembly.Memory;
-  readonly #fields: number;
-  #view: Float64Array;
+  readonly #sizes: RowSizes;
+  #state: Float64Array;
+  #telemetry: Float64Array;
 
-  constructor(sim: Sim, memory: WebAssembly.Memory, fields: number) {
+  constructor(sim: Sim, memory: WebAssembly.Memory, sizes: RowSizes) {
     this.#sim = sim;
     this.#memory = memory;
-    this.#fields = fields;
-    this.#view = new Float64Array(memory.buffer, sim.snapshot_ptr(), fields);
+    this.#sizes = sizes;
+    this.#state = new Float64Array(memory.buffer, sim.snapshot_ptr(), sizes.state);
+    this.#telemetry = new Float64Array(memory.buffer, sim.telemetry_ptr(), sizes.telemetry);
   }
 
   /**
@@ -97,10 +111,29 @@ export class Flight {
    * it to keep a moment of the flight.
    */
   state(): Float64Array {
-    if (this.#view.buffer !== this.#memory.buffer) {
-      this.#view = new Float64Array(this.#memory.buffer, this.#sim.snapshot_ptr(), this.#fields);
+    const { buffer } = this.#memory;
+    if (this.#state.buffer !== buffer) {
+      this.#state = new Float64Array(buffer, this.#sim.snapshot_ptr(), this.#sizes.state);
     }
-    return this.#view;
+    return this.#state;
+  }
+
+  /**
+   * What the instruments show now, read in place like the state. NaN stands for what this flight does
+   * not have, such as an attitude asked for in acro.
+   */
+  telemetry(): Float64Array {
+    const { buffer } = this.#memory;
+    if (this.#telemetry.buffer !== buffer) {
+      const { telemetry } = this.#sizes;
+      this.#telemetry = new Float64Array(buffer, this.#sim.telemetry_ptr(), telemetry);
+    }
+    return this.#telemetry;
+  }
+
+  /** The milliseconds from the scenario's start to its end. */
+  length(): number {
+    return this.#sim.length();
   }
 
   /**
@@ -153,9 +186,17 @@ export class Engine {
   /** The names of the state's fields, in order. */
   readonly fields: readonly string[];
 
-  constructor(memory: WebAssembly.Memory, fields: readonly string[]) {
+  /** The names of the telemetry's fields, in order. */
+  readonly telemetryFields: readonly string[];
+
+  constructor(
+    memory: WebAssembly.Memory,
+    fields: readonly string[],
+    telemetryFields: readonly string[],
+  ) {
     this.#memory = memory;
     this.fields = fields;
+    this.telemetryFields = telemetryFields;
   }
 
   /** The place in a flight's state of the field called `name`. */
@@ -188,7 +229,8 @@ export class Engine {
   /** Starts a scenario from the text of its file and of the airframe file it names. */
   start(scenarioToml: string, airframeToml: string): Flight {
     try {
-      return new Flight(new Sim(scenarioToml, airframeToml), this.#memory, this.fields.length);
+      const sizes = { state: this.fields.length, telemetry: this.telemetryFields.length };
+      return new Flight(new Sim(scenarioToml, airframeToml), this.#memory, sizes);
     } catch (error) {
       throw converted(error);
     }
@@ -198,5 +240,5 @@ export class Engine {
 /** Loads the engine: from beside this module, or from `source`. */
 export async function loadEngine(source?: InitInput): Promise<Engine> {
   const { memory } = await init(source === undefined ? undefined : { module_or_path: source });
-  return new Engine(memory, snapshot_fields());
+  return new Engine(memory, snapshot_fields(), telemetry_fields());
 }

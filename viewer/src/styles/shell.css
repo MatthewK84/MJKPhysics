@@ -236,6 +236,83 @@ body {
   margin-top: var(--space-4);
 }
 
+/* The flight's time, under the scene. */
+.timeline {
+  border-top: var(--border-width) solid var(--border);
+  border-bottom: 0;
+}
+
+/* The button holds still as its name changes. */
+#run {
+  min-width: calc(4 * var(--space-4));
+}
+
+/* The scenario's length, how much of it has been flown, and the slider over both. */
+.travel {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: var(--control-h);
+  align-items: center;
+}
+
+.travel::before,
+.flown {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: var(--space-1);
+  background: var(--border);
+  content: '';
+}
+
+.flown {
+  background: var(--border-strong);
+  transform: scaleX(var(--flown, 0));
+  transform-origin: left;
+}
+
+.travel input {
+  position: relative;
+  width: 100%;
+  margin: 0;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.travel input::-webkit-slider-thumb {
+  width: var(--space-2);
+  height: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-sm);
+  appearance: none;
+  background: var(--text-primary);
+}
+
+.travel input::-moz-range-thumb {
+  width: var(--space-2);
+  height: var(--space-4);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--text-primary);
+}
+
+.travel input:disabled {
+  visibility: hidden;
+}
+
+/* Room for a ten-minute flight, so the slider holds still as the time runs. */
+.clock {
+  flex: none;
+  min-width: calc(9 * var(--space-4));
+  margin: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
 /* A stick's travel with its middle, and a mark where it is: --at runs from -1 to 1. */
 .live {
   position: relative;

@@ -156,12 +156,12 @@ reproduces on the other to the bit, as [Determinism and replay](determinism.md) 
 
 A run log samples 14 fields every 10 ticks, so a replay finds a difference to within 10 ticks. A
 trace holds every tick, and every field of the
-[browser bindings' state](bindings.md#the-state), so comparing two finds the exact tick and
+[browser bindings' state](bindings.md#the-state) and [telemetry](bindings.md#the-telemetry), so comparing two finds the exact tick and
 quantity.
 
 It is raw binary with no header: one row for each tick from 0 to the end, each a 64-bit
-fingerprint and then the 25 fields as doubles, all little-endian. A row is 208 bytes, so a minute
-of flight takes 12 MB. A trace doesn't record which build or scenario wrote it. It is for comparing
+fingerprint and then the 48 fields as doubles, all little-endian. A row is 392 bytes, so a minute
+of flight takes 24 MB. A trace doesn't record which build or scenario wrote it. It is for comparing
 builds on the spot; keep a run log to replay a flight later.
 
 If the state stops being finite, `mjk trace` exits with code 4 and writes nothing.
