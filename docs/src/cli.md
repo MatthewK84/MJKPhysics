@@ -64,16 +64,29 @@ A run log is one JSON document holding what it takes to fly the run again and ch
 
 | Field | Contents |
 |---|---|
-| `format_version` | `2` |
+| `format_version` | `3` |
 | `scenario` | `"reference"`, or the scenario file's `name` |
 | `seed` | The master seed of every random stream |
-| `physics_hz`, `ticks` | The physics rate and the run's length in steps: 1000 Hz, and 10 000 for the reference run |
+| `physics_hz`, `ticks` | The physics rate and the run's length in steps: 1000 Hz, and 10 000 for the reference run. A piloted flight may be shorter than its scenario |
 | `sample_hz` | Rows of the state log per second: 100 |
 | `source` | A scenario file's run only: `scenario_file`, `scenario_text`, `airframe_file` and `airframe_text`, the names and text of the files it was flown from |
-| `inputs` | Each pilot command of the reference run, in order: `tick`, `rate_rad_s` and `thrust_n`. A scenario file's run has none: its events are in its text. |
+| `inputs` | Each command, in order: the `tick` it was applied at and the `command`, named by its mode. A scenario nobody took over has none: its events are in its text. |
 | `checkpoints` | The state fingerprint once a second: `tick` and `hash` |
 | `final_hash` | The fingerprint after the last step |
 | `channels` | The state log, one entry per channel: `name`, `unit` and `values` |
+
+A command is one of these. The [pilot's](models/flight-control.md#a-pilot-at-the-sticks) come from
+the [browser](bindings.md#flying-by-hand), as `mjk` has no way to fly by hand:
+
+| Command | Holds | Given in |
+|---|---|---|
+| `reference` | `rate_rad_s`, `thrust_n` | the reference run |
+| `acro` | `rates_rad_s`, `throttle` | a scenario a pilot flew |
+| `angle`, `altitude`, `position` | `roll`, `pitch`, `yaw`, `throttle` | a scenario a pilot flew |
+
+```json
+{"tick": 8020, "command": {"altitude": {"roll": 0.1, "pitch": -0.2, "yaw": 0.3, "throttle": 0.4}}}
+```
 
 The state log has 14 channels and a row at tick 0 and every 10 ticks to the end, 1001 rows for
 the reference run:
@@ -97,8 +110,8 @@ the reference run:
 - **Fingerprints:** these are 16 hexadecimal digits, because many JSON readers lose integers
   above 2⁵³.
 
-Version 2 added `source`. A version 1 log, written before scenario files, is refused with a
-message to record the run again.
+Version 2 added `source`, and version 3 a pilot's commands. An older log is refused with a message
+to record the run again.
 
 The CSV export has a header of `name (unit)` fields and one line per row. It uses the same
 shortest decimals, with an exponent for very small and very large values, and `NaN`, `inf` and
@@ -109,15 +122,17 @@ shortest decimals, with an exponent for very small and very large values, and `N
 1. **Refuse what it cannot fly.** Each of these exits with code 3 and names the field:
    - another format version or rate;
    - for the reference run, another scenario or length;
-   - for a scenario file, a name or length other than its embedded scenario's, recorded inputs,
-     or an embedded file that does not load, named as `hover.toml in run.json`;
+   - for a scenario file, a name other than its embedded scenario's, a greater length, a shorter
+     one without a pilot's commands, or an embedded file that does not load, named as
+     `hover.toml in run.json`;
    - other channels;
-   - inputs out of order;
+   - inputs out of order, out of range, or of a kind the run does not take;
    - a fingerprint that is not 16 hexadecimal digits;
    - a record with fewer checkpoints or samples than the run produces. That is a truncated
-     file, not a divergence.
+     file, not a divergence, unless a sample or fingerprint already differs: a piloted flight that
+     differs may also come down at another time.
 2. **Fly it again** from the recorded seed: the reference scenario applying each recorded input
-   on its tick, or a scenario file from its embedded text.
+   on its tick, or a scenario file from its embedded text, applying a pilot's commands on theirs.
 3. **Compare everything:** every sample bit for bit (NaN equals NaN), every checkpoint, and the
    final fingerprint.
 4. **Report the earliest difference.** If a sample and a fingerprint differ at the same tick, the
@@ -167,7 +182,7 @@ The state log is a `ColumnLog` in `mjk_sim::log`.
 - **Logs live in memory until the run ends.** The reference run's log is 261 KB, and a
   scenario's about 24 KB per second of flight. Streaming long runs to disk, in MCAP with typed
   channels, is [#79](https://github.com/MatthewK84/MJKPhysics/issues/79).
-- **Recorded inputs are pilot commands.** Only the reference run records inputs; a scenario's
-  events are part of its text.
+- **Recorded inputs are commands.** They are the reference run's and a pilot's; a scenario's events
+  are part of its text.
 - **A log does not record the build that wrote it.** A build with different physics replays it
   and reports a divergence, as it should, but cannot say which build recorded the log.

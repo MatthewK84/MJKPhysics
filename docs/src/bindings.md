@@ -40,11 +40,36 @@ Here `text`, `resolve` and `draw` stand for the page's own code.
 | `engine.fields`, `engine.fieldIndex(name)` | the state's field names in order, and one field's place |
 | `flight.step(ticks)` | advances 1 ms a tick, stops at the scenario's end, returns the ticks flown |
 | `flight.state()` | the state now, read in place |
-| `flight.finished()`, `flight.stateHash()` | whether the scenario is over, and the fingerprint |
+| `flight.command(command)` | hands the vehicle to a pilot, or moves the sticks |
+| `flight.runLog()` | the flight so far as a [run log](cli.md#run-logs) |
+| `flight.touchdownSpeed()` | how fast a piloted flight came down, in m/s, once it has |
+| `flight.finished()`, `flight.stateHash()` | whether the flight is over, and the fingerprint |
 | `flight.dispose()` | frees the flight's memory |
 
-As on the command line, a scenario needs a quadrotor. Steps take no pilot inputs yet: they arrive
-with [#39](https://github.com/MatthewK84/MJKPhysics/issues/39), which also records them for replay.
+As on the command line, a scenario needs a quadrotor.
+
+## Flying by hand
+
+`flight.command` takes the vehicle over from its mission. The sticks stay where they were put until
+the next call, so a page needs to call it only when they move:
+
+```ts
+flight.command({ mode: 'position', roll: 0, pitch: -0.5, yaw: 0, throttle: 0 });
+flight.step(16);
+```
+
+The modes are `acro`, `angle`, `altitude` and `position`;
+[A pilot at the sticks](models/flight-control.md#a-pilot-at-the-sticks) says what each does.
+
+- **When a command counts.** The engine reads the sticks every 20 ticks, with the outer control loops.
+  A command takes effect at the next reading, and of several before it the last one counts.
+- **The same flight for any size of step,** as long as each command comes before the same reading.
+- **The end.** A piloted flight ends at the scenario's end, or where it comes down to height 0 after
+  having been 5 cm clear of it. There is no ground to land on until
+  [#55](https://github.com/MatthewK84/MJKPhysics/issues/55). A scenario's events, such as a push, still
+  happen.
+- **The record.** `flight.runLog()` returns the flight so far, commands included. `mjk replay` flies it
+  again and checks it to the bit. It can be asked for in mid-flight, and the flight then goes on.
 
 ## The state
 
@@ -86,10 +111,10 @@ A failure is thrown as an `EngineError`: a JavaScript `Error` with the engine's 
 
 | Kind | Cause |
 |---|---|
-| `ConfigError` | a scenario or airframe is malformed, or the airframe is not a quadrotor; the message names the file and field |
+| `ConfigError` | a scenario or airframe is malformed, or the airframe is not a quadrotor; the message names the file and field. Or a pilot's command has a stick out of range, which it names |
 | `NumericalError` | the state stopped being finite; the message names the quantity and time, and the flight stays at that tick |
 | `ConvergenceError` | a solver did not converge |
-| `SimulationError` | the vehicle could not be built or trimmed in hover |
+| `SimulationError` | the vehicle could not be built or trimmed in hover, or its controller has no pilot's modes |
 
 A tick count that is not a whole number from 0 to 4,294,967,295 is a `RangeError`. JavaScript would
 otherwise turn −1 into the largest count and fly to the end.
@@ -98,8 +123,9 @@ otherwise turn −1 into the largest count and fly to the end.
 
 | Property | Check |
 |---|---|
-| A step allocates nothing | `crates/mjk-wasm/tests/step_allocations.rs` flies 30 s under a counting allocator, natively |
+| A step allocates nothing | `crates/mjk-wasm/tests/step_allocations.rs` flies 30 s under a counting allocator, natively, and 6 s with a pilot |
 | Every flight is the native one | `viewer/tests/scenarios.test.ts` flies every file in `scenarios/` in both builds; at every tick the fingerprint and all 25 fields must be equal to the bit |
+| A flight flown by hand is the native one | `viewer/tests/pilot.test.ts` flies three airframes through every mode and has `mjk replay` fly the logs again |
 | The size of a step changes nothing | `viewer/tests/engine.test.ts` flies the 60 s square in one step, and in the 16 and 17 ticks of a 60 Hz display |
 | The state survives memory growing | `viewer/tests/engine.test.ts` makes memory grow in mid-flight |
 | The type definitions are current | they are generated again and compared with the committed file, which the viewer's type check covers |
