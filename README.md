@@ -49,7 +49,9 @@ fixed-wing aircraft.
 > are done. [M3 · Renderer foundation](https://github.com/MatthewK84/MJKPhysics/milestone/4) has
 > begun: the [browser bindings](https://matthewk84.github.io/MJKPhysics/bindings.html), whose
 > flights CI compares with native ones at every tick, and a
-> [viewer](https://matthewk84.github.io/MJKPhysics/viewer.html) that flies a scenario in real time.
+> [viewer](https://matthewk84.github.io/MJKPhysics/viewer.html) that flies a scenario in real time and
+> lets you [take it over](https://matthewk84.github.io/MJKPhysics/pilot-input.html) from the keyboard, a
+> gamepad or a radio.
 > The banner above is a concept illustration generated from code in [`assets/readme/`](assets/readme/):
 > a true perspective projection whose frames, vectors and rotor spin directions follow the project's
 > conventions. Screenshots from the engine will replace it once the renderer milestone lands.

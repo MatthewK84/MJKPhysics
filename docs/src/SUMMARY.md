@@ -18,6 +18,7 @@
   - [Airframe shapes](airframe-shapes.md)
   - [Rotor appearance](rotor-appearance.md)
   - [Cameras](cameras.md)
+  - [Pilot input](pilot-input.md)
 
 # Physics
 
