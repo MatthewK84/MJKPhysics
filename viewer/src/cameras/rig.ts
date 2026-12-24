@@ -3,6 +3,7 @@ import { NO_OFFSET, fade, offsetBetween, shifted } from './blend.ts';
 import type { Offset, Pair } from './blend.ts';
 import { chase } from './chase.ts';
 import { fpv } from './fpv.ts';
+import type { Mounted } from './fpv.ts';
 import { free } from './free.ts';
 import type { CameraName } from './names.ts';
 import { observer } from './observer.ts';
@@ -55,12 +56,12 @@ export class CameraRig {
   #shown: Pair;
   #moment: Moment;
 
-  /** Starts with the camera called `name` at `moment`; the mounted one is tilted up `tiltDeg`. */
-  constructor(name: CameraName, tiltDeg: number, moment: Moment) {
+  /** Starts with the camera called `name` at `moment`; `mounted` is the one on the vehicle. */
+  constructor(name: CameraName, mounted: Mounted, moment: Moment) {
     this.#cameras = {
       chase: running(chase, moment),
       orbit: running(orbit, moment),
-      fpv: running(fpv(tiltDeg), moment),
+      fpv: running(fpv(mounted), moment),
       observer: running(observer, moment),
       free: running(free, moment),
     };

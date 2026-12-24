@@ -1,4 +1,5 @@
 import { cameraCalled } from './cameras/names.ts';
+import type { Lens, Mounted } from './cameras/fpv.ts';
 import type { CameraName } from './cameras/names.ts';
 
 /** What the page's address asks for, such as `?scenario=hover&graphics=webgl2`. */
@@ -16,8 +17,7 @@ export interface Options {
   readonly readoutS: number;
   /** The camera to begin with. */
   readonly camera: CameraName;
-  /** How far the camera on the vehicle points up from its forward axis, in degrees. */
-  readonly tiltDeg: number;
+  readonly mounted: Mounted;
 }
 
 const DEFAULT_SCENARIO = 'square';
@@ -63,6 +63,14 @@ function tilt(text: string): number {
   return value;
 }
 
+/** The mounted camera's lens. */
+function lens(text: string): Lens {
+  if (text !== 'ordinary' && text !== 'fisheye') {
+    throw new Error(`"lens" must be ordinary or fisheye, not "${text}"`);
+  }
+  return text;
+}
+
 /** Reads the options from the address's query. Throws if a number makes no sense. */
 export function readOptions(query: string): Options {
   const values = new URLSearchParams(query);
@@ -77,6 +85,9 @@ export function readOptions(query: string): Options {
     shutterS: open === undefined ? undefined : shutter(open),
     readoutS: read === undefined ? 0 : readout(read),
     camera: cameraCalled(values.get('camera') ?? DEFAULT_CAMERA),
-    tiltDeg: up === undefined ? DEFAULT_TILT_DEG : tilt(up),
+    mounted: {
+      tiltDeg: up === undefined ? DEFAULT_TILT_DEG : tilt(up),
+      lens: lens(values.get('lens') ?? 'ordinary'),
+    },
   };
 }

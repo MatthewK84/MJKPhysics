@@ -8,6 +8,8 @@ export interface View {
   readonly attitude: Quaternion;
   /** The angle from the bottom of the picture to the top, in degrees. */
   readonly fovDeg: number;
+  /** How much the lens bends straight lines: 0 is an ordinary lens, 1 a fisheye. */
+  readonly bend: number;
 }
 
 /** What the cameras look at. */
@@ -68,5 +70,5 @@ export function aboveGround(position: Vector3): Vector3 {
   return new Vector3(position.x, Math.max(position.y, LOWEST_M), position.z);
 }
 
-/** What a usual lens sees from bottom to top, in degrees. */
-export const USUAL_FOV_DEG = 45;
+/** An ordinary lens that sees 45 degrees from bottom to top. */
+export const USUAL_LENS = { fovDeg: 45, bend: 0 } as const;

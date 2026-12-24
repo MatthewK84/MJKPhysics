@@ -6,9 +6,17 @@ import { Euler, PerspectiveCamera, Quaternion, Vector3 } from 'three/webgpu';
 
 import { offsetBetween, shifted } from '../../src/cameras/blend.ts';
 import { chase, headingOf } from '../../src/cameras/chase.ts';
-import { fovFor, fpv, mountOf } from '../../src/cameras/fpv.ts';
+import { fpv, mountOf } from '../../src/cameras/fpv.ts';
 import { free } from '../../src/cameras/free.ts';
 import { wayOf } from '../../src/cameras/input.ts';
+import {
+  fovFor,
+  frameOf,
+  lensAngle,
+  lensLight,
+  lensRadius,
+  straightness,
+} from '../../src/cameras/lens.ts';
 import { CAMERA_NAMES, cameraCalled, cameraOfKey } from '../../src/cameras/names.ts';
 import type { CameraName } from '../../src/cameras/names.ts';
 import { observer } from '../../src/cameras/observer.ts';
@@ -21,6 +29,7 @@ import type { Moment, Subject, View } from '../../src/cameras/view.ts';
 
 const ASPECT = 16 / 9;
 const DEG = Math.PI / 180;
+const MOUNTED = { tiltDeg: 10, lens: 'fisheye' } as const;
 
 function near(actual: number, expected: number, within: number, what = ''): void {
   const difference = Math.abs(actual - expected);
@@ -160,13 +169,12 @@ void test('dragging and the wheel move the orbit, within limits and above the gr
 void test('the mounted camera sits on the nose, turns with it and looks up by its tilt', () => {
   const attitude = new Quaternion().setFromEuler(new Euler(0, 90 * DEG, 0));
   const subject = subjectAt(new Vector3(1, 2, 3), attitude);
-  const view = fpv(20).view(null, subject, ASPECT);
+  const view = fpv({ tiltDeg: 20, lens: 'ordinary' }).view(null, subject, ASPECT);
   // Turned left by a right angle, the nose points west.
   nearPoint(view.position, new Vector3(0.9, 2.05, 3));
   const ahead = new Vector3(0, 0, -1).applyQuaternion(view.attitude);
   nearPoint(ahead, new Vector3(-Math.cos(20 * DEG), Math.sin(20 * DEG), 0));
-  near(fovFor(90, 1), 90, 1e-12);
-  near(Math.tan((fovFor(90, 2) / 2) * DEG), 0.5, 1e-12);
+  near(view.fovDeg, fovFor(90, ASPECT, 1), 1e-12);
   const body = { center: [0.01, 0.02, -0.03], size: [0.2, 0.1, 0.04] } as const;
   nearPoint(mountOf({ body }), new Vector3(0.02, 0.05, -0.11));
 });
@@ -193,7 +201,7 @@ void test('keys fly the free camera where it looks', () => {
   assert.deepEqual(wayOf(new Set()), [0, 0, 0]);
   const attitude = new Quaternion().setFromEuler(new Euler(0, -90 * DEG, 0));
   const subject = subjectAt(new Vector3());
-  let state = free.startFrom?.({ position: new Vector3(0, 2, 0), attitude, fovDeg: 20 });
+  let state = free.startFrom?.({ position: new Vector3(0, 2, 0), attitude, fovDeg: 20, bend: 0 });
   assert.ok(state !== undefined);
   const steering = { ...NO_STEERING, move: wayOf(new Set(['KeyW'])) };
   for (let step = 0; step < 100; step += 1) {
@@ -224,19 +232,74 @@ void test('names and keys choose cameras, and others are refused', () => {
   ]);
 });
 
+void test('a lens is ordinary at one end, a fisheye at the other, and turns back', () => {
+  for (const rad of [0, 0.1, 0.8, 1.2]) {
+    near(lensRadius(rad, 1), Math.tan(rad), 1e-12);
+    near(lensRadius(rad, straightness(1)), rad, 6e-5);
+    // The light of an ordinary lens falls with the fourth power of the cosine.
+    near(lensLight(rad, 1), Math.cos(rad) ** 4, 1e-12);
+    for (const k of [straightness(1), 0.4, 1]) {
+      near(lensAngle(lensRadius(rad, k), k), rad, 1e-12);
+    }
+  }
+  near(lensLight(1, straightness(1)), Math.cos(1) * Math.sin(1), 1e-4);
+  assert.deepEqual([-0.1, 0, 0.5, 1, 1.1].map(straightness), [1, 1, 0.5, 0.01, 0.01]);
+});
+
+void test('the light at the edge is what the solid angle and the lens opening leave', () => {
+  // Light through an opening seen at an angle, spread over the ring of the picture it falls on.
+  const step = 1e-5;
+  for (const k of [straightness(1), 0.5, 1]) {
+    for (const rad of [0.3, 0.9, 1.2]) {
+      const ring = lensRadius(rad, k) * (lensRadius(rad + step, k) - lensRadius(rad - step, k));
+      near(lensLight(rad, k), (Math.cos(rad) * Math.sin(rad) * 2 * step) / ring, 1e-6);
+    }
+  }
+});
+
+void test('the straight picture holds all of the bent one, up to its corners', () => {
+  near(fovFor(90, 1, 1), 90, 1e-12);
+  near(Math.tan((fovFor(90, 2, 1) / 2) * DEG), 0.5, 1e-12);
+  // A fisheye's picture is as high as its angle, so half as high is half the angle.
+  near(fovFor(120, 2, straightness(1)), 60, 0.01);
+  near(frameOf(90, ASPECT, 1).shown, 1, 1e-12);
+  near(frameOf(90, ASPECT, 1).drawn, 1, 1e-12);
+  for (const k of [straightness(1), 0.5]) {
+    const { shown, drawn } = frameOf(67.5, ASPECT, k);
+    for (const [across, up] of [
+      [1, 1],
+      [1, 0],
+      [0, 1],
+      [0.5, 1],
+    ] as const) {
+      const radius = shown * Math.hypot(across * ASPECT, up);
+      const stretch = Math.tan(lensAngle(radius, k)) / radius;
+      assert.ok(up * shown * stretch <= drawn + 1e-12);
+      assert.ok(across * ASPECT * shown * stretch <= ASPECT * drawn + 1e-12);
+    }
+  }
+});
+
+void test('a window higher than wide sees less instead of folding over', () => {
+  const k = straightness(1);
+  const { shown, drawn } = frameOf(fovFor(120, 0.5, k), 0.5, k);
+  near(lensAngle(shown * Math.hypot(0.5, 1), k), 75 * DEG, 1e-9);
+  near(drawn * Math.hypot(0.5, 1), Math.tan(75 * DEG), 1e-9);
+});
+
 /** A change of camera at a time. */
 type Switch = readonly [timeS: number, name: CameraName];
 
-/** Everything in a view that could jump: the place, two directions, and the angle seen. */
-function numbersOf({ position, attitude, fovDeg }: View): readonly number[] {
+/** Everything in a view that could jump: the place, two directions, the angle seen and the lens. */
+function numbersOf({ position, attitude, fovDeg, bend }: View): readonly number[] {
   const ahead = new Vector3(0, 0, -1).applyQuaternion(attitude);
   const up = new Vector3(0, 1, 0).applyQuaternion(attitude);
-  return [...position.toArray(), ...ahead.toArray(), ...up.toArray(), fovDeg * DEG];
+  return [...position.toArray(), ...ahead.toArray(), ...up.toArray(), fovDeg * DEG, bend];
 }
 
 /** The greatest speed and acceleration of anything in the view, from 0.5 s to 2.5 s. */
 function roughness(first: CameraName, switches: readonly Switch[], dtS: number): readonly number[] {
-  const rig = new CameraRig(first, 10, momentAt(flying(0), dtS));
+  const rig = new CameraRig(first, MOUNTED, momentAt(flying(0), dtS));
   const views: (readonly number[])[] = [];
   for (let step = 1; step * dtS < 2.5; step += 1) {
     rig.step(momentAt(flying(step * dtS), dtS));
@@ -288,6 +351,7 @@ void test('views that turn past opposite directions are blended the short way on
     position: new Vector3(),
     attitude: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yawDeg * DEG),
     fovDeg: 45,
+    bend: 0,
   });
   const still = { before: turned(0), now: turned(0) };
   const offset = offsetBetween({ before: turned(179), now: turned(181) }, still, 0.1);
@@ -298,8 +362,8 @@ void test('views that turn past opposite directions are blended the short way on
 
 void test('a switch is over after two seconds, and a cut at once', () => {
   for (const cut of [false, true]) {
-    const rig = new CameraRig('chase', 10, momentAt(flying(0), 0.01));
-    const only = new CameraRig('fpv', 10, momentAt(flying(0), 0.01));
+    const rig = new CameraRig('chase', MOUNTED, momentAt(flying(0), 0.01));
+    const only = new CameraRig('fpv', MOUNTED, momentAt(flying(0), 0.01));
     rig.step(momentAt(flying(0.01), 0.01));
     rig.choose('fpv', cut);
     assert.equal(rig.name, 'fpv');
@@ -314,8 +378,8 @@ void test('a switch is over after two seconds, and a cut at once', () => {
 
 void test('only the camera on the screen is steered, and a restart puts all in place', () => {
   const still = momentAt(subjectAt(new Vector3(0, 5, 0)), 0.01);
-  const rig = new CameraRig('chase', 10, still);
-  const orbiting = new CameraRig('orbit', 10, still).view;
+  const rig = new CameraRig('chase', MOUNTED, still);
+  const orbiting = new CameraRig('orbit', MOUNTED, still).view;
   rig.step({ ...still, steering: { ...NO_STEERING, drag: [1, 0] } });
   rig.choose('orbit', true);
   rig.step(still);
@@ -323,5 +387,5 @@ void test('only the camera on the screen is steered, and a restart puts all in p
   const moved = momentAt(subjectAt(new Vector3(100, 5, 0)), 0.01);
   rig.choose('chase', false);
   rig.restart(moved);
-  nearPoint(rig.view.position, new CameraRig('chase', 10, moved).view.position);
+  nearPoint(rig.view.position, new CameraRig('chase', MOUNTED, moved).view.position);
 });

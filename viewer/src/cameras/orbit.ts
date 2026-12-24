@@ -1,7 +1,7 @@
 /** Around the vehicle, at an angle and distance that a person chooses. */
 import { Vector3 } from 'three/webgpu';
 
-import { USUAL_FOV_DEG, aboveGround, lookingAt } from './view.ts';
+import { USUAL_LENS, aboveGround, lookingAt } from './view.ts';
 import type { CameraKind } from './view.ts';
 
 const DEG = Math.PI / 180;
@@ -38,6 +38,6 @@ export const orbit: CameraKind<Orbit> = {
       Math.cos(yawRad) * Math.cos(pitchRad),
     );
     const position = aboveGround(away.multiplyScalar(spans * spanM).add(place));
-    return { position, attitude: lookingAt(position, place), fovDeg: USUAL_FOV_DEG };
+    return { position, attitude: lookingAt(position, place), ...USUAL_LENS };
   },
 };

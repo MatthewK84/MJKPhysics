@@ -6,11 +6,13 @@ import type { Vehicle } from './airframe/build.ts';
 import { spanM } from './airframe/shape.ts';
 import type { AirframeShape } from './airframe/shape.ts';
 import { mountOf } from './cameras/fpv.ts';
+import type { Mounted } from './cameras/fpv.ts';
 import { CameraInput } from './cameras/input.ts';
+import { LensPass } from './cameras/lens-pass.ts';
 import type { CameraName } from './cameras/names.ts';
 import { CameraRig } from './cameras/rig.ts';
 import { NO_STEERING } from './cameras/view.ts';
-import type { Subject, View } from './cameras/view.ts';
+import type { Subject } from './cameras/view.ts';
 import { toRenderAttitude, toRenderPosition } from './frames.ts';
 import type { Pose } from './interpolate.ts';
 import type { Shutter } from './light/camera.ts';
@@ -24,6 +26,8 @@ const USUAL_SPAN_M = 0.76;
 const NEAR_M = 0.05;
 /** Sharper than this costs drawing time without looking better. */
 const MAX_PIXEL_RATIO = 2;
+/** A lens that bends less than this moves nothing by a twentieth of a point, on a 4K screen too. */
+const LEAST_BEND = 0.0001;
 
 /** How a flight is looked at. */
 export interface Look {
@@ -32,8 +36,7 @@ export interface Look {
   readonly readoutS: number;
   /** The camera to begin with. */
   readonly camera: CameraName;
-  /** How far the camera on the vehicle points up, in degrees. */
-  readonly tiltDeg: number;
+  readonly mounted: Mounted;
 }
 
 /** Draws a flight on a canvas, with WebGPU, or with WebGL2 where the browser has no WebGPU. */
@@ -45,6 +48,7 @@ export class FlightScene {
   readonly #shutter: Shutter;
   readonly #input: CameraInput;
   readonly #rig: CameraRig;
+  readonly #lens: LensPass;
   #subject: Subject = {
     place: new Vector3(),
     attitude: new Quaternion(),
@@ -56,14 +60,15 @@ export class FlightScene {
   #shownMs: number | undefined;
 
   private constructor(renderer: WebGPURenderer, canvas: HTMLCanvasElement, look: Look) {
-    const { daylight, readoutS, camera, tiltDeg } = look;
+    const { daylight, readoutS, camera, mounted } = look;
     this.#shutter = { openS: daylight.camera.shutterS, readoutS };
     this.#renderer = renderer;
     this.#canvas = canvas;
     this.#outdoors = buildOutdoors(renderer, daylight);
     this.#input = new CameraInput(canvas);
     const moment = { subject: this.#subject, steering: NO_STEERING, dtS: 0, aspect: 1 };
-    this.#rig = new CameraRig(camera, tiltDeg, moment);
+    this.#rig = new CameraRig(camera, mounted, moment);
+    this.#lens = new LensPass(renderer);
   }
 
   /** Starts the graphics. Fails if the browser has neither WebGPU nor WebGL2. */
@@ -133,13 +138,22 @@ export class FlightScene {
   /** Draws the scene, at the canvas's size now. */
   draw(): void {
     this.#fit();
-    this.#aim(this.#rig.view);
-    this.#renderer.render(this.#outdoors.scene, this.#camera);
+    const { view } = this.#rig;
+    this.#camera.position.copy(view.position);
+    this.#camera.quaternion.copy(view.attitude);
+    const { scene } = this.#outdoors;
+    if (view.bend < LEAST_BEND) {
+      this.#widen(view.fovDeg);
+      this.#renderer.render(scene, this.#camera);
+      return;
+    }
+    this.#lens.render(scene, this.#camera, view, (fovDeg) => {
+      this.#widen(fovDeg);
+    });
   }
 
-  #aim({ position, attitude, fovDeg }: View): void {
-    this.#camera.position.copy(position);
-    this.#camera.quaternion.copy(attitude);
+  /** Has the camera see `fovDeg` from bottom to top. */
+  #widen(fovDeg: number): void {
     if (this.#camera.fov !== fovDeg) {
       this.#camera.fov = fovDeg;
       this.#reshape();

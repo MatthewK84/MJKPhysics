@@ -56,7 +56,7 @@ vehicle.
 ## From one camera to the next
 
 At a switch, the viewer takes the difference between the view on the screen and the new camera's view:
-the place, the turn and the angle seen. It also takes how fast each difference changes. A spring with
+the place, the turn, the angle seen and the lens. It also takes how fast each difference changes. A spring with
 $`\omega = 8\ \text{s}^{-1}`$ then brings the difference to zero, and the view on the screen is always
 the new camera's view with what is left of it.
 
@@ -71,11 +71,49 @@ No airframe file says yet where a camera is mounted. The viewer puts it on the u
 body's front, tilted up by 10°. `?tilt=25` tilts it by 25°, from -90 to 90. It sees 90° from left to
 right.
 
+## The fisheye
+
+`?lens=fisheye` gives the camera on the vehicle a lens that sees 120° from left to right, as the small
+cameras on racing drones do. An ordinary lens keeps straight lines straight, but stretches things more
+the farther out they are. A fisheye bends the lines instead.
+
+![The same moment through the fisheye](images/camera-fisheye.png)
+
+An ordinary lens of focal length $`f`$ puts a thing at the angle $`\theta`$ from the middle at the
+radius $`f\tan\theta`$, an ideal (equidistant) fisheye at $`f\,\theta`$. One formula has both ends, at
+$`k = 1`$ and $`k \to 0`$:
+
+```math
+r = \frac{\tan(k\,\theta)}{k}\,f
+\qquad\text{(CAM-3)}
+```
+
+So a change to another camera straightens the picture little by little, as it moves the view.
+
+A lens also darkens the picture toward its edge. Light that comes in at an angle meets a narrower
+opening, by $`\cos\theta`$, and spreads over the area that the lens gives it:
+
+```math
+E = \cos\theta\;\frac{f^2 \sin\theta}{r}\;\frac{\mathrm{d}\theta}{\mathrm{d}r}
+\qquad\text{(CAM-4)}
+```
+
+For $`k = 1`$ that is the known $`\cos^4\theta`$ law, for a fisheye $`\cos\theta\sin\theta/\theta`$. With
+`?lens=fisheye` the viewer applies it. The other cameras have an ordinary lens and no darkening.
+
+The viewer draws the scene straight first, large enough to hold the corners, and then looks up each
+point of the bent picture in it. The straight picture has 1.5 times as many points each way, because
+the bending enlarges its middle. Without a bend the viewer draws in one step, as before.
+
 ## What is left out
 
 - **A blend can pass through things.** Between two cameras the view goes the straight way, through the
   vehicle or a cone if one is there. The cameras themselves stay above the ground.
 - **The mounted camera is fixed to the body.** It has no vibration and no stabilization.
+- **The fisheye's middle is a little soft**, since it is an enlarged part of the straight picture. In a
+  window much higher than wide the fisheye sees less than 120°.
+- **Darkening by the lens barrel is left out.** Real lenses often darken more than (CAM-4) at the edge.
+- **A rolling shutter goes by the rows of the straight picture**, not of the bent one.
 - **A glTF model can hide the view**, if it reaches further forward than the body in the file.
 
 ## What CI checks
@@ -85,5 +123,8 @@ right.
 | The spring is the solution of (CAM-1), whatever the length of its steps | `viewer/tests/unit/cameras.test.ts`, against 200,000 small steps |
 | No switch jumps, for all 20 pairs of cameras around a moving vehicle, also when switched back in the middle | the same file: with half the time between two pictures, a jump would double the greatest speed, and a jump in speed the greatest acceleration |
 | Each camera is where the table says, and points where it should | the same file |
+| The lens formulas agree with the ordinary lens, the fisheye and the area of a ring of the picture | the same file |
+| The lens puts things where (CAM-3) says and darkens as (CAM-4) says | `viewer/tests/browser/lens.spec.ts`: small balls at 25 places, within 0.25 points; an even sky, within 2% |
+| Nothing is seen of the change from drawing in one step to two | the same file: fewer than 0.2% of the color values differ by more than 1 of 255 |
 | Cameras change nothing about a flight | `viewer/tests/browser/viewer.spec.ts` goes through all five in Chromium, dragging in each; the flight must end with the fingerprint of `mjk run` |
 | A blend ends exactly at the new camera's view | the same file: the picture must be the one that `?camera=observer` draws |

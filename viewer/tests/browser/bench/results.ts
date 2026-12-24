@@ -58,6 +58,34 @@ export interface BlurSteps {
   }[];
 }
 
+/** A small ball as a lens shows it. */
+export interface LensPoint {
+  /** Its angle from the middle of the picture, and the way it is there: from the right, upward. */
+  readonly angleRad: number;
+  readonly directionRad: number;
+  /** Where it is in the picture, in points from the middle. */
+  readonly right: number;
+  readonly up: number;
+}
+
+export interface LensView {
+  readonly bend: number;
+  readonly fovDeg: number;
+  readonly points: readonly LensPoint[];
+  /** An even sky's brightness over that in the middle, at points of the picture. */
+  readonly sky: readonly { readonly right: number; readonly up: number; readonly light: number }[];
+}
+
+export interface LensViews {
+  readonly widthPoints: number;
+  readonly heightPoints: number;
+  readonly views: readonly LensView[];
+  /** The share of color values more than 1 of 255 apart when drawn straight and through the lens. */
+  readonly unbent: number;
+  /** The same for the least bend that is drawn through the lens. */
+  readonly leastBent: number;
+}
+
 /** The vehicle's shadow in one picture. */
 export interface ShadowView {
   /** The points of the picture inside it. */
