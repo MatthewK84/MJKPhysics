@@ -160,11 +160,11 @@ fn a_state_that_is_not_finite_is_an_error_naming_the_field_and_time() {
         assert!(
             matches!(
                 error,
-                EngineError::Numerical {
+                FlyError::State(EngineError::Numerical {
                     sim_time_s: Some(time_s),
                     quantity: "velocity_east",
                     value,
-                } if (time_s - 0.04).abs() < 1e-12 && value.is_infinite()
+                }) if (time_s - 0.04).abs() < 1e-12 && value.is_infinite()
             ),
             "{error}"
         );

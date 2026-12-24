@@ -20,8 +20,8 @@ use std::fmt;
 use mjk_aero::propulsion::{CutoffEvent, EscState, MotorSpeed};
 use mjk_control::allocation::Wrench;
 use mjk_control::multirotor::{
-    Cascade, Feedback, FlatOutput, GainError, Gains, Geometric, GeometricGains, Mode,
-    VehicleLimits, reference_for, tracks,
+    Cascade, Feedback, FlatOutput, GainError, Gains, Geometric, GeometricGains, Mode, Pilot,
+    PilotCommand, VehicleLimits, reference_for, tracks,
 };
 use mjk_dynamics::{Clock, Model, Rate, RateError, RigidBodyCoordinates, RigidBodyState};
 use mjk_env::{Air, G0_M_S2};
@@ -57,8 +57,8 @@ pub enum FlightError {
         /// The kind it names.
         kind: String,
     },
-    /// The geometric controller was asked to fly acro, angle or altitude hold, which only the
-    /// cascade flies.
+    /// The geometric controller was asked to fly acro, angle or altitude hold, or a pilot's
+    /// commands, which only the cascade flies.
     Mode,
     /// A gain in the airframe file cannot be used.
     Gain(GainError),
@@ -79,7 +79,7 @@ impl fmt::Display for FlightError {
             Self::Mode => write!(
                 f,
                 "the geometric controller flies positions, velocities, missions and \
-                 trajectories; acro, angle and altitude hold need `{CASCADED_PID}`"
+                 trajectories; acro, angle, altitude hold and a pilot need `{CASCADED_PID}`"
             ),
             Self::Gain(error) => write!(f, "{error}"),
             Self::Rate(error) => write!(f, "{error}"),
@@ -217,6 +217,8 @@ pub struct Flight<const N: usize> {
     allocator: Allocator,
     controller: FlightController,
     mode: Mode,
+    /// Flies instead of `mode` once there is one.
+    pilot: Option<Pilot>,
     schedule: Schedule,
     escs: Vec<EscState>,
     commands: [f64; N],
@@ -286,6 +288,7 @@ impl<const N: usize> Flight<N> {
             allocator,
             controller,
             mode,
+            pilot: None,
             schedule,
             escs,
             commands: [0.0; N],
@@ -377,7 +380,7 @@ impl<const N: usize> Flight<N> {
         &self.mode
     }
 
-    /// Flies `mode` from the controller's next tick on.
+    /// Flies `mode` from the controller's next tick on, instead of a pilot if there was one.
     ///
     /// # Errors
     ///
@@ -387,7 +390,31 @@ impl<const N: usize> Flight<N> {
             return Err(FlightError::Mode);
         }
         self.mode = mode;
+        self.pilot = None;
         Ok(())
+    }
+
+    /// Flies the pilot's `command` from the outer loops' next tick on, instead of the mode. It is
+    /// the caller's to [check](PilotCommand::check).
+    ///
+    /// # Errors
+    ///
+    /// [`FlightError::Mode`] unless the cascade flies; what flew before is kept.
+    pub fn ask(&mut self, command: PilotCommand) -> Result<(), FlightError> {
+        if self.controller.cascade().is_none() {
+            return Err(FlightError::Mode);
+        }
+        match &mut self.pilot {
+            Some(pilot) => pilot.ask(command),
+            None => self.pilot = Some(Pilot::new(command)),
+        }
+        Ok(())
+    }
+
+    /// The pilot, once one flies.
+    #[must_use]
+    pub const fn pilot(&self) -> Option<&Pilot> {
+        self.pilot.as_ref()
     }
 
     /// The wrench the rate loop asked for last.
@@ -434,7 +461,10 @@ impl<const N: usize> Flight<N> {
         let wrench = match &mut self.controller {
             FlightController::Cascade(cascade) => {
                 if self.schedule.outer.is_due(tick) {
-                    let setpoint = self.mode.setpoint(state.position_m, time_s);
+                    let setpoint = match &mut self.pilot {
+                        Some(pilot) => pilot.setpoint(state, &self.limits, cascade.gains()),
+                        None => self.mode.setpoint(state.position_m, time_s),
+                    };
                     let dt_s = 1.0 / f64::from(OUTER_HZ);
                     cascade.outer(&setpoint, state, &self.limits, dt_s, self.feedback);
                 }

@@ -94,6 +94,7 @@ pub fn source(path: &str) -> Result<ScenarioSource, Failure> {
 pub fn fly_failure(error: &FlyError) -> Failure {
     match error {
         FlyError::Rotors { .. } => Failure::new(Exit::Input, error.to_string()),
+        FlyError::State(error) => Failure::engine(error),
         _ => Failure::simulation(error),
     }
 }

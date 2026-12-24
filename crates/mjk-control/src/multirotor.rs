@@ -18,6 +18,7 @@ mod gains;
 mod geometric;
 mod modes;
 mod pid;
+mod pilot;
 mod position;
 mod rate;
 mod trajectory;
@@ -33,6 +34,7 @@ pub use geometric::{
 };
 pub use modes::{Mission, Mode, Setpoint, Waypoint};
 pub use pid::{Pid, PidGains};
+pub use pilot::{MAX_ACRO_RATE_RAD_S, Pilot, PilotCommand, PilotError, STOPPED_M_S, Sticks};
 pub use position::{PositionGains, velocity_for_position};
 pub use rate::RateLoop;
 pub use trajectory::{
