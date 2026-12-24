@@ -21,12 +21,14 @@ export interface Offset {
   /** About the axis of the vector, by its length in radians. */
   readonly turn: PointSpring;
   readonly fovDeg: Spring;
+  readonly bend: Spring;
 }
 
 export const NO_OFFSET: Offset = {
   position: atRest(ZERO),
   turn: atRest(ZERO),
   fovDeg: { value: 0, speed: 0 },
+  bend: { value: 0, speed: 0 },
 };
 
 /** Two pictures in a row. */
@@ -65,27 +67,33 @@ function moving(before: Vector3, now: Vector3, dtS: number): PointSpring {
 export function offsetBetween(shown: Pair, camera: Pair, dtS: number): Offset {
   const position = (of: 'before' | 'now'): Vector3 =>
     shown[of].position.clone().sub(camera[of].position);
-  const fov = (of: 'before' | 'now'): number => shown[of].fovDeg - camera[of].fovDeg;
+  const changing = (part: 'fovDeg' | 'bend'): Spring => {
+    const value = shown.now[part] - camera.now[part];
+    const before = shown.before[part] - camera.before[part];
+    return { value, speed: dtS > 0 ? (value - before) / dtS : 0 };
+  };
   const turn = turnBetween(camera.now.attitude, shown.now.attitude);
   const turnBefore = turnBetween(camera.before.attitude, shown.before.attitude);
   return {
     position: moving(position('before'), position('now'), dtS),
     turn: moving(nearestTo(turn, turnBefore), turn, dtS),
-    fovDeg: { value: fov('now'), speed: dtS > 0 ? (fov('now') - fov('before')) / dtS : 0 },
+    fovDeg: changing('fovDeg'),
+    bend: changing('bend'),
   };
 }
 
 /** The offset `dtS` later. */
-export function fade({ position, turn, fovDeg }: Offset, dtS: number): Offset {
+export function fade({ position, turn, fovDeg, bend }: Offset, dtS: number): Offset {
   return {
     position: pointSpringStep(position, ZERO, ZERO, RATE, dtS),
     turn: pointSpringStep(turn, ZERO, ZERO, RATE, dtS),
     fovDeg: springStep(fovDeg, 0, 0, RATE, dtS),
+    bend: springStep(bend, 0, 0, RATE, dtS),
   };
 }
 
 /** A camera's view with what is left of the view before. */
-export function shifted(view: View, { position, turn, fovDeg }: Offset): View {
+export function shifted(view: View, { position, turn, fovDeg, bend }: Offset): View {
   const angle = turn.value.length();
   const rest = new Quaternion();
   if (angle > 0) {
@@ -95,5 +103,6 @@ export function shifted(view: View, { position, turn, fovDeg }: Offset): View {
     position: view.position.clone().add(position.value),
     attitude: rest.multiply(view.attitude),
     fovDeg: view.fovDeg + fovDeg.value,
+    bend: view.bend + bend.value,
   };
 }

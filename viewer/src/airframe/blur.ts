@@ -21,9 +21,9 @@ import {
   min,
   positionGeometry,
   screenCoordinate,
-  screenUV,
   uniform,
   vec2,
+  viewportUV,
 } from 'three/tsl';
 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -157,7 +157,7 @@ export function blurMaterial(
   const shown = attribute<'float'>(OPACITY, 'float');
   const speed = attribute<'vec4'>(MOTION, 'vec4').z;
   // The middle row is taken at the moment shown.
-  const rowS = screenUV.y.sub(0.5).mul(readoutS);
+  const rowS = viewportUV.y.sub(0.5).mul(readoutS);
   const material = new MeshStandardNodeMaterial({
     color: base,
     roughness: ROUGHNESS,

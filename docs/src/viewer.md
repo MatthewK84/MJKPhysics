@@ -22,6 +22,7 @@ Then open the address it prints. The address chooses what to fly and how to draw
 | `?at=12` | shows the flight standing still, 12 s after its start |
 | `?camera=orbit` | begins with another [camera](cameras.md): `chase`, `orbit`, `fpv`, `observer` or `free` |
 | `?tilt=25` | tilts the camera on the vehicle up by 25° |
+| `?lens=fisheye` | gives the camera on the vehicle a [fisheye](cameras.md#the-fisheye) |
 | `?shutter=2000` | opens the camera's shutter for 1/2000 s, at the same brightness ([Rotor appearance](rotor-appearance.md#two-other-cameras)) |
 | `?readout=16` | reads the picture from top to bottom over 16 ms, as a rolling shutter does |
 | `?graphics=webgl2` | draws with WebGL2 even where the browser has WebGPU |
