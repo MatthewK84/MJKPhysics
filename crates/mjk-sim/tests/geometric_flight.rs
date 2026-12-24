@@ -124,7 +124,7 @@ fn the_pilots_modes_are_refused_and_the_mode_before_kept() -> Result<(), Failure
     assert!(matches!(flight.mode(), Mode::Mission(_)));
     let message = FlightError::Mode.to_string();
     assert!(
-        message.contains("acro, angle and altitude hold"),
+        message.contains("acro, angle, altitude hold and a pilot need"),
         "{message}"
     );
     assert!(message.contains("`cascaded-pid`"), "{message}");
