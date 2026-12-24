@@ -124,26 +124,32 @@ test('all overlays take less than 1 ms of a picture at 1080p', async ({ page }) 
 });
 
 test('the list turns overlays on and off, and says what the engine has', async ({ page }) => {
-  await page.setViewportSize(LARGE);
-  await page.goto('?scenario=hover&at=8&graphics=webgl2&overlays=thrust');
+  await page.goto('?scenario=hover&at=8&graphics=webgl2&overlays=thrust&instruments=off');
   await expect(page.locator('#rate')).toHaveText(/^\d+ fps$/);
-  const plain = await page.locator('#scene').screenshot();
-  const list = page.locator('#overlay-list');
+  const picture = async (): Promise<string> =>
+    (await page.locator('#scene').screenshot()).toString('base64');
+  const [list, thrust] = [
+    page.locator('#overlay-list'),
+    page.getByRole('button', { name: 'Rotor forces' }),
+  ];
+  const click = async (pressed: 'true' | 'false'): Promise<void> => {
+    await page.keyboard.press('o');
+    await expect(list).toBeVisible();
+    await thrust.click();
+    await expect(thrust).toHaveAttribute('aria-pressed', pressed);
+    await page.keyboard.press('o');
+    await expect(list).toBeHidden();
+  };
   await expect(list).toBeHidden();
+  const on = await picture();
+  await click('false');
+  await expect.poll(async () => (await picture()) === on).toBe(false);
+  await click('true');
+  await expect.poll(async () => (await picture()) === on).toBe(true);
   await page.keyboard.press('o');
-  await expect(list).toBeVisible();
-  const thrust = page.getByRole('button', { name: 'Rotor forces' });
-  await expect(thrust).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => listed(page, 'thrust')).toMatch(/^FR \d\.\d\d RL \d\.\d\d FL/);
   await expect(page.locator('#overlay-thrust-scale')).toHaveText('20 N');
   await expect.poll(() => listed(page, 'centers')).toBe('CGCP');
-  await thrust.click();
-  await expect(thrust).toHaveAttribute('aria-pressed', 'false');
-  await page.keyboard.press('o');
-  await expect(list).toBeHidden();
-  await expect
-    .poll(async () => (await page.locator('#scene').screenshot()).equals(plain))
-    .toBe(false);
 });
 
 test('what a vehicle does not have is a dash', async ({ page }) => {
