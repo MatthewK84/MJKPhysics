@@ -451,3 +451,32 @@ fn the_recorded_commands_fly_the_same_flight_again() {
     let alone = fly(&whole, &frame).expect("flies");
     assert_ne!(alone.checkpoints.get(7), flown.checkpoints.get(7));
 }
+
+#[test]
+fn there_is_room_for_a_command_at_every_reading_to_the_last() {
+    let short = SCENARIO.replacen("duration_s = 60.0", "duration_s = 2.0", 1);
+    let scenario = load_scenario("high.toml", &short).expect("loads");
+    let example = airframe(EXAMPLE).expect("loads");
+    let mut session = Session::new(&scenario, &example).expect("starts");
+    let period = u64::from(TICKS_PER_READING);
+    for reading in 0..=2000 / period {
+        let roll = if reading.is_multiple_of(2) { 0.1 } else { -0.1 };
+        let command = PilotCommand::Angle(Sticks { roll, ..RELEASED });
+        // The first at tick 0, and each other one just after the reading before its own.
+        assert!(session.command(command).is_ok());
+        let ticks = if reading == 0 { 1 } else { TICKS_PER_READING };
+        // The scenario's end cuts the last step short.
+        assert!(session.step(ticks).is_ok());
+    }
+    assert!(session.finished());
+    let ticks: Vec<u64> = session
+        .commands()
+        .events()
+        .iter()
+        .map(|event| event.tick)
+        .collect();
+    let every: Vec<u64> = (0..=2000).step_by(20).collect();
+    assert_eq!(ticks, every);
+    let again = fly_recorded(&scenario, &example, session.commands(), 2000).expect("flies");
+    assert_eq!(again.final_hash, session.state_hash());
+}

@@ -285,11 +285,7 @@ fn within_circle(roll: f64, pitch: f64) -> (f64, f64) {
 
 /// The climb rate, m/s, for a throttle stick.
 fn climb_for(throttle: f64, gains: &Gains) -> f64 {
-    if throttle > 0.0 {
-        throttle * gains.max_climb_m_s
-    } else {
-        throttle * gains.max_descent_m_s
-    }
+    throttle.max(0.0) * gains.max_climb_m_s + throttle.min(0.0) * gains.max_descent_m_s
 }
 
 /// The thrust, N, for a throttle stick: hover's when released, the most there is at the top, and at
@@ -298,9 +294,5 @@ fn thrust_for(throttle: f64, limits: &VehicleLimits) -> f64 {
     let most = limits.max_thrust_n.max(0.0);
     let least = MIN_THRUST_FRACTION * most;
     let hover = (limits.mass_kg * limits.gravity_m_s2).min(most).max(least);
-    if throttle > 0.0 {
-        hover + throttle * (most - hover)
-    } else {
-        hover + throttle * (hover - least)
-    }
+    hover + throttle.max(0.0) * (most - hover) + throttle.min(0.0) * (hover - least)
 }
