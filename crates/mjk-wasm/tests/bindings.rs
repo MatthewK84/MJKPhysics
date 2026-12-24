@@ -101,7 +101,7 @@ fn the_field_names_are_distinct_and_in_the_book() {
     }
     names.sort();
     names.dedup();
-    assert_eq!(names.len(), 29 + 19);
+    assert_eq!(names.len(), 29 + 43);
 }
 
 fn near(found: &[f64], expected: &[f64]) -> bool {
@@ -131,6 +131,7 @@ fn the_airframe_is_drawn_as_its_file_says() {
     assert!(near(&[height], &[0.0167]));
     assert_eq!(drawing.model(), None);
     assert!(near(&drawing.reference(), &[0.0, 0.0, 0.0]));
+    assert_eq!(drawing.center_of_pressure(), None);
     let propellers = drawing.propellers();
     assert_eq!(propellers.len(), 1);
     let propeller = propellers.first().expect("a propeller");

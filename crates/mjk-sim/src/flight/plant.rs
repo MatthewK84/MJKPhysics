@@ -366,19 +366,11 @@ impl<const N: usize> VehiclePlant<N> {
         currents
     }
 
-    /// The force of each rotor along its axis in state `y`, N; NaN if a rotor model refuses `y`.
+    /// The aerodynamic loads in state `y`, as [`VehiclePlant::aerodynamics`]; none if a model
+    /// refuses `y`.
     #[must_use]
-    pub fn rotor_thrusts_n(&self, y: &PlantState<N>) -> [f64; N] {
-        let mut thrusts = [f64::NAN; N];
-        let state = y.body.to_state();
-        let Some(loads) = state.and_then(|state| self.aerodynamics(&state, y).ok()) else {
-            return thrusts;
-        };
-        let rotors = self.vehicle.rotors().iter().zip(&loads.rotors);
-        for (thrust, (rotor, share)) in thrusts.iter_mut().zip(rotors) {
-            *thrust = share.force_b.dot(rotor.axis_b);
-        }
-        thrusts
+    pub fn loads(&self, y: &PlantState<N>) -> Option<VehicleLoads> {
+        self.aerodynamics(&y.body.to_state()?, y).ok()
     }
 
     /// Checks the battery's cutoff at `time_s`, Eq. (BAT-8); once per step, by the model.

@@ -160,8 +160,8 @@ trace holds every tick, and every field of the
 quantity.
 
 It is raw binary with no header: one row for each tick from 0 to the end, each a 64-bit
-fingerprint and then the 48 fields as doubles, all little-endian. A row is 392 bytes, so a minute
-of flight takes 24 MB. A trace doesn't record which build or scenario wrote it. It is for comparing
+fingerprint and then the 72 fields as doubles, all little-endian. A row is 584 bytes, so a minute
+of flight takes 35 MB. A trace doesn't record which build or scenario wrote it. It is for comparing
 builds on the spot; keep a run log to replay a flight later.
 
 If the state stops being finite, `mjk trace` exits with code 4 and writes nothing.
