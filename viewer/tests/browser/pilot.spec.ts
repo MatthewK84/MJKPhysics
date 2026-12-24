@@ -190,3 +190,25 @@ test('a page that is hidden asks the vehicle to hold its place', async ({ page }
   const file = await savedFlight(page);
   expect(modesFlown(file)).toEqual(['position', 'altitude', 'position', 'altitude']);
 });
+
+test('a radio and a press that come before the page is ready are not lost', async ({ page }) => {
+  await simulateDevices(page);
+  // Holds the page's own script back, as a slow computer does while the graphics start.
+  let ready = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    ready = resolve;
+  });
+  await page.route('**/*.js', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('?scenario=crazyflie-hover', { waitUntil: 'commit' });
+  await expect(page.locator('#input')).toBeDisabled();
+  await connect(page, RADIO);
+  const pressing = page.getByRole('button', { name: 'Setup' }).click();
+  await page.waitForTimeout(300);
+  ready();
+  await pressing;
+  await expect(page.locator('#input option:checked')).toHaveText('EdgeTX Test radio Joystick');
+  await expect(page.locator('#calibrate')).toBeVisible();
+});

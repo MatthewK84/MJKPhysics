@@ -13,6 +13,7 @@
     <link rel="icon" href="data:," />
   </head>
   <body>
+    <!-- What the page cannot answer yet is disabled: it starts to listen once the graphics have started. -->
     <header class="strip">
       <dl class="metrics">
         <div class="metric name">
@@ -46,7 +47,7 @@
       </dl>
       <label class="choice" title="Keys 1 to 5 choose too">
         <span>Camera</span>
-        <select id="camera">
+        <select id="camera" disabled>
           <option value="chase">1 Chase</option>
           <option value="orbit">2 Orbit</option>
           <option value="fpv">3 FPV</option>
@@ -59,7 +60,7 @@
     <section class="bar" aria-label="Pilot">
       <label class="choice">
         <span>Input</span>
-        <select id="input">
+        <select id="input" disabled>
           <option value="keyboard">Keyboard</option>
         </select>
       </label>
@@ -77,7 +78,9 @@
       </button>
       <button id="take" type="button" disabled>Take control</button>
       <button id="end" type="button" hidden>End flight</button>
-      <button id="setup" type="button" aria-expanded="false" aria-controls="panel">Setup</button>
+      <button id="setup" type="button" aria-expanded="false" aria-controls="panel" disabled>
+        Setup
+      </button>
     </section>
     <section id="message" class="message" role="alert" hidden>
       <h2>The flight failed</h2>
