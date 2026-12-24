@@ -18,6 +18,7 @@ fn main() {
     assert!(sim.is_ok(), "the hover scenario loads");
     let Ok(mut sim) = sim else { return };
     let address = sim.snapshot_ptr();
+    let telemetry = sim.telemetry_ptr();
     let before = allocations();
     for ticks in 1..=16 {
         assert_eq!(sim.step(ticks).ok(), Some(ticks));
@@ -28,6 +29,7 @@ fn main() {
     assert_eq!(rest.ok(), Some(30_000 - 136), "the hover lasts 30 s");
     assert!(sim.finished());
     assert_eq!(sim.snapshot_ptr(), address, "the snapshot stays put");
+    assert_eq!(sim.telemetry_ptr(), telemetry, "the telemetry stays put");
     println!("step_allocations: 30000 ticks with no allocation");
     piloted_steps();
 }

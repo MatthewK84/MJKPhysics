@@ -25,7 +25,7 @@ use mjk_control::multirotor::{
 };
 use mjk_dynamics::{Clock, Model, Rate, RateError, RigidBodyCoordinates, RigidBodyState};
 use mjk_env::{Air, G0_M_S2};
-use mjk_math::{Rotation, StateHash, StateHasher, Vec3, World};
+use mjk_math::{Body, Rotation, StateHash, StateHasher, Vec3, World};
 
 use super::plant::{PlantError, PlantState, VehiclePlant};
 use crate::allocator::{Allocator, AllocatorError};
@@ -189,6 +189,24 @@ impl FlightController {
         match self {
             Self::Geometric(geometric) => Some(geometric),
             Self::Cascade(_) => None,
+        }
+    }
+
+    /// The attitude it holds, if what it flies has one.
+    #[must_use]
+    pub const fn attitude_setpoint(&self) -> Option<Rotation<World, Body>> {
+        match self {
+            Self::Cascade(cascade) => cascade.attitude_setpoint(),
+            Self::Geometric(geometric) => geometric.attitude_setpoint(),
+        }
+    }
+
+    /// The body rates it holds, rad/s. The geometric controller has no rate loop of its own.
+    #[must_use]
+    pub const fn rate_setpoint(&self) -> Option<Vec3<Body>> {
+        match self {
+            Self::Cascade(cascade) => Some(cascade.rate_setpoint()),
+            Self::Geometric(_) => None,
         }
     }
 
