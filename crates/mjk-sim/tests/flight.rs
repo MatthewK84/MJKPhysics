@@ -1,12 +1,13 @@
 //! The example quadrotor under the cascaded controller (#26): its gains come from its file and
 //! a bad file is refused; it holds its hover, at tier 0 and at its own blade element tier after
 //! a knock; it flies a mission, altitude hold and a turn in angle mode; the allocator's cuts
-//! reach the loops; the battery's cutoff is seen; and two runs are the same.
+//! reach the loops; the battery's cutoff is seen; two runs are the same; and it settles after
+//! large steps in every mode.
 
 use mjk_aero::rotor::RotorTier;
 use mjk_control::multirotor::{Gains, Mission, Mode, Setpoint, Waypoint};
 use mjk_dynamics::{RigidBodyCoordinates, RigidBodyState, Rkmk4, World};
-use mjk_math::{EulerAngles, Rotation, StateHash, Vec3};
+use mjk_math::{EulerAngles, Rotation, StateHash, Vec3, Xoshiro256StarStar};
 use mjk_sim::config::{Airframe, load_airframe, sea_level};
 use mjk_sim::flight::vehicle::{Flight, FlightError, gains_for};
 use mjk_sim::validation::flight_control::{ALTITUDE_M, PHYSICS_HZ, example, hovering};
@@ -234,7 +235,7 @@ fn a_collective_the_allocator_moves_is_fed_back_and_a_still_one_is_not() -> Resu
     // A roll at low thrust: to give the moment the allocator must raise the collective, by
     // much less than the thrust asked for.
     let hard = Setpoint::Acro {
-        rates_rad_s: Vec3::new(0.8, 0.0, 0.0),
+        rates_rad_s: Vec3::new(1.4, 0.0, 0.0),
         thrust_n: 8.0,
     };
     let mut flown = hovering(&airframe, hard)?;
@@ -305,5 +306,78 @@ fn two_runs_are_the_same_and_a_different_one_is_not() -> Result<(), Failure> {
     let mut other = mjk_math::StateHasher::new();
     third.model().hash_state(&mut other);
     assert_ne!(model_hash.finish(), other.finish());
+    Ok(())
+}
+
+/// Setpoints as a pilot gives them, all at once: `sticks` are roll, pitch, yaw and throttle, each
+/// from −1 to 1.
+fn piloted(mode: usize, sticks: [f64; 4], now: &RigidBodyState, weight_n: f64) -> Setpoint {
+    let [roll, pitch, yaw, throttle] = sticks;
+    let (roll_rad, pitch_rad, yaw_rate_rad_s) = (0.4 * roll, 0.4 * pitch, 2.0 * yaw);
+    match mode {
+        0 => Setpoint::Angle {
+            roll_rad,
+            pitch_rad,
+            yaw_rate_rad_s,
+            thrust_n: weight_n * (1.0 + 0.4 * throttle),
+        },
+        1 => Setpoint::AltitudeHold {
+            roll_rad,
+            pitch_rad,
+            yaw_rate_rad_s,
+            climb_m_s: throttle,
+        },
+        _ => Setpoint::Velocity {
+            velocity_m_s: Vec3::new(8.0 * pitch, 8.0 * roll, -throttle),
+            yaw_rad: now.q_wb.to_euler().yaw_rad + 0.5 * yaw,
+        },
+    }
+}
+
+/// How many of 4 flights of `airframe`, each eight random steps and then released sticks, still
+/// roll or pitch faster than 0.5 rad/s 2.5 s after the release.
+fn rocking(airframe: &Airframe, mode: usize) -> Result<usize, Failure> {
+    let weight_n = airframe.mass.mass_kg() * mjk_env::G0_M_S2;
+    let mut draws = Xoshiro256StarStar::named(39, "sticks");
+    let mut count = 0;
+    for _ in 0..4 {
+        let mut flown = hovering(airframe, hold())?;
+        for step in 0..9 {
+            let mut stick = || (draws.next_f64() * 5.0).floor() / 2.0 - 1.0;
+            let moved = [stick(), stick(), stick(), stick()];
+            let sticks = if step < 8 { moved } else { [0.0; 4] };
+            let setpoint = piloted(mode, sticks, &state(&flown)?, weight_n);
+            flown.model_mut().set_mode(Mode::Hold(setpoint))?;
+            run(&mut flown, 400);
+        }
+        run(&mut flown, 2100);
+        let mut fastest: f64 = 0.0;
+        for _ in 0..50 {
+            run(&mut flown, 10);
+            let rates = state(&flown)?.omega_rad_s;
+            fastest = fastest.max(rates.x.abs()).max(rates.y.abs());
+        }
+        count += usize::from(fastest > 0.5);
+    }
+    Ok(count)
+}
+
+#[test]
+fn it_settles_after_large_steps_and_would_not_with_higher_gains() -> Result<(), Failure> {
+    let own = example()?;
+    let mut quicker = example()?;
+    let gains = &mut quicker.controller.as_mut().ok_or("a controller")?.gains;
+    for (name, value) in [
+        ("roll_rate_p", 240.0),
+        ("pitch_rate_p", 240.0),
+        ("attitude_p", 12.0),
+    ] {
+        gains.insert(name.to_owned(), value);
+    }
+    for (mode, name) in ["angle", "altitude hold", "velocity"].iter().enumerate() {
+        assert_eq!(rocking(&own, mode)?, 0, "{name}");
+    }
+    // Without this the steps could be too small to show anything.
+    assert!(rocking(&quicker, 0)? > 0);
     Ok(())
 }

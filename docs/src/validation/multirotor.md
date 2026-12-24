@@ -22,7 +22,7 @@
 | Step responses | X500 | Rate steps' overshoot, farthest from the paper loop's | 1.0 points | ≤ 5 points | pass |
 | Step responses | X500 | Largest overshoot of the six other steps | 17.3 % | ≤ 25 % | pass |
 | Step responses | X500 | Farthest from the step at the end, nine steps | 6.7 % | ≤ 10 % | pass |
-| Saturation | Example | 20° of roll at full thrust, from it after 2 s | 0.0 % | ≤ 10 % | pass |
+| Saturation | Example | 20° of roll at full thrust, from it after 2 s | 0.4 % | ≤ 10 % | pass |
 | Saturation | Example | Largest rotor thrust over its limit | 1.000 | ≤ 1 | pass |
 | Saturation | Crazyflie | 20° of roll at full thrust, from it after 2 s | 0.1 % | ≤ 10 % | pass |
 | Saturation | Crazyflie | Largest rotor thrust over its limit | 1.000 | ≤ 1 | pass |

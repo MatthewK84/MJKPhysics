@@ -328,8 +328,8 @@ center_of_pressure = { value = [0, 0, -10], unit = "mm", source = "illustrative"
 
 [controller]
 kind = "cascaded-pid"
-gains.roll_rate_p = { value = 240, unit = "1/s", source = "illustrative" }
-gains.attitude_p = { value = 12, unit = "1/s", source = "illustrative" }
+gains.roll_rate_p = { value = 140, unit = "1/s", source = "illustrative" }
+gains.attitude_p = { value = 11, unit = "1/s", source = "illustrative" }
 gains.velocity_p = { value = 4, unit = "1/s", source = "illustrative" }
 
 # For drawing only: nothing here changes a flight. The battery is the mass component above.

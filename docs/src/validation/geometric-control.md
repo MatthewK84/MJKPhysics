@@ -2,7 +2,7 @@ A figure-eight 10 m long and 5 m wide, one lap in 8.4 s, flown for 3 laps; the e
 
 | Controller | RMS error | Largest error | Result |
 |---|---:|---:|---|
-| cascade | 69.1 mm | 105.8 mm | reference |
+| cascade | 74.2 mm | 112.9 mm | reference |
 | geometric | 17.2 mm | 29.3 mm | pass |
 
 ### Recovery

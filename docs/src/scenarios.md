@@ -144,11 +144,11 @@ cargo run -p mjk-cli --release -- run scenarios/hover.toml --log hover.json
 ```
 
 ```text
-hover run, seed 14: 30000 ticks at 1000 Hz, 0 inputs, 31 checkpoints, final fingerprint b9bdb03c13f28e57
+hover run, seed 14: 30000 ticks at 1000 Hz, 0 inputs, 31 checkpoints, final fingerprint 18ecbb360cb4878e
 pass: position within 0.03 m of (0, 0, -5) m from 7 s to 9 s: worst 0.006 m at 7.000 s
-pass: position within 0.05 m of (0, 0, -5) m from 13 s to 15 s: worst 0.018 m at 13.000 s
-pass: position within 0.05 m of (0, 0, -5) m from 19 s to 21 s: worst 0.022 m at 19.000 s
-pass: tilt within 35° from 0 s to 30 s: worst 29.999° at 15.000 s
+pass: position within 0.05 m of (0, 0, -5) m from 13 s to 15 s: worst 0.016 m at 13.000 s
+pass: position within 0.05 m of (0, 0, -5) m from 19 s to 21 s: worst 0.021 m at 19.000 s
+pass: tilt within 35° from 0 s to 30 s: worst 29.999° at 15.002 s
 pass: position within 0.1 m of (0, 0, 0) m from 29 s to 30 s: worst 0.066 m at 29.000 s
 5 of 5 assertions passed
 ```
@@ -171,15 +171,15 @@ from the runs; the acceptance tests fly all five and require every assertion to 
 | Scenario | Flies | Assertion | Limit | Worst |
 |---|---|---|---:|---:|
 | `hover.toml` (30 s) | Takes off to 5 m, holds 15 s, lands; pushed east at 1 m/s at 9 s, knocked 30° in roll at 15 s | position before the push, 7–9 s | 0.03 m | 0.006 m |
-| | | position after the push, 13–15 s | 0.05 m | 0.018 m |
-| | | position after the knock, 19–21 s | 0.05 m | 0.022 m |
+| | | position after the push, 13–15 s | 0.05 m | 0.016 m |
+| | | position after the knock, 19–21 s | 0.05 m | 0.021 m |
 | | | tilt, whole run | 35° | 30.0°, the knock |
 | | | landing point, last second | 0.1 m | 0.066 m |
 | `square.toml` (60 s) | Takes off to 5 m, flies a 10 m square stopping at each corner, lands | tracking in level flight, 6–49 s | 0.05 m | 0.012 m |
 | | | tracking, whole run | 0.75 m | 0.529 m, landing |
 | | | tilt, whole run | 5° | 3.7° |
 | | | landing point, last second | 0.1 m | 0.061 m |
-| `figure-eight.toml` (45 s) | Takes off to 5 m, flies a figure-eight through eight points without stopping, lands | tracking in level flight, 6–22 s | 0.1 m | 0.032 m |
+| `figure-eight.toml` (45 s) | Takes off to 5 m, flies a figure-eight through eight points without stopping, lands | tracking in level flight, 6–22 s | 0.1 m | 0.035 m |
 | | | tracking, whole run | 0.75 m | 0.528 m, landing |
 | | | tilt, whole run | 20° | 14.2° |
 | | | landing point, last second | 0.1 m | 0.038 m |

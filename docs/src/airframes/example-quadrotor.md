@@ -200,8 +200,8 @@ The mass properties are built up from these parts: `mass.components[#]` below.
 | `battery.ocv[11].voltage` | 4.2 | `V` | 4.2 V | — | `illustrative` |
 | `drag.area` | [120, 120, 300] | `cm^2` | [0.012, 0.012, 0.03] m² | — | `illustrative` |
 | `drag.center_of_pressure` | [0, 0, -10] | `mm` | [0, 0, -0.01] m | — | `illustrative` |
-| `controller.gains.attitude_p` | 12 | `1/s` | 12 1/s | — | `illustrative` |
-| `controller.gains.roll_rate_p` | 240 | `1/s` | 240 1/s | — | `illustrative` |
+| `controller.gains.attitude_p` | 11 | `1/s` | 11 1/s | — | `illustrative` |
+| `controller.gains.roll_rate_p` | 140 | `1/s` | 140 1/s | — | `illustrative` |
 | `controller.gains.velocity_p` | 4 | `1/s` | 4 1/s | — | `illustrative` |
 | `visual.arm_width` | 20 | `mm` | 0.02 m | — | `illustrative` |
 | `visual.motor_diameter` | 28 | `mm` | 0.028 m | — | `illustrative` |

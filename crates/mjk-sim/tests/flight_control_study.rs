@@ -21,7 +21,7 @@ fn the_published_table_matches_the_code_and_the_study_passes() -> Result<(), Fli
     assert!(study.windup.full_thrust);
     let mut slow = study.clone();
     if let Some(result) = slow.steps.last_mut() {
-        result.rise_s = Some(2.0 * result.step.tested().rise_target_s());
+        result.rise_s = Some(2.0 * result.step.response.rise_target_s());
     }
     assert!(!passed(&slow), "one slow step fails the study");
     let mut sinking = study.clone();
@@ -44,7 +44,7 @@ fn result(rise_s: Option<f64>, overshoot: f64, end: f64) -> StepResult {
 
 #[test]
 fn a_step_passes_on_its_targets_and_fails_past_any_of_them() {
-    let target = STEPS[0].tested().rise_target_s();
+    let target = STEPS[0].response.rise_target_s();
     let os = STEPS[0].tested().overshoot_target();
     assert!(result(Some(target), os, 1.0 + 0.999 * SETTLED).passed());
     assert!(result(Some(target), os, 1.0 - 0.999 * SETTLED).passed());
