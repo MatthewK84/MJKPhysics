@@ -309,7 +309,7 @@ jobs:
             rotor-drag:rotor-drag dynamic-inflow:dynamic-inflow \
             rotor-tiers:rotor-tiers body-aero:body-aero flight-control:flight-control \
             geometric-control:geometric-control wing-routes:wing-routes \
-            multirotor:multirotor; do
+            skywalker-x8:skywalker-x8 multirotor:multirotor; do
             study=${pair%%:*}
             name=("$study")
             if [ "$study" = multirotor ]; then name=(--suite multirotor); fi
