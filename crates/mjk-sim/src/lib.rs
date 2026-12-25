@@ -10,12 +10,14 @@
 //! scenario files and their runner ([`config::load_scenario`], [`scenario`],
 //! [#28](https://github.com/MatthewK84/MJKPhysics/issues/28)), a flight's state as one row of
 //! numbers ([`snapshot`]), an airframe's shape for whoever draws it ([`drawing`],
-//! [#36](https://github.com/MatthewK84/MJKPhysics/issues/36)), and the validation studies
-//! ([`validation`]). It will hold fixed-wing airframe definitions
-//! ([#43](https://github.com/MatthewK84/MJKPhysics/issues/43)).
+//! [#36](https://github.com/MatthewK84/MJKPhysics/issues/36)), a fixed-wing aircraft as one system
+//! ([`flight::fixed_wing`], [#46](https://github.com/MatthewK84/MJKPhysics/issues/46)) and its
+//! steady flight ([`analysis`], [#47](https://github.com/MatthewK84/MJKPhysics/issues/47)), and the
+//! validation studies ([`validation`]).
 
 pub mod airfoils;
 pub mod allocator;
+pub mod analysis;
 pub mod config;
 pub mod drawing;
 pub mod flight;

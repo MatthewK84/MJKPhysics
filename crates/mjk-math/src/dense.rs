@@ -46,6 +46,93 @@ impl fmt::Display for DenseError {
 
 impl std::error::Error for DenseError {}
 
+/// A dense matrix, stored row by row.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DenseMatrix {
+    columns: usize,
+    /// Every row, one after another; its length is a multiple of `columns`.
+    entries: Vec<f64>,
+}
+
+impl DenseMatrix {
+    /// The matrix whose rows of `columns` entries follow one another in `entries`.
+    ///
+    /// # Errors
+    ///
+    /// [`DenseError::Shape`] if there is no entry or a row is incomplete.
+    pub fn from_rows(entries: Vec<f64>, columns: usize) -> Result<Self, DenseError> {
+        let whole = entries.len().checked_rem(columns) == Some(0);
+        if whole && !entries.is_empty() {
+            return Ok(Self { columns, entries });
+        }
+        Err(DenseError::Shape {
+            expected: columns,
+            found: entries.len(),
+        })
+    }
+
+    /// The matrix with these columns.
+    ///
+    /// # Errors
+    ///
+    /// [`DenseError::Shape`] if there is no entry or the columns differ in length.
+    pub fn from_columns(columns: &[Vec<f64>]) -> Result<Self, DenseError> {
+        let rows = columns.first().map_or(0, Vec::len);
+        if let Some(other) = columns.iter().find(|column| column.len() != rows) {
+            return Err(DenseError::Shape {
+                expected: rows,
+                found: other.len(),
+            });
+        }
+        let row = |index: usize| columns.iter().filter_map(move |column| column.get(index));
+        let entries: Vec<f64> = (0..rows).flat_map(row).copied().collect();
+        Self::from_rows(entries, columns.len())
+    }
+
+    /// The number of columns.
+    #[must_use]
+    pub const fn columns(&self) -> usize {
+        self.columns
+    }
+
+    /// The rows from the top.
+    #[must_use]
+    pub fn rows(&self) -> impl DoubleEndedIterator<Item = &[f64]> {
+        self.entries.chunks_exact(self.columns)
+    }
+
+    /// The entry in `row` and `column`, counted from 0; none outside the matrix.
+    #[must_use]
+    pub fn get(&self, row: usize, column: usize) -> Option<f64> {
+        self.rows().nth(row)?.get(column).copied()
+    }
+
+    /// `Aᵀ A`, row by row.
+    #[must_use]
+    pub fn gram(&self) -> Vec<f64> {
+        let mut sums = vec![0.0; self.columns.saturating_mul(self.columns)];
+        for row in self.rows() {
+            let products = row.iter().flat_map(|a| row.iter().map(move |b| a * b));
+            for (sum, product) in sums.iter_mut().zip(products) {
+                *sum += product;
+            }
+        }
+        sums
+    }
+
+    /// `Aᵀ b`; rows past the shorter of the two are left out.
+    #[must_use]
+    pub fn transpose_times(&self, b: &[f64]) -> Vec<f64> {
+        let mut sums = vec![0.0; self.columns];
+        for (row, weight) in self.rows().zip(b) {
+            for (sum, entry) in sums.iter_mut().zip(row) {
+                *sum += entry * weight;
+            }
+        }
+        sums
+    }
+}
+
 /// The Cholesky factor `L` of a symmetric positive definite matrix `A = L Lᵀ`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Cholesky {
