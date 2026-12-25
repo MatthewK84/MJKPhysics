@@ -339,7 +339,7 @@ fn an_empty_battery_leaves_a_glider() -> Result<(), Failure> {
     let (full, gains) = flown(X8, 18.0, 18.0)?;
     let mut start = *full.current();
     start.power.battery.charge_drawn_a_s = 9000.0;
-    let model = WingFlight::new(plant(&text)?, gains, *full.model().mode(), HZ)
+    let model = WingFlight::new(plant(&text)?, gains, full.model().mode().clone(), HZ)
         .map_err(|error| format!("{error:?}"))?;
     let mut world = World::new(model, Rkmk4, start, HZ).map_err(|error| format!("{error:?}"))?;
     let glide = record(&mut world, 3.0)?;

@@ -310,6 +310,21 @@ pub enum Check {
         /// The limit, m.
         max_m: f64,
     },
+    /// Distance to the side of a route's leg, at most `max_m`.
+    CrossTrack {
+        /// The limit, m.
+        max_m: f64,
+    },
+    /// Distance above or below a route's leg, at most `max_m`.
+    Height {
+        /// The limit, m.
+        max_m: f64,
+    },
+    /// Difference from a route's airspeed, at most `max_m_s`.
+    Airspeed {
+        /// The limit, m/s.
+        max_m_s: f64,
+    },
 }
 
 impl Check {
@@ -317,8 +332,12 @@ impl Check {
     #[must_use]
     pub const fn limit(&self) -> f64 {
         match *self {
-            Self::Tracking { max_m } | Self::Position { max_m, .. } => max_m,
+            Self::Tracking { max_m }
+            | Self::Position { max_m, .. }
+            | Self::CrossTrack { max_m }
+            | Self::Height { max_m } => max_m,
             Self::Tilt { max_deg } => max_deg,
+            Self::Airspeed { max_m_s } => max_m_s,
         }
     }
 
@@ -326,8 +345,12 @@ impl Check {
     #[must_use]
     pub const fn unit(&self) -> &'static str {
         match self {
-            Self::Tracking { .. } | Self::Position { .. } => "m",
+            Self::Tracking { .. }
+            | Self::Position { .. }
+            | Self::CrossTrack { .. }
+            | Self::Height { .. } => "m",
             Self::Tilt { .. } => "°",
+            Self::Airspeed { .. } => "m/s",
         }
     }
 }
@@ -337,6 +360,9 @@ impl fmt::Display for Check {
         match *self {
             Self::Tracking { max_m } => write!(f, "tracking within {max_m} m"),
             Self::Tilt { max_deg } => write!(f, "tilt within {max_deg}°"),
+            Self::CrossTrack { max_m } => write!(f, "cross-track within {max_m} m"),
+            Self::Height { max_m } => write!(f, "height within {max_m} m"),
+            Self::Airspeed { max_m_s } => write!(f, "airspeed within {max_m_s} m/s"),
             Self::Position { at_m, max_m } => write!(
                 f,
                 "position within {max_m} m of ({}, {}, {}) m",
@@ -396,7 +422,7 @@ impl ScenarioConfig {
     }
 }
 
-fn check_named(document: &str, field: &str, value: &str) -> Result<(), EngineError> {
+pub(super) fn check_named(document: &str, field: &str, value: &str) -> Result<(), EngineError> {
     if value.trim().is_empty() {
         let path = FieldPath::root().key(field);
         return Err(EngineError::config(document, path, "must not be empty"));
@@ -432,7 +458,7 @@ fn rotor_inflow(
     }
 }
 
-fn run_ticks(document: &str, duration_s: f64) -> Result<u64, EngineError> {
+pub(super) fn run_ticks(document: &str, duration_s: f64) -> Result<u64, EngineError> {
     let usable = duration_s > 0.0 && duration_s <= MAX_DURATION_S;
     tick_at_or_after(duration_s)
         .filter(|_| usable)
@@ -576,7 +602,19 @@ fn assertion(
     config: &AssertionConfig,
     duration_s: f64,
 ) -> Result<Assertion, EngineError> {
-    let (from, to) = config.window();
+    checked(document, path, config.window(), duration_s, || {
+        check(document, path, config)
+    })
+}
+
+/// `check` over the window from and to these times, or the run's start and end.
+pub(super) fn checked(
+    document: &str,
+    path: &FieldPath,
+    (from, to): (Option<f64>, Option<f64>),
+    duration_s: f64,
+    check: impl FnOnce() -> Result<Check, EngineError>,
+) -> Result<Assertion, EngineError> {
     let from_s = from.unwrap_or(0.0);
     let to_s = to.unwrap_or(duration_s);
     let from_tick = tick_within(document, &path.key("from_s"), from_s, duration_s)?;
@@ -586,7 +624,7 @@ fn assertion(
         return Err(EngineError::config(document, path.key("to_s"), reason));
     }
     Ok(Assertion {
-        check: check(document, path, config)?,
+        check: check()?,
         from_s,
         to_s,
         from_tick,
@@ -595,13 +633,7 @@ fn assertion(
 }
 
 fn check(document: &str, path: &FieldPath, config: &AssertionConfig) -> Result<Check, EngineError> {
-    let positive = |field: &str, value: f64, most: f64| {
-        if value > 0.0 && value <= most {
-            return Ok(value);
-        }
-        let reason = format!("must be more than 0 and at most {most}; found {value}");
-        Err(EngineError::config(document, path.key(field), reason))
-    };
+    let positive = |field, value, most| limit(document, &path.key(field), value, most);
     match *config {
         AssertionConfig::Tracking { max_m, .. } => Ok(Check::Tracking {
             max_m: positive("max_m", max_m, f64::MAX)?,
@@ -624,6 +656,20 @@ fn check(document: &str, path: &FieldPath, config: &AssertionConfig) -> Result<C
             })
         }
     }
+}
+
+/// `value` if it is more than 0 and at most `most`.
+pub(super) fn limit(
+    document: &str,
+    path: &FieldPath,
+    value: f64,
+    most: f64,
+) -> Result<f64, EngineError> {
+    if value > 0.0 && value <= most {
+        return Ok(value);
+    }
+    let reason = format!("must be more than 0 and at most {most}; found {value}");
+    Err(EngineError::config(document, path.clone(), reason))
 }
 
 /// The tick of `time_s`, which must fall within the run.

@@ -42,16 +42,43 @@ pub enum RouteStep {
 
 /// Why a route could not be planned.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct RouteError {
-    /// The step, counted from 0.
-    pub index: usize,
-    /// What is wrong with it.
-    pub reason: &'static str,
+pub enum RouteError {
+    /// The start's place is not finite.
+    Start,
+    /// The start's airspeed is not positive and finite.
+    Airspeed,
+    /// There are no steps.
+    Empty,
+    /// A step cannot be flown.
+    Step {
+        /// The step, counted from 0.
+        index: usize,
+        /// What is wrong with it.
+        reason: &'static str,
+    },
+}
+
+impl RouteError {
+    /// What is wrong.
+    #[must_use]
+    pub const fn reason(&self) -> &'static str {
+        match self {
+            Self::Start => "must be finite",
+            Self::Airspeed => "must be positive and finite",
+            Self::Empty => "a route needs a step",
+            Self::Step { reason, .. } => reason,
+        }
+    }
 }
 
 impl core::fmt::Display for RouteError {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        write!(f, "step {}: {}", self.index, self.reason)
+        match self {
+            Self::Start => write!(f, "the start {}", self.reason()),
+            Self::Airspeed => write!(f, "the airspeed {}", self.reason()),
+            Self::Empty => write!(f, "{}", self.reason()),
+            Self::Step { index, reason } => write!(f, "step {index}: {reason}"),
+        }
     }
 }
 
@@ -229,10 +256,19 @@ impl Leg {
 struct Node {
     center: Place,
     height_m: f64,
-    /// The radius, positive for clockwise; zero for a point.
-    turning_m: f64,
+    /// The radius; none for a point.
+    radius_m: Option<f64>,
+    /// +1 for clockwise, −1 for the other way.
+    turning: f64,
     turns: Option<f64>,
     airspeed_m_s: f64,
+}
+
+impl Node {
+    /// How far to the right of the aircraft that passes it the center is, m.
+    fn side_m(&self) -> f64 {
+        self.turning * self.radius_m.unwrap_or(0.0)
+    }
 }
 
 /// The straight line that leaves one node and joins the next.
@@ -252,16 +288,16 @@ pub struct Route {
 /// The line that touches both nodes, each on the side it is passed on, Eq. (FWC-17).
 fn link(one: &Node, two: &Node, index: usize) -> Result<Link, RouteError> {
     let (distance, bearing) = toward(one.center, two.center);
-    let across = two.turning_m - one.turning_m;
+    let across = two.side_m() - one.side_m();
     let square = distance * distance - across * across;
     if square.is_nan() || square <= 1.0 {
         let reason = "must be outside the circle before it and more than a meter away";
-        return Err(RouteError { index, reason });
+        return Err(RouteError::Step { index, reason });
     }
     let length_m = sqrt(square);
     let course_rad = bearing - atan2(across, length_m);
     Ok(Link {
-        from: moved(one.center, course_rad, 0.0, -one.turning_m),
+        from: moved(one.center, course_rad, 0.0, -one.side_m()),
         course_rad,
         length_m,
     })
@@ -271,12 +307,12 @@ fn link(one: &Node, two: &Node, index: usize) -> Result<Link, RouteError> {
 /// both lines, Eqs. (FWC-17) and (FWC-18); none if they are in line.
 fn turn(node: &Node, before: &Link, after: &Link, arc_m: f64) -> Option<(Leg, f64)> {
     let change = wrapped(after.course_rad - before.course_rad);
-    let (radius, sweep, cut) = if node.turning_m.abs() > 0.0 {
-        let turning = 1.0_f64.copysign(node.turning_m);
+    let (radius, sweep, cut) = if let Some(radius) = node.radius_m {
+        let turning = node.turning;
         let least = TAU * node.turns.unwrap_or(0.0);
         let rest = fmod(turning * change - least, TAU);
         let on = if rest < 0.0 { rest + TAU } else { rest };
-        (node.turning_m.abs(), turning * (least + on), 0.0)
+        (radius, turning * (least + on), 0.0)
     } else if change.abs() > STRAIGHT_RAD {
         (arc_m, change, arc_m * tan(0.5 * change.abs()))
     } else {
@@ -301,13 +337,12 @@ fn turn(node: &Node, before: &Link, after: &Link, arc_m: f64) -> Option<(Leg, f6
 
 /// The circle `node` flown for good from the end of `before`.
 fn for_good(node: &Node, before: &Link) -> Leg {
-    let turning = 1.0_f64.copysign(node.turning_m);
     Leg {
         shape: Shape::Arc {
             center: node.center,
-            radius_m: node.turning_m.abs(),
-            turning,
-            start_rad: before.course_rad - turning * 0.5 * PI,
+            radius_m: node.radius_m.unwrap_or(0.0),
+            turning: node.turning,
+            start_rad: before.course_rad - node.turning * 0.5 * PI,
         },
         length_m: f64::INFINITY,
         from_height_m: node.height_m,
@@ -316,46 +351,55 @@ fn for_good(node: &Node, before: &Link) -> Leg {
     }
 }
 
+/// Why a step is refused whatever comes before it.
+fn refusal(node: &Node, limits: &TurnLimits) -> Option<&'static str> {
+    let place = [node.center[0], node.center[1], node.height_m];
+    let speed = node.airspeed_m_s;
+    let least = speed * speed / (limits.gravity_m_s2 * tan(limits.max_bank_rad));
+    let radius = node.radius_m.unwrap_or(least);
+    let turns = node.turns.unwrap_or(0.0);
+    if !place.iter().all(|part| part.is_finite()) {
+        Some("its place must be finite")
+    } else if !(speed.is_finite() && speed > 0.0) {
+        Some("its airspeed must be positive and finite")
+    } else if !(radius.is_finite() && radius >= least) {
+        Some("its circle is too small for the airspeed")
+    } else if !(turns.is_finite() && turns >= 0.0) {
+        Some("its turns must be finite and not negative")
+    } else {
+        None
+    }
+}
+
 /// `step` as a node, flown to at `airspeed_m_s` unless it names its own.
-fn node(
-    step: &RouteStep,
-    airspeed_m_s: f64,
-    limits: &TurnLimits,
-    index: usize,
-) -> Result<Node, RouteError> {
-    let refused = |reason| Err(RouteError { index, reason });
-    let (at, radius, turns, clockwise, own) = match *step {
+fn node(step: &RouteStep, airspeed_m_s: f64) -> Node {
+    match *step {
         RouteStep::Waypoint {
-            position_m,
+            position_m: at,
             airspeed_m_s: own,
-        } => (position_m, None, None, true, own),
+        } => Node {
+            center: [at.x, at.y],
+            height_m: -at.z,
+            radius_m: None,
+            turning: 1.0,
+            turns: None,
+            airspeed_m_s: own.unwrap_or(airspeed_m_s),
+        },
         RouteStep::Loiter {
-            center_m,
+            center_m: at,
             radius_m,
             turns,
             clockwise,
             airspeed_m_s: own,
-        } => (center_m, Some(radius_m), turns, clockwise, own),
-    };
-    let speed = own.unwrap_or(airspeed_m_s);
-    if !at.is_finite() || !speed.is_finite() || speed <= 0.0 {
-        return refused("its place must be finite and its airspeed positive");
+        } => Node {
+            center: [at.x, at.y],
+            height_m: -at.z,
+            radius_m: Some(radius_m),
+            turning: if clockwise { 1.0 } else { -1.0 },
+            turns,
+            airspeed_m_s: own.unwrap_or(airspeed_m_s),
+        },
     }
-    let least = speed * speed / (limits.gravity_m_s2 * tan(limits.max_bank_rad));
-    if radius.is_some_and(|found| !found.is_finite() || found < least) {
-        return refused("its circle is too small for the airspeed");
-    }
-    if turns.is_some_and(|found| !found.is_finite() || found < 0.0) {
-        return refused("its turns must be finite and not negative");
-    }
-    let side = if clockwise { 1.0 } else { -1.0 };
-    Ok(Node {
-        center: [at.x, at.y],
-        height_m: -at.z,
-        turning_m: side * radius.unwrap_or(0.0),
-        turns,
-        airspeed_m_s: speed,
-    })
 }
 
 /// The nodes of `steps` after one at `start_m`.
@@ -365,18 +409,44 @@ fn nodes(
     airspeed_m_s: f64,
     limits: &TurnLimits,
 ) -> Result<Vec<Node>, RouteError> {
+    if !start_m.is_finite() {
+        return Err(RouteError::Start);
+    }
+    if !(airspeed_m_s.is_finite() && airspeed_m_s > 0.0) {
+        return Err(RouteError::Airspeed);
+    }
     let start = RouteStep::Waypoint {
         position_m: start_m,
         airspeed_m_s: None,
     };
-    let mut found = vec![node(&start, airspeed_m_s, limits, 0)?];
+    let mut found = vec![node(&start, airspeed_m_s)];
     let mut speed = airspeed_m_s;
     for (index, step) in steps.iter().enumerate() {
-        let next = node(step, speed, limits, index)?;
+        let next = node(step, speed);
+        if let Some(reason) = refusal(&next, limits) {
+            return Err(RouteError::Step { index, reason });
+        }
         speed = next.airspeed_m_s;
         found.push(next);
     }
     Ok(found)
+}
+
+/// Refuses `steps` that end, or that stay somewhere before their end.
+fn check_end(steps: &[RouteStep]) -> Result<(), RouteError> {
+    let endless = |step: &RouteStep| matches!(step, RouteStep::Loiter { turns: None, .. });
+    let last = steps.len().checked_sub(1).ok_or(RouteError::Empty)?;
+    match steps.iter().position(endless) {
+        Some(index) if index == last => Ok(()),
+        Some(index) => Err(RouteError::Step {
+            index,
+            reason: "a loiter that is not the last step needs turns",
+        }),
+        None => Err(RouteError::Step {
+            index: last,
+            reason: "the last step must be a loiter without turns or a return to launch",
+        }),
+    }
 }
 
 impl Route {
@@ -394,20 +464,8 @@ impl Route {
         airspeed_m_s: f64,
         limits: &TurnLimits,
     ) -> Result<Self, RouteError> {
+        check_end(steps)?;
         let nodes = nodes(start_m, steps, airspeed_m_s, limits)?;
-        let last = steps.len().saturating_sub(1);
-        let endless = |step: &RouteStep| matches!(step, RouteStep::Loiter { turns: None, .. });
-        if !steps.last().is_some_and(endless) {
-            let reason = "the last step must be a loiter without turns or a return to launch";
-            return Err(RouteError {
-                index: last,
-                reason,
-            });
-        }
-        if let Some(index) = steps.iter().take(last).position(endless) {
-            let reason = "a loiter that is not the last step needs turns";
-            return Err(RouteError { index, reason });
-        }
         let links = nodes
             .iter()
             .zip(nodes.iter().skip(1))
@@ -417,33 +475,39 @@ impl Route {
         legs(&nodes, &links, limits).map(|legs| Self { legs })
     }
 
-    /// A circle about `center_m` at its height, flown for good from wherever the aircraft is.
+    /// The route straight from `start_m` to a circle flown for good: onto the line that touches it,
+    /// or onto the circle itself from inside it.
     ///
     /// # Errors
     ///
-    /// A [`RouteError`] for a circle more tightly flown than `limits` allow, or not finite.
-    pub fn circle(
-        center_m: Vec3<World>,
-        radius_m: f64,
-        clockwise: bool,
+    /// As [`Route::plan`].
+    pub fn loiter(
+        start_m: Vec3<World>,
+        step: RouteStep,
         airspeed_m_s: f64,
         limits: &TurnLimits,
     ) -> Result<Self, RouteError> {
-        let step = RouteStep::Loiter {
-            center_m,
-            radius_m,
-            turns: None,
-            clockwise,
-            airspeed_m_s: None,
-        };
-        let around = node(&step, airspeed_m_s, limits, 0)?;
-        let north = Link {
-            from: around.center,
-            course_rad: 0.0,
-            length_m: 0.0,
-        };
+        check_end(&[step])?;
+        let nodes = nodes(start_m, &[step], airspeed_m_s, limits)?;
+        let legs = nodes
+            .iter()
+            .zip(nodes.iter().skip(1))
+            .flat_map(|(from, circle)| {
+                let there = Link {
+                    from: circle.center,
+                    course_rad: toward(from.center, circle.center).1,
+                    length_m: 0.0,
+                };
+                match link(from, circle, 0) {
+                    Ok(line) => vec![
+                        straight(from.height_m, &line, circle, (0.0, 0.0)),
+                        for_good(circle, &line),
+                    ],
+                    Err(_) => vec![for_good(circle, &there)],
+                }
+            });
         Ok(Self {
-            legs: vec![for_good(&around, &north)],
+            legs: legs.collect(),
         })
     }
 
@@ -451,6 +515,21 @@ impl Route {
     #[must_use]
     pub fn legs(&self) -> &[Leg] {
         &self.legs
+    }
+}
+
+/// The line `along` to `node` from `height_m`, without what the arcs at its ends take off it.
+fn straight(height_m: f64, along: &Link, node: &Node, (taken, cut): (f64, f64)) -> Leg {
+    let length_m = along.length_m - taken - cut;
+    Leg {
+        shape: Shape::Line {
+            from: moved(along.from, along.course_rad, taken, 0.0),
+            course_rad: along.course_rad,
+        },
+        length_m,
+        from_height_m: height_m,
+        slope: (node.height_m - height_m) / length_m,
+        airspeed_m_s: node.airspeed_m_s,
     }
 }
 
@@ -466,27 +545,17 @@ fn legs(nodes: &[Node], links: &[Link], limits: &TurnLimits) -> Result<Vec<Leg>,
         });
         let arc_m = fastest * fastest / (limits.gravity_m_s2 * tan(limits.arc_bank_rad));
         let change = after.map_or(0.0, |next| wrapped(next.course_rad - before.course_rad));
-        if node.turning_m.abs() <= 0.0 && change.abs() > MAX_TURN_RAD {
+        if node.radius_m.is_none() && change.abs() > MAX_TURN_RAD {
             let reason = "the course turns back on itself there; use a loiter";
-            return Err(RouteError { index, reason });
+            return Err(RouteError::Step { index, reason });
         }
         let bend = after.and_then(|next| turn(node, before, next, arc_m));
         let cut = bend.map_or(0.0, |(_, cut)| cut);
-        let length_m = before.length_m - taken - cut;
-        if length_m <= 0.0 {
+        if before.length_m <= taken + cut {
             let reason = "the leg to it is too short for the turns at its ends";
-            return Err(RouteError { index, reason });
+            return Err(RouteError::Step { index, reason });
         }
-        found.push(Leg {
-            shape: Shape::Line {
-                from: moved(before.from, before.course_rad, taken, 0.0),
-                course_rad: before.course_rad,
-            },
-            length_m,
-            from_height_m: height_m,
-            slope: (node.height_m - height_m) / length_m,
-            airspeed_m_s: node.airspeed_m_s,
-        });
+        found.push(straight(height_m, before, node, (taken, cut)));
         found.extend(match after {
             Some(_) => bend.map(|(arc, _)| arc),
             None => Some(for_good(node, before)),
