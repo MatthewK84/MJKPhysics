@@ -14,12 +14,16 @@
 //!   compare builds ([#33](https://github.com/MatthewK84/MJKPhysics/issues/33)).
 //! - `mjk airframe <file>` loads an airframe file and prints its page, every parameter with its
 //!   source.
+//! - `mjk modes <file> <m/s>` prints a fixed-wing airframe's natural motions in level flight, or
+//!   its root locus between two airspeeds
+//!   ([#48](https://github.com/MatthewK84/MJKPhysics/issues/48)).
 //! - `mjk random` writes named random streams for statistical test suites.
 
 mod airframe;
 mod args;
 mod exit;
 mod files;
+mod modes;
 mod random;
 mod replay;
 mod run;
@@ -57,6 +61,16 @@ fn execute(command: Command) -> Result<Exit, Failure> {
         Command::Replay { log } => replay::run(&log),
         Command::Trace { scenario, out } => trace::run(&scenario, &out),
         Command::Airframe { file } => airframe::run(&file),
+        Command::Modes {
+            file,
+            from,
+            to: None,
+        } => modes::table(&file, from.value()),
+        Command::Modes {
+            file,
+            from,
+            to: Some(to),
+        } => modes::locus(&file, from.value(), to.value()),
         Command::Random(rest) => random::run(&rest),
     }
 }
