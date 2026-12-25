@@ -76,7 +76,7 @@ impl Table<'_> {
 
 /// A rate loop for a control of this effect, Eq. (FWC-11); none if it has none.
 fn rate_loop(effect: f64, feedforward: f64) -> Option<PidGains> {
-    let found = effect.abs() > LEAST_EFFECT && feedforward.is_finite();
+    let found = (LEAST_EFFECT..f64::INFINITY).contains(&effect.abs()) && feedforward.is_finite();
     found.then(|| PidGains {
         p: ADDED_DAMPING_PER_S / effect,
         i: ADDED_DAMPING_PER_S * INTEGRAL_PER_S / effect,
