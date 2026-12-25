@@ -105,8 +105,8 @@ airspeed $`V_a = \lVert \mathbf{v}_a \rVert`$:
 
 Positive $`\alpha`$ means the relative wind meets the aircraft from below. Positive $`\beta`$ means it
 meets the aircraft from the right. Both angles are undefined as $`V_a \to 0`$; models that use them
-must define their behavior below a stated airspeed
-([#44](https://github.com/MatthewK84/MJKPhysics/issues/44)).
+must define their behavior below a stated airspeed, as
+[fixed-wing aerodynamics](models/fixed-wing-aero.md#low-airspeed) does.
 
 ### 2.4 Render frame
 
