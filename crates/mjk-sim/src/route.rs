@@ -55,17 +55,13 @@ fn start(plant: &FixedWingPlant, scenario: &RouteScenario) -> Result<FixedWingSt
 
 /// Refuses a route with an airspeed at which `plant` cannot fly level.
 fn check_airspeeds(plant: &FixedWingPlant, route: &Route) -> Result<(), FlyError> {
-    let mut last = f64::NAN;
-    for speed in route.legs().iter().map(Leg::airspeed_m_s) {
-        if (speed - last).abs() > 0.0 || last.is_nan() {
-            let level = TrimTarget {
-                airspeed_m_s: speed,
-                climb_rad: 0.0,
-                turn_radius_m: None,
-            };
-            trim(plant, level).map_err(FlyError::State)?;
-        }
-        last = speed;
+    for airspeed_m_s in route.legs().iter().map(Leg::airspeed_m_s) {
+        let level = TrimTarget {
+            airspeed_m_s,
+            climb_rad: 0.0,
+            turn_radius_m: None,
+        };
+        trim(plant, level).map_err(FlyError::State)?;
     }
     Ok(())
 }
