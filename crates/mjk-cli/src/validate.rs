@@ -22,6 +22,7 @@ use mjk_sim::validation::multirotor::{self, multirotor_study};
 use mjk_sim::validation::propeller::{self, propeller_study};
 use mjk_sim::validation::rotor_drag::{self, rotor_drag_study};
 use mjk_sim::validation::rotor_tiers::{self, rotor_tiers_study};
+use mjk_sim::validation::skywalker_x8::{self, skywalker_study};
 use mjk_sim::validation::tier_mission::{self, tier_mission_study};
 use mjk_sim::validation::wing_routes::{self, wing_routes_study};
 
@@ -86,6 +87,24 @@ fn wing_routes_table() -> Result<Table, String> {
     )
 }
 
+/// The geometric controller's figure-eight and recovery.
+fn geometric_control_table() -> Result<Table, String> {
+    tabulate(
+        geometric_control_study(),
+        geometric_control::markdown,
+        geometric_control::passed,
+    )
+}
+
+/// The Skywalker X8 against its papers.
+fn skywalker_table() -> Result<Table, String> {
+    tabulate(
+        skywalker_study(),
+        skywalker_x8::markdown,
+        skywalker_x8::passed,
+    )
+}
+
 /// A rotor whose induced flow is a state, beside the quasi-steady solve.
 fn dynamic_inflow_table() -> Result<Table, String> {
     tabulate(
@@ -138,12 +157,9 @@ fn tabulated(study: Study) -> Result<Table, String> {
             flight_control::markdown,
             flight_control::passed,
         ),
-        Study::GeometricControl => tabulate(
-            geometric_control_study(),
-            geometric_control::markdown,
-            geometric_control::passed,
-        ),
+        Study::GeometricControl => geometric_control_table(),
         Study::WingRoutes => wing_routes_table(),
+        Study::SkywalkerX8 => skywalker_table(),
         Study::TierMission => tier_mission_table(),
         Study::Multirotor => tabulate(multirotor_study(), multirotor::markdown, multirotor::passed),
     }
