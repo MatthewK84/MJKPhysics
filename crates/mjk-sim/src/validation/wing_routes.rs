@@ -305,15 +305,16 @@ fn rectangle(aircraft: Aircraft, right: bool) -> Result<RouteFlight, WingRoutesE
 fn speeds(aircraft: Aircraft) -> Result<RouteFlight, WingRoutesError> {
     let speed = aircraft.airspeed_m_s();
     let mut north = 0.0;
-    let mut steps: Vec<RouteStep> = Vec::with_capacity(SPEED_STEPS.len() + 1);
+    let mut steps: Vec<RouteStep> = Vec::new();
     let mut time_s = 0.0;
     for (share, lasting_s) in SPEED_STEPS {
         north += share * speed * lasting_s;
         steps.push(point(north, 0.0, share * speed));
         time_s += lasting_s;
     }
-    steps.push(end(north + 300.0, 100.0, true));
-    // The last step ends before its point: the airspeed takes time to fall.
+    // A place far beyond the others: the flight ends before the last of them, as the airspeed takes
+    // time to fall.
+    steps.push(end(10_000.0, 100.0, true));
     flown(aircraft, &steps, time_s - 5.0)
 }
 
