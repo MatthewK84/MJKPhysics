@@ -30,6 +30,7 @@ mod propulsion;
 mod reader;
 mod rotor_model;
 mod rotors;
+mod route;
 mod scenario;
 mod sources;
 pub mod units;
@@ -37,6 +38,7 @@ mod visual;
 
 pub use airframe::{Airframe, AirframeConfig, LoadedAirframe, load_airframe};
 pub use body::{BodyDrag, CASCADED_PID, Controller, ControllerConfig, DragConfig, GEOMETRIC_SE3};
+pub(crate) use document::is_kind;
 pub use document::{DocumentKind, OLDEST_SCHEMA_VERSION, field_path};
 pub use drive::{DriveError, DriveTrain, battery_model, drive_train, steady_drive, turns_inertia};
 pub use fixed_wing::{
@@ -63,6 +65,9 @@ pub use rotor_model::{
     rotor_model, sea_level,
 };
 pub use rotors::{Propeller, PropellerConfig, Rotor, RotorConfig, Spin};
+pub use route::{
+    ROUTE_LIMITS, RouteAssertionConfig, RouteConfig, RouteScenario, RouteStepConfig, load_route,
+};
 pub use scenario::{
     Action, Assertion, AssertionConfig, Check, Event, EventConfig, MAX_DURATION_S, Scenario,
     ScenarioConfig, StepConfig, load_scenario, tick_at_or_after,

@@ -1,0 +1,37 @@
+# The Aerosonde speeds up by 15% and then slows by a quarter while it holds its height.
+#
+#   mjk run scenarios/fixed-wing/aerosonde-speeds.toml
+#
+# The flight begins trimmed in the air; it does not take off or land. The format is described in the
+# book's Scenario files page.
+schema_version = 1
+kind = "route"
+name = "aerosonde-speeds"
+airframe = "../../airframes/aerosonde.toml"
+duration_s = 100.0
+start_m = [0.0, 0.0, -100.0]
+airspeed_m_s = 25.0
+
+[[route]]
+waypoint = { position_m = [250.0, 0.0, -100.0] }
+
+[[route]]
+waypoint = { position_m = [1200.0, 0.0, -100.0], airspeed_m_s = 28.75 }
+
+[[route]]
+waypoint = { position_m = [2400.0, 0.0, -100.0], airspeed_m_s = 21.5 }
+
+[[route]]
+loiter = { center_m = [2700.0, 100.0, -100.0], radius_m = 100.0 }
+
+[[assertions]]
+height = { max_m = 0.4 }
+
+[[assertions]]
+cross_track = { max_m = 1.0 }
+
+[[assertions]]
+airspeed = { max_m_s = 0.2, from_s = 38.0, to_s = 42.0 }
+
+[[assertions]]
+airspeed = { max_m_s = 0.2, from_s = 75.0 }

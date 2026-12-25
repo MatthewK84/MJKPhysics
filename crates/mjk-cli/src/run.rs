@@ -3,11 +3,12 @@
 //! The scenario is the built-in reference scenario of
 //! [#14](https://github.com/MatthewK84/MJKPhysics/issues/14), or a scenario file
 //! ([#28](https://github.com/MatthewK84/MJKPhysics/issues/28)), which names its airframe
-//! relative to itself.
+//! relative to itself, or a route file for a fixed-wing aircraft
+//! ([#49](https://github.com/MatthewK84/MJKPhysics/issues/49)).
 
 use std::path::Path;
 
-use mjk_sim::config::load_scenario;
+use mjk_sim::flyable::Flyable;
 use mjk_sim::log::write_csv;
 use mjk_sim::run_log::{
     REFERENCE, RecordScenarioError, RunLog, ScenarioRecord, ScenarioSource, record_reference,
@@ -77,9 +78,9 @@ fn fly_file(path: &str, seed: Option<u64>) -> Result<ScenarioRecord, Failure> {
 pub fn source(path: &str) -> Result<ScenarioSource, Failure> {
     let document = files::input_name(path);
     let scenario_text = files::read(path)?;
-    let scenario =
-        load_scenario(document, &scenario_text).map_err(|error| Failure::engine(&error))?;
-    let airframe_file = beside(path, &scenario.airframe);
+    let flyable =
+        Flyable::load(document, &scenario_text).map_err(|error| Failure::engine(&error))?;
+    let airframe_file = beside(path, flyable.airframe());
     let airframe_text = files::read(&airframe_file)?;
     Ok(ScenarioSource {
         scenario_file: document.to_owned(),
@@ -89,11 +90,14 @@ pub fn source(path: &str) -> Result<ScenarioSource, Failure> {
     })
 }
 
-/// A scenario that could not be flown: bad input if its airframe is not a quadrotor.
+/// A scenario that could not be flown: bad input if its airframe is not a quadrotor, or for a
+/// route not a fixed-wing aircraft.
 #[must_use]
 pub fn fly_failure(error: &FlyError) -> Failure {
     match error {
-        FlyError::Rotors { .. } => Failure::new(Exit::Input, error.to_string()),
+        FlyError::Rotors { .. } | FlyError::Aircraft(_) => {
+            Failure::new(Exit::Input, error.to_string())
+        }
         FlyError::State(error) => Failure::engine(error),
         _ => Failure::simulation(error),
     }

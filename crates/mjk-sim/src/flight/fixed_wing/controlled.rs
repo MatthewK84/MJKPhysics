@@ -133,6 +133,23 @@ impl WingFlight {
         &self.mode
     }
 
+    /// The autopilot, if a route is flown.
+    #[must_use]
+    pub const fn autopilot(&self) -> Option<&Autopilot> {
+        match &self.mode {
+            WingMode::Route(autopilot) => Some(autopilot),
+            WingMode::Attitude(_) | WingMode::Pilot(_) => None,
+        }
+    }
+
+    /// The autopilot, if a route is flown, to give it another.
+    pub const fn autopilot_mut(&mut self) -> Option<&mut Autopilot> {
+        match &mut self.mode {
+            WingMode::Route(autopilot) => Some(autopilot),
+            WingMode::Attitude(_) | WingMode::Pilot(_) => None,
+        }
+    }
+
     /// Flies `mode` from the loops' next tick on.
     pub fn set_mode(&mut self, mode: WingMode) {
         self.mode = mode;
@@ -147,7 +164,9 @@ impl WingFlight {
         command.check()?;
         match &mut self.mode {
             WingMode::Pilot(pilot) => pilot.ask(command),
-            _ => self.mode = WingMode::Pilot(WingPilot::new(command)),
+            WingMode::Attitude(_) | WingMode::Route(_) => {
+                self.mode = WingMode::Pilot(WingPilot::new(command));
+            }
         }
         Ok(())
     }
