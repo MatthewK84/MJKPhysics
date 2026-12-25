@@ -36,7 +36,9 @@ pub use inflow_loads::{InflowLoads, InflowProfile, LEAST_FLOW};
 pub use oblique::{
     ADVANCE_RATIO_LIMIT, AZIMUTHS, FLAP_PASSES, ObliqueValidity, RelativeWind, RotorLoads, Spin,
 };
-pub use polynomial::AdvancePolynomials;
+pub use polynomial::{
+    AdvancePolynomials, AdvancePropeller, MAX_CUBIC_ADVANCE_RATIO, PropellerLoads,
+};
 pub use tiers::{
     AdvancePoint, AdvanceTable, CALIBRATION_DOUBLINGS, CALIBRATION_HALVINGS, Calibration,
     MAX_TABLE_POINTS, QuadraticCoefficients, RotorModel, RotorTier, advance_table, calibrate,

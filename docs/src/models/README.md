@@ -32,7 +32,7 @@ planned pages so IDs never collide.
 | The viewer's daylight | `LIGHT` | [#35](https://github.com/MatthewK84/MJKPhysics/issues/35), [page](../daylight.md) |
 | Fixed-wing aerodynamics | `FWA` | [#44](https://github.com/MatthewK84/MJKPhysics/issues/44), [page](fixed-wing-aero.md) |
 | Control-surface actuators | `ACT` | [#45](https://github.com/MatthewK84/MJKPhysics/issues/45), [page](actuators.md) |
-| Fixed-wing propulsion | `FWP` | [#46](https://github.com/MatthewK84/MJKPhysics/issues/46) |
+| Fixed-wing propulsion | `FWP` | [#46](https://github.com/MatthewK84/MJKPhysics/issues/46), [page](fixed-wing-plant.md) |
 | Trim | `TRIM` | [#47](https://github.com/MatthewK84/MJKPhysics/issues/47) |
 | Linearization and modes | `LIN` | [#48](https://github.com/MatthewK84/MJKPhysics/issues/48) |
 | Fixed-wing autopilot | `FWC` | [#49](https://github.com/MatthewK84/MJKPhysics/issues/49) |

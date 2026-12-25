@@ -4,6 +4,7 @@
 use std::ops::{Add, Mul};
 
 use mjk_dynamics::Coordinates;
+use mjk_math::{StateHash, StateHasher};
 
 use super::ActuatorError;
 
@@ -90,6 +91,14 @@ impl Coordinates for ServoState {
 
     fn project(self) -> Self {
         self
+    }
+}
+
+impl StateHash for ServoState {
+    fn hash_state(&self, hasher: &mut StateHasher) {
+        self.angle_rad.hash_state(hasher);
+        self.rate_rad_s.hash_state(hasher);
+        self.surface_rad.hash_state(hasher);
     }
 }
 

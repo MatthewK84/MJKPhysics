@@ -38,7 +38,7 @@ mod visual;
 pub use airframe::{Airframe, AirframeConfig, LoadedAirframe, load_airframe};
 pub use body::{BodyDrag, CASCADED_PID, Controller, ControllerConfig, DragConfig, GEOMETRIC_SE3};
 pub use document::{DocumentKind, OLDEST_SCHEMA_VERSION, field_path};
-pub use drive::{DriveError, DriveTrain, battery_model, drive_train};
+pub use drive::{DriveError, DriveTrain, battery_model, drive_train, steady_drive, turns_inertia};
 pub use fixed_wing::{
     AerodynamicsConfig, ControlSurface, ControlSurfaceConfig, DragTermsConfig, FixedWing,
     FixedWingConfig, LateralConfig, LongitudinalConfig, Panel, PanelConfig, ReferenceConfig, Servo,
