@@ -1,6 +1,10 @@
-//! Gains of the inner loops from an aircraft's linear model, Eqs. (FWC-9) to (FWC-11).
+//! Gains of the inner loops from an aircraft's linear model, Eqs. (FWC-9) to (FWC-11), and of the
+//! autopilot from its steady climbs, Eq. (FWC-21).
 
-use mjk_control::fixed_wing::{AxisGains, WingControls, WingGains, WingLimits, YawGains};
+use mjk_control::fixed_wing::{
+    AxisGains, EnergyGains, GuidanceGains, TurnLimits, WingControls, WingGains, WingLimits,
+    YawGains,
+};
 use mjk_control::multirotor::PidGains;
 use mjk_core::EngineError;
 
@@ -164,4 +168,66 @@ pub fn design(plant: &FixedWingPlant, airspeed_m_s: f64) -> Result<WingGains, En
         limits: limits(plant),
         gravity_m_s2: plant.gravity_m_s2().norm(),
     })
+}
+
+/// The slope of the climb the throttle's effect is found from.
+const TEST_CLIMB_RAD: f64 = 0.02;
+
+/// The gains of the energy loops for `plant` at `airspeed_m_s`, from its level flight and a slight
+/// descent there, Eq. (FWC-21).
+///
+/// # Errors
+///
+/// An [`EngineError`] if the aircraft cannot fly level at that airspeed.
+pub fn design_energy(
+    plant: &FixedWingPlant,
+    airspeed_m_s: f64,
+) -> Result<EnergyGains, EngineError> {
+    let along = |climb_rad: f64| {
+        trim(
+            plant,
+            TrimTarget {
+                airspeed_m_s,
+                climb_rad,
+                turn_radius_m: None,
+            },
+        )
+    };
+    let (level, down) = (along(0.0)?, along(-TEST_CLIMB_RAD)?);
+    let aero = plant.aero();
+    let slope = aero.coefficients().lift.alpha;
+    Ok(EnergyGains {
+        trim: wing_controls(&level.controls),
+        trim_pitch_rad: level.attitude.pitch_rad,
+        lift_rad: aero.steady_lift(level.alpha_rad) / slope,
+        throttle_per_slope: (level.controls.throttle - down.controls.throttle) / TEST_CLIMB_RAD,
+        height_per_s: 0.4,
+        speed_per_s: 0.4,
+        p: 1.0,
+        i: 0.4,
+        max_slope: 0.2,
+        min_airspeed_m_s: 0.8 * airspeed_m_s,
+        max_airspeed_m_s: 1.25 * airspeed_m_s,
+        gravity_m_s2: plant.gravity_m_s2().norm(),
+    })
+}
+
+/// How a route is followed in this gravity.
+#[must_use]
+pub const fn guidance(gravity_m_s2: f64) -> GuidanceGains {
+    GuidanceGains {
+        lead_s: 2.5,
+        switch_s: 0.4,
+        gravity_m_s2,
+    }
+}
+
+/// How sharply a route may turn in this gravity: arcs banked by 30° and circles by at most 40°.
+#[must_use]
+pub const fn turn_limits(gravity_m_s2: f64) -> TurnLimits {
+    TurnLimits {
+        arc_bank_rad: 30.0_f64.to_radians(),
+        max_bank_rad: 40.0_f64.to_radians(),
+        gravity_m_s2,
+    }
 }

@@ -9,8 +9,8 @@ use mjk_aero::actuator::MAX_SURFACES;
 use mjk_aero::fixed_wing::Deflections;
 use mjk_aero::propulsion::{CutoffEvent, EscState};
 use mjk_control::fixed_wing::{
-    AttitudeDemand, InnerLoops, WingControls, WingFeedback, WingGains, WingPilot, WingPilotCommand,
-    WingState,
+    AttitudeDemand, Autopilot, InnerLoops, Motion, WingControls, WingFeedback, WingGains,
+    WingPilot, WingPilotCommand, WingState,
 };
 use mjk_control::multirotor::PilotError;
 use mjk_dynamics::{Clock, Model, Rate, RateError};
@@ -21,16 +21,21 @@ use super::{FixedWingPlant, FixedWingState, HeldInputs};
 /// The inner loops' rate, Hz.
 pub const WING_HZ: u32 = 500;
 
+/// The autopilot's rate, Hz.
+pub const AUTOPILOT_HZ: u32 = 50;
+
 /// The least difference that counts as a control cut, rad.
 const CUT_RAD: f64 = 1e-9;
 
 /// What a controlled aircraft flies.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum WingMode {
     /// An attitude and throttle.
     Attitude(AttitudeDemand),
     /// A pilot's sticks.
     Pilot(WingPilot),
+    /// A route.
+    Route(Box<Autopilot>),
 }
 
 /// A fixed-wing aircraft under its flight controller.
@@ -41,6 +46,9 @@ pub struct WingFlight {
     loops: InnerLoops,
     mode: WingMode,
     due: Rate,
+    outer_due: Rate,
+    /// What the autopilot last asked for.
+    asked: AttitudeDemand,
     controls: WingControls,
     held_rad: [f64; MAX_SURFACES],
     feedback: WingFeedback,
@@ -61,6 +69,15 @@ pub fn wing_state(plant: &FixedWingPlant, y: &FixedWingState) -> Option<WingStat
         alpha_rad: air.alpha_rad,
         beta_rad: air.beta_rad,
     })
+}
+
+/// Where the aircraft in state `y` is and moves.
+#[must_use]
+pub const fn motion(y: &FixedWingState) -> Motion {
+    Motion {
+        position_m: y.body.position,
+        velocity_m_s: y.body.velocity,
+    }
 }
 
 impl WingFlight {
@@ -89,6 +106,8 @@ impl WingFlight {
             loops: InnerLoops::new(gains),
             mode,
             due,
+            outer_due: Rate::new(physics_hz, AUTOPILOT_HZ)?,
+            asked: AttitudeDemand::default(),
             controls,
             held_rad,
             feedback: WingFeedback::default(),
@@ -115,7 +134,7 @@ impl WingFlight {
     }
 
     /// Flies `mode` from the loops' next tick on.
-    pub const fn set_mode(&mut self, mode: WingMode) {
+    pub fn set_mode(&mut self, mode: WingMode) {
         self.mode = mode;
     }
 
@@ -128,7 +147,7 @@ impl WingFlight {
         command.check()?;
         match &mut self.mode {
             WingMode::Pilot(pilot) => pilot.ask(command),
-            WingMode::Attitude(_) => self.mode = WingMode::Pilot(WingPilot::new(command)),
+            _ => self.mode = WingMode::Pilot(WingPilot::new(command)),
         }
         Ok(())
     }
@@ -151,12 +170,21 @@ impl WingFlight {
         self.cutoff
     }
 
+    /// The autopilot's tick, if a route is flown, for the aircraft in state `now` and `motion`.
+    fn guide(&mut self, now: &WingState, motion: &Motion) {
+        if let WingMode::Route(autopilot) = &mut self.mode {
+            let dt_s = 1.0 / f64::from(AUTOPILOT_HZ);
+            self.asked = autopilot.demand(now, motion, dt_s);
+        }
+    }
+
     /// The loops' tick for the aircraft in state `now`.
     fn control(&mut self, now: &WingState) {
         let dt_s = 1.0 / f64::from(WING_HZ);
         let demand = match &mut self.mode {
             WingMode::Attitude(demand) => *demand,
             WingMode::Pilot(pilot) => pilot.demand(now, self.loops.gains(), dt_s),
+            WingMode::Route(_) => self.asked,
         };
         self.controls = self.loops.update(&demand, now, self.feedback, dt_s);
         let asked = deflections(&self.controls);
@@ -198,6 +226,9 @@ impl Model for WingFlight {
         if self.due.is_due(clock.tick())
             && let Some(now) = wing_state(&self.plant, y)
         {
+            if self.outer_due.is_due(clock.tick()) {
+                self.guide(&now, &motion(y));
+            }
             self.control(&now);
         }
         let inputs = HeldInputs {
