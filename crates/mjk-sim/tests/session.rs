@@ -99,7 +99,7 @@ fn the_snapshot_holds_the_state_the_rotors_and_the_battery() {
     let start = session.snapshot();
     let at = |row: &Snapshot, name: &str| field(row, name).expect("a field");
     assert_eq!(fields().count(), LEN);
-    assert_eq!(LEN, 29);
+    assert_eq!(LEN, 37);
     assert_eq!(
         [
             at(&start, "time"),
@@ -117,6 +117,11 @@ fn the_snapshot_holds_the_state_the_rotors_and_the_battery() {
         let command = at(&start, &format!("command_{rotor}"));
         assert!((100.0..2000.0).contains(&speed), "{speed} rad/s");
         assert!((0.1..0.9).contains(&command), "{command}");
+    }
+    // It has no control surfaces.
+    for surface in 0..8 {
+        let angle = at(&start, &format!("surface_angle_{surface}"));
+        assert_eq!(angle.to_bits(), 0.0_f64.to_bits());
     }
     let volts = at(&start, "bus_voltage");
     let amps = at(&start, "battery_current");

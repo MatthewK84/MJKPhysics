@@ -12,6 +12,7 @@
 
 use mjk_math::{Body, EulerAngles, Frame, Rotation, Vec3, World};
 
+use crate::flight::fixed_wing::{FixedWingState, WingFlight};
 use crate::flight::plant::{PlantState, VehiclePlant};
 use crate::flight::vehicle::Flight;
 use crate::log::Channel;
@@ -129,36 +130,120 @@ fn sums(plant: &VehiclePlant<ROTORS>, loads: Option<&VehicleLoads>) -> [[f64; 3]
     ]
 }
 
+/// The numbers of a row that a flight has; NaN for the rest.
+struct Readings {
+    attitude: [f64; 3],
+    attitude_setpoint: [f64; 3],
+    rate_setpoint: [f64; 3],
+    thrusts_n: [f64; ROTORS],
+    currents_a: [f64; ROTORS],
+    /// Through the air and over the ground.
+    speeds: [f64; 2],
+    rotor_forces_n: [[f64; 3]; ROTORS],
+    /// The drag, and the air's force and moment in all.
+    sums: [[f64; 3]; 3],
+    position_setpoint: [f64; 3],
+}
+
+impl Readings {
+    fn row(self) -> Telemetry {
+        let values = self
+            .attitude
+            .into_iter()
+            .chain(self.attitude_setpoint)
+            .chain(self.rate_setpoint)
+            .chain(self.thrusts_n)
+            .chain(self.currents_a)
+            .chain(self.speeds)
+            .chain(self.rotor_forces_n.into_iter().flatten())
+            .chain(self.sums.into_iter().flatten())
+            .chain(self.position_setpoint);
+        let mut row = [f64::NAN; TELEMETRY_LEN];
+        for (slot, value) in row.iter_mut().zip(values) {
+            *slot = value;
+        }
+        row
+    }
+}
+
+/// The speed through the air and over the ground of a vehicle at `velocity`. The air does not move
+/// yet, so the first is the vehicle's own.
+fn speeds(velocity: Vec3<World>) -> [f64; 2] {
+    let level = Vec3::<World>::new(velocity.x, velocity.y, 0.0);
+    [velocity.norm(), level.norm()]
+}
+
 /// The telemetry of `flight` in state `y`.
 #[must_use]
 pub fn telemetry(flight: &Flight<ROTORS>, y: &PlantState<ROTORS>) -> Telemetry {
     let controller = flight.controller();
     let plant = flight.plant();
-    let velocity: Vec3<World> = y.body.velocity;
-    let rates = controller.rate_setpoint();
     let loads = plant.loads(y);
-    let speeds = [
-        // The air does not move yet, so the vehicle's speed through it is its speed.
-        velocity.norm(),
-        Vec3::<World>::new(velocity.x, velocity.y, 0.0).norm(),
-    ];
-    let values = angles(y.body.to_state().map(|state| state.q_wb))
-        .into_iter()
-        .chain(angles(controller.attitude_setpoint()))
-        .chain(coordinates(rates))
-        .chain(thrusts_n(plant, loads.as_ref()))
-        .chain(
-            plant
-                .rotor_currents_a(y)
-                .map(|current| current.unwrap_or(f64::NAN)),
-        )
-        .chain(speeds)
-        .chain(rotor_forces_n(loads.as_ref()).into_iter().flatten())
-        .chain(sums(plant, loads.as_ref()).into_iter().flatten())
-        .chain(coordinates(flight.position_setpoint()));
-    let mut row = [f64::NAN; TELEMETRY_LEN];
-    for (slot, value) in row.iter_mut().zip(values) {
-        *slot = value;
+    let currents = plant.rotor_currents_a(y);
+    Readings {
+        attitude: angles(y.body.to_state().map(|state| state.q_wb)),
+        attitude_setpoint: angles(controller.attitude_setpoint()),
+        rate_setpoint: coordinates(controller.rate_setpoint()),
+        thrusts_n: thrusts_n(plant, loads.as_ref()),
+        currents_a: currents.map(|current| current.unwrap_or(f64::NAN)),
+        speeds: speeds(y.body.velocity),
+        rotor_forces_n: rotor_forces_n(loads.as_ref()),
+        sums: sums(plant, loads.as_ref()),
+        position_setpoint: coordinates(flight.position_setpoint()),
     }
-    row
+    .row()
+}
+
+/// `value` for the first rotor, NaN for those an aircraft with one propeller does not have.
+const fn first(value: f64) -> [f64; ROTORS] {
+    [value, f64::NAN, f64::NAN, f64::NAN]
+}
+
+/// The nearest point of the route's leg to the aircraft, where it is told to be.
+fn beside_route(flight: &WingFlight, position: Vec3<World>) -> Option<Vec3<World>> {
+    let follower = flight.autopilot()?.follower();
+    let [north, east] = follower.leg()?.aim(position, 0.0);
+    let above_m = follower.errors(position).above_m;
+    Some(Vec3::new(north, east, position.z + above_m))
+}
+
+/// The telemetry of the aircraft `flight` in state `y`, whose controller has run if it has
+/// `started`. It has no drag apart from the rest of the air's force, and holds no yaw angle.
+#[must_use]
+pub fn wing_telemetry(flight: &WingFlight, y: &FixedWingState, started: bool) -> Telemetry {
+    let plant = flight.plant();
+    let loads = plant.loads(y);
+    let push = loads.map(|loads| loads.push);
+    let thrust = push.map_or(f64::NAN, |push| push.propeller.thrust_n);
+    let current = plant.bus(y).map_or(f64::NAN, |bus| bus.current_a);
+    let asked = flight.asked();
+    let mut rotor_forces_n = [[f64::NAN; 3]; ROTORS];
+    if let Some(slot) = rotor_forces_n.first_mut() {
+        *slot = coordinates(push.map(|push| push.force_b));
+    }
+    let setpoints = [
+        [asked.roll_rad, asked.pitch_rad, f64::NAN],
+        flight.loops().rate_setpoint().to_array(),
+    ];
+    let [attitude_setpoint, rate_setpoint] = if started {
+        setpoints
+    } else {
+        [[f64::NAN; 3]; 2]
+    };
+    Readings {
+        attitude: angles(y.body.to_state().map(|state| state.q_wb)),
+        attitude_setpoint,
+        rate_setpoint,
+        thrusts_n: first(thrust),
+        currents_a: first(current),
+        speeds: speeds(y.body.velocity),
+        rotor_forces_n,
+        sums: [
+            [f64::NAN; 3],
+            coordinates(loads.map(|loads| loads.total.force_w)),
+            coordinates(loads.map(|loads| loads.total.moment_b)),
+        ],
+        position_setpoint: coordinates(beside_route(flight, y.body.position)),
+    }
+    .row()
 }

@@ -4,8 +4,12 @@
 //! radians; positions and directions are in body axes, from the center of mass. A box is six
 //! numbers: its center, then its size.
 
-use mjk_sim::config::{Cuboid, load_airframe, load_scenario};
-use mjk_sim::drawing::{Drawing, DrawnPropeller, DrawnRotor};
+use mjk_math::Vec3;
+use mjk_sim::config::{CrossSection, Cuboid, load_airframe};
+use mjk_sim::drawing::{
+    Drawing, DrawnPropeller, DrawnRotor, DrawnSurface, DrawnWing, Section, Strip,
+};
+use mjk_sim::flyable::Flyable;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::failure::Failure;
@@ -23,6 +27,22 @@ pub struct PropellerDrawing(DrawnPropeller);
 #[wasm_bindgen]
 pub struct RotorDrawing(DrawnRotor);
 
+/// One half of a wing, or the whole of one that is not mirrored.
+#[wasm_bindgen]
+pub struct WingDrawing(DrawnWing);
+
+/// A piece of a wing, straight between two sections.
+#[wasm_bindgen]
+pub struct StripDrawing(Strip);
+
+/// A control surface's hinge.
+#[wasm_bindgen]
+pub struct SurfaceDrawing(DrawnSurface);
+
+/// A fuselage's cross-sections.
+#[wasm_bindgen]
+pub struct FuselageDrawing(Vec<CrossSection>);
+
 /// The shape of the airframe a scenario names, from the text of both files.
 ///
 /// # Errors
@@ -33,8 +53,8 @@ pub fn airframe_drawing(
     scenario_toml: &str,
     airframe_toml: &str,
 ) -> Result<AirframeDrawing, Failure> {
-    let scenario = load_scenario(SCENARIO_NAME, scenario_toml)?;
-    let loaded = load_airframe(&scenario.airframe, airframe_toml)?;
+    let flyable = Flyable::load(SCENARIO_NAME, scenario_toml)?;
+    let loaded = load_airframe(flyable.airframe(), airframe_toml)?;
     Ok(AirframeDrawing(Drawing::new(&loaded.airframe)))
 }
 
@@ -148,6 +168,127 @@ impl AirframeDrawing {
             .cloned()
             .map(PropellerDrawing)
             .collect()
+    }
+
+    /// Wings, tails and fins.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn wings(&self) -> Vec<WingDrawing> {
+        self.0.wings.iter().cloned().map(WingDrawing).collect()
+    }
+
+    /// Every control surface, in the airframe file's order.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn surfaces(&self) -> Vec<SurfaceDrawing> {
+        let surfaces = self.0.surfaces.iter().cloned();
+        surfaces.map(SurfaceDrawing).collect()
+    }
+
+    /// Fuselages, pods and booms.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn fuselages(&self) -> Vec<FuselageDrawing> {
+        let fuselages = self.0.fuselages.iter().cloned();
+        fuselages.map(FuselageDrawing).collect()
+    }
+}
+
+#[wasm_bindgen]
+impl WingDrawing {
+    /// The outline of its section, in chords: two numbers a point, aft and up.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn section(&self) -> Vec<f64> {
+        self.0.outline.concat()
+    }
+
+    /// Its strips, root to tip.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn strips(&self) -> Vec<StripDrawing> {
+        self.0.strips.iter().copied().map(StripDrawing).collect()
+    }
+}
+
+#[wasm_bindgen]
+impl StripDrawing {
+    /// The inner section, then the outer one. Nine numbers each: the leading edge, the vector from
+    /// there to the trailing edge, and one as long square to it, toward the upper surface.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn ends(&self) -> Vec<f64> {
+        let vectors = |end: &Section| [end.leading_edge_m, end.aft_m, end.up_m];
+        let all = self.0.ends.iter().flat_map(vectors);
+        all.flat_map(Vec3::to_array).collect()
+    }
+
+    /// The control surface behind the hinge, by its place in the airframe file, if there is one.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn surface(&self) -> Option<usize> {
+        self.0.flap.map(|flap| flap.surface)
+    }
+
+    /// Where the hinge is, in chords from the leading edge, if there is one.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn hinge(&self) -> Option<f64> {
+        self.0.flap.map(|flap| flap.hinge)
+    }
+}
+
+#[wasm_bindgen]
+impl SurfaceDrawing {
+    /// Its place in the airframe file, from 0, which is also its place in the state.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn index(&self) -> usize {
+        self.0.index
+    }
+
+    /// What the file calls it.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn name(&self) -> String {
+        self.0.name.clone()
+    }
+
+    /// A point on its hinge line.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn hinge(&self) -> Vec<f64> {
+        self.0.hinge_m.to_array().to_vec()
+    }
+
+    /// The direction of its hinge line, of length 1, about which a positive angle turns it by the
+    /// right-hand rule.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn axis(&self) -> Vec<f64> {
+        self.0.axis.to_array().to_vec()
+    }
+
+    /// Its lowest and highest angle.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn limits(&self) -> Vec<f64> {
+        self.0.limits_rad.to_vec()
+    }
+}
+
+#[wasm_bindgen]
+impl FuselageDrawing {
+    /// The elliptical cross-sections, nose to tail. Five numbers each: the center, the width and
+    /// the height.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn sections(&self) -> Vec<f64> {
+        let numbers = |own: &CrossSection| {
+            let [x, y, z] = own.center_m.to_array();
+            [x, y, z, own.width_m, own.height_m]
+        };
+        self.0.iter().flat_map(numbers).collect()
     }
 }
 

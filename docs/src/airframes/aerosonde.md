@@ -134,6 +134,44 @@ How far each surface moves for one of elevator, aileron and rudder; its own defl
 | `fixed_wing.control_surfaces[3].min_deflection` | -25 | `deg` | -0.436332 rad | — | `estimate` |
 | `fixed_wing.control_surfaces[3].max_deflection` | 25 | `deg` | 0.436332 rad | — | `estimate` |
 | `fixed_wing.control_surfaces[3].mix` | [1, 0, 1] | `1` | [1, 0, 1] | — | `estimate` |
+| `visual.motor_diameter` | 60 | `mm` | 0.06 m | — | `estimate` |
+| `visual.motor_height` | 50 | `mm` | 0.05 m | — | `estimate` |
+| `visual.fuselages.boom.sections[0].position` | [70, 252.8, -46] | `mm` | [0.07, 0.2528, -0.046] m | — | `estimate` |
+| `visual.fuselages.boom.sections[0].width` | 18 | `mm` | 0.018 m | — | `estimate` |
+| `visual.fuselages.boom.sections[0].height` | 18 | `mm` | 0.018 m | — | `estimate` |
+| `visual.fuselages.boom.sections[1].position` | [50, 252.8, -46] | `mm` | [0.05, 0.2528, -0.046] m | — | `estimate` |
+| `visual.fuselages.boom.sections[1].width` | 30 | `mm` | 0.03 m | — | `estimate` |
+| `visual.fuselages.boom.sections[1].height` | 30 | `mm` | 0.03 m | — | `estimate` |
+| `visual.fuselages.boom.sections[2].position` | [-940, 252.8, -38] | `mm` | [-0.94, 0.2528, -0.038] m | — | `estimate` |
+| `visual.fuselages.boom.sections[2].width` | 26 | `mm` | 0.026 m | — | `estimate` |
+| `visual.fuselages.boom.sections[2].height` | 26 | `mm` | 0.026 m | — | `estimate` |
+| `visual.fuselages.boom.sections[3].position` | [-1010, 252.8, -38] | `mm` | [-1.01, 0.2528, -0.038] m | — | `estimate` |
+| `visual.fuselages.boom.sections[3].width` | 14 | `mm` | 0.014 m | — | `estimate` |
+| `visual.fuselages.boom.sections[3].height` | 14 | `mm` | 0.014 m | — | `estimate` |
+| `visual.fuselages.pod.sections[0].position` | [620, 0, 0] | `mm` | [0.62, 0, 0] m | — | `estimate` |
+| `visual.fuselages.pod.sections[0].width` | 36 | `mm` | 0.036 m | — | `estimate` |
+| `visual.fuselages.pod.sections[0].height` | 36 | `mm` | 0.036 m | — | `estimate` |
+| `visual.fuselages.pod.sections[1].position` | [600, 0, 0] | `mm` | [0.6, 0, 0] m | — | `estimate` |
+| `visual.fuselages.pod.sections[1].width` | 92 | `mm` | 0.092 m | — | `estimate` |
+| `visual.fuselages.pod.sections[1].height` | 92 | `mm` | 0.092 m | — | `estimate` |
+| `visual.fuselages.pod.sections[2].position` | [540, 0, 0] | `mm` | [0.54, 0, 0] m | — | `estimate` |
+| `visual.fuselages.pod.sections[2].width` | 146 | `mm` | 0.146 m | — | `estimate` |
+| `visual.fuselages.pod.sections[2].height` | 150 | `mm` | 0.15 m | — | `estimate` |
+| `visual.fuselages.pod.sections[3].position` | [420, 0, 0] | `mm` | [0.42, 0, 0] m | — | `estimate` |
+| `visual.fuselages.pod.sections[3].width` | 178 | `mm` | 0.178 m | — | `estimate` |
+| `visual.fuselages.pod.sections[3].height` | 190 | `mm` | 0.19 m | — | `estimate` |
+| `visual.fuselages.pod.sections[4].position` | [200, 0, 0] | `mm` | [0.2, 0, 0] m | — | `estimate` |
+| `visual.fuselages.pod.sections[4].width` | 190 | `mm` | 0.19 m | — | `estimate` |
+| `visual.fuselages.pod.sections[4].height` | 206 | `mm` | 0.206 m | — | `estimate` |
+| `visual.fuselages.pod.sections[5].position` | [-100, 0, 0] | `mm` | [-0.1, 0, 0] m | — | `estimate` |
+| `visual.fuselages.pod.sections[5].width` | 182 | `mm` | 0.182 m | — | `estimate` |
+| `visual.fuselages.pod.sections[5].height` | 194 | `mm` | 0.194 m | — | `estimate` |
+| `visual.fuselages.pod.sections[6].position` | [-270, 0, 0] | `mm` | [-0.27, 0, 0] m | — | `estimate` |
+| `visual.fuselages.pod.sections[6].width` | 140 | `mm` | 0.14 m | — | `estimate` |
+| `visual.fuselages.pod.sections[6].height` | 148 | `mm` | 0.148 m | — | `estimate` |
+| `visual.fuselages.pod.sections[7].position` | [-390, 0, 0] | `mm` | [-0.39, 0, 0] m | — | `estimate` |
+| `visual.fuselages.pod.sections[7].width` | 84 | `mm` | 0.084 m | — | `estimate` |
+| `visual.fuselages.pod.sections[7].height` | 86 | `mm` | 0.086 m | — | `estimate` |
 
 ## Sources
 

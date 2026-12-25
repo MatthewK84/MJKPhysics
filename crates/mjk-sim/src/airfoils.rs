@@ -5,6 +5,7 @@
 //! repository. Polars are too long to write into airframe files.
 
 pub mod e63;
+mod naca;
 
 use mjk_aero::rotor::PolarRow;
 
@@ -26,6 +27,14 @@ pub fn is_section(name: &str) -> bool {
     let digits = name.strip_prefix("naca").unwrap_or_default();
     let four = digits.len() == 4 && digits.bytes().all(|digit| digit.is_ascii_digit());
     (four && !digits.ends_with("00")) || NAMES.contains(&name)
+}
+
+/// The outline of the wing section named `name`, as [`outline`]: a built-in one or a four-digit
+/// NACA one.
+#[must_use]
+pub fn section(name: &str) -> Option<Vec<[f64; 2]>> {
+    let built_in = outline(name).map(<[[f64; 2]]>::to_vec);
+    built_in.or_else(|| naca::outline(name))
 }
 
 /// The outline of the airfoil named `name`, in chords, if it is built in: from the trailing edge over

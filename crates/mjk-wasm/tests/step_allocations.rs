@@ -1,5 +1,6 @@
 //! `Sim::step` allocates nothing (#32): steps of 1 to 16 ticks, then one into the scenario's end,
-//! under a counting global allocator. Nor does it, or a command after the first, with a pilot (#39).
+//! under a counting global allocator. Nor does it, or a command after the first, with a pilot (#39), nor on a
+//! fixed-wing aircraft's route (#52).
 //!
 //! This test runs without the test harness (`harness = false`), so no other thread allocates
 //! while it measures; `main` panics through an assertion on any allocation.
@@ -11,6 +12,8 @@ use mjk_wasm::Sim;
 static ALLOCATOR: CountingAllocator = CountingAllocator;
 
 const SCENARIO: &str = include_str!("../../../scenarios/hover.toml");
+const ROUTE: &str = include_str!("../../../scenarios/fixed-wing/x8-rectangle.toml");
+const X8: &str = include_str!("../../../airframes/skywalker-x8.toml");
 const AIRFRAME: &str = include_str!("../../../airframes/example-quadrotor.toml");
 
 fn main() {
@@ -32,6 +35,21 @@ fn main() {
     assert_eq!(sim.telemetry_ptr(), telemetry, "the telemetry stays put");
     println!("step_allocations: 30000 ticks with no allocation");
     piloted_steps();
+    route_steps();
+}
+
+/// 60 s of a fixed-wing aircraft's route, a turn included.
+fn route_steps() {
+    let sim = Sim::new(ROUTE, X8);
+    assert!(sim.is_ok(), "the route loads");
+    let Ok(mut sim) = sim else { return };
+    let before = allocations();
+    for _ in 0..3750 {
+        assert_eq!(sim.step(16).ok(), Some(16));
+    }
+    let during = allocations() - before;
+    assert_eq!(during, 0, "flying a route allocated {during} times");
+    println!("step_allocations: 60000 ticks of a route with no allocation");
 }
 
 /// 6 s with a new command before every step, once the first has made room for them all.

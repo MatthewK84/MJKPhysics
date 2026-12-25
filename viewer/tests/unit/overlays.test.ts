@@ -16,6 +16,9 @@ import { History } from '../../src/time/history.ts';
 function vehicle(massKg: number, spanM: number): AirframeShape {
   const hub: NedVector = [spanM / 4, 0, 0];
   return {
+    wings: [],
+    surfaces: [],
+    fuselages: [],
     frameMaterial: 'plastic',
     body: { center: [0, 0, 0], size: [0.1, 0.1, 0.1] },
     armWidthM: 0.01,
