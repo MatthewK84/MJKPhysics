@@ -167,19 +167,21 @@ fn the_propeller_rolls_the_airframe_back_and_resists_turning() -> Result<(), Fai
 
 #[test]
 fn an_offset_propeller_pitches_the_aircraft() -> Result<(), Failure> {
-    let raised = swap(
-        X8,
-        "value = [-0.30, 0.0, 0.0]",
-        "value = [-0.30, 0.0, -0.1]",
-    )?;
-    let mut plant = plant(&raised, PropulsorChoice::default(), 1.2)?;
-    plant.hold(&throttle(0.8));
-    let state = flying([18.0, 0.0, 0.0], [0.0; 3], 700.0);
-    let push = plant.loads(&state).ok_or("loads")?.push;
-    // Thrust above the center of mass pushes the nose down.
-    let pitch = -0.1 * push.propeller.thrust_n;
-    assert!(push.propeller.thrust_n > 0.0);
-    assert!((push.moment_b.y - pitch).abs() < 1e-14, "{push:?}");
+    let raised = "value = [-0.30, 0.0, -0.1]";
+    let lowered = "cg = { value = [0.0, 0.0, 0.1]";
+    let above = swap(X8, "value = [-0.30, 0.0, 0.0]", raised)?;
+    let beneath = swap(X8, "cg = { value = [0.0, 0.0, 0.0]", lowered)?;
+    // A propeller raised by 10 cm, or a center of mass lowered by as much.
+    for text in [above, beneath] {
+        let mut plant = plant(&text, PropulsorChoice::default(), 1.2)?;
+        plant.hold(&throttle(0.8));
+        let state = flying([18.0, 0.0, 0.0], [0.0; 3], 700.0);
+        let push = plant.loads(&state).ok_or("loads")?.push;
+        // Thrust above the center of mass pushes the nose down.
+        let pitch = -0.1 * push.propeller.thrust_n;
+        assert!(push.propeller.thrust_n > 0.0);
+        assert!((push.moment_b.y - pitch).abs() < 1e-14, "{push:?}");
+    }
     Ok(())
 }
 
@@ -251,6 +253,7 @@ fn a_battery_sags_and_cuts_out() -> Result<(), Failure> {
         ]\n";
     let mut plant = plant(&swap(X8, supply, battery)?, PropulsorChoice::default(), 1.2)?;
     plant.hold(&throttle(1.0));
+    let fresh = plant.clone();
     let state = flying([18.0, 0.0, 0.0], [0.0; 3], 900.0);
     let bus = plant.bus(&state).ok_or("a bus")?;
     assert!((bus.voltage_v - (16.8 - 0.02 * bus.current_a)).abs() < 1e-12);
@@ -269,6 +272,11 @@ fn a_battery_sags_and_cuts_out() -> Result<(), Failure> {
     assert!(event.cell_voltage_v < 3.6);
     let after = world.model().plant().bus(world.current()).ok_or("a bus")?;
     assert!(after.voltage_v.abs() <= 0.0);
+    // The latch is part of the fingerprint.
+    let mut cut = world.model().plant().clone();
+    cut.hold(&throttle(1.0));
+    assert!(cut.propulsor().power().is_some());
+    assert_ne!(state_hash(&cut), state_hash(&fresh));
     Ok(())
 }
 
@@ -433,6 +441,10 @@ fn commands_reach_the_plant_at_the_next_tick() -> Result<(), Failure> {
     let mut model = OpenLoopWing::new(plant, ControlInputs::default());
     let before = state_hash(&model);
     assert!(model.plant().held().duty.abs() <= 0.0);
+    let mut opened = model.plant().clone();
+    opened.hold(&throttle(0.5));
+    assert_ne!(state_hash(&opened), state_hash(model.plant()));
+    assert!(opened.propulsor().power().is_none());
     model.command(ControlInputs {
         throttle: 0.7,
         ..ControlInputs::default()
@@ -456,6 +468,7 @@ fn the_state_and_its_tangent_are_vector_spaces() -> Result<(), Failure> {
     }
     assert_eq!(state.positions() + state.velocities(), state);
     assert_eq!(state + state, state * 2.0);
+    assert_eq!(state.servos.project(), state.servos);
     let rate = plant.tangent_rate(0.0, &state, &FixedWingTangent::default());
     assert_eq!(rate.positions() + rate.velocities(), rate);
     assert_eq!(rate + rate, rate * 2.0);
