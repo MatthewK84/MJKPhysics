@@ -7,6 +7,7 @@ mod battery;
 mod esc;
 mod motor;
 mod power;
+mod steady;
 mod system;
 
 pub use battery::{
@@ -19,4 +20,5 @@ pub use motor::{
     OperatingPoint, SpeedMap, SpeedMapError,
 };
 pub use power::{Bus, BusRotor, CutoffEvent, PowerState, PowerSystem};
+pub use steady::SteadyMotor;
 pub use system::{ConstantLoad, LoadTorque, MotorSpeed, MotorSystem, PropellerLoad};

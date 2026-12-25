@@ -2,20 +2,24 @@
 //! (#25): 100 loads of the example quadrotor at each rotor tier, near the ground, moving and
 //! turning, 1000 commands, many of them saturated, and 100 steps of the whole vehicle with its
 //! rotors' induced flow as a state (#109), and 1000 ticks of a scenario stepped as a session
-//! (#32), under a counting global allocator.
+//! (#32), and 1000 steps of a fixed-wing aircraft (#46), under a counting global allocator.
 //!
 //! This test runs without the test harness (`harness = false`), so no other thread allocates
 //! while it measures; `main` panics through an assertion on any allocation.
 
+use mjk_aero::propulsion::PowerState;
 use mjk_aero::rotor::RotorTier;
 use mjk_alloc_counter::{CountingAllocator, allocations};
 use mjk_control::allocation::Wrench;
 use mjk_control::multirotor::{Mode, Setpoint};
-use mjk_dynamics::{RigidBodyState, Rkmk4, World};
+use mjk_dynamics::{RigidBodyCoordinates, RigidBodyState, Rkmk4, World};
 use mjk_math::{EulerAngles, Rotation, Vec3};
 use mjk_sim::allocator::Allocator;
 use mjk_sim::config::{
     InflowKind, RotorChoice, hover_calibration, load_airframe, load_scenario, sea_level,
+};
+use mjk_sim::flight::fixed_wing::{
+    ControlInputs, FixedWingPlant, FixedWingState, OpenLoopWing, PropulsorChoice, Servos,
 };
 use mjk_sim::flight::vehicle::Flight;
 use mjk_sim::scenario::Session;
@@ -27,6 +31,8 @@ static ALLOCATOR: CountingAllocator = CountingAllocator;
 const EXAMPLE: &str = include_str!("../../../airframes/example-quadrotor.toml");
 
 const SQUARE: &str = include_str!("../../../scenarios/square.toml");
+
+const X8: &str = include_str!("../../../airframes/skywalker-x8.toml");
 
 const LOADS: u32 = 100;
 
@@ -73,6 +79,39 @@ fn main() {
     commands(&airframe);
     lagged_steps(&airframe);
     session_steps(&airframe);
+    wing_steps();
+}
+
+/// 1000 steps of the Skywalker X8, its servos moving.
+fn wing_steps() {
+    let loaded = load_airframe("skywalker-x8.toml", X8);
+    assert!(loaded.is_ok(), "the X8 loads");
+    let Ok(loaded) = loaded else { return };
+    let choice = PropulsorChoice::default();
+    let plant = FixedWingPlant::from_airframe(&loaded.airframe, choice, sea_level(), 1000);
+    assert!(plant.is_ok(), "{plant:?}");
+    let Ok(plant) = plant else { return };
+    let mut body = RigidBodyState::at_rest(Vec3::new(0.0, 0.0, -100.0), Rotation::identity());
+    body.velocity_m_s = Vec3::new(20.0, 0.0, 1.0);
+    let start = FixedWingState {
+        body: RigidBodyCoordinates::from(body),
+        power: PowerState::default(),
+        servos: Servos::default(),
+    };
+    let controls = ControlInputs {
+        throttle: 0.5,
+        ..ControlInputs::default()
+    };
+    let world = World::new(OpenLoopWing::new(plant, controls), Rkmk4, start, 1000);
+    assert!(world.is_ok(), "the rate is usable");
+    let Ok(mut world) = world else { return };
+    let before = allocations();
+    for _ in 0..1000 {
+        world.step();
+    }
+    let during = allocations() - before;
+    assert_eq!(during, 0, "1000 fixed-wing steps allocated {during} times");
+    println!("vehicle_allocations: 1000 fixed-wing steps with no allocation");
 }
 
 /// 1000 ticks of the square scenario, one at a time, each with its snapshot and fingerprint (#32).
