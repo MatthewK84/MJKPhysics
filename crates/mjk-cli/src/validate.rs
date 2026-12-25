@@ -8,6 +8,7 @@ use std::hint::black_box;
 use std::path::Path;
 use std::time::Instant;
 
+use mjk_sim::validation::aerosonde::{self, aerosonde_study};
 use mjk_sim::validation::analytic::{self, analytic_study};
 use mjk_sim::validation::atmosphere::{self, atmosphere_study};
 use mjk_sim::validation::battery::{self, battery_study};
@@ -160,6 +161,7 @@ fn tabulated(study: Study) -> Result<Table, String> {
         Study::GeometricControl => geometric_control_table(),
         Study::WingRoutes => wing_routes_table(),
         Study::SkywalkerX8 => skywalker_table(),
+        Study::Aerosonde => tabulate(aerosonde_study(), aerosonde::markdown, aerosonde::passed),
         Study::TierMission => tier_mission_table(),
         Study::Multirotor => tabulate(multirotor_study(), multirotor::markdown, multirotor::passed),
     }
