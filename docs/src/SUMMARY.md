@@ -35,6 +35,7 @@
   - [Rotor in oblique flow](models/rotor-oblique.md)
   - [Rotor fidelity tiers](models/rotor-tiers.md)
   - [Body aerodynamics and ground effect](models/body-aero.md)
+  - [Fixed-wing aerodynamics](models/fixed-wing-aero.md)
   - [Vehicle plant](models/vehicle.md)
   - [Control allocation](models/allocation.md)
   - [Multirotor flight controllers](models/flight-control.md)

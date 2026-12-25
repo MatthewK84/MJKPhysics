@@ -54,7 +54,7 @@ fixed-wing aircraft.
 > [take it over](https://matthewk84.github.io/MJKPhysics/pilot-input.html) from the keyboard, a gamepad
 > or a radio.
 > [M4 · Fixed-wing](https://github.com/MatthewK84/MJKPhysics/milestone/5) has begun with the airframe
-> format for wings and the files of the Aerosonde and the Skywalker X8.
+> format for wings, the files of the Aerosonde and the Skywalker X8, and their aerodynamics.
 > The banner above is a concept illustration generated from code in [`assets/readme/`](assets/readme/):
 > a true perspective projection whose frames, vectors and rotor spin directions follow the project's
 > conventions. Screenshots from the engine will replace it once the renderer milestone lands.

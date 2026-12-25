@@ -22,7 +22,8 @@ every parameter, and how the implementation was checked.
 > [Holybro X500 V2](airframes/holybro-x500-v2.md), and the [multirotor validation
 > report](validation/multirotor-report.md) are done. Milestone M3, the renderer, is complete: the
 > [browser bindings](bindings.md) and the [viewer](viewer.md). Milestone M4, fixed-wing, has begun
-> with the [format for wings](configuration.md#fixed-wing-aircraft). The book grows with the
+> with the [format for wings](configuration.md#fixed-wing-aircraft) and the
+> [aerodynamics](models/fixed-wing-aero.md). The book grows with the
 > [roadmap](https://github.com/MatthewK84/MJKPhysics/issues/1); pages for models that don't exist
 > yet are listed with the issue that will add them.
 
