@@ -39,6 +39,7 @@
   - [Control-surface actuators](models/actuators.md)
   - [Fixed-wing propulsion and plant](models/fixed-wing-plant.md)
   - [Steady flight (trim)](models/trim.md)
+  - [Linear models and natural motions](models/modes.md)
   - [Vehicle plant](models/vehicle.md)
   - [Control allocation](models/allocation.md)
   - [Multirotor flight controllers](models/flight-control.md)

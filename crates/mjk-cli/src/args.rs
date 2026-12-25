@@ -17,6 +17,7 @@ usage: mjk --version | --help
        mjk replay <file.json>
        mjk trace <scenario.toml> <file>
        mjk airframe <file.toml>
+       mjk modes <airframe.toml> <m/s> [<m/s>]
        mjk random <seed> <name>... --bytes <n>
 A file named - is standard input or output.";
 
@@ -154,6 +155,26 @@ pub struct RunOptions {
     pub csv: Option<String>,
 }
 
+/// An airspeed as written on the command line, checked to be a number: comparing the text keeps
+/// commands comparable.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Airspeed(String);
+
+impl Airspeed {
+    fn parse(word: &str) -> Result<Self, Failure> {
+        let number: Result<f64, _> = word.parse();
+        number
+            .map(|_| Self(word.to_owned()))
+            .map_err(|_| Failure::usage(format!("an airspeed is a number in m/s; found `{word}`")))
+    }
+
+    /// Its value, m/s.
+    #[must_use]
+    pub fn value(&self) -> f64 {
+        self.0.parse().unwrap_or(f64::NAN)
+    }
+}
+
 /// A parsed command line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
@@ -189,6 +210,15 @@ pub enum Command {
         /// The airframe file.
         file: String,
     },
+    /// Print a fixed-wing airframe's natural motions, or a root locus.
+    Modes {
+        /// The airframe file.
+        file: String,
+        /// Airspeed, m/s.
+        from: Airspeed,
+        /// The other end of a root locus, m/s.
+        to: Option<Airspeed>,
+    },
     /// Write random streams.
     Random(Vec<String>),
 }
@@ -219,6 +249,8 @@ pub fn parse(words: &[&str]) -> Result<Command, Failure> {
             file: (*file).to_owned(),
         }),
         ["airframe", ..] => Err(Failure::usage("name one airframe file")),
+        ["modes", file, rest @ ..] => modes(file, rest),
+        ["modes"] => Err(Failure::usage(MODES_TAKES)),
         ["random", rest @ ..] => Ok(Command::Random(
             rest.iter().map(|word| (*word).to_owned()).collect(),
         )),
@@ -227,6 +259,22 @@ pub fn parse(words: &[&str]) -> Result<Command, Failure> {
             words.join(" ")
         ))),
     }
+}
+
+/// What `mjk modes` wants.
+const MODES_TAKES: &str = "name one airframe file, then one or two airspeeds in m/s";
+
+fn modes(file: &str, airspeeds: &[&str]) -> Result<Command, Failure> {
+    let (from, to) = match airspeeds {
+        [one] => (Airspeed::parse(one)?, None),
+        [one, other] => (Airspeed::parse(one)?, Some(Airspeed::parse(other)?)),
+        _ => return Err(Failure::usage(MODES_TAKES)),
+    };
+    Ok(Command::Modes {
+        file: file.to_owned(),
+        from,
+        to,
+    })
 }
 
 fn validate(words: &[&str]) -> Result<Command, Failure> {
