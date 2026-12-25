@@ -26,7 +26,7 @@ use mjk_env::{Air, Gravity};
 use mjk_math::so3::right_jacobian_inverse;
 use mjk_math::{Quat, StateHash, StateHasher, UnitQuat, Vec3, World};
 
-pub use controlled::{WING_HZ, WingFlight, WingMode, wing_state};
+pub use controlled::{AUTOPILOT_HZ, WING_HZ, WingFlight, WingMode, motion, wing_state};
 pub use propulsor::{Propulsor, PropulsorChoice, Push, SpeedTier};
 pub use state::{FixedWingState, FixedWingTangent, Servos};
 
