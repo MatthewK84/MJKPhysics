@@ -34,7 +34,7 @@ planned pages so IDs never collide.
 | Control-surface actuators | `ACT` | [#45](https://github.com/MatthewK84/MJKPhysics/issues/45), [page](actuators.md) |
 | Fixed-wing propulsion | `FWP` | [#46](https://github.com/MatthewK84/MJKPhysics/issues/46), [page](fixed-wing-plant.md) |
 | Trim | `TRIM` | [#47](https://github.com/MatthewK84/MJKPhysics/issues/47), [page](trim.md) |
-| Linearization and modes | `LIN` | [#48](https://github.com/MatthewK84/MJKPhysics/issues/48) |
+| Linearization and modes | `LIN` | [#48](https://github.com/MatthewK84/MJKPhysics/issues/48), [page](modes.md) |
 | Fixed-wing autopilot | `FWC` | [#49](https://github.com/MatthewK84/MJKPhysics/issues/49) |
 | Wind and turbulence | `WIND` | [#53](https://github.com/MatthewK84/MJKPhysics/issues/53) |
 | Collision detection | `COL` | [#55](https://github.com/MatthewK84/MJKPhysics/issues/55) |
