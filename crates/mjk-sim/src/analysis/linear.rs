@@ -2,7 +2,6 @@
 //! ([#48](https://github.com/MatthewK84/MJKPhysics/issues/48)), Eqs. (LIN-1) to (LIN-3): the
 //! linear model of a fixed-wing aircraft about a trim, and its longitudinal and lateral parts.
 
-use libm::{cos, sin};
 use mjk_aero::fixed_wing::Deflections;
 use mjk_aero::propulsion::{MotorSpeed, PowerState};
 use mjk_core::EngineError;
@@ -150,13 +149,13 @@ fn rates(plant: &FixedWingPlant, row: &Row, controls: [f64; 4]) -> Option<Vec<f6
 
 /// The model's state at `at`, in the order of [`STATES`].
 fn row_at(at: &Trim) -> Row {
-    let (alpha, beta) = (at.alpha_rad, at.beta_rad);
-    let speed = at.target.airspeed_m_s;
+    let q_bw = Rotation::from_euler(at.attitude).inverse();
+    let velocity_b: Vec3<Body> = q_bw.rotate(at.state.body.velocity);
     let omega = at.state.body.angular_velocity;
     [
-        speed * cos(alpha) * cos(beta),
-        speed * sin(beta),
-        speed * sin(alpha) * cos(beta),
+        velocity_b.x,
+        velocity_b.y,
+        velocity_b.z,
         omega.x,
         omega.y,
         omega.z,
