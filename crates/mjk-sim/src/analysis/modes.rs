@@ -189,7 +189,11 @@ fn table_row(mode: &Mode) -> String {
         .period_s()
         .map_or_else(|| "—".to_owned(), |period| format!("{period:.2}"));
     let time = mode.half_time_s();
-    let which = if time > 0.0 { "half" } else { "double" };
+    let which = if time.is_sign_negative() {
+        "double"
+    } else {
+        "half"
+    };
     let row = format!(
         "| {} | {value} | {:.3} | {:.3} | {period} | {:.2} to {which} |\n",
         mode.name.text(),
