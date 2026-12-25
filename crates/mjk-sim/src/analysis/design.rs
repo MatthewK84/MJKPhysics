@@ -217,7 +217,7 @@ pub fn design_energy(
 pub const fn guidance(gravity_m_s2: f64) -> GuidanceGains {
     GuidanceGains {
         lead_s: 2.5,
-        switch_s: 0.4,
+        switch_s: 0.5,
         gravity_m_s2,
     }
 }

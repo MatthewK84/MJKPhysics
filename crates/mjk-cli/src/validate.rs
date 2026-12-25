@@ -23,6 +23,7 @@ use mjk_sim::validation::propeller::{self, propeller_study};
 use mjk_sim::validation::rotor_drag::{self, rotor_drag_study};
 use mjk_sim::validation::rotor_tiers::{self, rotor_tiers_study};
 use mjk_sim::validation::tier_mission::{self, tier_mission_study};
+use mjk_sim::validation::wing_routes::{self, wing_routes_study};
 
 use crate::args::Study;
 use crate::exit::{Exit, Failure};
@@ -73,6 +74,15 @@ fn tier_mission_table() -> Result<Table, String> {
         tier_mission_study(),
         tier_mission::markdown,
         tier_mission::passed,
+    )
+}
+
+/// Both fixed-wing aircraft on their routes.
+fn wing_routes_table() -> Result<Table, String> {
+    tabulate(
+        wing_routes_study(),
+        wing_routes::markdown,
+        wing_routes::passed,
     )
 }
 
@@ -133,6 +143,7 @@ fn tabulated(study: Study) -> Result<Table, String> {
             geometric_control::markdown,
             geometric_control::passed,
         ),
+        Study::WingRoutes => wing_routes_table(),
         Study::TierMission => tier_mission_table(),
         Study::Multirotor => tabulate(multirotor_study(), multirotor::markdown, multirotor::passed),
     }

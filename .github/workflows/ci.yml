@@ -308,7 +308,8 @@ jobs:
             analytic:analytic motor:motor battery:battery propeller:propeller \
             rotor-drag:rotor-drag dynamic-inflow:dynamic-inflow \
             rotor-tiers:rotor-tiers body-aero:body-aero flight-control:flight-control \
-            geometric-control:geometric-control multirotor:multirotor; do
+            geometric-control:geometric-control wing-routes:wing-routes \
+            multirotor:multirotor; do
             study=${pair%%:*}
             name=("$study")
             if [ "$study" = multirotor ]; then name=(--suite multirotor); fi
