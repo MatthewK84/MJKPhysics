@@ -29,6 +29,21 @@ itself, so units and checks exist once.
 | Battery | `battery_size` and `battery_position` |
 | Landing gear | `landing_gear` and `landing_gear_height`: a foot under each motor, or two rails, each on a leg |
 
+### Aircraft with wings
+
+An aircraft on [wings](configuration.md#fixed-wing-aircraft) has these in place of the body and the arms.
+The engine and the bindings hand them over; the viewer does not draw them yet.
+
+| Part | Where its shape comes from |
+|---|---|
+| Wing, tail or fin | the wing's `airfoil` at each panel's ends, at its chord, sweep, dihedral and twist, and straight in between |
+| Control surface | the wing behind `1 - chord_fraction` of its chord, from `inner` to `outer`; it turns about a straight hinge halfway through the wing's thickness, by the angle its servo has reached |
+| Fuselage, pod or boom | the elliptical cross-sections of a [`[visual.fuselages]`](configuration.md#drag-controller-and-visual-hints) entry |
+
+A four-digit NACA airfoil comes from its equations in NACA Report 460, with the usual last coefficient,
+−0.1036, that closes the trailing edge. A wing is cut into strips where a panel or a control surface ends,
+so no strip has more than one surface.
+
 Yellow bands mark the arms in front. They are not part of any real airframe.
 
 Propellers turn with the rotors' speed. [Rotor appearance](rotor-appearance.md) describes when a camera
@@ -115,6 +130,9 @@ No airframe here uses a model yet. Add one's maker and license to the table in
 | Moving a rotor in the file moves both | the same file, and through WebAssembly in `viewer/tests/engine.test.ts` |
 | The motor and propeller drawn follow the rotor | `viewer/tests/unit/airframe.test.ts` |
 | Blades have each station's chord and twist, and lead with the rounded edge in both spins | the same file |
+| Wing sections have the published ordinates, and a wing worked out by hand has its corners there | `crates/mjk-sim/tests/drawing_wings.rs` |
+| A positive angle turns every trailing edge down, or left on a fin | the same file, for the three aircraft |
+| The surface angles handed over are the simulated ones | `crates/mjk-sim/tests/route_session.rs` |
 | An airframe takes at most 10 draw calls, and 40 with its three shadow maps | `viewer/tests/browser/light.spec.ts` counts them in Chromium, with blades and blurs at once: at most 9 and 36 |
 | A model has its front ahead and its origin at the reference point, and one that breaks a rule is refused | `viewer/tests/unit/model.test.ts`, and `light.spec.ts` for its pictures |
 

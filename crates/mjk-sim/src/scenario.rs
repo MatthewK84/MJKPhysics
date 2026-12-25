@@ -20,6 +20,7 @@
 
 use std::fmt;
 
+use mjk_aero::actuator::MAX_SURFACES;
 use mjk_control::multirotor::{Mode, PilotCommand, PilotError, Trajectory};
 use mjk_core::EngineError;
 use mjk_dynamics::{
@@ -33,7 +34,7 @@ use crate::flight::fixed_wing::AircraftError;
 use crate::flight::plant::{PlantState, VehiclePlant};
 use crate::flight::vehicle::{Flight, FlightError, OUTER_HZ};
 use crate::log::{ColumnLog, LogError};
-use crate::snapshot::{Snapshot, first_not_finite, snapshot};
+use crate::snapshot::{Moment, Snapshot, check_finite, snapshot, turn};
 use crate::telemetry::{Telemetry, telemetry};
 use crate::validation::determinism::{CHANNELS, CHECKPOINT_HZ, PHYSICS_HZ, SAMPLE_HZ, state_row};
 use crate::validation::geometric_control::tilt_deg;
@@ -43,6 +44,9 @@ pub const ROTORS: usize = 4;
 
 /// The ticks from one reading of the pilot's sticks to the next: the outer loops read them.
 pub const TICKS_PER_READING: u32 = PHYSICS_HZ / OUTER_HZ;
+
+/// One tick, s.
+pub(crate) const TICK_S: f64 = 0.001;
 
 /// A pilot who takes over near height 0 is flying once this high, m, and at the ground once this
 /// far below it.
@@ -138,6 +142,8 @@ pub enum FlyError {
     Command(PilotError),
     /// The fixed-wing aircraft could not be built.
     Aircraft(AircraftError),
+    /// A pilot's command to a session that flies a route, which takes none.
+    Unpiloted,
     /// The state stopped being finite, or there is no steady flight to start from.
     State(EngineError),
 }
@@ -156,6 +162,7 @@ impl fmt::Display for FlyError {
             Self::Log(error) => write!(f, "{error}"),
             Self::Command(error) => write!(f, "{error}"),
             Self::State(error) => write!(f, "{error}"),
+            Self::Unpiloted => f.write_str("a route cannot be flown by hand yet"),
         }
     }
 }
@@ -377,7 +384,8 @@ impl Session {
         }
         let before = self.rotor_speeds_rad_s();
         self.world.step();
-        self.turn_rotors(before);
+        let after = self.rotor_speeds_rad_s();
+        turn(&mut self.rotor_angles_rad, before, after, TICK_S);
         self.watch_ground();
         self.observe()
     }
@@ -414,27 +422,9 @@ impl Session {
         speeds.map(|speed| speed.speed_rad_s)
     }
 
-    /// Turns the rotors by the last tick, over which their speeds changed from `before_rad_s`
-    /// (the trapezoidal rule).
-    fn turn_rotors(&mut self, before_rad_s: [f64; ROTORS]) {
-        let after_rad_s = self.rotor_speeds_rad_s();
-        let half_tick_s = 0.5 / f64::from(PHYSICS_HZ);
-        let speeds = before_rad_s.into_iter().zip(after_rad_s);
-        for (angle, (before, after)) in self.rotor_angles_rad.iter_mut().zip(speeds) {
-            *angle += (before + after) * half_tick_s;
-        }
-    }
-
     /// An error if the state is not finite.
     fn check(&self) -> Result<(), FlyError> {
-        match first_not_finite(&self.snapshot()) {
-            None => Ok(()),
-            Some((field, value)) => Err(FlyError::State(EngineError::Numerical {
-                sim_time_s: Some(self.world.clock().time_s()),
-                quantity: field.name,
-                value,
-            })),
-        }
+        check_finite(&self.snapshot()).map_err(FlyError::State)
     }
 
     /// The state now, the ESC commands held over the last tick, and how far the rotors have turned.
@@ -442,14 +432,16 @@ impl Session {
     pub fn snapshot(&self) -> Snapshot {
         let state = self.world.current();
         let flight = &self.world.model().flight;
-        let bus = flight.plant().bus(state);
-        snapshot(
-            self.world.clock().time_s(),
-            state,
-            flight.commands(),
-            bus,
-            self.rotor_angles_rad,
-        )
+        snapshot(&Moment {
+            time_s: self.world.clock().time_s(),
+            body: &state.body,
+            rotor_speeds_rad_s: self.rotor_speeds_rad_s(),
+            commands: flight.commands(),
+            bus: flight.plant().bus(state),
+            charge_drawn_a_s: state.power.battery.charge_drawn_a_s,
+            rotor_angles_rad: self.rotor_angles_rad,
+            surfaces_rad: [0.0; MAX_SURFACES],
+        })
     }
 
     /// What the instruments show now, computed when asked for.

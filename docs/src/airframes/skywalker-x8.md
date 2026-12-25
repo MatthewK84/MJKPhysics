@@ -127,6 +127,32 @@ How far each surface moves for one of elevator, aileron and rudder; its own defl
 | `fixed_wing.control_surfaces[1].min_deflection` | -20 | `deg` | -0.349066 rad | — | `gryte` |
 | `fixed_wing.control_surfaces[1].max_deflection` | 20 | `deg` | 0.349066 rad | — | `gryte` |
 | `fixed_wing.control_surfaces[1].mix` | [1, -1, 0] | `1` | [1, -1, 0] | — | `low-hansen` |
+| `visual.motor_diameter` | 42 | `mm` | 0.042 m | — | `estimate` |
+| `visual.motor_height` | 45 | `mm` | 0.045 m | — | `estimate` |
+| `visual.fuselages.body.sections[0].position` | [415, 0, 0] | `mm` | [0.415, 0, 0] m | — | `estimate` |
+| `visual.fuselages.body.sections[0].width` | 30 | `mm` | 0.03 m | — | `estimate` |
+| `visual.fuselages.body.sections[0].height` | 24 | `mm` | 0.024 m | — | `estimate` |
+| `visual.fuselages.body.sections[1].position` | [400, 0, 0] | `mm` | [0.4, 0, 0] m | — | `estimate` |
+| `visual.fuselages.body.sections[1].width` | 85 | `mm` | 0.085 m | — | `estimate` |
+| `visual.fuselages.body.sections[1].height` | 58 | `mm` | 0.058 m | — | `estimate` |
+| `visual.fuselages.body.sections[2].position` | [350, 0, -4] | `mm` | [0.35, 0, -0.004] m | — | `estimate` |
+| `visual.fuselages.body.sections[2].width` | 145 | `mm` | 0.145 m | — | `estimate` |
+| `visual.fuselages.body.sections[2].height` | 100 | `mm` | 0.1 m | — | `estimate` |
+| `visual.fuselages.body.sections[3].position` | [260, 0, -8] | `mm` | [0.26, 0, -0.008] m | — | `estimate` |
+| `visual.fuselages.body.sections[3].width` | 185 | `mm` | 0.185 m | — | `estimate` |
+| `visual.fuselages.body.sections[3].height` | 128 | `mm` | 0.128 m | — | `estimate` |
+| `visual.fuselages.body.sections[4].position` | [130, 0, -10] | `mm` | [0.13, 0, -0.01] m | — | `estimate` |
+| `visual.fuselages.body.sections[4].width` | 200 | `mm` | 0.2 m | — | `estimate` |
+| `visual.fuselages.body.sections[4].height` | 140 | `mm` | 0.14 m | — | `estimate` |
+| `visual.fuselages.body.sections[5].position` | [-20, 0, -8] | `mm` | [-0.02, 0, -0.008] m | — | `estimate` |
+| `visual.fuselages.body.sections[5].width` | 185 | `mm` | 0.185 m | — | `estimate` |
+| `visual.fuselages.body.sections[5].height` | 124 | `mm` | 0.124 m | — | `estimate` |
+| `visual.fuselages.body.sections[6].position` | [-150, 0, -4] | `mm` | [-0.15, 0, -0.004] m | — | `estimate` |
+| `visual.fuselages.body.sections[6].width` | 140 | `mm` | 0.14 m | — | `estimate` |
+| `visual.fuselages.body.sections[6].height` | 92 | `mm` | 0.092 m | — | `estimate` |
+| `visual.fuselages.body.sections[7].position` | [-250, 0, 0] | `mm` | [-0.25, 0, 0] m | — | `estimate` |
+| `visual.fuselages.body.sections[7].width` | 80 | `mm` | 0.08 m | — | `estimate` |
+| `visual.fuselages.body.sections[7].height` | 62 | `mm` | 0.062 m | — | `estimate` |
 
 ## Sources
 

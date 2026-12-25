@@ -6,10 +6,13 @@
 //! the frame is made of. Every field is optional; [`crate::drawing`] says what stands in for one
 //! that is left out. Nothing here changes a flight.
 
+use std::collections::BTreeMap;
+
 use mjk_core::{EngineError, FieldPath};
 use mjk_math::{Body, Vec3};
 use serde::{Deserialize, Serialize};
 
+use super::fuselage::{Fuselage, FuselageConfig};
 use super::parameter::{Parameter, Resolver};
 use super::rotors::{optional, positive};
 use super::units::quantities::LENGTH_M;
@@ -101,6 +104,9 @@ pub struct VisualConfig {
     pub landing_gear: Option<LandingGear>,
     /// From the underside of the body to the ground.
     pub landing_gear_height: Option<Parameter<f64>>,
+    /// The fuselages, pods and booms of an aircraft with wings, by key.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub fuselages: BTreeMap<String, FuselageConfig>,
     /// A glTF model of everything that does not turn: the name of a `.glb` file in
     /// `airframes/models/`.
     pub model: Option<String>,
@@ -127,6 +133,8 @@ pub struct Visual {
     pub battery: Option<Cuboid>,
     /// What the vehicle stands on, and how far the ground is below the body, m.
     pub landing_gear: Option<(LandingGear, f64)>,
+    /// The fuselages, from the reference point, by key.
+    pub fuselages: BTreeMap<String, Fuselage>,
     /// The file name of a glTF model that is drawn instead of all of the above.
     pub model: Option<String>,
 }
@@ -179,6 +187,7 @@ impl VisualConfig {
             motor_height_m,
             battery: self.battery(resolver, path)?,
             landing_gear: self.gear(resolver, path)?,
+            fuselages: self.bodies(resolver, path)?,
             model: self.model.clone(),
         })
     }
@@ -201,6 +210,18 @@ impl VisualConfig {
             (Some(_), None) => Err(half(resolver, path, "battery_position", "battery_size")),
             (None, Some(_)) => Err(half(resolver, path, "battery_size", "battery_position")),
         }
+    }
+
+    fn bodies(
+        &self,
+        resolver: &mut Resolver<'_>,
+        path: &FieldPath,
+    ) -> Result<BTreeMap<String, Fuselage>, EngineError> {
+        let at = path.key("fuselages");
+        self.fuselages
+            .iter()
+            .map(|(key, own)| Ok((key.clone(), own.resolve(resolver, &at.key(key))?)))
+            .collect()
     }
 
     fn gear(

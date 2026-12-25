@@ -99,3 +99,8 @@ overflow-checks = true
 inherits = "release"
 lto = true
 codegen-units = 1
+
+# Reading the TOML files is most of the module, and runs once a flight. For size, this crate's
+# code is a quarter slower, and the models it calls are not.
+[profile.web.package.mjk-sim]
+opt-level = "s"

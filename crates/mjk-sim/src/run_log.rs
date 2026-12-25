@@ -23,10 +23,10 @@ use mjk_dynamics::{Checkpoint, InputLog};
 use mjk_math::Vec3;
 use serde::{Deserialize, Serialize};
 
-use crate::config::{Airframe, Scenario, load_airframe};
-use crate::flyable::Flyable;
+use crate::config::{Airframe, load_airframe};
+use crate::flyable::{AnySession, Flyable};
 use crate::log::{ChannelLog, ColumnLog, Sample};
-use crate::scenario::{Flown, FlyError, Session, Verdict};
+use crate::scenario::{Flown, FlyError, Verdict};
 use crate::validation::determinism::{self, CHANNELS, PHYSICS_HZ, SAMPLE_HZ, ScenarioError, TICKS};
 
 /// The format version this build writes, and the only one it reads. Version 2 added the
@@ -309,17 +309,15 @@ pub fn record_scenario(
 
 /// The log of the flight so far of `session`, which flies the `scenario` that `source` loads.
 #[must_use]
-pub fn record_session(source: &ScenarioSource, scenario: &Scenario, session: &Session) -> RunLog {
-    let inputs = session
-        .commands()
-        .events()
-        .iter()
+pub fn record_session(source: &ScenarioSource, flyable: &Flyable, session: &AnySession) -> RunLog {
+    let events = session.commands().into_iter().flat_map(InputLog::events);
+    let inputs = events
         .map(|event| LoggedInput {
             tick: event.tick,
             command: event.input.into(),
         })
         .collect();
-    let named = (scenario.name.as_str(), scenario.seed);
+    let named = (flyable.name(), flyable.seed());
     scenario_log(source, named, &session.flown(), inputs)
 }
 

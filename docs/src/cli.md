@@ -16,7 +16,7 @@ reads and writes every file and turns engine errors into messages and exit codes
 | `mjk validate integrators --timing` | Prints the wall-clock time per step of each integration method. These numbers depend on the machine. |
 | `mjk run (reference \| <scenario.toml>) [--seed <n>] [--log <file.json>] [--csv <file.csv>]` | Flies the [reference scenario](determinism.md#the-reference-run) for 10 s, or a [scenario or route file](scenarios.md), and prints a summary and each assertion's verdict. `--seed` replaces the scenario's seed. Writes the run log as JSON and the state log as CSV. |
 | `mjk replay <file.json>` | Flies a recorded run again, the reference scenario with its recorded inputs or a scenario file from the text its log carries, and checks every sample and fingerprint. |
-| `mjk trace <scenario.toml> <file>` | Flies a scenario file and writes its fingerprint and state at every tick, to [compare builds](#traces). It refuses a route, which has no rotor telemetry. |
+| `mjk trace <scenario.toml> <file>` | Flies a scenario file and writes its fingerprint and state at every tick, to [compare builds](#traces); a route file too. |
 | `mjk airframe <file.toml>` | Loads an airframe file and prints its page: every parameter with its unit, SI value, uncertainty and source ([Configuration files](configuration.md#the-airframe-format)). Warnings go to standard error. |
 | `mjk modes <airframe.toml> <m/s> [<m/s>]` | Trims a [fixed-wing](models/trim.md) airframe in level flight in sea-level air and prints its [natural motions](models/modes.md) as a table, or, with a second airspeed, the points of a root locus as CSV. |
 | `mjk random <seed> <name>... --bytes <n>` | Writes named random streams for statistical test suites ([Determinism](determinism.md#random-numbers)). |
@@ -161,8 +161,8 @@ trace holds every tick, and every field of the
 quantity.
 
 It is raw binary with no header: one row for each tick from 0 to the end, each a 64-bit
-fingerprint and then the 72 fields as doubles, all little-endian. A row is 584 bytes, so a minute
-of flight takes 35 MB. A trace doesn't record which build or scenario wrote it. It is for comparing
+fingerprint and then the 80 fields as doubles, all little-endian. A row is 648 bytes, so a minute
+of flight takes 39 MB. A trace doesn't record which build or scenario wrote it. It is for comparing
 builds on the spot; keep a run log to replay a flight later.
 
 If the state stops being finite, `mjk trace` exits with code 4 and writes nothing.

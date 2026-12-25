@@ -34,6 +34,9 @@ const COLORS: AirframeColors = {
 const REFERENCE: NedVector = [0.02, -0.01, 0.03];
 
 const SHAPE: AirframeShape = {
+  wings: [],
+  surfaces: [],
+  fuselages: [],
   frameMaterial: 'plastic',
   body: { center: [0, 0, 0], size: [0.12, 0.1, 0.03] },
   armWidthM: 0.02,

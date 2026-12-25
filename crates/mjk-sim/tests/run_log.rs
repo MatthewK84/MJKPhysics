@@ -6,14 +6,15 @@
 use mjk_control::multirotor::{PilotCommand, Sticks};
 use mjk_core::EngineError;
 use mjk_math::Vec3;
-use mjk_sim::config::{load_airframe, load_scenario};
+use mjk_sim::config::load_airframe;
+use mjk_sim::flyable::{AnySession, Flyable};
 use mjk_sim::log::{LogError, Sample};
 use mjk_sim::run_log::{
     Divergence, FORMAT_VERSION, LoggedCommand, LoggedSticks, REFERENCE, RecordScenarioError,
     ReplayError, ReplayReport, RunLog, ScenarioSource, hex, record_reference, record_scenario,
     record_session, replay_run,
 };
-use mjk_sim::scenario::{FlyError, Session};
+use mjk_sim::scenario::FlyError;
 use mjk_sim::validation::determinism::{
     CHANNELS, MASTER_SEED, PHYSICS_HZ, SAMPLE_HZ, ScenarioError, TICKS, determinism_study,
 };
@@ -585,9 +586,9 @@ fn a_scenario_that_cannot_be_flown_is_an_error() {
 /// The pushed scenario, made 5 s long, flown by hand through every mode for `ticks`.
 fn piloted(ticks: u32) -> Option<RunLog> {
     let long = source(&SCENARIO.replacen("duration_s = 1.0", "duration_s = 5.0", 1));
-    let scenario = load_scenario(&long.scenario_file, &long.scenario_text).ok()?;
+    let flyable = Flyable::load(&long.scenario_file, &long.scenario_text).ok()?;
     let airframe = load_airframe(&long.airframe_file, &long.airframe_text).ok()?;
-    let mut session = Session::new(&scenario, &airframe.airframe).ok()?;
+    let mut session = AnySession::new(&flyable, &airframe.airframe).ok()?;
     let sticks = Sticks {
         roll: 0.3,
         pitch: -0.4,
@@ -608,7 +609,7 @@ fn piloted(ticks: u32) -> Option<RunLog> {
         session.command(command).ok()?;
         session.step(ticks / 4).ok()?;
     }
-    Some(record_session(&long, &scenario, &session))
+    Some(record_session(&long, &flyable, &session))
 }
 
 fn piloted_refusal_after(change: impl FnOnce(&mut RunLog)) -> Option<(String, String)> {
