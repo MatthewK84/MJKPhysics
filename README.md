@@ -14,7 +14,7 @@
   <a href="https://github.com/MatthewK84/MJKPhysics/actions/workflows/ci.yml?query=branch%3Amain"><img alt="CI" src="https://github.com/MatthewK84/MJKPhysics/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="https://matthewk84.github.io/MJKPhysics/"><img alt="Docs" src="https://github.com/MatthewK84/MJKPhysics/actions/workflows/docs.yml/badge.svg?branch=main"></a>
   <a href="https://matthewk84.github.io/MJKPhysics/engineering-standards.html"><img alt="Standards: Power of Ten, mutation-tested" src="https://img.shields.io/badge/standards-Power%20of%20Ten%20%C2%B7%20mutation--tested-b79bff"></a>
-  <a href="https://github.com/MatthewK84/MJKPhysics/issues/1"><img alt="Roadmap: 39 open issues" src="https://img.shields.io/badge/roadmap-39%20open%20issues-5ee1ff"></a>
+  <a href="https://github.com/MatthewK84/MJKPhysics/issues/1"><img alt="Roadmap: 38 open issues" src="https://img.shields.io/badge/roadmap-38%20open%20issues-5ee1ff"></a>
   <img alt="Status: pre-alpha" src="https://img.shields.io/badge/status-pre--alpha-ffb547">
   <img alt="Rust 1.97" src="https://img.shields.io/badge/rust-1.97-cfe0ff">
   <a href="#license"><img alt="License: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-7cf29c"></a>
@@ -244,8 +244,8 @@ The viewer aims for the look of a modern game engine while staying honest to the
 
 ## Roadmap
 
-39 issues remain open, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1): the
-38 of milestones M2 to M8, and the roadmap issue itself. Each issue lists its scope, acceptance
+38 issues remain open, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1): the
+37 of milestones M2 to M8, and the roadmap issue itself. Each issue lists its scope, acceptance
 criteria, references and dependencies.
 
 | Milestone | Delivers | Issues in total |
