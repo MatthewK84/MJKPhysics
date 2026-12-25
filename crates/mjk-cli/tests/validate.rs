@@ -19,6 +19,7 @@ const BODY_AERO: &str = include_str!("../../../docs/src/validation/body-aero.md"
 const FLIGHT_CONTROL: &str = include_str!("../../../docs/src/validation/flight-control.md");
 const GEOMETRIC_CONTROL: &str = include_str!("../../../docs/src/validation/geometric-control.md");
 const WING_ROUTES: &str = include_str!("../../../docs/src/validation/wing-routes.md");
+const SKYWALKER_X8: &str = include_str!("../../../docs/src/validation/skywalker-x8.md");
 const MULTIROTOR: &str = include_str!("../../../docs/src/validation/multirotor.md");
 
 fn mjk(args: &[&str]) -> io::Result<Output> {
@@ -42,6 +43,7 @@ fn each_study_is_byte_identical_and_matches_the_book() {
         ("flight-control", FLIGHT_CONTROL),
         ("geometric-control", GEOMETRIC_CONTROL),
         ("wing-routes", WING_ROUTES),
+        ("skywalker-x8", SKYWALKER_X8),
     ];
     for (study, published) in studies {
         let first = mjk(&["validate", study]).expect("the mjk binary runs");
@@ -91,13 +93,14 @@ fn validate_writes_every_table_byte_identically_and_as_published() {
         ("flight-control.md", FLIGHT_CONTROL),
         ("geometric-control.md", GEOMETRIC_CONTROL),
         ("wing-routes.md", WING_ROUTES),
+        ("skywalker-x8.md", SKYWALKER_X8),
         ("multirotor.md", MULTIROTOR),
     ];
     for dir in [&first, &second] {
         let output = mjk(&["validate", "--out", &dir.to_string_lossy()]).expect("runs");
         assert!(output.status.success(), "{output:?}");
         let listing = String::from_utf8_lossy(&output.stdout);
-        assert_eq!(listing.lines().count(), 15, "{listing}");
+        assert_eq!(listing.lines().count(), 16, "{listing}");
         assert!(
             listing.lines().all(|line| line.starts_with("pass  ")),
             "{listing}"
@@ -143,7 +146,7 @@ fn unknown_studies_and_options_are_usage_errors() {
         ),
         (
             &["validate", "fly"][..],
-            "flight-control, geometric-control, wing-routes and tier-mission",
+            "geometric-control, wing-routes, skywalker-x8 and tier-mission",
         ),
         (&["validate", "--out"][..], "--out takes a directory"),
         (&["validate", "--suite"][..], "--suite takes a suite"),
