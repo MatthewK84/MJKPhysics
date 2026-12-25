@@ -83,6 +83,8 @@ fn trimmed_flight_stays_still_for_ten_seconds() -> Result<(), Failure> {
         let plant = plant(text)?;
         for (radius, climb) in flights {
             let trimmed = trim(&plant, target(airspeed, climb, radius))?;
+            let around = airspeed * libm::cos(climb) / radius.unwrap_or(f64::INFINITY);
+            assert!((trimmed.turn_rate_rad_s - around).abs() < 1e-15);
             assert!(trimmed.iterations <= 8, "{}", trimmed.iterations);
             assert!(trimmed.rates.largest() < SPEED_SCALE_RAD_S * TOLERANCE);
             let (worst, end) = fly(&plant, &trimmed)?;
@@ -116,6 +118,15 @@ fn a_turn_has_its_radius_and_bank() -> Result<(), Failure> {
     assert!(left.attitude.roll_rad < -0.1 && left.turn_rate_rad_s < 0.0);
     assert!(left.beta_rad.abs() > 1e-3);
     assert!(left.controls.deflections.rudder_rad.abs() <= 0.0);
+    Ok(())
+}
+
+/// A turn this tight is found only from near its bank.
+#[test]
+fn a_tight_turn_is_found_from_its_bank() -> Result<(), Failure> {
+    let tight = trim(&plant(AEROSONDE)?, target(23.0, 0.0, Some(-60.0)))?;
+    assert!(tight.iterations <= 6, "{}", tight.iterations);
+    assert!((-0.75..-0.73).contains(&tight.attitude.roll_rad));
     Ok(())
 }
 
@@ -181,6 +192,7 @@ fn flights_that_cannot_be_flown_are_refused() -> Result<(), Failure> {
         let wanted = target(28.0, 0.0, Some(radius));
         assert_eq!(quantity(wanted), "the trim's turn radius");
     }
+    assert_eq!(quantity(target(28.0, 1.5, None)), "");
     // Faster than full throttle can fly it, and slower than its wing can hold it.
     for speed in [45.0, 8.0] {
         let found = trim(&plant, target(speed, 0.0, None));
