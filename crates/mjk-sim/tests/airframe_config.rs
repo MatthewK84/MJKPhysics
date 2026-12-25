@@ -34,7 +34,7 @@ fn document_rows() -> Vec<Row> {
         (
             fixture!("newer_version"),
             "schema_version",
-            "schema version 2, but this build reads version 1; update MJKPhysics",
+            "schema version 3, but this build reads versions 1 to 2; update MJKPhysics",
         ),
         (
             fixture!("older_version"),
@@ -155,7 +155,8 @@ fn valid_sample_loads() {
     assert!((inverse - Mat3::identity()).max_abs() < 1e-12);
     let propeller = &airframe.propellers["p10"];
     assert!((propeller.diameter_m - 0.254).abs() < 1e-15);
-    assert!((propeller.max_thrust_n - 2.0 * 9.806_65).abs() < 1e-12);
+    let thrust_n = propeller.max_thrust_n.expect("a thrust");
+    assert!((thrust_n - 2.0 * 9.806_65).abs() < 1e-12);
     assert_eq!(airframe.rotors.len(), 1);
     assert_eq!(loaded.parameters.len(), 8);
     assert_eq!(loaded.warnings, vec![]);

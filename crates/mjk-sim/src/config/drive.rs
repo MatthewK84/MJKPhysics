@@ -79,7 +79,16 @@ fn turned_inertia(airframe: &Airframe, rotor: &Rotor) -> f64 {
     motor + propeller
 }
 
-/// Every rotor with an electrical motor turns some inertia.
+/// True if the rotor's propeller is given as polynomials, whose steady speed needs no inertia.
+fn has_polynomials(airframe: &Airframe, rotor: &Rotor) -> bool {
+    airframe
+        .propellers
+        .get(&rotor.propeller)
+        .is_some_and(|propeller| propeller.model.polynomials.is_some())
+}
+
+/// Every rotor with an electrical motor turns some inertia, or has a propeller whose steady speed
+/// is found without one.
 ///
 /// # Errors
 ///
@@ -92,7 +101,7 @@ pub fn check_drive_trains(resolver: &Resolver<'_>, airframe: &Airframe) -> Resul
         .find_map(|(index, rotor)| {
             let (key, motor) = motor_of(airframe, rotor)?;
             let without = motor.kv_rad_s_v.is_some() && turned_inertia(airframe, rotor) <= 0.0;
-            without.then_some((index, key))
+            (without && !has_polynomials(airframe, rotor)).then_some((index, key))
         });
     missing.map_or(Ok(()), |(index, key)| {
         let reason = format!(

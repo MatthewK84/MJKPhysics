@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 
 use super::airframe::{Airframe, LoadedAirframe};
+use super::fixed_wing::{ControlSurface, FixedWing, Side, Wing};
 use super::inflow::InflowKind;
 use super::mass::ComponentConfig;
 use super::parameter::{ConfigWarning, ParameterRecord, significant};
@@ -20,6 +21,8 @@ pub fn airframe_page(loaded: &LoadedAirframe) -> String {
         summary(&loaded.airframe),
         rotors(&loaded.airframe.rotors),
         propellers(&loaded.airframe.propellers),
+        wings(loaded.airframe.fixed_wing.as_ref()),
+        control_surfaces(loaded.airframe.fixed_wing.as_ref()),
         parts(&loaded.config.mass.components),
         parameters(&loaded.parameters),
         sources(&loaded.config.sources),
@@ -46,13 +49,103 @@ fn summary(airframe: &Airframe) -> String {
          | Center of mass | [{}] m |\n\
          | Inertia, diagonal | [{}] kg·m² |\n\
          | Rotors | {} |\n\
-         | Thrust-to-weight | {} |\n\n",
+         {}\n",
         cell(&airframe.name),
         significant(mass.mass_kg()),
         cg.join(", "),
         diagonal.join(", "),
         airframe.rotors.len(),
-        significant(thrust_to_weight(airframe)),
+        performance(airframe),
+    )
+}
+
+/// The rows that say what holds the airframe up: its rotors, or its wings.
+fn performance(airframe: &Airframe) -> String {
+    let Some(fixed_wing) = &airframe.fixed_wing else {
+        return format!(
+            "| Thrust-to-weight | {} |\n",
+            significant(thrust_to_weight(airframe))
+        );
+    };
+    let reference = &fixed_wing.reference;
+    format!(
+        "| Wing area | {} m² |\n\
+         | Span | {} m |\n\
+         | Mean aerodynamic chord | {} m |\n\
+         | Aspect ratio | {} |\n\
+         | Wing loading | {} kg/m² |\n",
+        significant(reference.area_m2),
+        significant(reference.span_m),
+        significant(reference.chord_m),
+        significant(reference.aspect_ratio()),
+        significant(airframe.mass.mass_kg() / reference.area_m2),
+    )
+}
+
+/// One row of the table of wings.
+fn wing_row((key, wing): (&String, &Wing)) -> String {
+    let length: f64 = wing.panels.iter().map(|panel| panel.length_m).sum();
+    let tip = wing.panels.last().map_or(0.0, |panel| panel.tip_chord_m);
+    format!(
+        "| `{}` | {} | `{}` | {} | {} m | {} m | {} m |\n",
+        cell(key),
+        if wing.mirrored { "yes" } else { "no" },
+        cell(&wing.airfoil),
+        wing.panels.len(),
+        significant(length),
+        significant(wing.root_chord_m),
+        significant(tip),
+    )
+}
+
+fn wings(fixed_wing: Option<&FixedWing>) -> String {
+    let Some(fixed_wing) = fixed_wing else {
+        return String::new();
+    };
+    let rows: Vec<String> = fixed_wing.wings.iter().map(wing_row).collect();
+    format!(
+        "## Wings\n\n\
+         Lengths run along the panels, from root to tip, on one side.\n\n\
+         | Wing | Mirrored | Airfoil | Panels | Length | Root chord | Tip chord |\n\
+         |---|---|---|---:|---:|---:|---:|\n{}\n",
+        rows.concat()
+    )
+}
+
+/// One row of the table of control surfaces.
+fn surface_row(surface: &ControlSurface) -> String {
+    let degrees = |angle: f64| significant(angle.to_degrees());
+    let [elevator, aileron, rudder] = surface.mix.map(significant);
+    format!(
+        "| {} | `{}` | {} | {}° to {}° | {elevator} | {aileron} | {rudder} | {} |\n",
+        cell(&surface.name),
+        cell(&surface.wing),
+        surface.side.map_or("—", Side::name),
+        degrees(surface.min_rad),
+        degrees(surface.max_rad),
+        surface
+            .servo
+            .as_ref()
+            .map_or_else(|| "—".to_owned(), |key| format!("`{}`", cell(key))),
+    )
+}
+
+fn control_surfaces(fixed_wing: Option<&FixedWing>) -> String {
+    let Some(fixed_wing) = fixed_wing else {
+        return String::new();
+    };
+    let rows: Vec<String> = fixed_wing
+        .control_surfaces
+        .iter()
+        .map(surface_row)
+        .collect();
+    format!(
+        "## Control surfaces\n\n\
+         How far each surface moves for one of elevator, aileron and rudder; its own deflection \
+         is positive with the trailing edge down, or left if it stands upright.\n\n\
+         | Surface | Wing | Side | Range | Elevator | Aileron | Rudder | Servo |\n\
+         |---|---|---|---|---:|---:|---:|---|\n{}\n",
+        rows.concat()
     )
 }
 

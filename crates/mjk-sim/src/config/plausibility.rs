@@ -30,7 +30,7 @@ fn total_thrust_n(airframe: &Airframe) -> f64 {
         .rotors
         .iter()
         .filter_map(|rotor| airframe.propellers.get(&rotor.propeller))
-        .map(|propeller| propeller.max_thrust_n)
+        .filter_map(|propeller| propeller.max_thrust_n)
         .sum()
 }
 
@@ -38,16 +38,42 @@ fn weight_n(airframe: &Airframe) -> f64 {
     airframe.mass.mass_kg() * G0_M_S2
 }
 
-/// The airframe has rotors, can lift itself, and its rotor disks do not overlap.
+/// The airframe has rotors, can lift itself on them unless it has wings, and its rotor disks do
+/// not overlap.
 ///
 /// # Errors
 ///
-/// [`EngineError::Config`] at `rotors` for no rotors or a thrust-to-weight ratio of 1 or less,
-/// and at the later of two rotors whose disks overlap or cannot be checked.
+/// [`EngineError::Config`] at `rotors` for no rotors or, without wings, a thrust-to-weight ratio
+/// of 1 or less; at a propeller without the thrust that ratio needs; and at the later of two rotors whose disks overlap or cannot be checked.
 pub fn check_rotors(resolver: &Resolver<'_>, airframe: &Airframe) -> Result<(), EngineError> {
     let path = FieldPath::root().key("rotors");
     if airframe.rotors.is_empty() {
         return Err(resolver.error(path, "an airframe needs at least one rotor"));
+    }
+    if airframe.fixed_wing.is_none() {
+        check_lift(resolver, airframe)?;
+    }
+    let clash = pairs(airframe.rotors.len()).find_map(|(first, second)| {
+        let reason = clash(airframe, first, second)?;
+        Some((second, reason))
+    });
+    clash.map_or(Ok(()), |(index, reason)| {
+        Err(resolver.error(path.index(index), reason))
+    })
+}
+
+/// The rotors can lift the airframe.
+fn check_lift(resolver: &Resolver<'_>, airframe: &Airframe) -> Result<(), EngineError> {
+    let unknown = airframe.rotors.iter().find(|rotor| {
+        airframe
+            .propellers
+            .get(&rotor.propeller)
+            .is_some_and(|propeller| propeller.max_thrust_n.is_none())
+    });
+    if let Some(rotor) = unknown {
+        let path = FieldPath::root().key("propellers").key(&rotor.propeller);
+        let reason = "missing: an airframe without wings needs to lift itself on its rotors";
+        return Err(resolver.error(path.key("max_thrust"), reason));
     }
     let ratio = thrust_to_weight(airframe);
     if ratio <= 1.0 {
@@ -57,15 +83,9 @@ pub fn check_rotors(resolver: &Resolver<'_>, airframe: &Airframe) -> Result<(), 
             significant(total_thrust_n(airframe)),
             significant(weight_n(airframe))
         );
-        return Err(resolver.error(path, reason));
+        return Err(resolver.error(FieldPath::root().key("rotors"), reason));
     }
-    let clash = pairs(airframe.rotors.len()).find_map(|(first, second)| {
-        let reason = clash(airframe, first, second)?;
-        Some((second, reason))
-    });
-    clash.map_or(Ok(()), |(index, reason)| {
-        Err(resolver.error(path.index(index), reason))
-    })
+    Ok(())
 }
 
 /// Every pair of indices below `count`, the first smaller.

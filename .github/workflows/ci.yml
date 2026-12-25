@@ -351,7 +351,7 @@ jobs:
       - name: Each airframe page is identical natively, in WebAssembly and in the book (#18)
         run: |
           wasm=target/wasm32-wasip1/release/mjk.wasm
-          for name in crazyflie-2 example-quadrotor holybro-x500-v2; do
+          for name in aerosonde crazyflie-2 example-quadrotor holybro-x500-v2 skywalker-x8 skywalker-x8-2018; do
             airframe="airframes/$name.toml"
             page="docs/src/airframes/$name.md"
             target/release/mjk airframe "$airframe" > "$RUNNER_TEMP/airframe-native.md"

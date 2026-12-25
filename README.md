@@ -53,6 +53,8 @@ fixed-wing aircraft.
 > with daylight, five cameras, instruments and force overlays, and lets you
 > [take it over](https://matthewk84.github.io/MJKPhysics/pilot-input.html) from the keyboard, a gamepad
 > or a radio.
+> [M4 · Fixed-wing](https://github.com/MatthewK84/MJKPhysics/milestone/5) has begun with the airframe
+> format for wings and the files of the Aerosonde and the Skywalker X8.
 > The banner above is a concept illustration generated from code in [`assets/readme/`](assets/readme/):
 > a true perspective projection whose frames, vectors and rotor spin directions follow the project's
 > conventions. Screenshots from the engine will replace it once the renderer milestone lands.
@@ -140,8 +142,8 @@ uncertainty. A docs page is generated from each file, so the provenance of every
 |---|---|---|---|---|
 | [**Bitcraze Crazyflie 2.x**](https://matthewk84.github.io/MJKPhysics/airframes/crazyflie-2.html) | Nano quadrotor | Open hardware with a published system-identification study | Förster (2015); Eschmann, Albani & Loianno (2024) | [#29](https://github.com/MatthewK84/MJKPhysics/issues/29) |
 | [**Holybro X500 V2**](https://matthewk84.github.io/MJKPhysics/airframes/holybro-x500-v2.html) | 500 mm quadrotor | PX4's reference airframe; links the sim to PX4's Gazebo model and SITL | PX4 Gazebo `x500` model; Holybro's bench test | [#30](https://github.com/MatthewK84/MJKPhysics/issues/30) |
-| **Aerosonde** | Small fixed-wing | The standard textbook small-UAS model, with a public reference implementation to cross-check against | Beard & McLain (2012); BYU `mavsim_public` | [#50](https://github.com/MatthewK84/MJKPhysics/issues/50) |
-| **Skywalker X8** | Flying wing | Wind-tunnel, CFD and flight-test-identified models published by NTNU | Gryte et al. (2018); Reinhardt et al. (2022); Løw-Hansen et al. (2025) | [#51](https://github.com/MatthewK84/MJKPhysics/issues/51) |
+| [**Aerosonde**](https://matthewk84.github.io/MJKPhysics/airframes/aerosonde.html) | Small fixed-wing | The standard textbook small-UAS model, with a public reference implementation to cross-check against | Beard & McLain (2012); BYU `mavsim_public` | [#50](https://github.com/MatthewK84/MJKPhysics/issues/50) |
+| [**Skywalker X8**](https://matthewk84.github.io/MJKPhysics/airframes/skywalker-x8.html) | Flying wing | Wind-tunnel, CFD and flight-test-identified models published by NTNU | Gryte et al. (2018); Reinhardt et al. (2022); Løw-Hansen et al. (2025) | [#51](https://github.com/MatthewK84/MJKPhysics/issues/51) |
 
 Airframes were chosen for the quality of their public data. Aircraft without published aerodynamic
 or mass-property data are out of scope until such data exists.
@@ -334,7 +336,7 @@ crates/
   mjk-cli        the `mjk` command-line tool
   mjk-wasm       WebAssembly bindings for the browser viewer
   mjk-alloc-counter  counting allocator for the zero-allocation test (test support only)
-airframes/       airframe files: the example quadrotor
+airframes/       airframe files, one per aircraft
 scenarios/       example scenario files: hover, square, figure-eight
 xtask/           repository automation (`cargo xtask layering | equations | standards`)
 docs/            the engineering book (mdBook)

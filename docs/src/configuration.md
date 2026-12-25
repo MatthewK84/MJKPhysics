@@ -24,7 +24,8 @@ Loading checks, in order:
    finite, and its source is in the file's bibliography. Then each value is converted to SI.
 5. Physical plausibility of each value: a positive mass, a realizable inertia, a nonzero rotor
    axis, and so on.
-6. The whole airframe: it can lift itself, and its rotor disks do not overlap.
+6. The whole airframe: it can lift itself on its rotors unless it has wings, and its rotor disks
+   do not overlap.
 
 The first error found is returned. If none is found, the result holds:
 - the airframe, in SI units;
@@ -36,7 +37,7 @@ The first error found is returned. If none is found, the result holds:
 - **Every document starts with a header:**
 
   ```toml
-  schema_version = 1
+  schema_version = 2
   kind = "airframe"
   ```
 
@@ -127,8 +128,8 @@ warning.
 ## The airframe format
 
 [`airframes/example-quadrotor.toml`](https://github.com/MatthewK84/MJKPhysics/blob/main/airframes/example-quadrotor.toml)
-uses every table below except a propeller's `coefficients`, `table` and `flap` and a motor's
-`speed_map`, and [its page](airframes/example-quadrotor.md) is what
+uses every multirotor table below except a propeller's `coefficients`, `table`, `polynomials` and
+`flap`, a motor's `speed_map` and `[supply]`, and [its page](airframes/example-quadrotor.md) is what
 `mjk airframe` generates from it. Required fields are in bold.
 
 **Top level:**
@@ -136,8 +137,8 @@ uses every table below except a propeller's `coefficients`, `table` and `flap` a
 - **`name`**: not empty.
 - **`mass`**: the mass properties.
 - **`rotors`**: at least one.
-- **The optional tables:** `sources`, `propellers`, `motors`, `escs`, `battery`, `drag`,
-  `controller` and `visual`.
+- **The optional tables:** `sources`, `propellers`, `motors`, `escs`, `battery`, `supply`,
+  `fixed_wing`, `drag`, `controller` and `visual`.
 
 ### Mass properties
 
@@ -189,17 +190,17 @@ Each `[propellers.<key>]` entry:
 | **`diameter`** | length | Positive. |
 | `pitch` | length | Positive. |
 | **`blades`** | count | Unit `1`; at least 1. |
-| **`max_thrust`** | force | Largest static thrust with its motor. Positive. |
+| `max_thrust` | force | Largest static thrust with its motor. Positive. Required without wings. |
 | `mass` | mass | Positive. |
 | `inertia` | moment of inertia | About the spin axis. Positive. |
 | `data` | text | Where its measured performance is, such as a UIUC propeller database entry. |
 | `model` | text | The rotor model's tier: `coefficients`, `table`, `bemt` or `bemt-oblique`. See below. |
 | `inflow` | text | How the air through the rotor follows its loads: `quasi-steady`, the default, or `dynamic`. See below. |
-| `coefficients`, `table`, `blade`, `flap` | tables | The data the rotor models use. See below. |
+| `coefficients`, `table`, `polynomials`, `blade`, `flap` | tables | The data the rotor models use. See below. |
 
 Two checks cover the whole airframe:
-- **Thrust-to-weight.** The rotors' summed `max_thrust`, divided by the weight at standard
-  gravity, must exceed 1.
+- **Thrust-to-weight.** Without wings, the rotors' summed `max_thrust`, divided by the weight at
+  standard gravity, must exceed 1.
 - **Rotor disks.** Two rotors whose hubs are at least the sum of their radii apart are clear.
   Closer than that:
   - **Parallel rotors** whose disk planes are more than 1 mm apart are stacked, as in a coaxial
@@ -228,6 +229,8 @@ the [example quadrotor](airframes/example-quadrotor.md) names `bemt` and gives o
 | `[[propellers.<key>.table]]` | **`advance_ratio`** | pure number, `1` | $`J = V/(nD)`$, rising strictly from point to point. 2 to 64 points. |
 | | **`thrust_coefficient`** | pure number, `1` | $`C_T = T/(\rho n^2 D^4)`$. |
 | | **`power_coefficient`** | pure number, `1` | $`C_P = P/(\rho n^3 D^5)`$. |
+| `[propellers.<key>.polynomials]` | **`thrust`** | pure numbers, four | $`C_T(J)`$: the constant term, then those of $`J`$, $`J^2`$ and $`J^3`$. The constant is positive. |
+| | **`torque`** | pure numbers, four | $`C_Q(J)`$ of $`Q = C_Q\rho n^2 D^5`$, likewise. |
 | `[propellers.<key>.blade]` | **`airfoil`** | text | A built-in airfoil, used at every station: `e63`. |
 | `[[propellers.<key>.blade.stations]]` | **`radius_ratio`** | pure number, `1` | $`r/R`$, rising strictly within $`(0, 1]`$. 2 to 64 stations, root to tip. |
 | | **`chord_ratio`** | pure number, `1` | $`c/R`$. Positive. |
@@ -247,7 +250,8 @@ models that use them, and the [Battery](models/battery.md) page the battery's. E
 electrical parameter of the battery is per cell.
 
 - **An electrical motor needs the inertia it turns:** the motor's `inertia`, its propeller's,
-  or both. A rotor whose electrical motor has neither is refused.
+  or both. A rotor whose electrical motor has neither is refused, unless its propeller is given as
+  `polynomials`: its steady speed needs no inertia.
 - **Given both descriptions,** the electrical one is used.
 - **A rotor without an ESC gets an ideal one:** no latency, no slew limit, active braking, and
   the motor's own `max_current`.
@@ -258,7 +262,8 @@ electrical parameter of the battery is per cell.
 
 | Table | Field | Quantity | Rule |
 |---|---|---|---|
-| `[motors.<key>]` | `kv` | speed constant, such as `rpm/V` | `kv`, `resistance` and `no_load_current` together, or `time_constant` with `max_speed` or `speed_map`, or both. All positive. |
+| `[motors.<key>]` | `kv` | speed constant, such as `rpm/V` | `kv`, `resistance` and `no_load_current` together, or `time_constant` with `max_speed` or `speed_map`, or both. All positive, but `no_load_current` may be zero. |
+| | `back_emf` | back-EMF constant, such as `V s/rad` | In place of `kv`: one over it. Positive. |
 | | `resistance` | resistance | |
 | | `no_load_current` | current | |
 | | `time_constant` | time | |
@@ -278,8 +283,81 @@ electrical parameter of the battery is per cell.
 | | `rc_resistance` | resistance | Of one cell's RC pair. Positive; given with `rc_capacitance`. |
 | | `rc_capacitance` | capacitance, `F` | Of one cell's RC pair. Positive; given with `rc_resistance`. |
 | | `cutoff_voltage` | voltage | Per cell; below it the pack disconnects. Positive. Left out, no cutoff. |
+| `[supply]` | **`voltage`** | voltage | A fixed voltage, whatever is drawn, in place of a battery. Positive. |
 | `[[battery.ocv]]` | **`soc`** | pure number, `1` | State of charge, 0 empty to 1 full, rising strictly from point to point. |
 | | **`voltage`** | voltage | Open-circuit voltage of one cell. Positive. 2 to 32 points. |
+
+### Fixed-wing aircraft
+
+An airframe with a `[fixed_wing]` table flies on its wings
+([#43](https://github.com/MatthewK84/MJKPhysics/issues/43)). It needs `schema_version = 2`. Its
+rotors need not lift its weight. The [Aerosonde](airframes/aerosonde.md) and the
+[Skywalker X8](airframes/skywalker-x8.md) are examples.
+
+`[fixed_wing.reference]` makes the coefficients nondimensional: **`area`**, **`chord`** (the mean
+aerodynamic chord) and **`span`**, all positive. An area less than half or more than twice the chord
+times the span is refused, which catches a wrong unit.
+
+**`[fixed_wing.aerodynamics]`** has a **`force_axes`** and one table per coefficient. Signs, axes and
+nondimensional rates are those of the [conventions](conventions.md). Derivatives are per angle, such
+as `1/rad` or `1/deg`, and so are the terms in a nondimensional rate. A term left out is zero.
+
+- **`force_axes`** says in which axes the source gives lift, drag and side force. In `stability` axes
+  they are turned from body axes by the angle of attack alone; in `wind` axes, by the angle of attack
+  and the sideslip.
+
+| Table | Fields | Rule |
+|---|---|---|
+| **`lift`**, **`pitch`** | **`zero`**, **`alpha`**, `pitch_rate`, **`elevator`** | Lift's `alpha` is positive. Pitch's `elevator` is negative. |
+| **`side_force`**, **`roll`**, **`yaw`** | `zero`, **`beta`**, `roll_rate`, `yaw_rate`, `aileron`, `rudder` | Roll's `aileron` is given and positive. Yaw's `rudder` is not positive. |
+| **`drag`** | **`zero`**, `alpha`, `beta`, `pitch_rate`, `elevator` | `zero` is positive. |
+| | `alpha_squared`, `beta_squared`, `elevator_squared` | Per angle squared, such as `1/rad^2`. |
+| | `lift`, `lift_squared`, `thrust` | Pure numbers: per lift coefficient, per its square, and per the propeller's $`C_T`$. |
+| | `oswald_efficiency` | Pure number, positive. Adds the induced drag $`C_L^2/(\pi e A)`$ of the lift at that angle of attack, without its rate and elevator terms. |
+| `stall` | **`angle`**, **`sharpness`** | The angle of attack at the middle of the change from linear lift to a flat plate's, below 90°, and how sharp it is, per angle. Both positive. Left out, lift stays linear. |
+
+**Wings, tails and fins** are `[fixed_wing.wings.<key>]` tables, at least one. The coefficients carry
+the aerodynamics; the wings say where the control surfaces are and how the airframe looks, so
+nothing in them changes a flight.
+
+| Table | Field | Quantity | Rule |
+|---|---|---|---|
+| `[fixed_wing.wings.<key>]` | **`position`** | length, vector | Leading edge of the root, from the reference point; of the right half, if mirrored. |
+| | **`mirrored`** | `true` or `false` | Whether the left side has the same panels. |
+| | **`airfoil`** | text | `naca` and four digits, such as `naca2412`, or a built-in airfoil: `e63`. |
+| | **`root_chord`** | length | Positive. |
+| | `incidence` | angle | Of the root, positive leading edge up. Within ±45°. |
+| `[[fixed_wing.wings.<key>.panels]]` | **`length`** | length | Along the panel. Positive. 1 to 8 panels, root to tip, each starting where the last ends. |
+| | **`tip_chord`** | length | At its outer end. Positive. |
+| | `sweep` | angle | Of the leading edge, positive aft. Within ±80°. |
+| | `dihedral` | angle | Positive with the outer end up; 90° for a fin. Within ±90°. |
+| | `twist` | angle | Of the outer end over the inner end, positive leading edge up. Within ±45°. |
+
+**Control surfaces** are `[[fixed_wing.control_surfaces]]` entries. The coefficients know an elevator,
+an aileron and a rudder; a surface's `mix` says how far it moves for one of each. That covers elevons
+(`[1, 1, 0]` on the left, `[1, -1, 0]` on the right) and V-tails. Some surface must move for the
+elevator and for the aileron, and for the rudder if yaw's `rudder` is not zero.
+
+| Table | Field | Quantity | Rule |
+|---|---|---|---|
+| `[[fixed_wing.control_surfaces]]` | **`name`** | text | Not empty. |
+| | **`wing`** | key | An entry in `[fixed_wing.wings]`. |
+| | `side` | `left` or `right` | Required on a mirrored wing, refused on another. |
+| | **`inner`**, **`outer`** | pure number, `1` | Its ends, as fractions of the way from root to tip: 0 to 1, in order. |
+| | **`chord_fraction`** | pure number, `1` | Its chord over the wing's. Above 0, at most 1. |
+| | **`min_deflection`**, **`max_deflection`** | angle | Trailing edge down is positive, or left for an upright surface. Zero lies between them, and they differ. |
+| | `max_rate` | angular rate | Positive. Left out, no limit. |
+| | **`mix`** | pure number, vector | Its deflection for one of elevator, aileron and rudder. Not all zero. |
+| | `servo` | key | An entry in `[fixed_wing.servos]`. Left out, the surface follows its command at once. |
+| `[fixed_wing.servos.<key>]` | **`natural_frequency`** | angular rate | Undamped. Positive. |
+| | **`damping`** | pure number, `1` | Damping ratio. Positive. |
+| | `deadband` | angle | The largest error it leaves uncorrected. Positive. |
+| | `backlash` | angle | Play between the servo and the surface, from stop to stop. Positive. |
+
+The aerodynamics ([#44](https://github.com/MatthewK84/MJKPhysics/issues/44)), the servos
+([#45](https://github.com/MatthewK84/MJKPhysics/issues/45)) and the propeller polynomials
+([#46](https://github.com/MatthewK84/MJKPhysics/issues/46)) are read and checked now; the models that
+use them come next, so a fixed-wing airframe cannot be flown yet.
 
 ### Drag, controller and visual hints
 
@@ -314,7 +392,8 @@ A file with warnings still loads. `mjk airframe` prints each warning to standard
 generated page lists them. A warning is given for:
 - a number without a source;
 - a source that no parameter cites;
-- a propeller, motor or ESC that no rotor uses.
+- a propeller, motor or ESC that no rotor uses;
+- a servo that no control surface uses.
 
 ## Error messages
 
@@ -325,8 +404,8 @@ syntax as the file. A key that is not a bare TOML key is quoted, as in
 
 ```text
 example.toml: (document): invalid TOML: invalid basic string, expected `"` (line 4, column 26)
-example.toml: schema_version: missing; documents start with `schema_version = 1`
-example.toml: schema_version: this file uses schema version 2, but this build reads version 1; update MJKPhysics
+example.toml: schema_version: missing; documents start with `schema_version = 2`
+example.toml: schema_version: this file uses schema version 3, but this build reads versions 1 to 2; update MJKPhysics
 example.toml: kind: expected "airframe" for this loader; found "scenario"
 example.toml: mass.mas: unknown field `mas`, expected one of `mass`, `cg`, `inertia`, `components` (line 10, column 1)
 example.toml: mass: missing `inertia`: give mass, cg and inertia, or [[mass.components]]
@@ -356,9 +435,13 @@ warning: example.toml: mass.mass: no source
 with a request to update MJKPhysics. A file older than the oldest supported version is refused
 with a pointer to this section.
 
-Version 1 is the only version so far, and no migrations exist yet. Until v0.1.0
-([#85](https://github.com/MatthewK84/MJKPhysics/issues/85)), version 1 may change as the formats
-grow, and files that no longer fit fail with a clear error.
+Airframes are at version 2, scenarios at version 1. Until v0.1.0
+([#85](https://github.com/MatthewK84/MJKPhysics/issues/85)), the formats may change as they grow,
+and files that no longer fit fail with a clear error.
+- **Airframe version 2** ([#43](https://github.com/MatthewK84/MJKPhysics/issues/43)) added
+  `[fixed_wing]`, `[supply]`, a propeller's `polynomials` and a motor's `back_emf`. Version 1 files
+  load as before and mean the same; one that uses any of these is asked for `schema_version = 2`.
+  To move a file to version 2, change the number.
 - **#18 used that latitude:** it replaced the first slice's bare SI fields, such as `mass_kg`,
   with parameter tables carrying units and sources.
 - **From v0.1.0 on,** any change that breaks existing files bumps the version and adds a migration

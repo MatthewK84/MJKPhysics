@@ -247,7 +247,7 @@ fn the_rotor_matches_the_bench_test() -> Result<(), Failure> {
     }
     let propeller = airframe.propellers.get("t1045").ok_or("the propeller")?;
     let last = BENCH.last().ok_or("a row")?;
-    assert!((grams(propeller.max_thrust_n) - last.thrust_g).abs() < 1e-6);
+    assert!((grams(propeller.max_thrust_n.expect("a thrust")) - last.thrust_g).abs() < 1e-6);
     Ok(())
 }
 
@@ -357,7 +357,7 @@ fn hover_against_gazebos_motor_constant() -> Result<(), Failure> {
     let propeller = airframe.propellers.get("t1045").ok_or("the propeller")?;
     quoted(&format!(
         "| Largest thrust | {gazebo_most:.2} N | {:.2} N |",
-        propeller.max_thrust_n
+        propeller.max_thrust_n.ok_or("its thrust")?
     ));
     quoted(&format!("{:.0} % faster", 100.0 * faster));
     assert!((faster - 0.19).abs() < 0.01, "{faster}");

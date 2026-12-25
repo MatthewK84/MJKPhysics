@@ -5,8 +5,6 @@ use serde::de::DeserializeOwned;
 
 /// Oldest `schema_version` this build reads.
 pub const OLDEST_SCHEMA_VERSION: i64 = 1;
-/// Newest `schema_version` this build reads, and the one it writes.
-pub const NEWEST_SCHEMA_VERSION: i64 = 1;
 
 /// The kinds of configuration document, named by the header's `kind` field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,6 +22,15 @@ impl DocumentKind {
         match self {
             Self::Airframe => "airframe",
             Self::Scenario => "scenario",
+        }
+    }
+
+    /// The newest `schema_version` of this kind of document this build reads.
+    #[must_use]
+    pub const fn newest_version(self) -> i64 {
+        match self {
+            Self::Airframe => 2,
+            Self::Scenario => 1,
         }
     }
 }
@@ -64,12 +71,14 @@ fn check_header(
             ));
         }
         None => {
-            let reason =
-                format!("missing; documents start with `schema_version = {NEWEST_SCHEMA_VERSION}`");
+            let reason = format!(
+                "missing; documents start with `schema_version = {}`",
+                kind.newest_version()
+            );
             return Err(EngineError::config(document, version_path, reason));
         }
     };
-    check_version(document, version_path, version)?;
+    check_version(document, version_path, version, kind)?;
     let kind_path = FieldPath::root().key("kind");
     let expected = kind.name();
     match table.get("kind") {
@@ -95,11 +104,16 @@ fn check_header(
     }
 }
 
-fn check_version(document: &str, path: FieldPath, version: i64) -> Result<(), EngineError> {
-    if version > NEWEST_SCHEMA_VERSION {
+fn check_version(
+    document: &str,
+    path: FieldPath,
+    version: i64,
+    kind: DocumentKind,
+) -> Result<(), EngineError> {
+    if version > kind.newest_version() {
         let reason = format!(
             "this file uses schema version {version}, but this build reads {}; update MJKPhysics",
-            supported_versions()
+            supported_versions(kind)
         );
         return Err(EngineError::config(document, path, reason));
     }
@@ -113,11 +127,12 @@ fn check_version(document: &str, path: FieldPath, version: i64) -> Result<(), En
     Ok(())
 }
 
-fn supported_versions() -> String {
-    if OLDEST_SCHEMA_VERSION == NEWEST_SCHEMA_VERSION {
-        return format!("version {NEWEST_SCHEMA_VERSION}");
+fn supported_versions(kind: DocumentKind) -> String {
+    let newest = kind.newest_version();
+    if OLDEST_SCHEMA_VERSION == newest {
+        return format!("version {newest}");
     }
-    format!("versions {OLDEST_SCHEMA_VERSION} to {NEWEST_SCHEMA_VERSION}")
+    format!("versions {OLDEST_SCHEMA_VERSION} to {newest}")
 }
 
 /// One-based line and column of a byte offset.
