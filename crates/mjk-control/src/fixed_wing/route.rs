@@ -3,7 +3,7 @@
 
 use core::f64::consts::{PI, TAU};
 
-use libm::{atan2, cos, fmod, hypot, sin, sqrt, tan};
+use libm::{atan2, cos, hypot, sin, sqrt, tan};
 use mjk_math::{Vec3, World};
 
 /// A place on the map: north and east, m.
@@ -310,13 +310,12 @@ fn turn(node: &Node, before: &Link, after: &Link, arc_m: f64) -> Option<(Leg, f6
     let (radius, sweep, cut) = if let Some(radius) = node.radius_m {
         let turning = node.turning;
         let least = TAU * node.turns.unwrap_or(0.0);
-        let rest = fmod(turning * change - least, TAU);
-        let on = if rest < 0.0 { rest + TAU } else { rest };
+        let on = (turning * change - least).rem_euclid(TAU);
         (radius, turning * (least + on), 0.0)
-    } else if change.abs() > STRAIGHT_RAD {
-        (arc_m, change, arc_m * tan(0.5 * change.abs()))
-    } else {
+    } else if (-STRAIGHT_RAD..=STRAIGHT_RAD).contains(&change) {
         return None;
+    } else {
+        (arc_m, change, arc_m * tan(0.5 * change.abs()))
     };
     let turning = 1.0_f64.copysign(sweep);
     let start = moved(before.from, before.course_rad, before.length_m - cut, 0.0);
@@ -545,7 +544,8 @@ fn legs(nodes: &[Node], links: &[Link], limits: &TurnLimits) -> Result<Vec<Leg>,
         });
         let arc_m = fastest * fastest / (limits.gravity_m_s2 * tan(limits.arc_bank_rad));
         let change = after.map_or(0.0, |next| wrapped(next.course_rad - before.course_rad));
-        if node.radius_m.is_none() && change.abs() > MAX_TURN_RAD {
+        let turns_back = !(-MAX_TURN_RAD..=MAX_TURN_RAD).contains(&change);
+        if node.radius_m.is_none() && turns_back {
             let reason = "the course turns back on itself there; use a loiter";
             return Err(RouteError::Step { index, reason });
         }
