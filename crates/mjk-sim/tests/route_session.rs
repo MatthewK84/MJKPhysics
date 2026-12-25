@@ -227,6 +227,7 @@ fn the_size_of_a_step_changes_nothing() -> Result<(), Failure> {
     let (flyable, mut whole) = start(&flight)?;
     let (_, mut uneven) = start(&flight)?;
     assert_eq!(whole.step(5000).map_err(|error| error.to_string())?, 2000);
+    let at_first = uneven.state_hash();
     let mut flown = 0;
     for ticks in [16, 17].into_iter().cycle().take(200) {
         flown += uneven.step(ticks).map_err(|error| error.to_string())?;
@@ -234,6 +235,7 @@ fn the_size_of_a_step_changes_nothing() -> Result<(), Failure> {
     assert_eq!(flown, 2000);
     assert!(whole.finished() && uneven.finished());
     assert_eq!(whole.state_hash(), uneven.state_hash());
+    assert_ne!(whole.state_hash(), at_first);
     assert_eq!(whole.snapshot().to_vec(), uneven.snapshot().to_vec());
     let bits = |session: &AnySession| session.telemetry().map(f64::to_bits);
     assert_eq!(bits(&whole), bits(&uneven));
@@ -269,6 +271,23 @@ fn a_route_takes_no_pilot_and_a_scenario_does() -> Result<(), Failure> {
     assert_eq!(scenario.flown().ticks, 20);
     let log = record_session(&source(HOVER, QUADROTOR), &flyable, &scenario);
     assert_eq!((log.scenario.as_str(), log.inputs.len()), ("hover", 1));
+    Ok(())
+}
+
+#[test]
+fn a_piloted_scenario_says_where_it_came_down() -> Result<(), Failure> {
+    let (_, mut session) = start(&source(HOVER, QUADROTOR))?;
+    session.step(9000).map_err(|error| error.to_string())?;
+    let fall = PilotCommand::Angle(Sticks {
+        roll: 0.0,
+        pitch: 0.0,
+        yaw: 0.0,
+        throttle: -1.0,
+    });
+    session.command(fall).map_err(|error| error.to_string())?;
+    let flown = session.step(5000).map_err(|error| error.to_string())?;
+    let down = session.touchdown().ok_or("came down")?;
+    assert_eq!(down.tick, 9000 + u64::from(flown));
     Ok(())
 }
 
