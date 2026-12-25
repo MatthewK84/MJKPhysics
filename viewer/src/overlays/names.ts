@@ -9,6 +9,7 @@ export const OVERLAYS = [
   'force',
   'moment',
   'velocity',
+  'surfaces',
   'centers',
   'trails',
 ] as const;

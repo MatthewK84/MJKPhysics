@@ -7,7 +7,8 @@
 import type { NedVector } from '../frames.ts';
 
 /** What the body and arms are made of. */
-export type FrameMaterial = 'carbon-fiber' | 'aluminum' | 'circuit-board' | 'foam' | 'plastic';
+export type FrameMaterial =
+  'carbon-fiber' | 'aluminum' | 'circuit-board' | 'foam' | 'plastic' | 'composite';
 
 /** What the vehicle stands on: a foot under each motor, or two rails, each on a leg. */
 export type LandingGearKind = 'feet' | 'skids';
@@ -144,10 +145,18 @@ export function rotorsOf(shape: AirframeShape): readonly RotorShape[] {
   return shape.propellers.flatMap(({ rotors }) => rotors);
 }
 
-/** Twice the distance from the center of mass to the farthest blade tip. */
+/** Twice the distance from the center of mass to the farthest blade tip or leading edge. */
 export function spanM(shape: AirframeShape): number {
-  const tips = shape.propellers.flatMap(({ radiusM, rotors }) =>
+  const blades = shape.propellers.flatMap(({ radiusM, rotors }) =>
     rotors.map(({ hub }) => Math.hypot(...hub) + radiusM),
   );
-  return 2 * Math.max(0, ...tips);
+  const wings = shape.wings.flatMap(({ strips }) =>
+    strips.flatMap(({ ends }) => ends.map(({ leadingEdge }) => Math.hypot(...leadingEdge))),
+  );
+  return 2 * Math.max(0, ...blades, ...wings);
+}
+
+/** True for a vehicle that flies on wings. */
+export function hasWings({ wings }: AirframeShape): boolean {
+  return wings.length > 0;
 }

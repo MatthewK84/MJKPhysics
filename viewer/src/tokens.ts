@@ -23,6 +23,7 @@ export function airframeColors(): AirframeColors {
       'circuit-board': sceneColor('circuit-board'),
       foam: sceneColor('foam'),
       plastic: sceneColor('plastic'),
+      composite: sceneColor('composite'),
     },
     print: sceneColor('print'),
     trim: sceneColor('trim'),

@@ -33,6 +33,7 @@ const MATERIALS: readonly FrameMaterial[] = [
   'circuit-board',
   'foam',
   'plastic',
+  'composite',
 ];
 const GEARS: readonly LandingGearKind[] = ['feet', 'skids'];
 const SPINS: readonly Spin[] = ['cw', 'ccw'];

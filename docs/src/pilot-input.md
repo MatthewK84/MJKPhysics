@@ -1,6 +1,6 @@
 # Pilot input
 
-Any flight in the [viewer](viewer.md) can be taken over and flown by hand, from the keyboard, a gamepad
+Any quadrotor's flight in the [viewer](viewer.md) can be taken over and flown by hand, from the keyboard, a gamepad
 or a radio transmitter on a USB cable. What you fly is recorded, and flies again to the same final
 fingerprint.
 
@@ -131,4 +131,6 @@ CI has no gamepad or radio. The tests put simulated ones in the browser's Gamepa
   [#55](https://github.com/MatthewK84/MJKPhysics/issues/55), and no arming.
 - **A flight is as long as its scenario,** 60 s for the square.
 - **No trims, force feedback or touch controls,** and a saved flight can't be opened in the viewer.
+- **An aircraft with wings can't be flown by hand here yet.** On a
+  [route](scenarios.md#routes-for-fixed-wing-aircraft) the bar says so, and has no **Take control**.
 - **Only the cascaded controller has a pilot's modes.**

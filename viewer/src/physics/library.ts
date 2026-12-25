@@ -6,7 +6,7 @@
  */
 import type { Files } from './scenario-files.ts';
 
-const SCENARIOS = import.meta.glob<string>('../../../scenarios/*.toml', {
+const SCENARIOS = import.meta.glob<string>('../../../scenarios/**/*.toml', {
   query: '?raw',
   import: 'default',
   eager: true,

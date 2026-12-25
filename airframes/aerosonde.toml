@@ -178,6 +178,7 @@ mix = { value = [1, 0, 1], unit = "1", source = "estimate" }
 
 # For drawing only: nothing here changes a flight.
 [visual]
+frame_material = "composite"
 color = "#d8dadd"
 motor_diameter = { value = 60, unit = "mm", source = "estimate" }
 motor_height = { value = 50, unit = "mm", source = "estimate" }

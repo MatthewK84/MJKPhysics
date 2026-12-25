@@ -7,7 +7,10 @@ import type { Page } from '@playwright/test';
 
 import { watch } from '../watch.ts';
 
-const SCENARIOS = readdirSync(fileURLToPath(new URL('../../../scenarios/', import.meta.url)))
+const SCENARIOS = readdirSync(fileURLToPath(new URL('../../../scenarios/', import.meta.url)), {
+  recursive: true,
+  encoding: 'utf8',
+})
   .filter((file) => file.endsWith('.toml'))
   .map((file) => file.slice(0, -'.toml'.length));
 
