@@ -5,8 +5,9 @@
 use mjk_control::fixed_wing::RouteStep;
 use mjk_core::{EngineError, FieldPath};
 use mjk_math::Vec3;
-use mjk_sim::config::{Check, RouteScenario, load_airframe, load_route};
-use mjk_sim::flight::fixed_wing::{motion, wing_state};
+use mjk_sim::analysis::design_energy;
+use mjk_sim::config::{Check, RouteScenario, load_airframe, load_route, sea_level};
+use mjk_sim::flight::fixed_wing::{FixedWingPlant, PropulsorChoice, motion, wing_state};
 use mjk_sim::flyable::Flyable;
 use mjk_sim::route::{RouteSession, fly_route};
 use mjk_sim::run_log::{ReplayError, ScenarioSource, record_scenario, replay_run};
@@ -129,7 +130,8 @@ fn a_route_begins_in_steady_flight() -> Result<(), Failure> {
          { waypoint = { position_m = [-300.0, 300.0, -100.0] } },\n\
          { waypoint = { position_m = [-300.0, -100.0, -100.0] } },\n\
          { return_to_launch = { radius_m = 80.0 } },\n]\n\
-         [[assertions]]\ncross_track = { max_m = 1.0, to_s = 15.0 }";
+         [[assertions]]\ncross_track = { max_m = 1.0, to_s = 15.0 }\n\
+         [[assertions]]\ncross_track = { max_m = 0.05, to_s = 15.0 }";
     let mut flight = session(&file(20.0, 18.0, body), X8)?;
     let state = flight.state().body;
     assert_eq!(state.position.to_array().to_vec(), [0.0, 0.0, -100.0]);
@@ -140,8 +142,24 @@ fn a_route_begins_in_steady_flight() -> Result<(), Failure> {
     assert!(flight.finished() && flight.tick() == 20_000);
     let flown = flight.flown();
     assert_eq!((flown.ticks, flown.checkpoints.len()), (20_000, 21));
-    let verdict = flown.verdicts.first().ok_or("a verdict")?;
-    assert!(verdict.passed(), "{verdict}");
+    // The X8 drifts a few tenths of a meter from the line: more than the second allows.
+    let passed: Vec<bool> = flown.verdicts.iter().map(Verdict::passed).collect();
+    assert_eq!(passed, [true, false], "{:?}", flown.verdicts);
+    Ok(())
+}
+
+/// The energy loops keep the airspeed from a fifth below the design's to a quarter above it.
+#[test]
+fn how_fast_and_slow_a_route_is_flown() -> Result<(), Failure> {
+    for (airframe, speed) in [(X8, 18.0), (AEROSONDE, 25.0)] {
+        let aircraft = load_airframe("a.toml", airframe)?.airframe;
+        let choice = PropulsorChoice::default();
+        let plant = FixedWingPlant::from_airframe(&aircraft, choice, sea_level(), 1000)?;
+        let gains = design_energy(&plant, speed)?;
+        let limits = [gains.min_airspeed_m_s, gains.max_airspeed_m_s];
+        let expected = [0.8 * speed, 1.25 * speed];
+        assert_eq!(limits.to_vec(), expected);
+    }
     Ok(())
 }
 
