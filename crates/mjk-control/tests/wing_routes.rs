@@ -308,6 +308,10 @@ fn steps_refused_after_the_one_before() {
         let found = refused_at(&steps).map(|(place, reason)| (place, reason.contains(part)));
         assert_eq!(found, Some((index, true)), "{steps:?}");
     }
+    // Nearly straight on, toward the east.
+    let onward = circle(500.0, 1500.0, None, true);
+    let gentle = [point(500.0, 400.0, 0.0), point(480.0, 800.0, 0.0), onward];
+    assert_eq!(refused_at(&gentle), None);
 }
 
 // ---------------------------------------------------------------- guidance
