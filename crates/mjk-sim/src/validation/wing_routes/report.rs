@@ -199,10 +199,10 @@ const ASKED: Style = Style {
 };
 
 /// A line for each aircraft of `value` while its airspeed changes.
-fn changing(study: &WingRoutesStudy, value: fn(&Sample) -> f64) -> Lines {
+fn changing(study: &WingRoutesStudy, value: impl Fn(&Sample) -> f64) -> Lines {
     let flights = study.speeds.iter().enumerate();
     flights
-        .map(|(index, flight)| (points(flight, value), style(index)))
+        .map(|(index, flight)| (points(flight, &value), style(index)))
         .collect()
 }
 
