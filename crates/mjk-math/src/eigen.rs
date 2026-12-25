@@ -1,12 +1,17 @@
-//! Symmetric eigen-decomposition by the cyclic Jacobi method.
+//! Eigenvalues: of any real matrix by QR iteration ([`eigenvalues`]), and the symmetric
+//! eigen-decomposition by the cyclic Jacobi method.
 //!
-//! Used for principal axes of inertia tensors. Jacobi rotations are applied plane by plane until
+//! The latter is used for principal axes of inertia tensors. Jacobi rotations are applied plane by plane until
 //! the off-diagonal mass is negligible relative to the matrix scale. Convergence is quadratic,
 //! so a 3×3 matrix needs a handful of sweeps; the bound below is a safety net that reports
 //! [`EngineError::Convergence`] instead of looping.
 //!
 //! Reference: G. H. Golub, C. F. Van Loan, *Matrix Computations*, 4th ed., Johns Hopkins
 //! University Press, 2013, §8.5 (Jacobi methods).
+
+mod general;
+
+pub use general::{Complex, MAX_QR_STEPS_EACH, eigenvalues};
 
 use mjk_core::EngineError;
 
