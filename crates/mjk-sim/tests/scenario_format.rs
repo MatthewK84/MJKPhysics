@@ -184,8 +184,8 @@ fn the_header_and_the_shape_are_checked_with_the_field_at_fault() {
     assert!(
         refused(
             &misspelled,
-            "mission[0].waypoint",
-            "unexpected keys in table: point_m, available keys: position_m, yaw_deg, stop"
+            "mission[0].waypoint.point_m",
+            "unknown field `point_m`, expected one of `position_m`, `yaw_deg`, `stop`"
         ),
         "{:?}",
         refusal(&misspelled)
