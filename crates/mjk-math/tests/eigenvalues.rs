@@ -2,7 +2,7 @@
 //! against closed forms.
 
 use mjk_core::EngineError;
-use mjk_math::{Complex, DenseMatrix, eigenvalues};
+use mjk_math::{Complex, DenseMatrix, MAX_QR_STEPS_EACH, eigenvalues};
 
 const FIXTURE: &str = include_str!("fixtures/eigenvalues.txt");
 
@@ -118,6 +118,7 @@ fn two_by_two_blocks_in_closed_form() -> Result<(), Failure> {
         ([4.0, 1.0, 2.0, 3.0], [5.0, 2.0]),
         ([3.0, 1.0, 2.0, 4.0], [5.0, 2.0]),
         ([1.0, 1.0, 0.0, 1.0], [1.0, 1.0]),
+        ([1.0, 0.0, 1.0, 1.0], [1.0, 1.0]),
         ([1.0, 1e-9, 1e-9, 0.0], [1.0, -1e-18]),
     ];
     for (entries, wanted) in cases {
@@ -143,5 +144,17 @@ fn unusable_matrices_are_refused() -> Result<(), Failure> {
     assert_eq!(quantity(vec![1.0; 6], 3)?, expected);
     assert_eq!(quantity(vec![1.0, f64::NAN, 0.0, 1.0], 2)?, expected);
     assert_eq!(quantity(vec![f64::INFINITY], 1)?, expected);
+    // Products of entries this large overflow, and no step helps.
+    let huge = vec![
+        1e300, -1e300, 1e300, 1e300, 1e300, -1e300, -1e300, 1e300, 1e300,
+    ];
+    let refused = eigenvalues(&DenseMatrix::from_rows(huge, 3)?);
+    assert!(
+        matches!(
+            refused,
+            Err(EngineError::Convergence { iterations, .. }) if iterations == MAX_QR_STEPS_EACH
+        ),
+        "{refused:?}"
+    );
     Ok(())
 }
