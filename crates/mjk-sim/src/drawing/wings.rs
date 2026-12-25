@@ -185,7 +185,7 @@ impl Half {
 
     /// `stretch` cut where a surface begins or ends.
     fn strips(&self, stretch: &Stretch) -> Vec<Strip> {
-        let within = |at: &f64| (stretch.from + SAME..stretch.to - SAME).contains(at);
+        let within = |at: &f64| (stretch.from..stretch.to).contains(at);
         let bounds = self
             .surfaces
             .iter()
@@ -193,12 +193,12 @@ impl Half {
         let mut cuts: Vec<f64> = bounds.filter(within).collect();
         cuts.extend([stretch.from, stretch.to]);
         cuts.sort_by(f64::total_cmp);
-        cuts.dedup_by(|one, other| (*one - *other).abs() < SAME);
+        cuts.dedup_by(|one, other| (0.0..SAME).contains(&(*one - *other).abs()));
         cuts.iter()
             .zip(cuts.iter().skip(1))
             .map(|(&from, &to)| Strip {
                 ends: [stretch.at(from), stretch.at(to)],
-                flap: self.flap(0.5 * (from + to)),
+                flap: self.flap(f64::midpoint(from, to)),
             })
             .collect()
     }
@@ -232,18 +232,18 @@ impl Half {
         let hinge_m = inner.point_m(on_line);
         let along = (outer.point_m(on_line) - hinge_m).normalized()?;
         // Positive is trailing edge down, or left where the wing stands upright.
-        let upright = inner.up_m.z.abs() < SAME * inner.up_m.norm();
+        let upright = (-SAME..SAME).contains(&inner.up_m.normalized()?.z);
         let positive = if upright {
             Vec3::new(0.0, -1.0, 0.0)
         } else {
             Vec3::new(0.0, 0.0, 1.0)
         };
-        let moves = along.cross(inner.aft_m).dot(positive);
+        let backward = along.cross(inner.aft_m).dot(positive).is_sign_negative();
         Some(DrawnSurface {
             index,
             name: surface.name.clone(),
             hinge_m,
-            axis: along * 1.0_f64.copysign(moves),
+            axis: if backward { -along } else { along },
             limits_rad: [surface.min_rad, surface.max_rad],
         })
     }
