@@ -111,9 +111,7 @@ impl Square {
         let mut changed = false;
         for index in 0..self.size {
             let (row, column) = self.sizes(index);
-            if row <= 0.0 || column <= 0.0 {
-                continue;
-            }
+            // With a row or column of zeros the factor is none that is better.
             let factor = libm::exp2(libm::round(0.5 * libm::log2(column / row)));
             let better = row * factor + column / factor < 0.95 * (row + column);
             if better {
@@ -218,15 +216,8 @@ impl Square {
         (a + d, product)
     }
 
-    /// Clears the entry in row `below` left of the diagonal of `row`, if that is in the block
-    /// from `top`.
-    fn clear_left_of(&mut self, row: usize, top: usize, below: usize) {
-        if row > top {
-            self.set(below, row - 1, 0.0);
-        }
-    }
-
-    /// One double-shift step on the block of three or more rows from `top` to `bottom`.
+    /// One double-shift step on the block of three or more rows from `top` to `bottom`. What
+    /// rounding leaves below the first subdiagonal is never read.
     fn qr_step(&mut self, top: usize, bottom: usize, unusual: bool) {
         let (sum, product) = self.shifts(bottom, unusual);
         let (first, second) = (self.at(top, top), self.at(top + 1, top + 1));
@@ -241,10 +232,6 @@ impl Square {
                 let left = row.saturating_sub(1).max(top);
                 self.reflect_rows(&by, row, left..=bottom);
                 self.reflect_columns(&by, row, top..=bottom.min(row + 3));
-            }
-            for below in row + 1..=bottom.min(row + 2) {
-                // The reflection made these zero, but for rounding.
-                self.clear_left_of(row, top, below);
             }
             bulge = (row + 1..=bottom.min(row + 3))
                 .map(|below| self.at(below, row))
@@ -337,4 +324,72 @@ fn iterate(work: &mut Square) -> Result<Vec<Complex>, EngineError> {
         iterations: MAX_QR_STEPS_EACH,
         residual: work.at(bottom, bottom.saturating_sub(1)).abs(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Square;
+
+    fn square(size: usize, entries: &[f64]) -> Square {
+        Square {
+            size,
+            entries: entries.to_vec(),
+        }
+    }
+
+    /// `entries` after one pass of scaling, and whether it changed anything.
+    fn balanced_once(entries: [f64; 4]) -> (Vec<f64>, bool) {
+        let mut work = square(2, &entries);
+        let changed = work.balance_once();
+        (work.entries, changed)
+    }
+
+    #[test]
+    fn a_pass_of_scaling_evens_rows_and_columns_where_that_pays() {
+        let even = vec![5.0, 1.0, 1.0, 6.0];
+        assert_eq!(
+            balanced_once([5.0, 1024.0, 1.0 / 1024.0, 6.0]),
+            (even, true)
+        );
+        // Doubling the row and halving the column takes 3 + 8 to 6 + 4, which pays, and 3 + 7 to
+        // 6 + 3.5, which is not below 95% of what it was.
+        let paid = vec![0.0, 6.0, 4.0, 0.0];
+        assert_eq!(balanced_once([0.0, 3.0, 8.0, 0.0]), (paid, true));
+        for kept in [
+            [0.0, 3.0, 7.0, 0.0],
+            [1.0, 5.0, 0.0, 2.0],
+            [1.0, 0.0, 5.0, 2.0],
+            [1.0, 0.0, 0.0, 2.0],
+        ] {
+            assert_eq!(balanced_once(kept), (kept.to_vec(), false));
+        }
+    }
+
+    #[test]
+    fn scaling_goes_on_until_a_pass_changes_nothing() {
+        let entries = [0.0, 1e8, 1.0, 1e-8, 0.0, 1e8, 1.0, 1e-8, 0.0];
+        let mut once = square(3, &entries);
+        assert!(once.balance_once() && once.balance_once());
+        let mut whole = square(3, &entries);
+        whole.balance();
+        assert!(!whole.balance_once());
+    }
+
+    /// Negligible is beside the sum of the neighbors on the diagonal.
+    #[test]
+    fn a_block_ends_at_a_negligible_entry() {
+        let split = |entry: f64| {
+            let entries = [1e-3, 1.0, 1.0, entry, 1e-3, 1.0, 0.0, 1.0, 1e-3];
+            square(3, &entries).top_of_block(2)
+        };
+        assert_eq!((split(1e-19), split(1e-18)), (1, 0));
+    }
+
+    /// The usual shifts are the last two rows' eigenvalues, here with the sum 8 and the product 9.
+    #[test]
+    fn shifts_are_the_last_two_rows() {
+        let work = square(3, &[1.0, 9.0, 9.0, -4.0, 3.0, 2.0, 0.0, 3.0, 5.0]);
+        assert_eq!(work.shifts(2, false), (8.0, 9.0));
+        assert_eq!(work.shifts(2, true), (10.5, 49.0));
+    }
 }
