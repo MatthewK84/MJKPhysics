@@ -13,7 +13,9 @@ mod modes;
 mod rates;
 mod trim;
 
-pub use design::{ADDED_DAMPING_PER_S, ANGLE_PER_S, INTEGRAL_PER_S, design};
+pub use design::{
+    ADDED_DAMPING_PER_S, ANGLE_PER_S, INTEGRAL_PER_S, design, design_energy, guidance, turn_limits,
+};
 pub use jacobian::{STEP, jacobian};
 pub use least_squares::{MAX_ITERATIONS, Search, TOLERANCE, least_squares};
 pub use linear::{Linear, LinearModel, StateName, linearize};
