@@ -169,7 +169,7 @@ impl WingFlight {
             *angle = angle.clamp(low, high);
         }
         let given = self.plant.mixer.controls(&self.held_rad);
-        let cut = |wanted: f64, found: f64| (wanted - found).abs() > CUT_RAD;
+        let cut = |wanted: f64, found: f64| (CUT_RAD..).contains(&(wanted - found).abs());
         self.feedback = WingFeedback {
             elevator_cut: cut(asked.elevator_rad, given.elevator_rad),
             aileron_cut: cut(asked.aileron_rad, given.aileron_rad),
