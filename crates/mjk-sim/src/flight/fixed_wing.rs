@@ -343,6 +343,14 @@ impl FixedWingPlant {
         self.loads_in(&y.body.to_state()?, y)
     }
 
+    /// The propeller's speed in state `y`, rad/s.
+    #[must_use]
+    pub fn propeller_speed_rad_s(&self, y: &FixedWingState) -> f64 {
+        let airspeed_m_s = y.body.velocity.norm();
+        self.propulsor
+            .speed_rad_s(&y.power, airspeed_m_s, &self.air)
+    }
+
     /// The supply in state `y`, Eqs. (BAT-6) and (BAT-7); none if a model refuses the state.
     #[must_use]
     pub fn bus(&self, y: &FixedWingState) -> Option<Bus> {

@@ -81,6 +81,9 @@ const PROPELLER: PropellerShape = {
 };
 
 const SHAPE: AirframeShape = {
+  wings: [],
+  surfaces: [],
+  fuselages: [],
   frameMaterial: 'plastic',
   body: { center: [0, 0, 0], size: [0.12, 0.1, 0.03] },
   armWidthM: 0.02,

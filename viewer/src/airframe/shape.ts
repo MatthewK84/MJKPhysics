@@ -54,6 +54,57 @@ export interface PropellerShape {
   readonly rotors: readonly RotorShape[];
 }
 
+/** A wing's section at one place. */
+export interface WingSection {
+  readonly leadingEdge: NedVector;
+  /** From the leading edge to the trailing edge. */
+  readonly aft: NedVector;
+  /** As long as the chord, square to it, toward the upper surface. */
+  readonly up: NedVector;
+}
+
+/** The part of a strip that turns. */
+export interface FlapShape {
+  /** The surface it belongs to, as `SurfaceShape.index`. */
+  readonly surface: number;
+  /** Where it begins, in chords from the leading edge. */
+  readonly hinge: number;
+}
+
+/** A piece of a wing, straight between its inner and its outer section. */
+export interface WingStrip {
+  readonly ends: readonly [inner: WingSection, outer: WingSection];
+  readonly flap?: FlapShape;
+}
+
+/** One half of a wing, or the whole of one that is not mirrored. */
+export interface WingShape {
+  /** From the trailing edge over the top to the leading edge and back. */
+  readonly section: readonly SectionPoint[];
+  /** Root to tip. */
+  readonly strips: readonly WingStrip[];
+}
+
+/** A control surface's hinge. */
+export interface SurfaceShape {
+  /** Its place in the airframe file, from 0, which is also its place in the state. */
+  readonly index: number;
+  readonly name: string;
+  /** A point on its hinge line. */
+  readonly hinge: NedVector;
+  /** The hinge line's direction, of length 1: a positive angle turns about it by the right hand. */
+  readonly axis: NedVector;
+  readonly minRad: number;
+  readonly maxRad: number;
+}
+
+/** An elliptical cross-section of a fuselage, upright and across the forward axis. */
+export interface CrossSection {
+  readonly center: NedVector;
+  readonly widthM: number;
+  readonly heightM: number;
+}
+
 export interface LandingGear {
   readonly kind: LandingGearKind;
   /** From the underside of the body to the ground. */
@@ -64,6 +115,7 @@ export interface AirframeShape {
   readonly frameMaterial: FrameMaterial;
   /** `#rrggbb`. */
   readonly color?: string;
+  /** Of a vehicle without wings. */
   readonly body: Box;
   readonly armWidthM: number;
   readonly motorDiameterM: number;
@@ -79,6 +131,12 @@ export interface AirframeShape {
   /** Where the airframe's drag acts, if its file gives it any. */
   readonly centerOfPressure?: NedVector;
   readonly propellers: readonly PropellerShape[];
+  /** Wings, tails and fins; empty for a vehicle that has none. */
+  readonly wings: readonly WingShape[];
+  /** In the airframe file's order. */
+  readonly surfaces: readonly SurfaceShape[];
+  /** Each one's cross-sections, nose to tail. */
+  readonly fuselages: readonly (readonly CrossSection[])[];
 }
 
 /** Every rotor, propeller by propeller. */

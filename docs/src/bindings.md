@@ -3,11 +3,12 @@
 The engine runs in a web page as a WebAssembly module
 ([ADR 0004](adr/0004-renderer-stack.md)). Two layers sit between it and the page:
 
-- **`crates/mjk-wasm`**, in Rust, exports a scenario in flight. `wasm-bindgen` generates its
+- **`crates/mjk-wasm`**, in Rust, exports a scenario or a
+  [route](scenarios.md#routes-for-fixed-wing-aircraft) in flight. `wasm-bindgen` generates its
   JavaScript and its TypeScript definitions.
 - **`viewer/src/engine.ts`**, in TypeScript, wraps the generated code. The viewer uses only this.
 
-Both fly the same `Session` that `mjk run` flies, so a flight in the browser ends with the
+Both fly the same sessions that `mjk run` flies, so a flight in the browser ends with the
 fingerprint the command line prints.
 
 ## Flying a scenario
@@ -35,7 +36,7 @@ Here `text`, `resolve` and `draw` stand for the page's own code.
 |---|---|
 | `loadEngine(source?)` | the engine, loaded from beside the module or from `source` |
 | `engine.airframeFile(scenario)` | the airframe file the scenario names, relative to the scenario |
-| `engine.start(scenario, airframe)` | a flight at tick 0, in trimmed hover |
+| `engine.start(scenario, airframe)` | a flight at tick 0, in trimmed hover, or trimmed level flight on a route |
 | `engine.airframeShape(scenario, airframe)` | the airframe's shape, to draw it |
 | `engine.fields`, `engine.fieldIndex(name)` | the state's field names in order, and one field's place |
 | `flight.step(ticks)` | advances 1 ms a tick, stops at the scenario's end, returns the ticks flown |
@@ -49,7 +50,8 @@ Here `text`, `resolve` and `draw` stand for the page's own code.
 | `flight.finished()`, `flight.stateHash()` | whether the flight is over, and the fingerprint |
 | `flight.dispose()` | frees the flight's memory |
 
-As on the command line, a scenario needs a quadrotor.
+As on the command line, a scenario needs a quadrotor and a route a fixed-wing aircraft. Everything below
+holds for both, except that a route can't be flown by hand yet.
 
 ## Flying by hand
 
@@ -76,7 +78,7 @@ The modes are `acro`, `angle`, `altitude` and `position`;
 
 ## The state
 
-The state is 29 64-bit floats in WebAssembly memory. `flight.state()` returns a view of them, not a
+The state is 37 64-bit floats in WebAssembly memory. `flight.state()` returns a view of them, not a
 copy, so the next step changes the numbers in it. Copy the view to keep a moment of the flight.
 
 | Fields | Meaning | Unit |
@@ -91,6 +93,10 @@ copy, so the next step changes the numbers in it. Copy the view to keep a moment
 | `bus_voltage`, `battery_current` | the battery's terminal voltage and the current it delivers | V, A |
 | `charge_drawn` | charge drawn since full | A·s |
 | `rotor_angle_0`, `rotor_angle_1`, `rotor_angle_2`, `rotor_angle_3` | how far each rotor has turned since the start, in its own direction | rad |
+| `surface_angle_0`, `surface_angle_1`, `surface_angle_2`, `surface_angle_3`, `surface_angle_4`, `surface_angle_5`, `surface_angle_6`, `surface_angle_7` | each control surface's deflection, in the airframe file's order: the angle its [servo](models/actuators.md) has reached, not the one it is told | rad |
+
+An aircraft on a route has its propeller in the first place, and the throttle as `command_0`. A rotor or
+surface that a vehicle does not have reads 0.
 
 The order is defined once, in `crates/mjk-sim/src/snapshot.rs`. Find a field by its name, not by a
 number written in the page.
@@ -130,15 +136,18 @@ their gyroscopic moment, Eq. (VEH-3) of [the vehicle](models/vehicle.md), which 
 A number that a flight does not have is NaN, never 0: an attitude asked for in acro, an angular velocity
 asked for by the [geometric controller](models/flight-control.md), the current of a motor in the `lag`
 tier, the drag of an airframe whose file has none, or a position asked for while a pilot flies by
-angles. The order is defined in `crates/mjk-sim/src/telemetry.rs`.
+angles. A fixed-wing aircraft has no yaw angle asked for, and its drag is part of `aero_force`, the force of
+the air on the whole aircraft with its propeller. Its `position_setpoint` is the nearest point of the
+route's leg. The order is defined in `crates/mjk-sim/src/telemetry.rs`.
 
 ## An airframe's shape
 
 `engine.airframeShape` returns plain objects, copied out of WebAssembly memory: the body, arms,
-motors, battery and landing gear, and each propeller with its blade stations, its airfoil's outline and
-the rotors that carry it (`viewer/src/airframe/shape.ts`). Lengths are in meters. Positions are in body
+motors, battery and landing gear, each propeller with its blade stations, its airfoil's outline and
+the rotors that carry it, and an aircraft's wings, control surfaces and fuselages
+(`viewer/src/airframe/shape.ts`). Lengths are in meters. Positions are in body
 axes from the center of mass, the point the state's position gives. A rotor's `index` is the number in
-its `rotor_speed_` field. `reference` is the airframe's reference point, where a model's origin goes,
+its `rotor_speed_` field, and a surface's the number in its `surface_angle_` field. `reference` is the airframe's reference point, where a model's origin goes,
 `massKg` is its mass, and `centerOfPressure` is where the drag acts, if the file gives any.
 [Airframe shapes](airframe-shapes.md) describes how the viewer draws it.
 
@@ -149,10 +158,10 @@ A failure is thrown as an `EngineError`: a JavaScript `Error` with the engine's 
 
 | Kind | Cause |
 |---|---|
-| `ConfigError` | a scenario or airframe is malformed, or the airframe is not a quadrotor; the message names the file and field. Or a pilot's command has a stick out of range, which it names |
+| `ConfigError` | a scenario or airframe is malformed, or the airframe is not a quadrotor, or for a route not a fixed-wing aircraft; the message names the file and field. Or a pilot's command has a stick out of range, which it names |
 | `NumericalError` | the state stopped being finite; the message names the quantity and time, and the flight stays at that tick |
 | `ConvergenceError` | a solver did not converge |
-| `SimulationError` | the vehicle could not be built or trimmed in hover, or its controller has no pilot's modes |
+| `SimulationError` | the vehicle could not be built or trimmed in hover, its controller has no pilot's modes, or a route is given a pilot |
 
 A tick count that is not a whole number from 0 to 4,294,967,295 is a `RangeError`. JavaScript would
 otherwise turn −1 into the largest count and fly to the end.
@@ -161,8 +170,8 @@ otherwise turn −1 into the largest count and fly to the end.
 
 | Property | Check |
 |---|---|
-| A step allocates nothing | `crates/mjk-wasm/tests/step_allocations.rs` flies 30 s under a counting allocator, natively, and 6 s with a pilot |
-| Every flight is the native one | `viewer/tests/scenarios.test.ts` flies every file in `scenarios/` in both builds; at every tick the fingerprint and every field of the state and the telemetry must be equal to the bit |
+| A step allocates nothing | `crates/mjk-wasm/tests/step_allocations.rs` flies 30 s under a counting allocator, natively, 6 s with a pilot, and 60 s of a route |
+| Every flight is the native one | `viewer/tests/scenarios.test.ts` flies every file in `scenarios/` and the folders below it in both builds; at every tick the fingerprint and every field of the state and the telemetry must be equal to the bit |
 | A flight flown by hand is the native one | `viewer/tests/pilot.test.ts` flies three airframes through every mode and has `mjk replay` fly the logs again |
 | The size of a step changes nothing | `viewer/tests/engine.test.ts` flies the 60 s square in one step, and in the 16 and 17 ticks of a 60 Hz display |
 | Pausing, slowing or turning back changes nothing | `viewer/tests/time.test.ts` ([Time controls](viewer.md#time-controls)) |
@@ -184,6 +193,11 @@ the next double. It named the same tick and rotor for all five scenarios.
 Some state is only in the fingerprint, such as the controllers' integrators. If that differs first,
 the job gives that tick and the first field to follow.
 
-These checks run under Node; the [viewer's](viewer.md#what-ci-checks) run in a browser. All five example scenarios
+Half of the module reads the files, once for each flight. So the browser's build optimizes `mjk-sim`, which
+does that, for size, and the models it calls for speed. That took 64 KB off the download and a quarter off
+the speed: the 60 s square flies in 1.3 s instead of 1.0 s on the machine that measured both. The results
+are the same to the bit.
+
+These checks run under Node; the [viewer's](viewer.md#what-ci-checks) run in a browser. All the example scenarios and routes
 use rotor models cheap enough to fly in a second or two. Blade element rotors are compared by the
 *Native and WebAssembly agree* job, in a WebAssembly build of `mjk` rather than of the bindings.

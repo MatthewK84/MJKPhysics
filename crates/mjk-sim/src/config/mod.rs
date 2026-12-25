@@ -21,6 +21,7 @@ mod body;
 mod document;
 mod drive;
 mod fixed_wing;
+mod fuselage;
 mod inflow;
 mod mass;
 mod page;
@@ -45,6 +46,9 @@ pub use fixed_wing::{
     AerodynamicsConfig, ControlSurface, ControlSurfaceConfig, DragTermsConfig, FixedWing,
     FixedWingConfig, LateralConfig, LongitudinalConfig, Panel, PanelConfig, ReferenceConfig, Servo,
     ServoConfig, Side, StallConfig, Wing, WingConfig,
+};
+pub use fuselage::{
+    CrossSection, CrossSectionConfig, Fuselage, FuselageConfig, MAX_CROSS_SECTIONS,
 };
 pub use inflow::{InflowKind, RotorChoice, inflow_profile};
 pub use mass::{ComponentConfig, MassConfig, ShapeKind};

@@ -33,6 +33,10 @@ export class AirframeDrawing {
      */
     readonly frame_material: string;
     /**
+     * Fuselages, pods and booms.
+     */
+    readonly fuselages: FuselageDrawing[];
+    /**
      * What the vehicle stands on, as `[visual]` names it, if the file says.
      */
     readonly landing_gear: string | undefined;
@@ -65,6 +69,28 @@ export class AirframeDrawing {
      * The airframe's reference point, where a model's origin goes.
      */
     readonly reference: Float64Array;
+    /**
+     * Every control surface, in the airframe file's order.
+     */
+    readonly surfaces: SurfaceDrawing[];
+    /**
+     * Wings, tails and fins.
+     */
+    readonly wings: WingDrawing[];
+}
+
+/**
+ * A fuselage's cross-sections.
+ */
+export class FuselageDrawing {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * The elliptical cross-sections, nose to tail. Five numbers each: the center, the width and
+     * the height.
+     */
+    readonly sections: Float64Array;
 }
 
 /**
@@ -123,7 +149,7 @@ export class RotorDrawing {
 }
 
 /**
- * A scenario in flight, with a copy of its state for JavaScript to read in place.
+ * A scenario or a route in flight, with a copy of its state for JavaScript to read in place.
  */
 export class Sim {
     free(): void;
@@ -137,7 +163,7 @@ export class Sim {
      * # Errors
      *
      * Throws a `ConfigError` for another mode or a value out of range, and a `SimulationError` if the airframe's
-     * controller has no pilot's modes.
+     * controller has no pilot's modes or a route is flown.
      */
     command(mode: string, roll: number, pitch: number, yaw: number, throttle: number): void;
     /**
@@ -149,12 +175,13 @@ export class Sim {
      */
     length(): number;
     /**
-     * Starts a scenario from the text of its file and of the airframe file it names
+     * Starts a scenario or a route from the text of its file and of the airframe file it names
      * (`airframe_file` says which).
      *
      * # Errors
      *
-     * Throws a `ConfigError` if either text is malformed or the airframe is not a quadrotor, and
+     * Throws a `ConfigError` if either text is malformed or the airframe is not a quadrotor, or for a
+     * route not a fixed-wing aircraft, and
      * a `SimulationError` if the vehicle cannot be built or trimmed in hover.
      */
     constructor(scenario_toml: string, airframe_toml: string);
@@ -197,6 +224,75 @@ export class Sim {
 }
 
 /**
+ * A piece of a wing, straight between two sections.
+ */
+export class StripDrawing {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * The inner section, then the outer one. Nine numbers each: the leading edge, the vector from
+     * there to the trailing edge, and one as long square to it, toward the upper surface.
+     */
+    readonly ends: Float64Array;
+    /**
+     * Where the hinge is, in chords from the leading edge, if there is one.
+     */
+    readonly hinge: number | undefined;
+    /**
+     * The control surface behind the hinge, by its place in the airframe file, if there is one.
+     */
+    readonly surface: number | undefined;
+}
+
+/**
+ * A control surface's hinge.
+ */
+export class SurfaceDrawing {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * The direction of its hinge line, of length 1, about which a positive angle turns it by the
+     * right-hand rule.
+     */
+    readonly axis: Float64Array;
+    /**
+     * A point on its hinge line.
+     */
+    readonly hinge: Float64Array;
+    /**
+     * Its place in the airframe file, from 0, which is also its place in the state.
+     */
+    readonly index: number;
+    /**
+     * Its lowest and highest angle.
+     */
+    readonly limits: Float64Array;
+    /**
+     * What the file calls it.
+     */
+    readonly name: string;
+}
+
+/**
+ * One half of a wing, or the whole of one that is not mirrored.
+ */
+export class WingDrawing {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * The outline of its section, in chords: two numbers a point, aft and up.
+     */
+    readonly section: Float64Array;
+    /**
+     * Its strips, root to tip.
+     */
+    readonly strips: StripDrawing[];
+}
+
+/**
  * The shape of the airframe a scenario names, from the text of both files.
  *
  * # Errors
@@ -229,9 +325,13 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_airframedrawing_free: (a: number, b: number) => void;
+    readonly __wbg_fuselagedrawing_free: (a: number, b: number) => void;
     readonly __wbg_propellerdrawing_free: (a: number, b: number) => void;
     readonly __wbg_rotordrawing_free: (a: number, b: number) => void;
     readonly __wbg_sim_free: (a: number, b: number) => void;
+    readonly __wbg_stripdrawing_free: (a: number, b: number) => void;
+    readonly __wbg_surfacedrawing_free: (a: number, b: number) => void;
+    readonly __wbg_wingdrawing_free: (a: number, b: number) => void;
     readonly airframe_drawing: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly airframe_file: (a: number, b: number) => [number, number, number, number];
     readonly airframedrawing_arm_width: (a: number) => number;
@@ -240,6 +340,7 @@ export interface InitOutput {
     readonly airframedrawing_center_of_pressure: (a: number) => [number, number];
     readonly airframedrawing_color: (a: number) => [number, number];
     readonly airframedrawing_frame_material: (a: number) => [number, number];
+    readonly airframedrawing_fuselages: (a: number) => [number, number];
     readonly airframedrawing_landing_gear: (a: number) => [number, number];
     readonly airframedrawing_landing_gear_height: (a: number) => [number, number];
     readonly airframedrawing_mass: (a: number) => number;
@@ -248,6 +349,9 @@ export interface InitOutput {
     readonly airframedrawing_motor_height: (a: number) => number;
     readonly airframedrawing_propellers: (a: number) => [number, number];
     readonly airframedrawing_reference: (a: number) => [number, number];
+    readonly airframedrawing_surfaces: (a: number) => [number, number];
+    readonly airframedrawing_wings: (a: number) => [number, number];
+    readonly fuselagedrawing_sections: (a: number) => [number, number];
     readonly propellerdrawing_blades: (a: number) => number;
     readonly propellerdrawing_radius: (a: number) => number;
     readonly propellerdrawing_rotors: (a: number) => [number, number];
@@ -268,7 +372,17 @@ export interface InitOutput {
     readonly sim_telemetry_ptr: (a: number) => number;
     readonly sim_touchdown_speed: (a: number) => [number, number];
     readonly snapshot_fields: () => [number, number];
+    readonly stripdrawing_ends: (a: number) => [number, number];
+    readonly stripdrawing_hinge: (a: number) => [number, number];
+    readonly stripdrawing_surface: (a: number) => number;
+    readonly surfacedrawing_axis: (a: number) => [number, number];
+    readonly surfacedrawing_hinge: (a: number) => [number, number];
+    readonly surfacedrawing_index: (a: number) => number;
+    readonly surfacedrawing_limits: (a: number) => [number, number];
+    readonly surfacedrawing_name: (a: number) => [number, number];
     readonly telemetry_fields: () => [number, number];
+    readonly wingdrawing_section: (a: number) => [number, number];
+    readonly wingdrawing_strips: (a: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;

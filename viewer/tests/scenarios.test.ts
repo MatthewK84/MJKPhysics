@@ -18,7 +18,9 @@ import type { Trace } from './compare.ts';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const SCENARIOS = path.join(ROOT, 'scenarios');
-const names = readdirSync(SCENARIOS).filter((name) => name.endsWith('.toml'));
+const names = readdirSync(SCENARIOS, { recursive: true, encoding: 'utf8' }).filter((name) =>
+  name.endsWith('.toml'),
+);
 const engine: Engine = await loadEngine(
   readFileSync(path.join(ROOT, 'viewer/src/wasm/mjk_wasm_bg.wasm')),
 );
@@ -69,7 +71,10 @@ for (const name of names) {
   void test(`${name} is the same flight natively and in WebAssembly, at every tick`, () => {
     const file = path.join(SCENARIOS, name);
     const scenario = readFileSync(file, 'utf8');
-    const airframe = readFileSync(path.join(SCENARIOS, engine.airframeFile(scenario)), 'utf8');
+    const airframe = readFileSync(
+      path.join(path.dirname(file), engine.airframeFile(scenario)),
+      'utf8',
+    );
     const native = flyNatively(file);
     const flight = engine.start(scenario, airframe);
     // Room for one row more than the native flight has, so a longer one shows.

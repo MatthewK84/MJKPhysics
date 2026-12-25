@@ -14,6 +14,8 @@ const SCENARIO: &str = include_str!("../../../scenarios/hover.toml");
 const AIRFRAME: &str = include_str!("../../../airframes/example-quadrotor.toml");
 const CRAZYFLIE_HOVER: &str = include_str!("../../../scenarios/crazyflie-hover.toml");
 const CRAZYFLIE: &str = include_str!("../../../airframes/crazyflie-2.toml");
+const ROUTE: &str = include_str!("../../../scenarios/fixed-wing/x8-rectangle.toml");
+const X8: &str = include_str!("../../../airframes/skywalker-x8.toml");
 const PAGE: &str = include_str!("../../../docs/src/bindings.md");
 
 fn refused(scenario: &str, airframe: &str) -> Option<Failure> {
@@ -101,7 +103,7 @@ fn the_field_names_are_distinct_and_in_the_book() {
     }
     names.sort();
     names.dedup();
-    assert_eq!(names.len(), 29 + 43);
+    assert_eq!(names.len(), 37 + 43);
 }
 
 fn near(found: &[f64], expected: &[f64]) -> bool {
@@ -209,4 +211,73 @@ fn a_piloted_flight_that_comes_down_says_how_fast() {
     let speed = sim.touchdown_speed().expect("came down");
     // From 5 m, nearly in free fall: at most √(2 · 9.81 · 5) = 9.9 m/s.
     assert!((8.0..9.9).contains(&speed), "{speed} m/s after {flown} ms");
+}
+
+#[test]
+fn a_route_is_flown_like_a_scenario() {
+    assert_eq!(
+        airframe_file(ROUTE).ok().as_deref(),
+        Some("../../airframes/skywalker-x8.toml")
+    );
+    let mut sim = Sim::new(ROUTE, X8).expect("starts");
+    assert_eq!(sim.length(), 240_000);
+    assert_eq!(sim.step(1000).expect("finite"), 1000);
+    assert!(!sim.finished());
+    let log = sim.run_log().expect("writes");
+    assert!(log.contains(r#""inputs":[],"#));
+    assert!(log.contains(&format!(r#""final_hash":"{}""#, sim.state_hash())));
+    let refused = sim
+        .command("angle", 0.0, 0.0, 0.0, 0.0)
+        .expect_err("no pilot");
+    assert_eq!(refused.kind, FailureKind::Simulation);
+    assert_eq!(refused.message, "a route cannot be flown by hand yet");
+    assert_eq!(sim.touchdown_speed(), None);
+    let wrong = Sim::new(ROUTE, AIRFRAME).err().expect("refused");
+    assert_eq!(wrong.kind, FailureKind::Config);
+}
+
+#[test]
+fn an_aircraft_is_drawn_with_its_wings_and_surfaces() {
+    let drawing = airframe_drawing(ROUTE, X8).expect("loads");
+    let wings = drawing.wings();
+    assert_eq!(wings.len(), 4);
+    let right = wings.first().expect("a wing");
+    assert_eq!(right.section().len(), 82);
+    let strips = right.strips();
+    let flaps: Vec<Option<usize>> = strips.iter().map(mjk_wasm::StripDrawing::surface).collect();
+    assert_eq!(flaps, [None, None, Some(1), None]);
+    let hinges: Vec<f64> = strips
+        .iter()
+        .filter_map(mjk_wasm::StripDrawing::hinge)
+        .collect();
+    assert!(near(&hinges, &[0.8]));
+    let ends = strips.first().expect("a strip").ends();
+    assert_eq!(ends.len(), 18);
+    // The root: its leading edge, then a chord aft and a chord up.
+    let root = [0.36, 0.0, 0.0, -0.62, 0.0, 0.0, 0.0, 0.0, -0.62];
+    assert!(
+        near(ends.get(..9).expect("nine numbers"), &root),
+        "{ends:?}"
+    );
+    let surfaces = drawing.surfaces();
+    let elevon = surfaces.get(1).expect("two elevons");
+    assert_eq!(
+        (elevon.index(), elevon.name().as_str()),
+        (1, "right elevon")
+    );
+    let limit = 20.0_f64.to_radians();
+    assert!(near(&elevon.limits(), &[-limit, limit]));
+    let axis = elevon.axis();
+    assert!(axis.get(1).is_some_and(|east| *east > 0.8), "{axis:?}");
+    assert!(
+        elevon
+            .hinge()
+            .get(1)
+            .is_some_and(|east| (east - 0.3535).abs() < 1e-12)
+    );
+    let fuselages = drawing.fuselages();
+    let body = fuselages.first().expect("a body").sections();
+    assert_eq!(body.len(), 40);
+    let nose = body.get(..5).expect("five numbers");
+    assert!(near(nose, &[0.415, 0.0, 0.0, 0.03, 0.024]), "{nose:?}");
 }
