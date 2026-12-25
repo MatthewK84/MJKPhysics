@@ -248,8 +248,8 @@ refused naming it, for example `route[3]`.
 | `height` | `max_m` | Height above or below it, m |
 | `airspeed` | `max_m_s` | Difference from the airspeed asked for, m/s |
 
-Each takes `from_s` and `to_s` as above. The two examples are in `scenarios/fixed-wing/`. The viewer does not fly
-them yet ([#52](https://github.com/MatthewK84/MJKPhysics/issues/52)).
+Each takes `from_s` and `to_s` as above. The two examples are in `scenarios/fixed-wing/`. The
+[viewer](viewer.md) flies them as `?scenario=fixed-wing/x8-rectangle` and `?scenario=fixed-wing/aerosonde-speeds`.
 
 | Route | Flies | Assertion | Limit | Worst |
 |---|---|---|---:|---:|

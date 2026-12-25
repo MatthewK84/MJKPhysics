@@ -105,6 +105,13 @@ export function plastic(base: Color, roughness = 0.5): MeshStandardNodeMaterial 
   return new MeshStandardNodeMaterial({ color: base, roughness });
 }
 
+/** Painted fiberglass, under clear lacquer. */
+export function composite(base: Color): MeshPhysicalNodeMaterial {
+  const material = new MeshPhysicalNodeMaterial({ color: base, roughness: 0.45, clearcoat: 0.5 });
+  material.clearcoatRoughness = 0.15;
+  return material;
+}
+
 /** The material of the body and arms, in `base`. */
 export function frameMaterial(
   kind: FrameMaterial,
@@ -122,5 +129,7 @@ export function frameMaterial(
       return foam(base);
     case 'plastic':
       return plastic(base);
+    case 'composite':
+      return composite(base);
   }
 }

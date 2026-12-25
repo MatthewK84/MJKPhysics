@@ -10,6 +10,7 @@ import type { BufferGeometry } from 'three/webgpu';
 import { toRenderPosition } from '../frames.ts';
 import type { NedVector } from '../frames.ts';
 import type { Box } from './shape.ts';
+import { minus, moved } from './vectors.ts';
 
 const SEGMENTS = 20;
 /** Corners on each side of a box. */
@@ -81,16 +82,7 @@ export function rod(
     .translate(...start.addScaledVector(along, 0.5).toArray());
 }
 
-/** The point `distance` from `from` along `direction`. */
-export function moved(from: NedVector, direction: NedVector, distance: number): NedVector {
-  return [
-    from[0] + direction[0] * distance,
-    from[1] + direction[1] * distance,
-    from[2] + direction[2] * distance,
-  ];
-}
-
 /** The point a share `share` of the way from `from` to `to`. */
 export function between(from: NedVector, to: NedVector, share: number): NedVector {
-  return moved(from, [to[0] - from[0], to[1] - from[1], to[2] - from[2]], share);
+  return moved(from, minus(to, from), share);
 }

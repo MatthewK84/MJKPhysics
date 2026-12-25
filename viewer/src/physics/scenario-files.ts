@@ -26,9 +26,9 @@ export function scenarioText(files: Files, name: string): string {
   return text;
 }
 
-/** The text of the airframe file at `relative`, the path a scenario gives from its own folder. */
-export function airframeText(files: Files, relative: string): string {
-  const { pathname } = new URL(relative, `file://${FOLDER}`);
+/** The text of the airframe file at `relative`, the path that `scenario` gives from its own folder. */
+export function airframeText(files: Files, scenario: string, relative: string): string {
+  const { pathname } = new URL(relative, `file://${FOLDER}${scenario}`);
   const text = Object.hasOwn(files, pathname) ? files[pathname] : undefined;
   if (text === undefined) {
     throw new Error(`The scenario's airframe file, ${relative}, is not built into the page.`);

@@ -212,3 +212,18 @@ test('a radio and a press that come before the page is ready are not lost', asyn
   await expect(page.locator('#input option:checked')).toHaveText('EdgeTX Test radio Joystick');
   await expect(page.locator('#calibrate')).toBeVisible();
 });
+
+test('an aircraft on a route says that it cannot be flown by hand, and goes on', async ({
+  page,
+}) => {
+  await page.goto('?scenario=fixed-wing/x8-rectangle');
+  await expect(page.locator('#status')).toHaveText('Flying');
+  await expect(page.locator('#note')).toHaveText(/^This aircraft flies its route by itself\./);
+  await expect(page.getByRole('button', { name: 'Take control' })).toBeHidden();
+  // Going back does not offer it either.
+  await page.getByRole('button', { name: 'Pause' }).click();
+  await page.getByRole('slider').press('Home');
+  await expect(page.locator('#time')).toHaveText('0.0 s');
+  await expect(page.getByRole('button', { name: 'Take control' })).toBeHidden();
+  await expect(page.locator('#mode')).toHaveText('Mission');
+});

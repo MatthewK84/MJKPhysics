@@ -135,11 +135,12 @@ export class FlightScene {
     const attitude = new Quaternion(...toRenderAttitude(pose.attitude));
     this.#subject = { ...this.#subject, place, attitude };
     if (this.#vehicle !== undefined) {
-      const { group, turn } = this.#vehicle;
+      const { group, turn, deflect } = this.#vehicle;
       group.position.copy(place);
       group.quaternion.copy(attitude);
       group.visible = true;
       turn(pose.rotors, this.#shutter);
+      deflect(pose.surfaces);
     }
     this.#fit();
     const dtS = (timeMs - (this.#shownMs ?? timeMs)) / 1000;

@@ -1,5 +1,6 @@
 /**
- * Everything of an airframe that does not turn: body, arms, motors, battery and landing gear.
+ * Everything of an airframe that does not turn: body, arms, motors, battery and landing gear, or, for
+ * an aircraft with wings, its wings, fuselages, motors and battery.
  *
  * The sizes come from the airframe file; the book's Airframe shapes page lists the proportions
  * used here for what the file does not say. Parts of one material become one geometry, so each
@@ -10,9 +11,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 import type { NedVector } from '../frames.ts';
 import { HUB } from './coverage.ts';
-import { rotorsOf } from './shape.ts';
+import { fuselageGeometry } from './fuselage.ts';
+import { hasWings, rotorsOf } from './shape.ts';
 import type { AirframeShape, Box, LandingGear, RotorShape } from './shape.ts';
-import { bar, between, block, moved, rod } from './solids.ts';
+import { bar, between, block, rod } from './solids.ts';
+import { dot, moved } from './vectors.ts';
+import { fixedWings } from './wing.ts';
 
 /** What a part is made of: the frame's material, molded plastic, and so on. */
 export type PartKind = 'frame' | 'trim' | 'motor' | 'battery' | 'front';
@@ -39,10 +43,6 @@ const RAIL = { length: 1.7, radius: 0.32, lean: 0.45 } as const;
 /** How thick the arms are, from top to bottom. */
 function armHeightM({ frameMaterial, armWidthM, body }: AirframeShape): number {
   return frameMaterial === 'carbon-fiber' ? armWidthM : Math.min(armWidthM, body.size[2]);
-}
-
-function dot(a: NedVector, b: NedVector): number {
-  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 }
 
 /** How far the body's center is below the hub, along the rotor's axis. */
@@ -153,17 +153,42 @@ function gearParts(shape: AirframeShape, { kind, heightM }: LandingGear): readon
     : [-1, 1].flatMap((side) => skidParts(shape, side, groundZ));
 }
 
-/** The vehicle without its propellers: one geometry for each kind of part it has. */
-export function frameGeometries(shape: AirframeShape): ReadonlyMap<PartKind, BufferGeometry> {
-  const { battery, landingGear } = shape;
-  const parts: readonly Part[] = [
+/** The motor of an aircraft with wings: between its hub and the center of mass, whichever way it faces. */
+function wingMotor(
+  { motorDiameterM, motorHeightM }: AirframeShape,
+  { hub, axis }: RotorShape,
+): Part {
+  const isAheadOfHub = dot(hub, axis) < 0;
+  const end = moved(hub, axis, isAheadOfHub ? motorHeightM : -motorHeightM);
+  return { kind: 'motor', geometry: rod(end, hub, motorDiameterM / 2) };
+}
+
+function wingedParts(shape: AirframeShape): readonly Part[] {
+  const frame = [...fixedWings(shape), ...shape.fuselages.map(fuselageGeometry)];
+  return [
+    ...frame.map((geometry): Part => ({ kind: 'frame', geometry })),
+    ...rotorsOf(shape).map((rotor) => wingMotor(shape, rotor)),
+  ];
+}
+
+function rotorcraftParts(shape: AirframeShape): readonly Part[] {
+  const { landingGear } = shape;
+  return [
     ...bodyParts(shape),
     ...rotorsOf(shape).flatMap((rotor) => armParts(shape, rotor)),
     ...shape.propellers.flatMap(({ rotors, radiusM }) =>
       rotors.flatMap((rotor) => motorParts(shape, rotor, radiusM)),
     ),
-    ...(battery === undefined ? [] : [{ kind: 'battery', geometry: block(battery) } as const]),
     ...(landingGear === undefined ? [] : gearParts(shape, landingGear)),
+  ];
+}
+
+/** The vehicle without what turns: one geometry for each kind of part it has. */
+export function frameGeometries(shape: AirframeShape): ReadonlyMap<PartKind, BufferGeometry> {
+  const { battery } = shape;
+  const parts: readonly Part[] = [
+    ...(hasWings(shape) ? wingedParts(shape) : rotorcraftParts(shape)),
+    ...(battery === undefined ? [] : [{ kind: 'battery', geometry: block(battery) } as const]),
   ];
   const kinds = [...new Set(parts.map(({ kind }) => kind))];
   return new Map(

@@ -9,7 +9,7 @@ picture side by side.
 | Pictures | Size |
 |---|---|
 | Each airframe, camera, lens and time of day, a rolling shutter and the [overlays](overlays.md), at fixed moments of the example scenarios | the scene, 640×360 |
-| The list of overlays and the setup of a pilot's input | the page, 1366×768 |
+| The list of overlays, for a quadrotor and for an aircraft with wings, and the setup of a pilot's input | the page, 1366×768 |
 | The page in four states | the page, at 1366×768, 1920×1080 and 2560×1440 |
 
 The four states are the ones that [ADR 0007](adr/0007-interface-standard.md) asks for:
