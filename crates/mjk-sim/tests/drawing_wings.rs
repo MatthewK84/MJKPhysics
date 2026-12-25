@@ -138,8 +138,8 @@ dihedral = { value = 90, unit = "deg", source = "estimate" }
 
 /// The X8's file with the wing worked out by hand, its reference area to match, and its center of
 /// mass moved.
-fn by_hand() -> Result<Drawing, Failure> {
-    let (before, rest) = X8.split_once("[fixed_wing.wings.main]").ok_or("a wing")?;
+fn by_hand(x8: &str) -> Result<Drawing, Failure> {
+    let (before, rest) = x8.split_once("[fixed_wing.wings.main]").ok_or("a wing")?;
     let (_, after) = rest
         .split_once("[fixed_wing.wings.winglets]")
         .ok_or("winglets")?;
@@ -160,7 +160,7 @@ fn by_hand() -> Result<Drawing, Failure> {
 
 #[test]
 fn a_wing_is_where_its_panels_put_it() -> Result<(), Failure> {
-    let shape = by_hand()?;
+    let shape = by_hand(X8)?;
     let halves: Vec<Vec<&Strip>> = shape
         .wings
         .iter()
@@ -177,6 +177,9 @@ fn a_wing_is_where_its_panels_put_it() -> Result<(), Failure> {
         let (cos, chord) = (0.75_f64.sqrt(), 0.8);
         assert!(near(inner.aft_m, [-cos * chord, 0.0, 0.5 * chord]));
         assert!(near(inner.up_m, [-0.5 * chord, 0.0, -cos * chord]));
+        // The first panel's twist takes the incidence away by its end.
+        let joint = half.get(1).ok_or("a strip")?.ends[1];
+        assert!(near(joint.aft_m, [-0.4, 0.0, 0.0]), "{joint:?}");
         // The last panel stands on the end of the first, without incidence.
         let foot = tip.ends[1];
         assert!(
@@ -219,6 +222,19 @@ fn a_wing_is_cut_where_its_surfaces_are() -> Result<(), Failure> {
             .skip(2)
             .all(|half| half.strips.len() == 1)
     );
+    Ok(())
+}
+
+/// A surface that begins where a panel does, give or take rounding, does not leave a sliver there.
+#[test]
+fn a_cut_beside_a_joint_is_the_joint() -> Result<(), Failure> {
+    for inner in ["0.5", "0.5000000001"] {
+        let shape = by_hand(&X8.replace("value = 0.35,", &format!("value = {inner},")))?;
+        for half in shape.wings.iter().take(2) {
+            let flaps: Vec<bool> = half.strips.iter().map(|own| own.flap.is_some()).collect();
+            assert_eq!(flaps, [false, true, false], "{inner}");
+        }
+    }
     Ok(())
 }
 
@@ -321,7 +337,7 @@ fn fuselages_are_drawn_from_the_center_of_mass() -> Result<(), Failure> {
         .and_then(|own| own.get(4))
         .ok_or("a section")?;
     assert!((widest.width_m - 0.19).abs() < 1e-15 && (widest.height_m - 0.206).abs() < 1e-15);
-    let moved = by_hand()?;
+    let moved = by_hand(X8)?;
     let nose = moved
         .fuselages
         .first()
