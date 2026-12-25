@@ -53,9 +53,12 @@ fixed-wing aircraft.
 > with daylight, five cameras, instruments and force overlays, and lets you
 > [take it over](https://matthewk84.github.io/MJKPhysics/pilot-input.html) from the keyboard, a gamepad
 > or a radio.
-> [M4 · Fixed-wing](https://github.com/MatthewK84/MJKPhysics/milestone/5) has begun with the airframe
-> format for wings, the files of the Aerosonde and the Skywalker X8, and their aerodynamics, control
-> surfaces and propulsion.
+> [M4 · Fixed-wing](https://github.com/MatthewK84/MJKPhysics/milestone/5) adds two
+> aircraft with wings, the Aerosonde and the Skywalker X8, each
+> [checked against its published data](https://matthewk84.github.io/MJKPhysics/validation/index.html):
+> aerodynamics through stall, control surfaces, propulsion, trim, natural motions, and an autopilot
+> that [follows a route](https://matthewk84.github.io/MJKPhysics/models/fixed-wing-routes.html), in the engine
+> and in the viewer.
 > The banner above is a concept illustration generated from code in [`assets/readme/`](assets/readme/):
 > a true perspective projection whose frames, vectors and rotor spin directions follow the project's
 > conventions. Screenshots from the engine will replace it once the renderer milestone lands.
@@ -319,6 +322,9 @@ Fly the Skywalker X8 around a rectangle and home
 ```bash
 cargo run -p mjk-cli --release -- run scenarios/fixed-wing/x8-rectangle.toml
 ```
+
+The [viewer](https://matthewk84.github.io/MJKPhysics/viewer.html) draws the same flight, with the
+elevons moving as simulated: add `?scenario=fixed-wing/x8-rectangle` to its address.
 
 Check crate layering, equation citations and the Power of Ten rules:
 
