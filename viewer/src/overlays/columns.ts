@@ -7,6 +7,8 @@ export type Triple = readonly [x: number, y: number, z: number];
 export interface Columns {
   /** Each rotor's force, body axes. */
   readonly rotors: readonly Triple[];
+  /** Each control surface's angle, and zeros for those the vehicle does not have. */
+  readonly surfaces: readonly number[];
   /** Body axes. */
   readonly drag: Triple;
   /** The force of the air in all, world axes. */
@@ -34,6 +36,7 @@ export function columnsOf(fields: readonly string[], rotors: number): Columns {
   const world = (name: string): Triple => triple(`${name}_north`, `${name}_east`, `${name}_down`);
   return {
     rotors: Array.from({ length: rotors }, (_, index) => body('rotor_force', `_${String(index)}`)),
+    surfaces: fields.flatMap((name, place) => (name.startsWith('surface_angle_') ? [place] : [])),
     drag: body('drag'),
     force: world('aero_force'),
     moment: body('aero_moment'),

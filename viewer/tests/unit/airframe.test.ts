@@ -2,13 +2,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { Color, InstancedMesh, Matrix4, Mesh, Vector3 } from 'three/webgpu';
+import { InstancedMesh, Matrix4, Mesh, Vector3 } from 'three/webgpu';
 import type { BufferGeometry, Group } from 'three/webgpu';
 
 import { bladePoint, bladesGeometry, hubGeometry } from '../../src/airframe/blade.ts';
 import { DRAW_CALL_BUDGET, buildAirframe } from '../../src/airframe/build.ts';
 import { frameGeometries } from '../../src/airframe/frame.ts';
-import type { AirframeColors } from '../../src/airframe/materials.ts';
 import { rotorsOf, spanM } from '../../src/airframe/shape.ts';
 import type {
   AirframeShape,
@@ -20,6 +19,7 @@ import type {
 } from '../../src/airframe/shape.ts';
 import { toRenderPosition } from '../../src/frames.ts';
 import type { NedVector } from '../../src/frames.ts';
+import { GRAY } from '../drawn.ts';
 
 const SPINS: readonly Spin[] = ['cw', 'ccw'];
 const MATERIALS: readonly FrameMaterial[] = [
@@ -28,29 +28,13 @@ const MATERIALS: readonly FrameMaterial[] = [
   'circuit-board',
   'foam',
   'plastic',
+  'composite',
 ];
 const GEARS: readonly (LandingGear | undefined)[] = [
   undefined,
   { kind: 'feet', heightM: 0.1 },
   { kind: 'skids', heightM: 0.2 },
 ];
-
-const gray = new Color(0.5, 0.5, 0.5);
-const COLORS: AirframeColors = {
-  frame: {
-    'carbon-fiber': gray,
-    aluminum: gray,
-    'circuit-board': gray,
-    foam: gray,
-    plastic: gray,
-  },
-  print: gray,
-  trim: gray,
-  motor: gray,
-  battery: gray,
-  propeller: gray,
-  front: gray,
-};
 
 function rotor(index: number, forward: number, right: number, spin: Spin): RotorShape {
   return { index, hub: [forward, right, -0.06], axis: [0, 0, -1], spin };
@@ -194,7 +178,7 @@ void test('moving a rotor moves its motor, its arm and its propeller, and no oth
   const by: NedVector = [0.03, -0.02, -0.01];
   const moved = moveFirstRotor(SHAPE, by);
   const offset = new Vector3(...toRenderPosition(by));
-  const [before, after] = [buildAirframe(SHAPE, COLORS).group, buildAirframe(moved, COLORS).group];
+  const [before, after] = [buildAirframe(SHAPE, GRAY).group, buildAirframe(moved, GRAY).group];
   const change = drawnAt(after, 'ccw', 0).sub(drawnAt(before, 'ccw', 0));
   near(change.distanceTo(offset), 0);
   near(drawnAt(after, 'ccw', 1).distanceTo(drawnAt(before, 'ccw', 1)), 0);
@@ -210,7 +194,7 @@ void test('moving a rotor moves its motor, its arm and its propeller, and no oth
 void test('propellers are where their thrust acts, and tilt with its direction', () => {
   const tilted: RotorShape = { index: 0, hub: [0.1, 0.2, -0.3], axis: [0.6, 0, -0.8], spin: 'cw' };
   const shape = { ...SHAPE, propellers: [{ ...PROPELLER, rotors: [tilted] }] };
-  const vehicle = buildAirframe(shape, COLORS).group;
+  const vehicle = buildAirframe(shape, GRAY).group;
   near(drawnAt(vehicle, 'cw', 0).distanceTo(new Vector3(0.2, 0.3, -0.1)), 0);
   const mesh = vehicle.getObjectByName('blades-cw');
   assert.ok(mesh instanceof InstancedMesh);
@@ -239,7 +223,7 @@ void test('every material and landing gear stays inside the draw-call budget', (
   for (const frameMaterial of MATERIALS) {
     for (const landingGear of GEARS) {
       const gear = landingGear === undefined ? {} : { landingGear };
-      const vehicle = buildAirframe({ ...SHAPE, frameMaterial, ...gear }, COLORS).group;
+      const vehicle = buildAirframe({ ...SHAPE, frameMaterial, ...gear }, GRAY).group;
       assert.ok(vehicle.children.length <= DRAW_CALL_BUDGET);
       for (const child of vehicle.children) {
         assert.ok(child instanceof Mesh && !Array.isArray(child.material));

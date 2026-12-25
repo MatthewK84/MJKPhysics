@@ -81,7 +81,7 @@ async function shapeOf(name: string): Promise<AirframeShape> {
   const engine = await loadEngine();
   const files = builtInFiles();
   const scenario = scenarioText(files, name);
-  const airframe = airframeText(files, engine.airframeFile(scenario));
+  const airframe = airframeText(files, name, engine.airframeFile(scenario));
   return engine.airframeShape(scenario, airframe);
 }
 

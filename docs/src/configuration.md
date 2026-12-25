@@ -377,7 +377,7 @@ vehicle with `[visual]` ([Airframe shapes](airframe-shapes.md)); nothing in it c
 | `[visual]` | `body_size` | length, vector | Positive. |
 | | `body_position` | length, vector | The body's center from the reference point. Left out, there. |
 | | `arm_width` | length | Positive. |
-| | `frame_material` | text | `carbon-fiber`, `aluminum`, `circuit-board`, `foam` or `plastic`. |
+| | `frame_material` | text | `carbon-fiber`, `aluminum`, `circuit-board`, `foam`, `plastic` or `composite`. |
 | | `color` | text | Of the body and arms: `#` and six hexadecimal digits. |
 | | `motor_diameter`, `motor_height` | length | Positive. |
 | | `battery_size` | length, vector | Positive. Needs `battery_position`. |

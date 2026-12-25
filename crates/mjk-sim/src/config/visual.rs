@@ -32,6 +32,8 @@ pub enum FrameMaterial {
     /// Molded plastic.
     #[default]
     Plastic,
+    /// Fiberglass or another laminate, painted.
+    Composite,
 }
 
 impl FrameMaterial {
@@ -44,6 +46,7 @@ impl FrameMaterial {
             Self::CircuitBoard => "circuit-board",
             Self::Foam => "foam",
             Self::Plastic => "plastic",
+            Self::Composite => "composite",
         }
     }
 }

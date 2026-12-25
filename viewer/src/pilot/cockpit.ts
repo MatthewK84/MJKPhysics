@@ -41,6 +41,7 @@ export class Cockpit {
   readonly #controls: Controls;
   readonly #panel: SetupPanel;
   #hands: Hands = 'nobody';
+  #isSteerable = true;
   #asked: PilotCommand | undefined;
   #flown: Flown | undefined;
 
@@ -56,8 +57,9 @@ export class Cockpit {
     this.#offerNewest();
   }
 
-  /** The scenario's mission is under way. */
-  flying(): void {
+  /** The scenario's mission is under way. A pilot may take the vehicle if it `isSteerable`. */
+  flying(isSteerable: boolean): void {
+    this.#isSteerable = isSteerable;
     this.#hand('mission');
   }
 
@@ -115,9 +117,9 @@ export class Cockpit {
     this.#hands = hands;
     this.#asked = undefined;
     this.#controls.fly(hands === 'pilot');
-    this.#bar.show(hands);
+    this.#bar.show(hands, this.#isSteerable);
     this.#bar.showFlown(this.#flown !== undefined, this.#flown?.touchdownMS);
-    this.#bar.showNote('device');
+    this.#bar.showNote(this.#isSteerable ? 'device' : 'route');
   }
 
   #ask(command: PilotCommand): void {

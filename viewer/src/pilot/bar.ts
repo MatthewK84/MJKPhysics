@@ -5,6 +5,9 @@ import type { InputChoice } from './controls.ts';
 /** Who flies now. */
 export type Hands = 'nobody' | 'mission' | 'pilot' | 'recording';
 
+/** What the note beside the buttons is about. */
+export type Note = 'keyboard' | 'device' | 'lost' | 'route' | 'recorded';
+
 const KEY_HINT = 'W S throttle, A D yaw, arrows pitch and roll, M next mode';
 
 function sameChoices(listed: HTMLSelectElement, choices: readonly InputChoice[]): boolean {
@@ -24,12 +27,15 @@ export class PilotBar {
   readonly #replay = button('replay');
   readonly #save = button('save');
 
-  /** Shows who flies: which buttons there are, and the mode until a pilot's is known. */
-  show(hands: Hands): void {
+  /**
+   * Shows who flies: which buttons there are, and the mode until a pilot's is known. A vehicle that no
+   * pilot can fly, not `isSteerable`, has no button to take control.
+   */
+  show(hands: Hands, isSteerable: boolean): void {
     const names = { nobody: '–', mission: 'Mission', pilot: 'Position', recording: 'Replay' };
     this.#writeMode(names[hands]);
     this.#take.disabled = hands === 'nobody';
-    this.#take.hidden = hands === 'pilot';
+    this.#take.hidden = hands === 'pilot' || !isSteerable;
     this.#end.hidden = hands !== 'pilot';
   }
 
@@ -38,12 +44,16 @@ export class PilotBar {
     this.#writeMode(name);
   }
 
-  /** Says something about the input: its keys, that it is gone, or that a recording has no more. */
-  showNote(input: 'keyboard' | 'device' | 'lost' | 'recorded'): void {
+  /**
+   * Says something about the input: its keys, that it is gone, that a recording has no more, or that
+   * the vehicle takes none.
+   */
+  showNote(input: Note): void {
     const notes = {
       keyboard: KEY_HINT,
       device: '',
       lost: 'Input lost. The vehicle holds its place until the input is back.',
+      route: 'This aircraft flies its route by itself. It cannot be flown by hand yet.',
       recorded: 'This is as far as it was flown. Take control to go on.',
     };
     write(this.#note, notes[input]);

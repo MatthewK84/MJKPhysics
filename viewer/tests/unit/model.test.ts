@@ -22,6 +22,7 @@ const COLORS: AirframeColors = {
     'circuit-board': gray,
     foam: gray,
     plastic: gray,
+    composite: gray,
   },
   print: gray,
   trim: gray,

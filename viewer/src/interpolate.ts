@@ -14,6 +14,8 @@ export interface Pose {
   readonly attitude: NedQuaternion;
   /** In the airframe file's order. */
   readonly rotors: readonly RotorTurn[];
+  /** Each control surface's deflection in radians, in the airframe file's order. */
+  readonly surfaces: readonly number[];
 }
 
 /** The places of a pose's numbers in the engine's state. */
@@ -22,6 +24,7 @@ export interface PoseLayout {
   readonly position: readonly [number, number, number];
   readonly attitude: readonly [number, number, number, number];
   readonly rotors: readonly { readonly angle: number; readonly speed: number }[];
+  readonly surfaces: readonly number[];
 }
 
 /** The place of the field called `name` among the engine's `fields`. */
@@ -45,6 +48,7 @@ export function poseLayout(fields: readonly string[]): PoseLayout {
       angle: place(`rotor_angle_${String(index)}`),
       speed: place(`rotor_speed_${String(index)}`),
     })),
+    surfaces: fields.filter((name) => name.startsWith('surface_angle_')).map(place),
   };
 }
 
@@ -69,6 +73,7 @@ export function readPose(state: Float64Array, layout: PoseLayout): Pose {
       angleRad: numberAt(state, angle),
       speedRadS: numberAt(state, speed),
     })),
+    surfaces: layout.surfaces.map((angle) => numberAt(state, angle)),
   };
 }
 
@@ -134,5 +139,6 @@ export function poseAt(from: Pose, to: Pose, timeS: number): Pose {
     ],
     attitude: blendAttitude(from.attitude, to.attitude, share),
     rotors: blendRotors(from.rotors, to.rotors, share),
+    surfaces: to.surfaces.map((end, index) => between(from.surfaces[index] ?? end, end, share)),
   };
 }

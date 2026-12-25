@@ -9,6 +9,7 @@ import './styles/tokens.css';
 import './styles/shell.css';
 
 import { loadAirframe } from './airframe/load.ts';
+import { hasWings } from './airframe/shape.ts';
 import type { AirframeShape } from './airframe/shape.ts';
 import { cameraOfKey } from './cameras/names.ts';
 import type { CameraName } from './cameras/names.ts';
@@ -202,7 +203,7 @@ class Viewer {
     this.#playback = new Playback(message);
     this.#instruments.begin(airframe, fields);
     this.#overlays.begin(airframe, fields, this.#playback.history.slots);
-    this.#cockpit.flying();
+    this.#cockpit.flying(!hasWings(airframe));
     this.#tell({ kind: 'speed', speed: this.#time.speed });
     this.#place(airframe).catch((error: unknown) => {
       this.#stop(error instanceof Error ? error.message : String(error));

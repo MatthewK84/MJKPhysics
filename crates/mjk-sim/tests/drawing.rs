@@ -211,6 +211,7 @@ fn materials_and_landing_gear_are_named_as_the_file_writes_them() {
         FrameMaterial::CircuitBoard,
         FrameMaterial::Foam,
         FrameMaterial::Plastic,
+        FrameMaterial::Composite,
     ] {
         let named = format!("frame_material = \"{}\"", material.name());
         let text = EXAMPLE.replacen("frame_material = \"plastic\"", &named, 1);
