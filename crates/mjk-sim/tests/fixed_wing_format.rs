@@ -776,6 +776,32 @@ fn a_propeller_of_polynomials_thrusts_at_rest() {
     );
 }
 
+/// Each of a polynomial's four terms is checked, and named when it is wrong.
+#[test]
+fn every_term_of_a_polynomial_must_be_finite() {
+    let terms = "[0.09357, -0.06044, -0.1079, 0.0], unit = \"1\",";
+    let uncertain = format!("{terms} uncertainty = [0.001, 0.0, 0.0, -0.002],");
+    let thrust = |entry: &str| format!("propellers.p20.polynomials.thrust.{entry}");
+    let (third, last) = (thrust("value[2]"), thrust("uncertainty[3]"));
+    check_refusals(
+        AEROSONDE,
+        &[
+            (
+                "-0.1079,",
+                "nan,",
+                third.as_str(),
+                "must be finite; found NaN",
+            ),
+            (
+                terms,
+                uncertain.as_str(),
+                last.as_str(),
+                "an uncertainty must be finite and not negative; found -0.002",
+            ),
+        ],
+    );
+}
+
 #[test]
 fn the_new_quantities_convert_by_their_definitions() {
     let cases: [(Quantity, &str, f64); 4] = [
