@@ -27,6 +27,7 @@ mod page;
 mod parameter;
 mod plausibility;
 mod propulsion;
+mod reader;
 mod rotor_model;
 mod rotors;
 mod scenario;

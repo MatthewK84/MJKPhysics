@@ -2,6 +2,9 @@
 
 use mjk_core::{EngineError, FieldPath, Segment};
 use serde::de::DeserializeOwned;
+use toml::de::DeTable;
+
+use super::reader::{ReadError, Reader};
 
 /// Oldest `schema_version` this build reads.
 pub const OLDEST_SCHEMA_VERSION: i64 = 1;
@@ -48,9 +51,8 @@ pub(crate) fn parse_document<T: DeserializeOwned>(
     let table: toml::Table =
         toml::from_str(text).map_err(|error| syntax_error(document, text, &error))?;
     check_header(document, &table, kind)?;
-    let deserializer =
-        toml::Deserializer::parse(text).map_err(|error| syntax_error(document, text, &error))?;
-    serde_path_to_error::deserialize(deserializer)
+    let root = DeTable::parse(text).map_err(|error| syntax_error(document, text, &error))?;
+    serde_path_to_error::deserialize(Reader::new(root))
         .map_err(|error| shape_error(document, text, &error))
 }
 
@@ -147,47 +149,37 @@ fn line_column(text: &str, offset: usize) -> (usize, usize) {
     (line, column)
 }
 
-/// The start of toml's message for a table that must hold exactly one key, naming its kind,
-/// as a scenario's steps, events and assertions do.
-const ONE_KEY: &str = "wanted exactly 1 element";
-
-/// What that message means in a document.
-const ONE_KIND: &str = "must hold exactly one key, naming its kind";
-
-fn located(text: &str, error: &toml::de::Error) -> String {
-    let found = error.message().trim();
-    let message = if found.starts_with(ONE_KEY) {
-        ONE_KIND
-    } else {
-        found
-    };
-    error.span().map_or_else(
+/// `message` and where in `text` it applies, if known.
+fn located(text: &str, message: &str, offset: Option<usize>) -> String {
+    let message = message.trim();
+    offset.map_or_else(
         || message.to_owned(),
-        |span| {
-            let (line, column) = line_column(text, span.start);
+        |offset| {
+            let (line, column) = line_column(text, offset);
             format!("{message} (line {line}, column {column})")
         },
     )
 }
 
 fn syntax_error(document: &str, text: &str, error: &toml::de::Error) -> EngineError {
+    let offset = error.span().map(|span| span.start);
     EngineError::config(
         document,
         FieldPath::root(),
-        format!("invalid TOML: {}", located(text, error)),
+        format!("invalid TOML: {}", located(text, error.message(), offset)),
     )
 }
 
 fn shape_error(
     document: &str,
     text: &str,
-    error: &serde_path_to_error::Error<toml::de::Error>,
+    error: &serde_path_to_error::Error<ReadError>,
 ) -> EngineError {
     let inner = error.inner();
     EngineError::config(
         document,
-        field_path(error.path(), inner.message()),
-        located(text, inner),
+        field_path(error.path(), &inner.message),
+        located(text, &inner.message, inner.offset),
     )
 }
 
