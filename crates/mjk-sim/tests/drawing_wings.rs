@@ -94,6 +94,10 @@ fn a_cambered_section_has_the_published_ordinates() -> Result<(), Failure> {
     let thin = airfoils::section("naca4401").ok_or("a section")?;
     let top = thin.iter().map(|point| point[1]).fold(0.0, f64::max);
     assert!((0.0445..0.0451).contains(&top), "{top}");
+    let ahead = thin.iter().find(|point| (point[0] - 0.1459).abs() < 3e-3);
+    let front = ahead.ok_or("a point")?[1];
+    // 4% · (0.8 · x − x²) / 0.16 at x = 0.1464, and half of 1% of thickness, 0.44%.
+    assert!((front - 0.0283).abs() < 6e-4, "{front}");
     let behind = thin.iter().find(|point| (point[0] - 0.7939).abs() < 3e-3);
     let height = behind.ok_or("a point")?[1];
     // 4% · (0.2 + 0.8 · x − x²) / 0.36 at x = 0.794, and half of 1% of thickness, 0.23%.
