@@ -83,7 +83,8 @@ fn row(y: &FixedWingState) -> Option<Row> {
 }
 
 /// The largest gap between the eigenvalues found and those of the reference, each beside the one
-/// nearest to it, as a share of its size.
+/// nearest to it, as a share of its size. Those of a real matrix come in pairs `a ± bi`, so the size of
+/// `b` says as much as `b`.
 fn eigenvalue_gap(found: &[Complex], wanted: &[[f64; 2]]) -> f64 {
     if found.len() != wanted.len() {
         return f64::INFINITY;
@@ -91,7 +92,7 @@ fn eigenvalue_gap(found: &[Complex], wanted: &[[f64; 2]]) -> f64 {
     let nearest = |[re, im]: &[f64; 2]| {
         let apart = found
             .iter()
-            .map(|own| libm::hypot(own.re - re, own.im - im) / libm::hypot(*re, *im));
+            .map(|own| libm::hypot(own.re - re, own.im.abs() - im.abs()) / libm::hypot(*re, *im));
         apart.fold(f64::INFINITY, f64::min)
     };
     wanted.iter().map(nearest).fold(0.0, f64::max)
