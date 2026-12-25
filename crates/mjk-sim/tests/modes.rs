@@ -151,7 +151,8 @@ fn the_two_parts_are_nearly_independent_in_straight_flight() -> Result<(), Failu
     let x8 = plant(X8)?;
     let straight = linearize(&x8, &trim(&x8, target(18.0, None))?)?;
     let turning = linearize(&x8, &trim(&x8, target(18.0, Some(60.0)))?)?;
-    assert!(straight.coupling < 0.025, "{}", straight.coupling);
+    let little = 0.001..0.025;
+    assert!(little.contains(&straight.coupling), "{}", straight.coupling);
     assert!(
         turning.coupling > 2.0 * straight.coupling,
         "{}",
