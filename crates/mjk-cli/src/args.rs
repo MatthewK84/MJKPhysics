@@ -12,7 +12,7 @@ usage: mjk --version | --help
        mjk validate (integrators [--timing] | determinism | atmosphere | analytic | motor
                      | battery | propeller | rotor-drag | dynamic-inflow | rotor-tiers
                      | body-aero | flight-control | geometric-control | wing-routes
-                     | skywalker-x8 | tier-mission)
+                     | skywalker-x8 | aerosonde | tier-mission)
        mjk validate --suite multirotor
        mjk run (reference | <scenario.toml>) [--seed <n>] [--log <file.json>] [--csv <file.csv>]
        mjk replay <file.json>
@@ -58,6 +58,8 @@ pub enum Study {
     WingRoutes,
     /// The Skywalker X8 against the equations, linear model and poles of its papers (#51).
     SkywalkerX8,
+    /// The Aerosonde against a reference written apart from the engine (#50).
+    Aerosonde,
     /// One mission flown at each rotor fidelity tier (#108).
     TierMission,
     /// The multirotor validation report, a suite (#31).
@@ -66,7 +68,7 @@ pub enum Study {
 
 impl Study {
     /// Every study, in the order `mjk validate` runs them; it leaves out the slow ones.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::Integrators,
         Self::Determinism,
         Self::Atmosphere,
@@ -82,6 +84,7 @@ impl Study {
         Self::GeometricControl,
         Self::WingRoutes,
         Self::SkywalkerX8,
+        Self::Aerosonde,
         Self::TierMission,
         Self::Multirotor,
     ];
@@ -105,6 +108,7 @@ impl Study {
             Self::GeometricControl => "geometric-control",
             Self::WingRoutes => "wing-routes",
             Self::SkywalkerX8 => "skywalker-x8",
+            Self::Aerosonde => "aerosonde",
             Self::TierMission => "tier-mission",
             Self::Multirotor => "multirotor",
         }
@@ -129,6 +133,7 @@ impl Study {
             Self::GeometricControl => "geometric-control.md",
             Self::WingRoutes => "wing-routes.md",
             Self::SkywalkerX8 => "skywalker-x8.md",
+            Self::Aerosonde => "aerosonde.md",
             Self::TierMission => "tier-mission.md",
             Self::Multirotor => "multirotor.md",
         }
@@ -310,8 +315,8 @@ fn validate(words: &[&str]) -> Result<Command, Failure> {
                 Failure::usage(format!(
                     "unknown study `{name}`: the studies are integrators, determinism, atmosphere, \
                  analytic, motor, battery, propeller, rotor-drag, dynamic-inflow, rotor-tiers, \
-                 body-aero, flight-control, geometric-control, wing-routes, skywalker-x8 and \
-                 tier-mission"
+                 body-aero, flight-control, geometric-control, wing-routes, skywalker-x8, \
+                 aerosonde and tier-mission"
                 ))
             }),
         _ => Err(Failure::usage(format!(
