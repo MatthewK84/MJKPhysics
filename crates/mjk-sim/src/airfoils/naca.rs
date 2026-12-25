@@ -43,9 +43,10 @@ impl Shape {
         if peak <= 0.0 {
             return [0.0, 0.0];
         }
-        let length = if aft < peak { peak } else { 1.0 - peak };
-        let scale = self.camber / (length * length);
         let from_peak = aft - peak;
+        let ahead = from_peak.is_sign_negative();
+        let length = if ahead { peak } else { 1.0 - peak };
+        let scale = self.camber / (length * length);
         [
             scale * (length * length - from_peak * from_peak),
             -2.0 * scale * from_peak,
@@ -63,7 +64,7 @@ impl Shape {
     fn point(&self, aft: f64, side: f64) -> [f64; 2] {
         let [height, slope] = self.line(aft);
         let lean = atan(slope);
-        let half = side * self.half(aft);
+        let half = self.half(aft).copysign(side);
         [aft - half * sin(lean), height + half * cos(lean)]
     }
 }
