@@ -36,7 +36,7 @@ export async function flown(): Promise<Flown> {
   const engine = await loadEngine();
   const files = builtInFiles();
   const scenario = scenarioText(files, SCENARIO);
-  const airframe = airframeText(files, engine.airframeFile(scenario));
+  const airframe = airframeText(files, SCENARIO, engine.airframeFile(scenario));
   const fields = [...engine.fields, ...engine.telemetryFields];
   const playback = new Playback({ fields, lengthMs: 60_000 });
   const flight = new LiveFlight({

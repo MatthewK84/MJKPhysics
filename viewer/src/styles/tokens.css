@@ -33,6 +33,7 @@
   --bar-h: 36px;
   --panel-w: 400px;
   --plot-h: 84px;
+  --surface-keys-w: 340px;
   --horizon-w: 112px;
   --live-w: 56px; /* a stick's travel in the setup panel */
 
@@ -69,11 +70,13 @@
 
   /*
    * Arrows in the scene, which share the axes' and rotors' colors above. The three that are only here
-   * can be told apart with any usual color vision, and each has its name at its tip.
+   * can be told apart with any usual color vision, and each has its name at its tip. No fourth hue can
+   * be told from all of them, so the control surfaces' are neutral, as the trails are.
    */
   --overlay-force: #c08a10;
   --overlay-moment: #d55181;
   --overlay-velocity: #1a9fc0;
+  --overlay-surface: #e3e7ed;
   --overlay-world: #a1aab8;
   --overlay-trail: #e3e7ed;
 
@@ -94,6 +97,7 @@
   --scene-circuit-board: #1c2422;
   --scene-foam: #d8d9d6;
   --scene-plastic: #5c6673;
+  --scene-composite: #d2d4d6; /* painted fiberglass */
   --scene-print: #dcdcd7; /* on a circuit board */
   --scene-trim: #33373b; /* mounts, feet and housings */
   --scene-motor: #8d949c;

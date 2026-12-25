@@ -10,8 +10,16 @@ import type { CameraKind } from './view.ts';
 const ACROSS_DEG = { ordinary: 90, fisheye: 120 } as const;
 const DEG = Math.PI / 180;
 
-/** Where a camera sits on the vehicle: on the upper edge of the body's front. No file says yet. */
-export function mountOf({ body: { center, size } }: Pick<AirframeShape, 'body'>): Vector3 {
+/**
+ * Where a camera sits on the vehicle, which no file says yet: on the upper edge of the body's front, or
+ * on the tip of the first fuselage's nose.
+ */
+export function mountOf({ body, fuselages }: Pick<AirframeShape, 'body' | 'fuselages'>): Vector3 {
+  const nose = fuselages[0]?.[0];
+  if (nose !== undefined) {
+    return new Vector3(...toRenderPosition(nose.center));
+  }
+  const { center, size } = body;
   const [forward, right, down] = center;
   return new Vector3(...toRenderPosition([forward + size[0] / 2, right, down - size[2] / 2]));
 }

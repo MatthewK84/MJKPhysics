@@ -64,7 +64,7 @@ void test('a camera, tilt or lens that is not there is refused', () => {
 
 void test('overlays are named in the address, and one that is not there is refused', () => {
   assert.deepEqual(readOptions('?overlays=thrust,trails').overlays, ['thrust', 'trails']);
-  assert.equal(readOptions('?overlays=all').overlays.length, 9);
+  assert.equal(readOptions('?overlays=all').overlays.length, 10);
   assert.deepEqual(readOptions('').overlays, []);
   for (const overlays of ['', 'wind', 'thrust,', 'Thrust']) {
     assert.throws(() => readOptions(`?overlays=${overlays}`), /"overlays" must be all or some of/);

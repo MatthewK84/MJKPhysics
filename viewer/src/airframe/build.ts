@@ -1,5 +1,5 @@
 /** Builds a vehicle to draw from its airframe's shape (#36). */
-import { Color, Group, Mesh } from 'three/webgpu';
+import { Color, Group, Mesh, Vector3 } from 'three/webgpu';
 import type { BufferGeometry, Material, Object3D } from 'three/webgpu';
 
 import { toRenderPosition } from '../frames.ts';
@@ -10,7 +10,8 @@ import type { PartKind } from './frame.ts';
 import { aluminum, frameMaterial, plastic } from './materials.ts';
 import type { AirframeColors } from './materials.ts';
 import { buildPropellers } from './propeller.ts';
-import type { AirframeShape } from './shape.ts';
+import type { AirframeShape, SurfaceShape } from './shape.ts';
+import { controlSurface } from './wing.ts';
 
 /** The most draw calls an airframe may take, shadows apart. */
 export const DRAW_CALL_BUDGET = 10;
@@ -35,12 +36,37 @@ function partMaterials(
   };
 }
 
-/** The body, arms, motors, battery and landing gear, made from the shape's sizes. */
-function generatedParts(shape: AirframeShape, colors: AirframeColors): readonly Mesh[] {
-  const materials = partMaterials(shape, colors);
+/** Everything that does not turn, made from the shape's sizes. */
+function generatedParts(
+  shape: AirframeShape,
+  materials: Readonly<Record<PartKind, Material>>,
+): readonly Mesh[] {
   return Array.from(frameGeometries(shape), ([kind, geometry]: [PartKind, BufferGeometry]) =>
     part(geometry, materials[kind], kind),
   );
+}
+
+/** A control surface on its hinge. */
+interface Hinged {
+  readonly mesh: Mesh;
+  /** Its place in the airframe file, from 0. */
+  readonly index: number;
+  /** The hinge line's direction, on the screen's axes. */
+  readonly axis: Vector3;
+}
+
+/** The control surfaces, each a mesh with its origin on its hinge line. */
+function hingedParts(shape: AirframeShape, material: Material): readonly Hinged[] {
+  return shape.surfaces.flatMap(({ index, name, hinge, axis }: SurfaceShape) => {
+    const geometry = controlSurface(shape, index);
+    if (geometry === undefined) {
+      return [];
+    }
+    const place = new Vector3(...toRenderPosition(hinge));
+    const mesh = part(geometry.translate(-place.x, -place.y, -place.z), material, name);
+    mesh.position.copy(place);
+    return { mesh, index, axis: new Vector3(...toRenderPosition(axis)) };
+  });
 }
 
 /** `model` with its origin at the airframe's reference point. */
@@ -67,6 +93,8 @@ export interface Vehicle {
   readonly group: Group;
   /** Turns the propellers to `turns`, in the airframe file's order, as `shutter` sees them. */
   readonly turn: (turns: readonly RotorTurn[], shutter: Shutter) => void;
+  /** Turns the control surfaces to `angles`, in the airframe file's order, in radians. */
+  readonly deflect: (angles: readonly number[]) => void;
 }
 
 /** Fails if `drawn` is too much to draw. */
@@ -88,10 +116,17 @@ export function buildAirframe(
   colors: AirframeColors,
   model?: Group,
 ): Vehicle {
-  const parts = model === undefined ? generatedParts(shape, colors) : [placedModel(model, shape)];
+  const materials = partMaterials(shape, colors);
+  const parts =
+    model === undefined ? generatedParts(shape, materials) : [placedModel(model, shape)];
+  const hinged = hingedParts(shape, materials.frame);
   const propellers = shape.propellers.map((kind) => buildPropellers(kind, colors.propeller));
   const group = new Group();
-  group.add(...parts, ...propellers.flatMap(({ meshes: turning }) => turning));
+  group.add(
+    ...parts,
+    ...hinged.map(({ mesh }) => mesh),
+    ...propellers.flatMap(({ meshes: turning }) => turning),
+  );
   const drawn = meshes(group);
   checkBudget(drawn);
   for (const mesh of drawn) {
@@ -103,6 +138,11 @@ export function buildAirframe(
     turn: (turns, shutter): void => {
       for (const kind of propellers) {
         kind.turn(turns, shutter);
+      }
+    },
+    deflect: (angles): void => {
+      for (const { mesh, index, axis } of hinged) {
+        mesh.quaternion.setFromAxisAngle(axis, angles[index] ?? 0);
       }
     },
   };

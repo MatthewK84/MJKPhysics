@@ -9,6 +9,10 @@ fields of their own: the [`[visual]` table](configuration.md#drag-controller-and
 
 ![The Bitcraze Crazyflie 2.x in its hover scenario](images/airframe-crazyflie.png)
 
+![The Skywalker X8 on its route](images/airframe-x8.png)
+
+![The Aerosonde on its route](images/airframe-aerosonde.png)
+
 Move a rotor in the file and three things move by the same distance: the thrust, the motor and the
 propeller drawn at it. The arm follows.
 
@@ -32,17 +36,22 @@ itself, so units and checks exist once.
 ### Aircraft with wings
 
 An aircraft on [wings](configuration.md#fixed-wing-aircraft) has these in place of the body and the arms.
-The engine and the bindings hand them over; the viewer does not draw them yet.
 
 | Part | Where its shape comes from |
 |---|---|
 | Wing, tail or fin | the wing's `airfoil` at each panel's ends, at its chord, sweep, dihedral and twist, and straight in between |
 | Control surface | the wing behind `1 - chord_fraction` of its chord, from `inner` to `outer`; it turns about a straight hinge halfway through the wing's thickness, by the angle its servo has reached |
+| Motor | `motor_diameter` and `motor_height`, from the hub toward the center of mass, so a pushing propeller has it in front |
 | Fuselage, pod or boom | the elliptical cross-sections of a [`[visual.fuselages]`](configuration.md#drag-controller-and-visual-hints) entry |
 
 A four-digit NACA airfoil comes from its equations in NACA Report 460, with the usual last coefficient,
 −0.1036, that closes the trailing edge. A wing is cut into strips where a panel or a control surface ends,
-so no strip has more than one surface.
+so no strip has more than one surface. A control surface's front is round about its hinge, so no gap opens
+when it turns. These aircraft fly without landing gear, so none is drawn, even if the file has some.
+
+**The angle drawn is the one simulated.** It is the angle that the servo has reached, after its lag, rate limit,
+deadband and backlash, and not the one it was told. The [overlay](overlays.md) of the control surfaces draws the
+engine's angle as an arrow on each hinge, over the surface, to check one against the other by eye.
 
 Yellow bands mark the arms in front. They are not part of any real airframe.
 
@@ -77,6 +86,7 @@ airfoil built in.
 | `circuit-board` | solder mask with outlines of parts printed on it |
 | `foam` | matte, with 4 mm beads |
 | `plastic` | plain |
+| `composite` | painted fiberglass under clear lacquer |
 
 The patterns are computed, not photographed, and laid out in meters, so a tow is 2 mm wide on every
 part. A pattern finer than the screen's points fades to its average instead of flickering. There are
@@ -92,7 +102,8 @@ battery and landing gear:
 model = "my-quadrotor.glb"
 ```
 
-The propellers are still the ones the file describes, at the rotors, so they show where the thrust acts
+The control surfaces of an aircraft with wings are still drawn and still turn, so its model must leave them
+out. The propellers are still the ones the file describes, at the rotors, so they show where the thrust acts
 whatever the model looks like. The camera keeps its distance by them.
 
 The model is a file in `airframes/models/`, and only there: the field takes a file name, never a folder
@@ -104,8 +115,8 @@ or a web address. The page fetches it, and the code that reads it, only when a f
 | not be compressed with Draco or Meshopt, nor have KTX2 pictures | it is refused |
 | be in meters, with its front toward +Z and its top toward +Y, as glTF defines them | it is drawn at the wrong size or angle |
 | have its origin at the airframe's reference point, from which the file gives every position | it is drawn off center |
-| take at most 10 draw calls with the propellers, which take up to four for each kind: hubs, blades for each spin, and blur. That leaves 6 with one kind | it is refused |
-| leave out the propellers | they are drawn twice |
+| take at most 10 draw calls with the propellers, which take up to four for each kind: hubs, blades for each spin, and blur. That leaves 6 with one kind, and one fewer for each control surface | it is refused |
+| leave out the propellers and control surfaces | they are drawn twice |
 
 A part takes a draw call for each material it has, so parts that share a material should be merged.
 Lamps and cameras in a model are left out. Its animations don't play.
@@ -133,6 +144,8 @@ No airframe here uses a model yet. Add one's maker and license to the table in
 | Wing sections have the published ordinates, and a wing worked out by hand has its corners there | `crates/mjk-sim/tests/drawing_wings.rs` |
 | A positive angle turns every trailing edge down, or left on a fin | the same file, for the three aircraft |
 | The surface angles handed over are the simulated ones | `crates/mjk-sim/tests/route_session.rs` |
+| A drawn control surface is at its actuator's angle, within 0.00001 rad, and so is the overlay's arrow | `viewer/tests/surfaces.test.ts`, every second of the first minute of both example routes, measured from the corners drawn |
+| Wings, control surfaces and fuselages are closed, face outward and have the volume of their sections | `viewer/tests/unit/wing.test.ts` |
 | An airframe takes at most 10 draw calls, and 40 with its three shadow maps | `viewer/tests/browser/light.spec.ts` counts them in Chromium, with blades and blurs at once: at most 9 and 36 |
 | A model has its front ahead and its origin at the reference point, and one that breaks a rule is refused | `viewer/tests/unit/model.test.ts`, and `light.spec.ts` for its pictures |
 

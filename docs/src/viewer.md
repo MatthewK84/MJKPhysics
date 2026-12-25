@@ -18,7 +18,7 @@ Then open the address it prints. The address chooses what to fly and how to draw
 | Address ends in | Effect |
 |---|---|
 | nothing | flies `scenarios/square.toml` |
-| `?scenario=hover` | flies `scenarios/hover.toml`; any file in `scenarios/` works |
+| `?scenario=hover` | flies `scenarios/hover.toml`; any file in `scenarios/` works, and `fixed-wing/x8-rectangle` for one in a folder there |
 | `?light=noon` | sets the time of day: `noon`, `afternoon` or `evening` |
 | `?at=12` | shows the flight standing still, 12 s after its start |
 | `?camera=orbit` | begins with another [camera](cameras.md): `chase`, `orbit`, `fpv`, `observer` or `free` |

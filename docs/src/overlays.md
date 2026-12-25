@@ -18,6 +18,7 @@ stands for.
 | Force of the air | `force` | the force of the air in all: the rotors' and the drag |
 | Moment of the air | `moment` | its moment about the center of mass. The vehicle is turned about the arrow, right-handed, so it has two heads |
 | Velocity | `velocity` | the vehicle's velocity over the ground |
+| Control surfaces, ° | `surfaces` | for an aircraft with wings, an arrow from the hinge of each control surface back along it, at the angle its actuator has reached. The list has the angles, trailing edge down positive |
 | Centers | `centers` | the center of mass (CG) and the center of pressure (CP) |
 | Trails | `trails` | where the vehicle has been, and, dashed, where it was told to be |
 
@@ -37,8 +38,11 @@ every one. Without it, none is on.
 - **The moment of the air** has the air's torque on the turning rotors in it. It does not have the
   reaction to speeding them up, nor their gyroscopic moment, which are not the air's. So a hover that
   begins to turn left or right may show less here than the vehicle feels.
+- **Velocity's scale** is chosen for 2.5 m/s, or for 20 m/s if the vehicle has wings.
+- **The arrows on the control surfaces** are all of one length, a fifth of the vehicle's width, because an angle
+  has none. They are worked out apart from the surfaces drawn under them, so the two agree only if both are right.
 - **A dash** means that the flight has no such number. Only the example quadrotor's file gives an airframe
-  drag and a center of pressure.
+  drag and a center of pressure. An aircraft on wings has its drag in the force of the air.
 - **A gap in the dashed trail** means that no position was asked for, as when a pilot flies by angles or
   rates.
 - **An arrow shorter than a hundredth of the vehicle's width** is left out: it would be a dot that points
@@ -59,6 +63,7 @@ card. The limit is 1 ms. With none on, they take nothing.
 | The colors are those of the list | the same file, and `viewer/tests/unit/overlays.test.ts` for each color in three kinds of daylight |
 | All overlays take less than 1 ms of a picture, on average | the same browser test times 580 pictures of a real flight, with the overlays and without |
 | What a vehicle does not have is a dash | the same browser test, with the Crazyflie |
+| The arrows on the control surfaces are at the simulated angles and end on the edges drawn | `viewer/tests/surfaces.test.ts`, and `viewer/tests/unit/wing.test.ts` |
 | Scales, trails, gaps and dashes, also after going back | `viewer/tests/unit/overlays.test.ts` |
 | The rotors' forces and the drag make up the force and moment of the air | `crates/mjk-sim/tests/telemetry.rs`, in the engine |
 

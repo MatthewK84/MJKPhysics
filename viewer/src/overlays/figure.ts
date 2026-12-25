@@ -1,7 +1,7 @@
 /**
  * The overlays in the scene: arrows, names, symbols and trails on one vehicle (#41).
  *
- * Every vector is the engine's own, from the row of the moment shown. This only turns body axes to
+ * Every number is the engine's own, from the row of the moment shown. This only turns body axes to
  * the screen's, and makes newtons, newton meters and meters a second into meters.
  */
 import { Group, Quaternion, Vector3 } from 'three/webgpu';
@@ -23,12 +23,14 @@ import type { Mark } from './marks.ts';
 import type { OverlayName } from './names.ts';
 import type { Palette } from './palette.ts';
 import { scalesOf } from './scales.ts';
+import { surfaceLine } from './surface-line.ts';
 import type { Scales } from './scales.ts';
 import { Trail } from './trail.ts';
 
 /** Over the vehicle's span: the world's axes stand out beyond the body's. */
 const BODY_AXIS = 0.55;
 const WORLD_AXIS = 0.75;
+const SURFACE_LINE = 0.2;
 const DASH = 0.15;
 const CENTER: NedVector = [0, 0, 0];
 
@@ -151,6 +153,26 @@ function bodyArrows({ shape, columns, palette }: Parts, scales: Scales): readonl
   ];
 }
 
+/** From each hinge back along its control surface, at the angle that the engine has it. */
+function surfaceArrows({ shape, columns, palette }: Parts): readonly Drawn[] {
+  return shape.surfaces.flatMap((surface) => {
+    const [line, place] = [surfaceLine(shape, surface), columns.surfaces[surface.index]];
+    if (line === undefined || place === undefined) {
+      return [];
+    }
+    return {
+      overlay: 'surfaces',
+      mark: label(surface.name),
+      color: palette.surface,
+      heads: 1,
+      start: line.start,
+      axes: 'body',
+      perMeter: 1 / (SURFACE_LINE * spanM(shape)),
+      read: (row): NedVector => line.toward(row[place] ?? Number.NaN),
+    };
+  });
+}
+
 /** Every arrow of a vehicle, the axes first, so that the others lie over them. */
 function arrowsOf(parts: Parts): readonly Drawn[] {
   const { shape, palette } = parts;
@@ -161,6 +183,7 @@ function arrowsOf(parts: Parts): readonly Drawn[] {
     ...axisArrows('body', ['x', 'y', 'z'], palette.axes, BODY_AXIS * span),
     ...rotorArrows(parts, scales),
     ...bodyArrows(parts, scales),
+    ...surfaceArrows(parts),
   ];
 }
 

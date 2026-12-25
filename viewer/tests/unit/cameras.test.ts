@@ -176,7 +176,10 @@ void test('the mounted camera sits on the nose, turns with it and looks up by it
   nearPoint(ahead, new Vector3(-Math.cos(20 * DEG), Math.sin(20 * DEG), 0));
   near(view.fovDeg, fovFor(90, ASPECT, 1), 1e-12);
   const body = { center: [0.01, 0.02, -0.03], size: [0.2, 0.1, 0.04] } as const;
-  nearPoint(mountOf({ body }), new Vector3(0.02, 0.05, -0.11));
+  nearPoint(mountOf({ body, fuselages: [] }), new Vector3(0.02, 0.05, -0.11));
+  // An aircraft with a fuselage has it on the nose.
+  const nose = { center: [0.4, 0, -0.02], widthM: 0.03, heightM: 0.02 } as const;
+  nearPoint(mountOf({ body, fuselages: [[nose]] }), new Vector3(0, 0.02, -0.4));
 });
 
 void test('the observer stays put and zooms so that the vehicle fills a fifth of the height', () => {

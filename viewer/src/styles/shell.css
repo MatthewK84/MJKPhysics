@@ -441,6 +441,20 @@ body {
   color: var(--text-secondary);
 }
 
+/* An aircraft may have many control surfaces with long names: two in a line, each in its column. */
+#overlay-surfaces-keys {
+  width: var(--surface-keys-w);
+  white-space: normal;
+}
+
+#overlay-surfaces-keys .key {
+  width: calc(50% - var(--space-2));
+}
+
+#overlay-surfaces-keys output {
+  margin-left: auto;
+}
+
 .overlay-keys output {
   min-width: 5ch;
   color: var(--text-primary);
