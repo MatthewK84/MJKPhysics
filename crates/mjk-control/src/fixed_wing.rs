@@ -7,11 +7,19 @@
 //! that trims the aircraft. The deflections shrink as the airspeed grows, as their effect grows
 //! with it. The loops read the true state; sensors and estimators arrive with M7.
 
+mod autopilot;
+mod energy;
+mod guidance;
 mod loops;
 mod pilot;
+mod route;
 
+pub use autopilot::Autopilot;
+pub use energy::{EnergyDemand, EnergyGains, EnergyLoops, EnergyState};
+pub use guidance::{Follower, GuidanceGains, Motion, RouteErrors, bank_toward};
 pub use loops::{
     AttitudeDemand, AxisGains, InnerLoops, WingControls, WingFeedback, WingGains, WingLimits,
     WingState, YawGains,
 };
 pub use pilot::{MAX_LEAD_RAD, WingPilot, WingPilotCommand};
+pub use route::{Beside, Leg, MAX_TURN_RAD, Route, RouteError, RouteStep, TurnLimits};

@@ -343,7 +343,7 @@ fn the_loops_run_at_their_rate_and_refuse_odd_input() -> Result<(), Failure> {
         yaw: 1.5,
         ..Sticks::default()
     });
-    let kept = *world.model().mode();
+    let kept = world.model().mode().clone();
     assert!(world.model_mut().pilot(odd).is_err());
     assert_eq!(world.model().mode(), &kept);
 
