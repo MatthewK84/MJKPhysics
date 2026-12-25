@@ -142,7 +142,9 @@ fn the_static_thrust_map_reproduces_forsters() -> Result<(), Failure> {
         }
     }
     let propeller = airframe.propellers.get("45mm").ok_or("the propeller")?;
-    assert!((propeller.max_thrust_n - forster_thrust_n(FULL_COMMAND)).abs() < 5e-5);
+    assert!(
+        (propeller.max_thrust_n.expect("a thrust") - forster_thrust_n(FULL_COMMAND)).abs() < 5e-5
+    );
     Ok(())
 }
 

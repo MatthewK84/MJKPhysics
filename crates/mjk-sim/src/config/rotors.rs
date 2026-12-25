@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use super::parameter::{Parameter, Resolver};
 use super::rotor_model::{
     AdvancePointConfig, BladeConfig, CoefficientsConfig, FlapConfig, ModelData, ModelFields,
+    PolynomialsConfig,
 };
 use super::units::quantities::{FORCE_N, INERTIA_KG_M2, LENGTH_M, MASS_KG, PURE};
 
@@ -77,8 +78,9 @@ pub struct PropellerConfig {
     pub pitch: Option<Parameter<f64>>,
     /// Number of blades.
     pub blades: Parameter<u32>,
-    /// Largest static thrust with its motor, used for the thrust-to-weight check.
-    pub max_thrust: Parameter<f64>,
+    /// Largest static thrust with its motor, used for the thrust-to-weight check. An airframe
+    /// without wings needs it.
+    pub max_thrust: Option<Parameter<f64>>,
     /// Mass.
     pub mass: Option<Parameter<f64>>,
     /// Moment of inertia about its spin axis.
@@ -92,6 +94,9 @@ pub struct PropellerConfig {
     /// Tier 1's table of thrust and power coefficients against advance ratio.
     #[serde(default)]
     pub table: Vec<AdvancePointConfig>,
+    /// Thrust and torque coefficients as polynomials in the advance ratio.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub polynomials: Option<PolynomialsConfig>,
     /// The blades, for tiers 2 and 3 and for generating tiers 0 and 1.
     pub blade: Option<BladeConfig>,
     /// An equivalent flap hinge for tier 3's blades.
@@ -129,7 +134,7 @@ pub struct Propeller {
     /// Number of blades.
     pub blades: u32,
     /// Largest static thrust, N.
-    pub max_thrust_n: f64,
+    pub max_thrust_n: Option<f64>,
     /// Mass, kg.
     pub mass_kg: Option<f64>,
     /// Moment of inertia about the spin axis, kg·m².
@@ -214,7 +219,13 @@ impl PropellerConfig {
         let diameter_m = positive(resolver, path, "diameter", &self.diameter, LENGTH_M)?;
         let pitch_m = optional(resolver, path, "pitch", self.pitch.as_ref(), LENGTH_M)?;
         let blades = resolver.count(&path.key("blades"), &self.blades)?;
-        let max_thrust_n = positive(resolver, path, "max_thrust", &self.max_thrust, FORCE_N)?;
+        let max_thrust_n = optional(
+            resolver,
+            path,
+            "max_thrust",
+            self.max_thrust.as_ref(),
+            FORCE_N,
+        )?;
         let mass_kg = optional(resolver, path, "mass", self.mass.as_ref(), MASS_KG)?;
         let inertia_kg_m2 = optional(
             resolver,
@@ -227,6 +238,7 @@ impl PropellerConfig {
             model: self.model.as_deref(),
             coefficients: self.coefficients.as_ref(),
             table: &self.table,
+            polynomials: self.polynomials.as_ref(),
             blade: self.blade.as_ref(),
             flap: self.flap.as_ref(),
             inflow: self.inflow.as_deref(),
@@ -262,6 +274,27 @@ pub fn positive(
         return Ok(value);
     }
     let reason = format!("must be positive; found {}", parameter.value);
+    Err(resolver.error(at.key("value"), reason))
+}
+
+/// The parameter `field` below `path` in SI units, which must not be negative.
+///
+/// # Errors
+///
+/// [`EngineError::Config`] for a bad parameter or a negative value.
+pub fn not_negative(
+    resolver: &mut Resolver<'_>,
+    path: &FieldPath,
+    field: &str,
+    parameter: &Parameter<f64>,
+    quantity: super::units::Quantity,
+) -> Result<f64, EngineError> {
+    let at = path.key(field);
+    let value = resolver.si(&at, parameter, quantity)?;
+    if value >= 0.0 {
+        return Ok(value);
+    }
+    let reason = format!("must not be negative; found {}", parameter.value);
     Err(resolver.error(at.key("value"), reason))
 }
 

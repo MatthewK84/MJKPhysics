@@ -137,9 +137,32 @@ impl Value for [f64; 3] {
     }
 
     fn shown(&self, format: Format) -> String {
-        let parts: Vec<String> = self.iter().map(|x| format.number(*x)).collect();
-        format!("[{}]", parts.join(", "))
+        list(self, format)
     }
+}
+
+impl Value for [f64; 4] {
+    fn entries(&self) -> Vec<f64> {
+        self.to_vec()
+    }
+
+    fn map(self, f: impl Fn(f64) -> f64) -> Self {
+        self.map(f)
+    }
+
+    fn entry(path: &FieldPath, index: usize) -> FieldPath {
+        path.index(index)
+    }
+
+    fn shown(&self, format: Format) -> String {
+        list(self, format)
+    }
+}
+
+/// The numbers of a row, in brackets.
+fn list(row: &[f64], format: Format) -> String {
+    let parts: Vec<String> = row.iter().map(|x| format.number(*x)).collect();
+    format!("[{}]", parts.join(", "))
 }
 
 impl Value for [[f64; 3]; 3] {

@@ -11,9 +11,9 @@
 use std::fmt;
 
 use mjk_aero::rotor::{
-    AdvancePoint, AdvanceTable, Blade, Calibration, FlapHinge, Losses, MAX_STATIONS, Polar,
-    Propeller as BladedPropeller, QuadraticCoefficients, RotorError, RotorModel, RotorTier,
-    Station, advance_table, calibrate,
+    AdvancePoint, AdvancePolynomials, AdvanceTable, Blade, Calibration, FlapHinge, Losses,
+    MAX_STATIONS, Polar, Propeller as BladedPropeller, QuadraticCoefficients, RotorError,
+    RotorModel, RotorTier, Station, advance_table, calibrate,
 };
 use mjk_core::{EngineError, FieldPath};
 use mjk_env::{Air, Atmosphere, G0_M_S2};
@@ -55,6 +55,45 @@ pub struct AdvancePointConfig {
     pub thrust_coefficient: Parameter<f64>,
     /// `C_P = P/(ρn³D⁵)`.
     pub power_coefficient: Parameter<f64>,
+}
+
+/// Coefficients as polynomials in the advance ratio `J = V/(nD)`, as written: the constant term
+/// first, up to `J³`.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PolynomialsConfig {
+    /// Of `C_T = T/(ρn²D⁴)`.
+    pub thrust: Parameter<[f64; 4]>,
+    /// Of `C_Q = Q/(ρn²D⁵)`.
+    pub torque: Parameter<[f64; 4]>,
+}
+
+impl PolynomialsConfig {
+    /// The polynomials.
+    ///
+    /// # Errors
+    ///
+    /// [`EngineError::Config`] for a bad parameter, or a propeller without thrust or torque when
+    /// it stands still in the air.
+    pub fn resolve(
+        &self,
+        resolver: &mut Resolver<'_>,
+        path: &FieldPath,
+    ) -> Result<AdvancePolynomials, EngineError> {
+        let mut read = |field: &str, terms: &Parameter<[f64; 4]>| {
+            let at = path.key(field);
+            let read = resolver.si(&at, terms, PURE)?;
+            if read.first().is_some_and(|constant| *constant > 0.0) {
+                return Ok(read);
+            }
+            let reason = "the constant term must be positive";
+            Err(resolver.error(at.key("value").index(0), reason))
+        };
+        Ok(AdvancePolynomials {
+            thrust: read("thrust", &self.thrust)?,
+            torque: read("torque", &self.torque)?,
+        })
+    }
 }
 
 /// One station of a blade as written.
@@ -109,6 +148,8 @@ pub struct ModelData {
     pub coefficients: Option<QuadraticCoefficients>,
     /// Tier 1's table.
     pub table: Option<AdvanceTable>,
+    /// Polynomials in the advance ratio.
+    pub polynomials: Option<AdvancePolynomials>,
     /// The blades.
     pub blade: Option<BladeGeometry>,
     /// The flap hinge.
@@ -125,6 +166,8 @@ pub struct ModelFields<'a> {
     pub coefficients: Option<&'a CoefficientsConfig>,
     /// `table`.
     pub table: &'a [AdvancePointConfig],
+    /// `polynomials`.
+    pub polynomials: Option<&'a PolynomialsConfig>,
     /// `blade`.
     pub blade: Option<&'a BladeConfig>,
     /// `flap`.
@@ -152,6 +195,10 @@ impl ModelFields<'_> {
             tier: self.tier(resolver, path)?,
             coefficients: self.coefficients(resolver, path)?,
             table: table(resolver, path, self.table, diameter_m)?,
+            polynomials: self
+                .polynomials
+                .map(|given| given.resolve(resolver, &path.key("polynomials")))
+                .transpose()?,
             blade: self
                 .blade
                 .map(|blade| blade.resolve(resolver, &path.key("blade"), diameter_m, blades))

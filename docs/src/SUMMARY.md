@@ -46,6 +46,9 @@
 - [Airframes](airframes/README.md)
   - [Bitcraze Crazyflie 2.x](airframes/crazyflie-2.md)
   - [Holybro X500 V2](airframes/holybro-x500-v2.md)
+  - [Aerosonde](airframes/aerosonde.md)
+  - [Skywalker X8](airframes/skywalker-x8.md)
+  - [Skywalker X8, 2018 aerodynamics](airframes/skywalker-x8-2018.md)
   - [Example quadrotor](airframes/example-quadrotor.md)
 
 # Project

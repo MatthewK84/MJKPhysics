@@ -359,6 +359,13 @@ pub mod quantities {
     pub const CHARGE_C: Quantity = quantity("a charge", CHARGE, "A·s", "mAh or Ah");
     /// Voltage, V.
     pub const VOLTAGE_V: Quantity = quantity("a voltage", VOLTAGE, "V", "V or mV");
+    /// A motor's back-EMF constant, V·s/rad: one over its speed constant.
+    pub const BACK_EMF: Quantity = quantity(
+        "a back-EMF constant",
+        VOLTAGE.times(ANGULAR_RATE.power(-1)),
+        "V·s/rad",
+        "V s/rad or V/rpm",
+    );
     /// Capacitance, F.
     pub const CAPACITANCE_F: Quantity = quantity("a capacitance", CAPACITANCE, "F", "F");
     /// Motor speed constant, rad/(s·V).
@@ -381,6 +388,16 @@ pub mod quantities {
         FORCE.times(LENGTH).times(ANGULAR_RATE.power(-2)),
         "N·m·s²/rad²",
         "N m s^2/rad^2 or N m/rpm^2",
+    );
+    /// Per angle, 1/rad, such as a lift slope.
+    pub const PER_ANGLE: Quantity =
+        quantity("a derivative", ANGLE.power(-1), "1/rad", "1/rad or 1/deg");
+    /// Per angle squared, 1/rad².
+    pub const PER_ANGLE_SQUARED: Quantity = quantity(
+        "a second derivative",
+        ANGLE.power(-2),
+        "1/rad²",
+        "1/rad^2 or 1/deg^2",
     );
     /// A pure number.
     pub const PURE: Quantity = quantity("a pure number", Dimension::NONE, "1", "1");

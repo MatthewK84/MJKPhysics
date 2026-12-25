@@ -14,9 +14,9 @@ use mjk_core::{EngineError, FieldPath};
 use serde::{Deserialize, Serialize};
 
 use super::parameter::{Parameter, Resolver};
-use super::rotors::{optional, positive};
+use super::rotors::{not_negative, optional, positive};
 use super::units::quantities::{
-    ANGULAR_RATE_RAD_S, CAPACITANCE_F, CHARGE_C, CURRENT_A, INERTIA_KG_M2, MASS_KG, PURE,
+    ANGULAR_RATE_RAD_S, BACK_EMF, CAPACITANCE_F, CHARGE_C, CURRENT_A, INERTIA_KG_M2, MASS_KG, PURE,
     RATE_PER_S, RESISTANCE_OHM, SPEED_CONSTANT, TIME_S, VOLTAGE_V,
 };
 
@@ -26,6 +26,9 @@ use super::units::quantities::{
 pub struct MotorConfig {
     /// Speed constant, such as rpm/V.
     pub kv: Option<Parameter<f64>>,
+    /// Back-EMF constant, such as V·s/rad, in place of `kv`: one over it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub back_emf: Option<Parameter<f64>>,
     /// Winding resistance.
     pub resistance: Option<Parameter<f64>>,
     /// Current with no load.
@@ -108,8 +111,11 @@ impl MotorConfig {
 
     /// What is missing from either description, or given twice.
     fn missing(&self) -> Option<&'static str> {
+        if self.kv.is_some() && self.back_emf.is_some() {
+            return Some("give kv or back_emf, not both");
+        }
         let electrical = [
-            self.kv.is_some(),
+            self.kv.is_some() || self.back_emf.is_some(),
             self.resistance.is_some(),
             self.no_load_current.is_some(),
         ];
@@ -169,11 +175,22 @@ impl MotorConfig {
             .map_err(|error| resolver.error(table, error.to_string()))
     }
 
+    /// The speed constant: `kv`, or one over `back_emf`.
+    fn speed_constant(
+        &self,
+        resolver: &mut Resolver<'_>,
+        path: &FieldPath,
+    ) -> Result<Option<f64>, EngineError> {
+        let back_emf = optional(resolver, path, "back_emf", self.back_emf.as_ref(), BACK_EMF)?;
+        let kv = optional(resolver, path, "kv", self.kv.as_ref(), SPEED_CONSTANT)?;
+        Ok(kv.or_else(|| back_emf.map(f64::recip)))
+    }
+
     fn values(&self, resolver: &mut Resolver<'_>, path: &FieldPath) -> Result<Motor, EngineError> {
         Ok(Motor {
             max_speed_rad_s: None,
             speed_map: None,
-            kv_rad_s_v: optional(resolver, path, "kv", self.kv.as_ref(), SPEED_CONSTANT)?,
+            kv_rad_s_v: self.speed_constant(resolver, path)?,
             resistance_ohm: optional(
                 resolver,
                 path,
@@ -181,13 +198,11 @@ impl MotorConfig {
                 self.resistance.as_ref(),
                 RESISTANCE_OHM,
             )?,
-            no_load_current_a: optional(
-                resolver,
-                path,
-                "no_load_current",
-                self.no_load_current.as_ref(),
-                CURRENT_A,
-            )?,
+            no_load_current_a: self
+                .no_load_current
+                .as_ref()
+                .map(|current| not_negative(resolver, path, "no_load_current", current, CURRENT_A))
+                .transpose()?,
             time_constant_s: optional(
                 resolver,
                 path,
@@ -324,6 +339,37 @@ pub struct OcvPointConfig {
     pub soc: Parameter<f64>,
     /// Open-circuit voltage of one cell.
     pub voltage: Parameter<f64>,
+}
+
+/// A supply of fixed voltage as written, in place of a battery.
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct SupplyConfig {
+    /// Its voltage, whatever is drawn from it.
+    pub voltage: Parameter<f64>,
+}
+
+/// A supply of fixed voltage, in SI units.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Supply {
+    /// Its voltage, V.
+    pub voltage_v: f64,
+}
+
+impl SupplyConfig {
+    /// The supply in SI units.
+    ///
+    /// # Errors
+    ///
+    /// [`EngineError::Config`] for a bad parameter or a voltage that is not positive.
+    pub fn resolve(
+        &self,
+        resolver: &mut Resolver<'_>,
+        path: &FieldPath,
+    ) -> Result<Supply, EngineError> {
+        let voltage_v = positive(resolver, path, "voltage", &self.voltage, VOLTAGE_V)?;
+        Ok(Supply { voltage_v })
+    }
 }
 
 /// The battery as written. Every electrical parameter is per cell.

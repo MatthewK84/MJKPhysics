@@ -1,0 +1,175 @@
+# The Skywalker X8 flying wing (#43, #51), as identified from flights in 2023: its aerodynamics,
+# propulsion and servos all come from one paper. skywalker-x8-2018.toml has the aerodynamics
+# measured in a wind tunnel instead.
+#
+# Body axes are FRD: x forward, y right, z down, from the center of mass.
+# `mjk airframe airframes/skywalker-x8.toml` prints the page the book shows.
+schema_version = 2
+kind = "airframe"
+name = "Skywalker X8"
+
+[sources.low-hansen]
+title = "Modeling and identification of a small fixed-wing UAV using estimated aerodynamic angles"
+author = "B. Løw-Hansen, R. Hann, K. Gryte, T. A. Johansen and C. Deiler, CEAS Aeronautical Journal"
+year = 2025
+doi = "10.1007/s13272-025-00816-3"
+note = "Table 1: mass, inertia and reference lengths. Tables 6 and 7: propeller and motor, whose no-load current it neglects. Section 3.6: the battery stayed between 15.2 and 16.4 V. Eq. (14): the elevons. Table 8: aerodynamics, with standard deviations, for 18 m/s and small angles. Table 9: the servo; its input delay of 0.07 s is not modeled."
+
+[sources.gryte]
+title = "Aerodynamic modeling of the Skywalker X8 fixed-wing unmanned aerial vehicle"
+author = "K. Gryte, R. Hann, M. Alam, J. Roháč, T. A. Johansen and T. I. Fossen, ICUAS"
+year = 2018
+doi = "10.1109/ICUAS.2018.8453370"
+note = "Tables II and III: the elevons were tested to 20 degrees either way."
+
+[sources.estimate]
+title = "Estimates for drawing the aircraft"
+note = "Not published with the model: the planform beyond its span and area, the airfoil, the elevons' extent and the propeller's place, which both papers' equations put on the x axis. None of it changes a flight."
+
+[mass]
+mass = { value = 3.364, unit = "kg", source = "low-hansen" }
+cg = { value = [0.0, 0.0, 0.0], unit = "m", source = "low-hansen" }
+
+[mass.inertia]
+value = [
+  [0.325, 0.0, -0.029],
+  [0.0, 0.140, 0.0],
+  [-0.029, 0.0, 0.400],
+]
+unit = "kg m^2"
+source = "low-hansen"
+
+# A pusher whose reaction rolls the airframe left (Eq. 13), so it turns with the body's x axis.
+[[rotors]]
+name = "pusher"
+position = { value = [-0.30, 0.0, 0.0], unit = "m", source = "estimate" }
+axis = { value = [1, 0, 0], unit = "1", source = "low-hansen" }
+spin = "ccw"
+propeller = "cam14x8"
+motor = "a40"
+
+[propellers.cam14x8]
+diameter = { value = 14, unit = "in", source = "low-hansen" }
+pitch = { value = 8, unit = "in", source = "low-hansen" }
+blades = { value = 2, unit = "1", source = "estimate" }
+inertia = { value = 3.46e-4, unit = "kg m^2", source = "low-hansen" }
+
+[propellers.cam14x8.polynomials]
+thrust = { value = [0.1400, -0.0300, -0.2370, 0.0847], unit = "1", source = "low-hansen" }
+torque = { value = [0.0082, 0.0112, -0.0211, 0.0], unit = "1", source = "low-hansen" }
+
+[motors.a40]
+back_emf = { value = 0.0157, unit = "V s/rad", source = "low-hansen" }
+resistance = { value = 0.017, unit = "ohm", source = "low-hansen" }
+no_load_current = { value = 0, unit = "A", source = "low-hansen" }
+
+# The middle of the measured range.
+[supply]
+voltage = { value = 15.8, unit = "V", source = "low-hansen", uncertainty = 0.6 }
+
+[fixed_wing.reference]
+area = { value = 0.75, unit = "m^2", source = "low-hansen" }
+chord = { value = 0.36, unit = "m", source = "low-hansen" }
+span = { value = 2.10, unit = "m", source = "low-hansen" }
+
+# Lift and drag turned from body axes by the angle of attack (Eq. 20), side force along the body's y axis.
+[fixed_wing.aerodynamics]
+force_axes = "stability"
+
+[fixed_wing.aerodynamics.lift]
+zero = { value = -0.077, unit = "1", source = "low-hansen", uncertainty = 3.04e-3 }
+alpha = { value = 2.573, unit = "1/rad", source = "low-hansen", uncertainty = 2.33e-2 }
+pitch_rate = { value = 17.119, unit = "1/rad", source = "low-hansen", uncertainty = 0.230 }
+elevator = { value = 1.369, unit = "1/rad", source = "low-hansen", uncertainty = 2.03e-2 }
+
+[fixed_wing.aerodynamics.drag]
+zero = { value = 0.058, unit = "1", source = "low-hansen", uncertainty = 6.73e-4 }
+pitch_rate = { value = 0.480, unit = "1/rad", source = "low-hansen", uncertainty = 5.85e-2 }
+thrust = { value = -0.217, unit = "1", source = "low-hansen", uncertainty = 1.99e-2 }
+lift = { value = -0.034, unit = "1", source = "low-hansen", uncertainty = 2.18e-3 }
+lift_squared = { value = 0.225, unit = "1", source = "low-hansen", uncertainty = 2.33e-3 }
+
+[fixed_wing.aerodynamics.side_force]
+zero = { value = 0.011, unit = "1", source = "low-hansen", uncertainty = 1.91e-4 }
+beta = { value = -0.285, unit = "1/rad", source = "low-hansen", uncertainty = 3.08e-3 }
+roll_rate = { value = -0.270, unit = "1/rad", source = "low-hansen", uncertainty = 7.67e-3 }
+yaw_rate = { value = 0.108, unit = "1/rad", source = "low-hansen", uncertainty = 1.20e-2 }
+aileron = { value = 0.097, unit = "1/rad", source = "low-hansen", uncertainty = 2.24e-3 }
+
+[fixed_wing.aerodynamics.roll]
+zero = { value = 0.007, unit = "1", source = "low-hansen", uncertainty = 7.21e-5 }
+beta = { value = -0.108, unit = "1/rad", source = "low-hansen", uncertainty = 1.04e-3 }
+roll_rate = { value = -0.313, unit = "1/rad", source = "low-hansen", uncertainty = 2.91e-3 }
+yaw_rate = { value = 0.037, unit = "1/rad", source = "low-hansen", uncertainty = 3.60e-3 }
+aileron = { value = 0.102, unit = "1/rad", source = "low-hansen", uncertainty = 8.51e-4 }
+
+[fixed_wing.aerodynamics.pitch]
+zero = { value = 0.027, unit = "1", source = "low-hansen", uncertainty = 2.81e-4 }
+alpha = { value = -0.274, unit = "1/rad", source = "low-hansen", uncertainty = 1.97e-3 }
+pitch_rate = { value = -1.608, unit = "1/rad", source = "low-hansen", uncertainty = 2.44e-2 }
+elevator = { value = -0.276, unit = "1/rad", source = "low-hansen", uncertainty = 1.89e-3 }
+
+[fixed_wing.aerodynamics.yaw]
+zero = { value = -6.3e-4, unit = "1", source = "low-hansen", uncertainty = 9.51e-6 }
+beta = { value = 0.022, unit = "1/rad", source = "low-hansen", uncertainty = 1.61e-4 }
+roll_rate = { value = -0.009, unit = "1/rad", source = "low-hansen", uncertainty = 5.27e-4 }
+yaw_rate = { value = -0.050, unit = "1/rad", source = "low-hansen", uncertainty = 5.34e-4 }
+aileron = { value = -0.007, unit = "1/rad", source = "low-hansen", uncertainty = 1.48e-4 }
+
+# The blended center section, then the swept outer wing.
+[fixed_wing.wings.main]
+position = { value = [0.36, 0.0, 0.0], unit = "m", source = "estimate" }
+mirrored = true
+airfoil = "naca2412"
+root_chord = { value = 0.62, unit = "m", source = "estimate" }
+
+[[fixed_wing.wings.main.panels]]
+length = { value = 0.15, unit = "m", source = "estimate" }
+tip_chord = { value = 0.42, unit = "m", source = "estimate" }
+sweep = { value = 45, unit = "deg", source = "estimate" }
+
+[[fixed_wing.wings.main.panels]]
+length = { value = 0.86, unit = "m", source = "estimate" }
+tip_chord = { value = 0.25, unit = "m", source = "estimate" }
+sweep = { value = 27, unit = "deg", source = "estimate" }
+twist = { value = -2, unit = "deg", source = "estimate" }
+
+[fixed_wing.wings.winglets]
+position = { value = [-0.228, 1.01, 0.0], unit = "m", source = "estimate" }
+mirrored = true
+airfoil = "naca0010"
+root_chord = { value = 0.25, unit = "m", source = "estimate" }
+
+[[fixed_wing.wings.winglets.panels]]
+length = { value = 0.16, unit = "m", source = "estimate" }
+tip_chord = { value = 0.13, unit = "m", source = "estimate" }
+sweep = { value = 40, unit = "deg", source = "estimate" }
+dihedral = { value = 75, unit = "deg", source = "estimate" }
+
+[[fixed_wing.control_surfaces]]
+name = "left elevon"
+wing = "main"
+side = "left"
+inner = { value = 0.35, unit = "1", source = "estimate" }
+outer = { value = 0.95, unit = "1", source = "estimate" }
+chord_fraction = { value = 0.2, unit = "1", source = "estimate" }
+min_deflection = { value = -20, unit = "deg", source = "gryte" }
+max_deflection = { value = 20, unit = "deg", source = "gryte" }
+mix = { value = [1, 1, 0], unit = "1", source = "low-hansen" }
+servo = "elevon"
+
+[[fixed_wing.control_surfaces]]
+name = "right elevon"
+wing = "main"
+side = "right"
+inner = { value = 0.35, unit = "1", source = "estimate" }
+outer = { value = 0.95, unit = "1", source = "estimate" }
+chord_fraction = { value = 0.2, unit = "1", source = "estimate" }
+min_deflection = { value = -20, unit = "deg", source = "gryte" }
+max_deflection = { value = 20, unit = "deg", source = "gryte" }
+mix = { value = [1, -1, 0], unit = "1", source = "low-hansen" }
+servo = "elevon"
+
+[fixed_wing.servos.elevon]
+natural_frequency = { value = 100, unit = "rad/s", source = "low-hansen" }
+damping = { value = 0.707, unit = "1", source = "low-hansen" }

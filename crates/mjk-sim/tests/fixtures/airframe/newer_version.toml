@@ -1,5 +1,5 @@
 # A minimal valid airframe: header, a source, mass properties, and one rotor that can lift it.
-schema_version = 2
+schema_version = 3
 kind = "airframe"
 name = "Example quadrotor"
 

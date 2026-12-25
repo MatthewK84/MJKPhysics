@@ -20,8 +20,9 @@ every parameter, and how the implementation was checked.
 > [flight controllers](models/flight-control.md), [scenario files](scenarios.md), the first
 > two real airframes, the [Crazyflie 2.x](airframes/crazyflie-2.md) and the
 > [Holybro X500 V2](airframes/holybro-x500-v2.md), and the [multirotor validation
-> report](validation/multirotor-report.md) are done. Milestone M3, the renderer, has begun with the
-> [browser bindings](bindings.md) and the [viewer](viewer.md). The book grows with the
+> report](validation/multirotor-report.md) are done. Milestone M3, the renderer, is complete: the
+> [browser bindings](bindings.md) and the [viewer](viewer.md). Milestone M4, fixed-wing, has begun
+> with the [format for wings](configuration.md#fixed-wing-aircraft). The book grows with the
 > [roadmap](https://github.com/MatthewK84/MJKPhysics/issues/1); pages for models that don't exist
 > yet are listed with the issue that will add them.
 

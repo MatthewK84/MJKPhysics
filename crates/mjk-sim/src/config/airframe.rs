@@ -18,11 +18,12 @@ use serde::{Deserialize, Serialize};
 use super::body::{BodyDrag, Controller, ControllerConfig, DragConfig};
 use super::document::{DocumentKind, parse_document};
 use super::drive::check_drive_trains;
+use super::fixed_wing::{FixedWing, FixedWingConfig};
 use super::mass::MassConfig;
 use super::parameter::{ConfigWarning, ParameterRecord, Resolver};
 use super::plausibility::check_rotors;
 use super::propulsion::{
-    Battery, BatteryConfig, Esc, EscConfig, Motor, MotorConfig, resolve_table,
+    Battery, BatteryConfig, Esc, EscConfig, Motor, MotorConfig, Supply, SupplyConfig, resolve_table,
 };
 use super::rotors::{Catalog, Propeller, PropellerConfig, Rotor, RotorConfig, resolve_propellers};
 use super::sources::{Source, check_sources};
@@ -56,8 +57,14 @@ pub struct AirframeConfig {
     pub escs: BTreeMap<String, EscConfig>,
     /// The battery.
     pub battery: Option<BatteryConfig>,
+    /// A supply of fixed voltage, in place of a battery.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub supply: Option<SupplyConfig>,
     /// Body drag.
     pub drag: Option<DragConfig>,
+    /// The wings of a fixed-wing aircraft, and what they do.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fixed_wing: Option<FixedWingConfig>,
     /// The flight controller.
     pub controller: Option<ControllerConfig>,
     /// Hints for drawing it.
@@ -81,8 +88,12 @@ pub struct Airframe {
     pub escs: BTreeMap<String, Esc>,
     /// The battery.
     pub battery: Option<Battery>,
+    /// A supply of fixed voltage, in place of a battery.
+    pub supply: Option<Supply>,
     /// Body drag.
     pub drag: Option<BodyDrag>,
+    /// The wings of a fixed-wing aircraft, and what they do.
+    pub fixed_wing: Option<FixedWing>,
     /// The flight controller.
     pub controller: Option<Controller>,
     /// Hints for drawing it.
@@ -129,6 +140,7 @@ impl AirframeConfig {
             let path = FieldPath::root().key("name");
             return Err(EngineError::config(document, path, "must not be empty"));
         }
+        self.check_version(document)?;
         check_sources(document, &self.sources)?;
         let mut resolver = Resolver::new(document, &self.sources);
         let airframe = self.airframe(&mut resolver)?;
@@ -142,6 +154,51 @@ impl AirframeConfig {
             parameters,
             warnings,
         })
+    }
+
+    /// A document of version 1 has nothing that version 2 added, and none has two supplies.
+    fn check_version(&self, document: &str) -> Result<(), EngineError> {
+        let root = FieldPath::root();
+        if self.battery.is_some() && self.supply.is_some() {
+            let reason = "give a battery or a supply, not both";
+            return Err(EngineError::config(document, root.key("supply"), reason));
+        }
+        if self.schema_version >= 2 {
+            return Ok(());
+        }
+        self.newer_field().map_or(Ok(()), |path| {
+            Err(EngineError::config(
+                document,
+                path,
+                "needs `schema_version = 2`",
+            ))
+        })
+    }
+
+    /// The first field that version 2 added, if there is one.
+    fn newer_field(&self) -> Option<FieldPath> {
+        let root = FieldPath::root();
+        let propellers = root.key("propellers");
+        let polynomials = self.propellers.iter().filter_map(|(key, propeller)| {
+            let given = propeller.polynomials.is_some();
+            given.then(|| propellers.key(key).key("polynomials"))
+        });
+        let motors = root.key("motors");
+        let back_emfs = self.motors.iter().filter_map(|(key, motor)| {
+            let given = motor.back_emf.is_some();
+            given.then(|| motors.key(key).key("back_emf"))
+        });
+        let tables = [
+            ("fixed_wing", self.fixed_wing.is_some()),
+            ("supply", self.supply.is_some()),
+        ];
+        tables
+            .into_iter()
+            .filter(|(_, given)| *given)
+            .map(|(field, _)| root.key(field))
+            .chain(polynomials)
+            .chain(back_emfs)
+            .next()
     }
 
     fn airframe(&self, resolver: &mut Resolver<'_>) -> Result<Airframe, EngineError> {
@@ -163,6 +220,18 @@ impl AirframeConfig {
                 resolver,
                 "battery",
                 BatteryConfig::resolve,
+            )?,
+            supply: optional(
+                self.supply.as_ref(),
+                resolver,
+                "supply",
+                SupplyConfig::resolve,
+            )?,
+            fixed_wing: optional(
+                self.fixed_wing.as_ref(),
+                resolver,
+                "fixed_wing",
+                FixedWingConfig::resolve,
             )?,
             drag: optional(self.drag.as_ref(), resolver, "drag", DragConfig::resolve)?,
             controller: optional(

@@ -20,6 +20,7 @@ mod dynamic_inflow;
 mod flapping;
 mod inflow_loads;
 mod oblique;
+mod polynomial;
 mod tiers;
 
 use std::fmt;
@@ -35,6 +36,7 @@ pub use inflow_loads::{InflowLoads, InflowProfile, LEAST_FLOW};
 pub use oblique::{
     ADVANCE_RATIO_LIMIT, AZIMUTHS, FLAP_PASSES, ObliqueValidity, RelativeWind, RotorLoads, Spin,
 };
+pub use polynomial::AdvancePolynomials;
 pub use tiers::{
     AdvancePoint, AdvanceTable, CALIBRATION_DOUBLINGS, CALIBRATION_HALVINGS, Calibration,
     MAX_TABLE_POINTS, QuadraticCoefficients, RotorModel, RotorTier, advance_table, calibrate,

@@ -5,7 +5,7 @@
 //! header:
 //!
 //! ```toml
-//! schema_version = 1
+//! schema_version = 2
 //! kind = "airframe"
 //! ```
 //!
@@ -20,6 +20,7 @@ mod airframe;
 mod body;
 mod document;
 mod drive;
+mod fixed_wing;
 mod inflow;
 mod mass;
 mod page;
@@ -35,8 +36,13 @@ mod visual;
 
 pub use airframe::{Airframe, AirframeConfig, LoadedAirframe, load_airframe};
 pub use body::{BodyDrag, CASCADED_PID, Controller, ControllerConfig, DragConfig, GEOMETRIC_SE3};
-pub use document::{DocumentKind, NEWEST_SCHEMA_VERSION, OLDEST_SCHEMA_VERSION, field_path};
+pub use document::{DocumentKind, OLDEST_SCHEMA_VERSION, field_path};
 pub use drive::{DriveError, DriveTrain, battery_model, drive_train};
+pub use fixed_wing::{
+    AerodynamicsConfig, ControlSurface, ControlSurfaceConfig, DragTermsConfig, FixedWing,
+    FixedWingConfig, LateralConfig, LongitudinalConfig, Panel, PanelConfig, ReferenceConfig, Servo,
+    ServoConfig, Side, StallConfig, Wing, WingConfig,
+};
 pub use inflow::{InflowKind, RotorChoice, inflow_profile};
 pub use mass::{ComponentConfig, MassConfig, ShapeKind};
 pub use page::airframe_page;
@@ -46,12 +52,14 @@ pub use parameter::{
 };
 pub use plausibility::{COPLANAR_M, check_rotors, thrust_to_weight};
 pub use propulsion::{
-    Battery, BatteryConfig, Braking, Esc, EscConfig, Motor, MotorConfig, OcvPointConfig,
+    Battery, BatteryConfig, Braking, Esc, EscConfig, Motor, MotorConfig, OcvPointConfig, Supply,
+    SupplyConfig,
 };
 pub use rotor_model::{
     AdvancePointConfig, BLADE_ANNULI, BladeConfig, BladeGeometry, CoefficientsConfig, FlapConfig,
-    GENERATED_MAX_ADVANCE_RATIO, GENERATED_TABLE_POINTS, ModelData, RotorModelError, StationConfig,
-    bladed_propeller, hover_calibration, hover_thrust_n, rotor_model, sea_level,
+    GENERATED_MAX_ADVANCE_RATIO, GENERATED_TABLE_POINTS, ModelData, PolynomialsConfig,
+    RotorModelError, StationConfig, bladed_propeller, hover_calibration, hover_thrust_n,
+    rotor_model, sea_level,
 };
 pub use rotors::{Propeller, PropellerConfig, Rotor, RotorConfig, Spin};
 pub use scenario::{
