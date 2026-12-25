@@ -444,9 +444,9 @@ fn a_leg_ends_early_by_the_switch_time() -> Result<(), Failure> {
     Ok(())
 }
 
-/// A circle of three turns is flown for three turns.
-#[test]
-fn turns_are_counted() -> Result<(), Failure> {
+/// How far around a circle of three turns an aircraft flies before the next leg, rad, when the
+/// follower is asked `asked` times where it is in the second turn.
+fn flown_around(asked: usize) -> Result<f64, Failure> {
     let steps = [
         circle(500.0, 100.0, Some(2.5), true),
         circle(1500.0, 100.0, None, true),
@@ -460,15 +460,25 @@ fn turns_are_counted() -> Result<(), Failure> {
         let angle = f64::from(step) * 0.01;
         let (sin, cos) = (libm::sin(angle), libm::cos(angle));
         let place = at(500.0 + 100.0 * sin, 100.0 - 100.0 * cos, 100.0);
-        follower.update(&moving(place, 20.0 * cos, 20.0 * sin));
+        for _ in 0..if step == 1000 { asked } else { 1 } {
+            follower.update(&moving(place, 20.0 * cos, 20.0 * sin));
+        }
         if follower.index() == 2 {
             left = Some(angle);
             break;
         }
     }
-    // Ten meters before the end is a tenth of a radian.
-    let around = left.ok_or("the circle ends")?;
-    assert!(near(around, 3.0 * TAU - 0.1, 0.011), "{around}");
+    left.ok_or_else(|| "the circle ends".into())
+}
+
+/// A circle of three turns is flown for three turns, however often the follower is asked.
+#[test]
+fn turns_are_counted() -> Result<(), Failure> {
+    for asked in [1, 2] {
+        // Ten meters before the end is a tenth of a radian; the next step is within 0.01.
+        let past = flown_around(asked)? - (3.0 * TAU - 0.1);
+        assert!((0.0..0.01).contains(&past), "{asked}: {past}");
+    }
     Ok(())
 }
 
