@@ -225,7 +225,7 @@ pub struct VehiclePlant<const N: usize> {
 }
 
 /// `+1` for a rotor whose spin points along its thrust axis, `−1` against it.
-const fn spin_sense(spin: Spin) -> f64 {
+pub(super) const fn spin_sense(spin: Spin) -> f64 {
     match spin {
         Spin::CounterClockwise => 1.0,
         Spin::Clockwise => -1.0,
@@ -233,7 +233,7 @@ const fn spin_sense(spin: Spin) -> f64 {
 }
 
 /// The rotor's turning inertia, kg·m²; the lag tier has none.
-const fn turned_inertia(motor: &MotorModel) -> f64 {
+pub(super) const fn turned_inertia(motor: &MotorModel) -> f64 {
     match motor {
         MotorModel::Dc(motor) => motor.inertia_kg_m2(),
         MotorModel::Lag(_) => 0.0,

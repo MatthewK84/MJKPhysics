@@ -4,6 +4,7 @@
 use mjk_aero::actuator::{ActuatorError, MAX_SURFACES, Mixer, Servo, ServoData, ServoState};
 use mjk_aero::fixed_wing::Deflections;
 use mjk_dynamics::{Coordinates, Integrator, Rk4, System};
+use mjk_math::state_hash;
 
 const STEP_S: f64 = 1e-3;
 
@@ -240,6 +241,11 @@ fn a_servos_state_splits_into_positions_and_velocities() {
     assert_eq!(state * 2.0, doubled);
     assert_eq!(state + state, doubled);
     assert_eq!(state.project(), state);
+    let hashes = [state, doubled, state.positions(), state.velocities()];
+    let hashes = hashes.map(|each| state_hash(&each));
+    for (index, hash) in hashes.iter().enumerate() {
+        assert!(!hashes.iter().skip(index + 1).any(|other| other == hash));
+    }
 }
 
 /// The message `data` are refused with.

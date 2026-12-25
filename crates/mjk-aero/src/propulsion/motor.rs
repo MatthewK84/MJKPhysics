@@ -58,6 +58,8 @@ pub struct MotorError {
     pub zero_allowed: bool,
 }
 
+impl std::error::Error for MotorError {}
+
 impl fmt::Display for MotorError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let rule = if self.zero_allowed {
@@ -69,7 +71,7 @@ impl fmt::Display for MotorError {
     }
 }
 
-fn check(name: &'static str, value: f64, zero_allowed: bool) -> Result<f64, MotorError> {
+pub(super) fn check(name: &'static str, value: f64, zero_allowed: bool) -> Result<f64, MotorError> {
     let usable = value.is_finite() && (value > 0.0 || (zero_allowed && value >= 0.0));
     if usable {
         return Ok(value);

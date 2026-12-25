@@ -10,8 +10,9 @@ use std::fmt;
 
 use mjk_aero::propulsion::{
     BatteryError, Braking as ModelBraking, Cell, DcMotor, Drive, Esc, EscError, LagMotor,
-    MotorError, MotorModel, OcvTable, Pack, RcPair,
+    MotorError, MotorModel, OcvTable, Pack, RcPair, SteadyMotor,
 };
+use mjk_aero::rotor::AdvancePropeller;
 use mjk_core::{EngineError, FieldPath};
 
 use super::airframe::Airframe;
@@ -132,15 +133,57 @@ pub fn drive_train(
             key: key.clone(),
             error,
         })?;
-    let esc_config = rotor
-        .esc
-        .as_ref()
-        .and_then(|esc_key| airframe.escs.get(esc_key));
-    let esc = esc_model(motor, esc_config, physics_hz).map_err(|error| DriveError::Esc {
-        key: rotor.esc.clone(),
+    let esc = esc_of(airframe, rotor, motor, physics_hz)?;
+    Ok(Some(DriveTrain { motor: model, esc }))
+}
+
+/// A rotor's motor and ESC with the speed always steady, for `propeller`, or `None` for a rotor
+/// with no motor.
+///
+/// # Errors
+///
+/// A [`DriveError`] if the motor is not electrical, or it or the ESC is not usable.
+pub fn steady_drive(
+    airframe: &Airframe,
+    rotor: &Rotor,
+    propeller: AdvancePropeller,
+    physics_hz: u32,
+) -> Result<Option<(SteadyMotor, Esc)>, DriveError> {
+    let Some((key, motor)) = motor_of(airframe, rotor) else {
+        return Ok(None);
+    };
+    let model = SteadyMotor::new(
+        motor.kv_rad_s_v.unwrap_or(f64::NAN),
+        motor.resistance_ohm.unwrap_or(f64::NAN),
+        motor.no_load_current_a.unwrap_or(f64::NAN),
+        propeller,
+    )
+    .map_err(|error| DriveError::Motor {
+        key: key.clone(),
         error,
     })?;
-    Ok(Some(DriveTrain { motor: model, esc }))
+    let esc = esc_of(airframe, rotor, motor, physics_hz)?;
+    Ok(Some((model, esc)))
+}
+
+/// True if the rotor's motor turns an inertia, so that its speed can be a state.
+#[must_use]
+pub fn turns_inertia(airframe: &Airframe, rotor: &Rotor) -> bool {
+    turned_inertia(airframe, rotor) > 0.0
+}
+
+/// The model of the rotor's ESC.
+fn esc_of(
+    airframe: &Airframe,
+    rotor: &Rotor,
+    motor: &Motor,
+    physics_hz: u32,
+) -> Result<Esc, DriveError> {
+    let config = rotor.esc.as_ref().and_then(|key| airframe.escs.get(key));
+    esc_model(motor, config, physics_hz).map_err(|error| DriveError::Esc {
+        key: rotor.esc.clone(),
+        error,
+    })
 }
 
 /// The DC-equivalent model when the electrical constants are given, otherwise the lag tier: with

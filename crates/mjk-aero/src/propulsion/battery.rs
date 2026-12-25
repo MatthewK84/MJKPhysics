@@ -48,6 +48,8 @@ pub enum BatteryError {
     Cells,
 }
 
+impl std::error::Error for BatteryError {}
+
 impl fmt::Display for BatteryError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -365,6 +367,17 @@ impl Pack {
             return Err(BatteryError::Cells);
         }
         Ok(Self { cell, cells })
+    }
+
+    /// A supply of fixed voltage `voltage_v`: a cell without resistance whose voltage does not
+    /// depend on its charge, and with charge without end.
+    ///
+    /// # Errors
+    ///
+    /// A [`BatteryError`] if the voltage is not positive and finite.
+    pub fn fixed(voltage_v: f64) -> Result<Self, BatteryError> {
+        let ocv = OcvTable::new(&[(0.0, voltage_v), (1.0, voltage_v)])?;
+        Self::new(Cell::new(ocv, f64::MAX, 0.0)?, 1)
     }
 
     /// The cell.
