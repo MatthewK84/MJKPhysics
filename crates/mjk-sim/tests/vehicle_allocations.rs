@@ -11,15 +11,19 @@ use mjk_aero::propulsion::PowerState;
 use mjk_aero::rotor::RotorTier;
 use mjk_alloc_counter::{CountingAllocator, allocations};
 use mjk_control::allocation::Wrench;
+use mjk_control::fixed_wing::{WingPilot, WingPilotCommand};
+use mjk_control::multirotor::Sticks;
 use mjk_control::multirotor::{Mode, Setpoint};
 use mjk_dynamics::{RigidBodyCoordinates, RigidBodyState, Rkmk4, World};
 use mjk_math::{EulerAngles, Rotation, Vec3};
 use mjk_sim::allocator::Allocator;
+use mjk_sim::analysis::{TrimTarget, design, trim};
 use mjk_sim::config::{
     InflowKind, RotorChoice, hover_calibration, load_airframe, load_scenario, sea_level,
 };
 use mjk_sim::flight::fixed_wing::{
     ControlInputs, FixedWingPlant, FixedWingState, OpenLoopWing, PropulsorChoice, Servos,
+    WingFlight, WingMode,
 };
 use mjk_sim::flight::vehicle::Flight;
 use mjk_sim::scenario::Session;
@@ -80,6 +84,7 @@ fn main() {
     lagged_steps(&airframe);
     session_steps(&airframe);
     wing_steps();
+    controlled_wing_steps();
 }
 
 /// 1000 steps of the Skywalker X8, its servos moving.
@@ -112,6 +117,43 @@ fn wing_steps() {
     let during = allocations() - before;
     assert_eq!(during, 0, "1000 fixed-wing steps allocated {during} times");
     println!("vehicle_allocations: 1000 fixed-wing steps with no allocation");
+}
+
+/// 1000 steps of the Skywalker X8 under its controller, rolling into a turn.
+fn controlled_wing_steps() {
+    let loaded = load_airframe("skywalker-x8.toml", X8);
+    assert!(loaded.is_ok(), "the X8 loads");
+    let Ok(loaded) = loaded else { return };
+    let choice = PropulsorChoice::default();
+    let plant = FixedWingPlant::from_airframe(&loaded.airframe, choice, sea_level(), 1000);
+    assert!(plant.is_ok(), "{plant:?}");
+    let Ok(plant) = plant else { return };
+    let target = TrimTarget {
+        airspeed_m_s: 18.0,
+        climb_rad: 0.0,
+        turn_radius_m: None,
+    };
+    let found = trim(&plant, target).and_then(|start| Ok((start, design(&plant, 18.0)?)));
+    assert!(found.is_ok(), "the X8 flies level");
+    let Ok((start, gains)) = found else { return };
+    let right = WingPilotCommand::FlyByWire(Sticks {
+        roll: 1.0,
+        ..Sticks::default()
+    });
+    let mode = WingMode::Pilot(WingPilot::new(right));
+    let model = WingFlight::new(plant, gains, mode, 1000);
+    assert!(model.is_ok(), "the rate divides");
+    let Ok(model) = model else { return };
+    let world = World::new(model, Rkmk4, start.state, 1000);
+    assert!(world.is_ok(), "the rate is usable");
+    let Ok(mut world) = world else { return };
+    let before = allocations();
+    for _ in 0..1000 {
+        world.step();
+    }
+    let during = allocations() - before;
+    assert_eq!(during, 0, "1000 controlled steps allocated {during} times");
+    println!("vehicle_allocations: 1000 controlled fixed-wing steps with no allocation");
 }
 
 /// 1000 ticks of the square scenario, one at a time, each with its snapshot and fingerprint (#32).
