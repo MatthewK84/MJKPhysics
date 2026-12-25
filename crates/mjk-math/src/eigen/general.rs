@@ -245,7 +245,7 @@ impl Square {
         let cross = self.at(top, top + 1) * self.at(top + 1, top);
         let half = 0.5 * (a - d);
         let square = half * half + cross;
-        if square < 0.0 {
+        if square.is_sign_negative() {
             let (re, im) = (d + half, (-square).sqrt());
             return [Complex { re, im }, Complex { re, im: -im }];
         }
@@ -312,11 +312,11 @@ fn iterate(work: &mut Square) -> Result<Vec<Complex>, EngineError> {
             (left, steps) = (top, 0);
             continue;
         }
-        steps += 1;
-        if steps > MAX_QR_STEPS_EACH {
+        if steps == MAX_QR_STEPS_EACH {
             break;
         }
-        work.qr_step(top, bottom, steps % STEPS_BEFORE_UNUSUAL == 0);
+        steps += 1;
+        work.qr_step(top, bottom, steps.is_multiple_of(STEPS_BEFORE_UNUSUAL));
     }
     let bottom = left.saturating_sub(1);
     Err(EngineError::Convergence {
