@@ -26,7 +26,7 @@ async function fly({ scenario: name, pauseAtS }: FlyMessage): Promise<LiveFlight
   const engine = await loadEngine();
   const files = builtInFiles();
   const scenario = scenarioText(files, name);
-  const airframe = airframeText(files, engine.airframeFile(scenario));
+  const airframe = airframeText(files, name, engine.airframeFile(scenario));
   const first = engine.start(scenario, airframe);
   send({
     kind: 'ready',

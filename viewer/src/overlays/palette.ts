@@ -14,6 +14,7 @@ export interface Palette {
   readonly force: Color;
   readonly moment: Color;
   readonly velocity: Color;
+  readonly surface: Color;
   readonly trail: Color;
   readonly ink: Ink;
 }
@@ -28,6 +29,7 @@ export function paletteFor(exposure: number, rotors: number): Palette {
     force: light('overlay-force'),
     moment: light('overlay-moment'),
     velocity: light('overlay-velocity'),
+    surface: light('overlay-surface'),
     trail: light('overlay-trail'),
     ink: { ink: light('text-primary'), paper: light('bg-panel') },
   };

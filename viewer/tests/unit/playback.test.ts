@@ -21,6 +21,8 @@ const FIELDS = [
   'rotor_speed_1',
   'rotor_angle_0',
   'rotor_angle_1',
+  'surface_angle_0',
+  'surface_angle_1',
 ];
 
 /** A pose at `timeS`, `timeS` meters north and yawed by `degrees`. */
@@ -31,6 +33,7 @@ function pose(timeS: number, degrees: number): Pose {
     position: [timeS, 0, -1],
     attitude: [Math.cos(half), 0, 0, Math.sin(half)],
     rotors: [{ angleRad: 100 * timeS, speedRadS: 100 + timeS }],
+    surfaces: [0.1 * timeS, -0.2 * timeS],
   };
 }
 
@@ -40,7 +43,23 @@ function yawOf({ attitude: [w, , , z] }: Pose): number {
 }
 
 void test("a pose is read from the state by its fields' names", () => {
-  const state = Float64Array.of(0.25, 1, 2, -3, 99, 0.5, -0.5, 0.5, -0.5, 400, 500, 7, 8);
+  const state = Float64Array.of(
+    0.25,
+    1,
+    2,
+    -3,
+    99,
+    0.5,
+    -0.5,
+    0.5,
+    -0.5,
+    400,
+    500,
+    7,
+    8,
+    0.1,
+    -0.2,
+  );
   assert.deepEqual(readPose(state, poseLayout(FIELDS)), {
     timeS: 0.25,
     position: [1, 2, -3],
@@ -49,6 +68,7 @@ void test("a pose is read from the state by its fields' names", () => {
       { angleRad: 7, speedRadS: 400 },
       { angleRad: 8, speedRadS: 500 },
     ],
+    surfaces: [0.1, -0.2],
   });
   assert.throws(() => poseLayout(['time', 'north']), /no field called east/);
   assert.throws(() => readPose(new Float64Array(3), poseLayout(FIELDS)), RangeError);
@@ -61,6 +81,8 @@ void test('halfway in time is halfway in place and turn', () => {
   assert.ok(Math.abs(yawOf(middle) - 20) < 1e-9);
   // 100 rad in between are 16 turns, and none is lost.
   assert.deepEqual(middle.rotors, [{ angleRad: 200, speedRadS: 102 }]);
+  const [one = Number.NaN, other = Number.NaN] = middle.surfaces;
+  assert.ok(Math.abs(one - 0.2) < 1e-15 && Math.abs(other + 0.4) < 1e-15);
   assert.ok(Math.abs(Math.hypot(...middle.attitude) - 1) < 1e-15);
 });
 
@@ -93,7 +115,7 @@ void test('outside the two states, the nearer one is drawn unchanged', () => {
 
 /** A row whose vehicle is `ms` milliseconds into the flight, and as many meters north. */
 function rowAt(ms: number): Float64Array<ArrayBuffer> {
-  return Float64Array.of(ms / 1000, ms, 0, -1, 0, 1, 0, 0, 0, 400, 400, ms, ms);
+  return Float64Array.of(ms / 1000, ms, 0, -1, 0, 1, 0, 0, 0, 400, 400, ms, ms, 0, 0);
 }
 
 function rowsAt(...times: readonly number[]): Float64Array<ArrayBuffer> {

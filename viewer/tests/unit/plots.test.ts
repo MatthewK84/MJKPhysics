@@ -137,6 +137,7 @@ void test('rotors are called by their place, in the order of the state', () => {
     ['FR', 'RL', 'FL', 'RR'],
   );
   assert.deepEqual(rotorNames([rotor(0, 1, 0), rotor(1, 1, 0)]), ['1', '2']);
+  assert.deepEqual(rotorNames([rotor(0, -1, 0)]), ['motor']);
 });
 
 void test('banked right the horizon turns left, and with the nose up it is low', () => {

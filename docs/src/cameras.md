@@ -71,7 +71,7 @@ If your system is set to reduce motion, the view changes at once instead.
 ## The camera on the vehicle
 
 No airframe file says yet where a camera is mounted. The viewer puts it on the upper edge of the
-body's front, tilted up by 10°. `?tilt=25` tilts it by 25°, from -90 to 90. It sees 90° from left to
+body's front, or on the tip of an aircraft's nose, tilted up by 10°. `?tilt=25` tilts it by 25°, from -90 to 90. It sees 90° from left to
 right.
 
 ## The fisheye

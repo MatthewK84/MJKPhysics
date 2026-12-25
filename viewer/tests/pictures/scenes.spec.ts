@@ -1,7 +1,7 @@
 /** Fixed moments of the example scenarios, as each camera, light and overlay shows them (#42). */
 import { test } from '@playwright/test';
 
-import { expectPage, expectScene, open } from './compare.ts';
+import { drawn, expectPage, expectScene, open } from './compare.ts';
 
 const SCENES = {
   quadrotor: 'scenario=square&at=2.5',
@@ -16,12 +16,29 @@ const SCENES = {
   fisheye: 'scenario=square&at=10&camera=fpv&lens=fisheye',
   observer: 'scenario=square&at=2.5&camera=observer',
   free: 'scenario=square&at=2.5&camera=free',
+  x8: 'scenario=fixed-wing/x8-rectangle&at=5',
   overlays: 'scenario=square&at=21.2&camera=orbit&overlays=all',
 } as const;
 
 for (const [name, query] of Object.entries(SCENES)) {
   test(`the scene is as expected: ${name}`, async ({ page }) => {
     await open(page, `${query}&instruments=off`);
+    await expectScene(page, name);
+  });
+}
+
+/** Seen from as near as the orbiting camera goes, because an aircraft with wings is wide and thin. */
+const CLOSE = {
+  aerosonde: 'scenario=fixed-wing/aerosonde-speeds&at=5',
+  elevons: 'scenario=fixed-wing/x8-rectangle&at=33.7&overlays=surfaces',
+} as const;
+
+for (const [name, query] of Object.entries(CLOSE)) {
+  test(`the aircraft is as expected: ${name}`, async ({ page }) => {
+    await open(page, `${query}&camera=orbit&instruments=off`);
+    await page.locator('#scene').hover();
+    await page.mouse.wheel(0, -2000);
+    await drawn(page);
     await expectScene(page, name);
   });
 }
@@ -36,3 +53,10 @@ for (const [name, button] of Object.entries(PANELS)) {
     await expectPage(page, name);
   });
 }
+
+test('the panel is as expected for an aircraft with wings: surface-list', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await open(page, 'scenario=fixed-wing/aerosonde-speeds&at=12&overlays=surfaces');
+  await page.getByRole('button', { name: 'Overlays' }).click();
+  await expectPage(page, 'surface-list');
+});
