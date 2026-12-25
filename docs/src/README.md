@@ -21,10 +21,14 @@ every parameter, and how the implementation was checked.
 > two real airframes, the [Crazyflie 2.x](airframes/crazyflie-2.md) and the
 > [Holybro X500 V2](airframes/holybro-x500-v2.md), and the [multirotor validation
 > report](validation/multirotor-report.md) are done. Milestone M3, the renderer, is complete: the
-> [browser bindings](bindings.md) and the [viewer](viewer.md). Milestone M4, fixed-wing, has begun
-> with the [format for wings](configuration.md#fixed-wing-aircraft) and the
-> [aerodynamics](models/fixed-wing-aero.md), [control surfaces](models/actuators.md) and
-> [propulsion](models/fixed-wing-plant.md). The book grows with the
+> [browser bindings](bindings.md) and the [viewer](viewer.md). Milestone M4, fixed-wing, adds
+> the [format for wings](configuration.md#fixed-wing-aircraft), their
+> [aerodynamics](models/fixed-wing-aero.md), [control surfaces](models/actuators.md),
+> [propulsion](models/fixed-wing-plant.md), [trim](models/trim.md), [natural motions](models/modes.md),
+> [control loops](models/fixed-wing-control.md) and [routes](models/fixed-wing-routes.md), the checks of
+> the [Aerosonde](validation/aerosonde-report.md) and the
+> [Skywalker X8](validation/skywalker-x8-report.md), and both [drawn in the
+> viewer](airframe-shapes.md). The book grows with the
 > [roadmap](https://github.com/MatthewK84/MJKPhysics/issues/1); pages for models that don't exist
 > yet are listed with the issue that will add them.
 
