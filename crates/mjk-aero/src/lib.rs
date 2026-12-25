@@ -9,8 +9,11 @@
 //! rotors' ground effect are in [`body`] ([#24](https://github.com/MatthewK84/MJKPhysics/issues/24)).
 //! The aerodynamics of fixed-wing aircraft are in [`fixed_wing`]
 //! ([#43](https://github.com/MatthewK84/MJKPhysics/issues/43), [#44](https://github.com/MatthewK84/MJKPhysics/issues/44)),
-//! which their propulsion will join ([#46](https://github.com/MatthewK84/MJKPhysics/issues/46)).
+//! and their servos and mixing in [`actuator`]
+//! ([#45](https://github.com/MatthewK84/MJKPhysics/issues/45)). Their propulsion will join
+//! these ([#46](https://github.com/MatthewK84/MJKPhysics/issues/46)).
 
+pub mod actuator;
 pub mod body;
 pub mod fixed_wing;
 pub mod propulsion;

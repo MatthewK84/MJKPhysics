@@ -36,6 +36,7 @@
   - [Rotor fidelity tiers](models/rotor-tiers.md)
   - [Body aerodynamics and ground effect](models/body-aero.md)
   - [Fixed-wing aerodynamics](models/fixed-wing-aero.md)
+  - [Control-surface actuators](models/actuators.md)
   - [Vehicle plant](models/vehicle.md)
   - [Control allocation](models/allocation.md)
   - [Multirotor flight controllers](models/flight-control.md)
