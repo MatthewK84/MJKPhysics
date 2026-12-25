@@ -105,6 +105,23 @@ fn a_cambered_section_has_the_published_ordinates() -> Result<(), Failure> {
     Ok(())
 }
 
+/// Bending a section's middle line leaves its thickness, square to the line, as it was.
+#[test]
+fn camber_keeps_the_thickness() -> Result<(), Failure> {
+    let widths = |name: &str| -> Result<Vec<f64>, Failure> {
+        let outline = airfoils::section(name).ok_or("a section")?;
+        let sides = outline.iter().zip(outline.iter().rev()).take(20);
+        let width = |(over, under): (&[f64; 2], &[f64; 2])| {
+            libm::hypot(over[0] - under[0], over[1] - under[1])
+        };
+        Ok(sides.map(width).collect())
+    };
+    for (one, other) in widths("naca4412")?.iter().zip(widths("naca0012")?) {
+        assert!((one - other).abs() < 1e-15, "{one} {other}");
+    }
+    Ok(())
+}
+
 #[test]
 fn only_four_digits_make_a_naca_section() {
     // With no place for its highest point, the camber counts for nothing.
