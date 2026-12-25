@@ -1,0 +1,37 @@
+# The Skywalker X8 flies a rectangle of 600 m by 400 m, twice around a tower, and home.
+#
+#   mjk run scenarios/fixed-wing/x8-rectangle.toml
+#
+# The flight begins trimmed in the air; it does not take off or land. The format is described in the
+# book's Scenario files page.
+schema_version = 1
+kind = "route"
+name = "x8-rectangle"
+airframe = "../../airframes/skywalker-x8.toml"
+duration_s = 240.0
+start_m = [0.0, 0.0, -100.0]
+airspeed_m_s = 18.0
+
+[[route]]
+waypoint = { position_m = [600.0, 0.0, -100.0] }
+
+[[route]]
+waypoint = { position_m = [600.0, 400.0, -100.0] }
+
+[[route]]
+waypoint = { position_m = [0.0, 400.0, -100.0] }
+
+[[route]]
+loiter = { center_m = [-200.0, 200.0, -120.0], radius_m = 80.0, turns = -2.0 }
+
+[[route]]
+return_to_launch = { radius_m = 70.0 }
+
+[[assertions]]
+cross_track = { max_m = 2.5 }
+
+[[assertions]]
+height = { max_m = 1.0 }
+
+[[assertions]]
+airspeed = { max_m_s = 0.3 }

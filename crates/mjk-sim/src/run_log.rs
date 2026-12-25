@@ -23,9 +23,10 @@ use mjk_dynamics::{Checkpoint, InputLog};
 use mjk_math::Vec3;
 use serde::{Deserialize, Serialize};
 
-use crate::config::{Airframe, Scenario, load_airframe, load_scenario};
+use crate::config::{Airframe, Scenario, load_airframe};
+use crate::flyable::Flyable;
 use crate::log::{ChannelLog, ColumnLog, Sample};
-use crate::scenario::{Flown, FlyError, Session, Verdict, fly, fly_recorded};
+use crate::scenario::{Flown, FlyError, Session, Verdict};
 use crate::validation::determinism::{self, CHANNELS, PHYSICS_HZ, SAMPLE_HZ, ScenarioError, TICKS};
 
 /// The format version this build writes, and the only one it reads. Version 2 added the
@@ -282,7 +283,7 @@ impl fmt::Display for RecordScenarioError {
     }
 }
 
-/// Loads the scenario and the airframe in `source` and flies them, seeded with `seed` or else
+/// Loads the scenario, or route, and the airframe in `source` and flies them, seeded with `seed` or else
 /// with the scenario's seed, and records the run with `source` in it.
 ///
 /// # Errors
@@ -293,13 +294,15 @@ pub fn record_scenario(
     source: &ScenarioSource,
     seed: Option<u64>,
 ) -> Result<ScenarioRecord, RecordScenarioError> {
-    let (mut scenario, airframe) =
-        load_source(source, &source.scenario_file, &source.airframe_file)
-            .map_err(RecordScenarioError::Config)?;
-    scenario.seed = seed.unwrap_or(scenario.seed);
-    let flown = fly(&scenario, &airframe).map_err(RecordScenarioError::Fly)?;
+    let (flyable, airframe) = load_source(source, &source.scenario_file, &source.airframe_file)
+        .map_err(RecordScenarioError::Config)?;
+    let seed = seed.unwrap_or_else(|| flyable.seed());
+    let nobody = InputLog::with_capacity(0);
+    let flown = flyable
+        .fly(&airframe, &nobody, flyable.ticks())
+        .map_err(RecordScenarioError::Fly)?;
     Ok(ScenarioRecord {
-        log: scenario_log(source, &scenario, &flown, Vec::new()),
+        log: scenario_log(source, (flyable.name(), seed), &flown, Vec::new()),
         verdicts: flown.verdicts,
     })
 }
@@ -316,19 +319,20 @@ pub fn record_session(source: &ScenarioSource, scenario: &Scenario, session: &Se
             command: event.input.into(),
         })
         .collect();
-    scenario_log(source, scenario, &session.flown(), inputs)
+    let named = (scenario.name.as_str(), scenario.seed);
+    scenario_log(source, named, &session.flown(), inputs)
 }
 
 fn scenario_log(
     source: &ScenarioSource,
-    scenario: &Scenario,
+    (name, seed): (&str, u64),
     flown: &Flown,
     inputs: Vec<LoggedInput>,
 ) -> RunLog {
     RunLog {
         format_version: FORMAT_VERSION,
-        scenario: scenario.name.clone(),
-        seed: scenario.seed,
+        scenario: name.to_owned(),
+        seed,
         physics_hz: PHYSICS_HZ,
         ticks: flown.ticks,
         sample_hz: SAMPLE_HZ,
@@ -340,15 +344,15 @@ fn scenario_log(
     }
 }
 
-/// The scenario and the airframe in `source`, named in errors as given.
+/// The scenario, or route, and the airframe in `source`, named in errors as given.
 fn load_source(
     source: &ScenarioSource,
     scenario_name: &str,
     airframe_name: &str,
-) -> Result<(Scenario, Airframe), EngineError> {
-    let scenario = load_scenario(scenario_name, &source.scenario_text)?;
+) -> Result<(Flyable, Airframe), EngineError> {
+    let flyable = Flyable::load(scenario_name, &source.scenario_text)?;
     let airframe = load_airframe(airframe_name, &source.airframe_text)?.airframe;
-    Ok((scenario, airframe))
+    Ok((flyable, airframe))
 }
 
 /// A fingerprint as 16 hexadecimal digits.
@@ -575,17 +579,22 @@ fn replay_scenario(
 ) -> Result<Replayed, ReplayError> {
     let scenario_name = format!("{} in {document}", source.scenario_file);
     let airframe_name = format!("{} in {document}", source.airframe_file);
-    let (mut scenario, airframe) = load_source(source, &scenario_name, &airframe_name)?;
-    if log.scenario != scenario.name {
+    let (flyable, airframe) = load_source(source, &scenario_name, &airframe_name)?;
+    if log.scenario != flyable.name() {
         let reason = format!(
             "the scenario in the log is named \"{}\"; found \"{}\"",
-            scenario.name, log.scenario
+            flyable.name(),
+            log.scenario
         );
         return Err(refuse(document, "scenario", reason).into());
     }
     let inputs = input_log(document, &log.inputs, LoggedCommand::piloted)?;
     check_commands(document, &inputs)?;
-    let possible = match log.ticks.cmp(&scenario.ticks) {
+    if matches!(flyable, Flyable::Route(_)) && !log.inputs.is_empty() {
+        let reason = "a route has no pilot, so must be empty".to_owned();
+        return Err(refuse(document, "inputs", reason).into());
+    }
+    let possible = match log.ticks.cmp(&flyable.ticks()) {
         // A pilot's flight may have come down, or have been recorded before its end.
         Ordering::Less => !log.inputs.is_empty(),
         Ordering::Equal => true,
@@ -594,12 +603,14 @@ fn replay_scenario(
     if !possible {
         let reason = format!(
             "the scenario in the log takes {} ticks; found {}",
-            scenario.ticks, log.ticks
+            flyable.ticks(),
+            log.ticks
         );
         return Err(refuse(document, "ticks", reason).into());
     }
-    scenario.seed = log.seed;
-    let flown = fly_recorded(&scenario, &airframe, &inputs, log.ticks).map_err(ReplayError::Fly)?;
+    let flown = flyable
+        .fly(&airframe, &inputs, log.ticks)
+        .map_err(ReplayError::Fly)?;
     Ok(Replayed {
         checkpoints: flown.checkpoints,
         final_hash: flown.final_hash,

@@ -3,6 +3,10 @@
 
 use super::loops::WingControls;
 
+/// The lag of the acceleration's filter, s: long enough that a propeller which answers the throttle
+/// at once does not feed its own thrust back within a tick.
+const ACCELERATION_LAG_S: f64 = 0.5;
+
 /// The speed and height to hold.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct EnergyDemand {
@@ -62,11 +66,12 @@ pub struct EnergyLoops {
     gains: EnergyGains,
     total: f64,
     shared: f64,
-    last_airspeed_m_s: Option<f64>,
+    /// The airspeed as the filter of the acceleration has it, m/s.
+    smooth_m_s: Option<f64>,
     cut: Cut,
 }
 
-/// Which end of its range the throttle reached on the last step.
+/// Which end of its range the throttle is at.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Cut {
     None,
@@ -89,7 +94,7 @@ impl EnergyLoops {
             gains,
             total: 0.0,
             shared: 0.0,
-            last_airspeed_m_s: None,
+            smooth_m_s: None,
             cut: Cut::None,
         }
     }
@@ -102,27 +107,25 @@ impl EnergyLoops {
 
     /// The slope and acceleration found, Eq. (FWC-12).
     fn found(&mut self, state: &EnergyState, dt_s: f64) -> Rates {
-        let before = self.last_airspeed_m_s.unwrap_or(state.airspeed_m_s);
-        self.last_airspeed_m_s = Some(state.airspeed_m_s);
+        let before = self.smooth_m_s.unwrap_or(state.airspeed_m_s);
+        let acceleration = (state.airspeed_m_s - before) / (ACCELERATION_LAG_S + dt_s);
+        self.smooth_m_s = Some(before + acceleration * dt_s);
         Rates {
             slope: state.climb_m_s / state.airspeed_m_s.max(1.0),
-            speeding: (state.airspeed_m_s - before) / (dt_s * self.gains.gravity_m_s2),
+            speeding: acceleration / self.gains.gravity_m_s2,
         }
     }
 
-    /// The slope and acceleration asked for, Eq. (FWC-13), shared out if the throttle is at an end
-    /// of its range.
-    fn wanted(&self, demand: &EnergyDemand, state: &EnergyState, found: &Rates) -> Rates {
+    /// The slope and acceleration asked for, Eq. (FWC-13).
+    fn wanted(&self, demand: &EnergyDemand, state: &EnergyState) -> Rates {
         let gains = &self.gains;
         let most = gains.max_slope;
         let climb = gains.height_per_s * (demand.height_m - state.height_m) + demand.climb_m_s;
-        let wanted = Rates {
+        let speeding = self.speeding_to(demand.airspeed_m_s, state);
+        Rates {
             slope: (climb / state.airspeed_m_s.max(1.0)).clamp(-most, most),
-            speeding: self
-                .speeding_to(demand.airspeed_m_s, state)
-                .clamp(-most, most),
-        };
-        self.shared_out(&wanted, state, found.slope + found.speeding)
+            speeding: speeding.clamp(-most, most),
+        }
     }
 
     /// The acceleration, in units of gravity, that closes the gap to `airspeed_m_s`.
@@ -131,7 +134,7 @@ impl EnergyLoops {
     }
 
     /// `wanted` with no more than the energy rate there is, `left`, while the throttle is at an end
-    /// of its range, Eq. (FWC-14): the height comes first, until the airspeed nears the end of its
+    /// of its range, Eq. (FWC-15): the height comes first, until the airspeed nears the end of its
     /// envelope.
     fn shared_out(&self, wanted: &Rates, state: &EnergyState, left: f64) -> Rates {
         let gains = &self.gains;
@@ -156,36 +159,44 @@ impl EnergyLoops {
         }
     }
 
-    /// The pitch, rad, and throttle, from 0 to 1, that bring the aircraft to `demand` after
-    /// `dt_s`, Eqs. (FWC-15) and (FWC-16).
-    pub fn update(&mut self, demand: &EnergyDemand, state: &EnergyState, dt_s: f64) -> (f64, f64) {
-        let found = self.found(state, dt_s);
-        let wanted = self.wanted(demand, state, &found);
+    /// The throttle, from 0 to 1, for the sum of both rates, Eq. (FWC-14).
+    fn throttle(&mut self, wanted: &Rates, found: &Rates, dt_s: f64) -> f64 {
         let gains = &self.gains;
-        let slope = wanted.slope - found.slope;
-        let speeding = wanted.speeding - found.speeding;
-
-        let load = 1.0 / libm::cos(state.roll_rad).max(0.5);
-        let sum = wanted.slope + wanted.speeding + gains.p * (slope + speeding) + self.total;
-        let asked = gains.trim.throttle + gains.throttle_per_slope * sum;
+        let sum = wanted.slope + wanted.speeding;
+        let error = sum - found.slope - found.speeding;
+        let asked =
+            gains.trim.throttle + gains.throttle_per_slope * (sum + gains.p * error + self.total);
         let throttle = asked.clamp(0.0, 1.0);
         self.cut = if asked > throttle {
             Cut::Full
         } else if asked < throttle {
             Cut::Idle
         } else {
+            self.total += gains.i * error * dt_s;
             Cut::None
         };
-        let sharing = 0.5 * (slope - speeding);
-        let pitch = gains.trim_pitch_rad
-            + gains.lift_rad * (load - 1.0)
-            + wanted.slope
-            + gains.p * sharing
-            + self.shared;
-        if self.cut == Cut::None {
-            self.total += gains.i * (slope + speeding) * dt_s;
-        }
-        self.shared += gains.i * sharing * dt_s;
+        throttle
+    }
+
+    /// The pitch, rad, for the share of each rate, Eq. (FWC-16).
+    fn pitch(&mut self, shares: &Rates, found: &Rates, roll_rad: f64, dt_s: f64) -> f64 {
+        let gains = &self.gains;
+        let error = 0.5 * (shares.slope - found.slope - shares.speeding + found.speeding);
+        let load = 1.0 / libm::cos(roll_rad).max(0.5);
+        let turning = gains.lift_rad * (load - 1.0);
+        let pitch = gains.trim_pitch_rad + turning + shares.slope + gains.p * error + self.shared;
+        self.shared += gains.i * error * dt_s;
+        pitch
+    }
+
+    /// The pitch, rad, and throttle, from 0 to 1, that bring the aircraft to `demand` after
+    /// `dt_s`. The throttle is given the whole demand, and the pitch what the throttle can serve.
+    pub fn update(&mut self, demand: &EnergyDemand, state: &EnergyState, dt_s: f64) -> (f64, f64) {
+        let found = self.found(state, dt_s);
+        let wanted = self.wanted(demand, state);
+        let throttle = self.throttle(&wanted, &found, dt_s);
+        let shares = self.shared_out(&wanted, state, found.slope + found.speeding);
+        let pitch = self.pitch(&shares, &found, state.roll_rad, dt_s);
         (pitch, throttle)
     }
 }

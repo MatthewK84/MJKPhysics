@@ -29,6 +29,7 @@ use mjk_dynamics::{
 use mjk_math::{StateHash, StateHasher};
 
 use crate::config::{Action, Airframe, Assertion, Check, Event, RotorChoice, Scenario, sea_level};
+use crate::flight::fixed_wing::AircraftError;
 use crate::flight::plant::{PlantState, VehiclePlant};
 use crate::flight::vehicle::{Flight, FlightError, OUTER_HZ};
 use crate::log::{ColumnLog, LogError};
@@ -135,7 +136,9 @@ pub enum FlyError {
     Log(LogError),
     /// A pilot's command is out of range.
     Command(PilotError),
-    /// The state stopped being finite.
+    /// The fixed-wing aircraft could not be built.
+    Aircraft(AircraftError),
+    /// The state stopped being finite, or there is no steady flight to start from.
     State(EngineError),
 }
 
@@ -147,6 +150,7 @@ impl fmt::Display for FlyError {
                 "scenarios fly quadrotors only so far; the airframe has {found} rotors"
             ),
             Self::Flight(error) => write!(f, "the airframe cannot be flown: {error}"),
+            Self::Aircraft(error) => write!(f, "the airframe cannot fly a route: {error}"),
             Self::Rate(error) => write!(f, "{error}"),
             Self::Record(error) => write!(f, "{error}"),
             Self::Log(error) => write!(f, "{error}"),
@@ -287,7 +291,7 @@ impl Session {
             world: World::new(mission, Rkmk4, start, PHYSICS_HZ)?,
             ticks: scenario.ticks,
             trajectory: scenario.trajectory.clone(),
-            observer: Observer::new(scenario)?,
+            observer: Observer::new(scenario.ticks, &scenario.assertions)?,
             rotor_angles_rad: [0.0; ROTORS],
             commands: InputLog::with_capacity(0),
             airborne: false,
@@ -340,13 +344,7 @@ impl Session {
     /// The flight so far, as recorded: whole ticks and samples up to now.
     #[must_use]
     pub fn flown(&self) -> Flown {
-        Flown {
-            ticks: self.tick(),
-            checkpoints: self.observer.checkpoints.records().to_vec(),
-            final_hash: self.state_hash(),
-            log: self.observer.log.clone(),
-            verdicts: self.observer.verdicts.clone(),
-        }
+        self.observer.flown(self.tick(), self.state_hash())
     }
 
     /// Advances by `ticks`, or by as many as are left, and returns how many were flown. Allocates
@@ -386,7 +384,12 @@ impl Session {
 
     /// Takes a checkpoint, a sample and the assertions' measurements, whichever are due.
     fn observe(&mut self) -> Result<(), FlyError> {
-        self.observer.observe(&self.world, &self.trajectory)
+        self.world.checkpoint(&mut self.observer.checkpoints)?;
+        let clock = self.world.clock();
+        let (time_s, body) = (clock.time_s(), &self.world.current().body);
+        self.observer.observe(clock.tick(), time_s, body, |check| {
+            measure(check, body, &self.trajectory, time_s)
+        })
     }
 
     /// Ends a piloted flight that has come down to height 0.
@@ -516,8 +519,8 @@ pub fn fly_recorded(
     Ok(session.flown())
 }
 
-/// What is recorded and checked as the run goes.
-struct Observer {
+/// What is recorded and checked as a run goes.
+pub(crate) struct Observer {
     checkpoints: Checkpoints,
     sampler: Rate,
     log: ColumnLog,
@@ -525,11 +528,11 @@ struct Observer {
 }
 
 impl Observer {
-    fn new(scenario: &Scenario) -> Result<Self, FlyError> {
+    /// Ready for a run of `ticks` that must show `assertions`.
+    pub(crate) fn new(ticks: u64, assertions: &[Assertion]) -> Result<Self, FlyError> {
         let checkpoint_rate = Rate::new(PHYSICS_HZ, CHECKPOINT_HZ)?;
         let sampler = Rate::new(PHYSICS_HZ, SAMPLE_HZ)?;
-        let verdicts = scenario
-            .assertions
+        let verdicts = assertions
             .iter()
             .map(|assertion| Verdict {
                 assertion: *assertion,
@@ -538,28 +541,45 @@ impl Observer {
             })
             .collect();
         Ok(Self {
-            checkpoints: Checkpoints::new(checkpoint_rate, due_on(scenario.ticks, checkpoint_rate)),
+            checkpoints: Checkpoints::new(checkpoint_rate, due_on(ticks, checkpoint_rate)),
             sampler,
-            log: ColumnLog::new(&CHANNELS, due_on(scenario.ticks, sampler)),
+            log: ColumnLog::new(&CHANNELS, due_on(ticks, sampler)),
             verdicts,
         })
     }
 
-    /// Takes a checkpoint and logs the state if either is due, and checks every assertion
-    /// whose window covers the tick.
-    fn observe(&mut self, world: &MissionWorld, trajectory: &Trajectory) -> Result<(), FlyError> {
-        world.checkpoint(&mut self.checkpoints)?;
-        let tick = world.clock().tick();
-        let time_s = world.clock().time_s();
-        let body = &world.current().body;
+    /// Where the run's checkpoints go.
+    pub(crate) const fn checkpoints_mut(&mut self) -> &mut Checkpoints {
+        &mut self.checkpoints
+    }
+
+    /// What was recorded by `ticks`, where the fingerprint is `final_hash`.
+    pub(crate) fn flown(&self, ticks: u64, final_hash: u64) -> Flown {
+        Flown {
+            ticks,
+            checkpoints: self.checkpoints.records().to_vec(),
+            final_hash,
+            log: self.log.clone(),
+            verdicts: self.verdicts.clone(),
+        }
+    }
+
+    /// Logs the state if a sample is due, and has every assertion whose window covers the tick
+    /// measured.
+    pub(crate) fn observe(
+        &mut self,
+        tick: u64,
+        time_s: f64,
+        body: &RigidBodyCoordinates,
+        measured: impl Fn(Check) -> f64,
+    ) -> Result<(), FlyError> {
         if self.sampler.is_due(tick) {
             self.log.push(&state_row(time_s, body))?;
         }
         for verdict in &mut self.verdicts {
             let assertion = verdict.assertion;
             if (assertion.from_tick..=assertion.to_tick).contains(&tick) {
-                let value = measure(assertion.check, body, trajectory, time_s);
-                note(verdict, value, time_s);
+                note(verdict, measured(assertion.check), time_s);
             }
         }
         Ok(())
@@ -573,7 +593,7 @@ fn due_on(ticks: u64, rate: Rate) -> usize {
 }
 
 /// The value `check` limits, in its unit, for the state `body` at `time_s`; infinite if the
-/// state is not finite.
+/// state is not finite, and for a route's checks, which a scenario file cannot ask for.
 fn measure(check: Check, body: &RigidBodyCoordinates, trajectory: &Trajectory, time_s: f64) -> f64 {
     let Some(state) = body.to_state() else {
         return f64::INFINITY;
@@ -582,6 +602,7 @@ fn measure(check: Check, body: &RigidBodyCoordinates, trajectory: &Trajectory, t
         Check::Tracking { .. } => (state.position_m - trajectory.sample(time_s).position_m).norm(),
         Check::Tilt { .. } => tilt_deg(&state),
         Check::Position { at_m, .. } => (state.position_m - at_m).norm(),
+        Check::CrossTrack { .. } | Check::Height { .. } | Check::Airspeed { .. } => f64::INFINITY,
     };
     if value.is_nan() { f64::INFINITY } else { value }
 }
