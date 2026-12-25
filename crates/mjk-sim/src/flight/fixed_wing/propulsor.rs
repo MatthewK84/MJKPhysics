@@ -211,6 +211,12 @@ impl Propulsor {
         &self.esc
     }
 
+    /// The propeller's diameter, m.
+    #[must_use]
+    pub const fn diameter_m(&self) -> f64 {
+        self.diameter_m
+    }
+
     /// How the speed follows the motor.
     #[must_use]
     pub const fn speed_tier(&self) -> SpeedTier {
