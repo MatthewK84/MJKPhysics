@@ -354,10 +354,10 @@ elevator and for the aileron, and for the rudder if yaw's `rudder` is not zero.
 | | `deadband` | angle | The largest error it leaves uncorrected. Positive. |
 | | `backlash` | angle | Play between the servo and the surface, from stop to stop. Positive. |
 
-The aerodynamics ([#44](https://github.com/MatthewK84/MJKPhysics/issues/44)), the servos
+The [aerodynamics](models/fixed-wing-aero.md) use the coefficients. The servos
 ([#45](https://github.com/MatthewK84/MJKPhysics/issues/45)) and the propeller polynomials
-([#46](https://github.com/MatthewK84/MJKPhysics/issues/46)) are read and checked now; the models that
-use them come next, so a fixed-wing airframe cannot be flown yet.
+([#46](https://github.com/MatthewK84/MJKPhysics/issues/46)) are read and checked; the models that use
+them come next, so a fixed-wing airframe cannot be flown yet.
 
 ### Drag, controller and visual hints
 
