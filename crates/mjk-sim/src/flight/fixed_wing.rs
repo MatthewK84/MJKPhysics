@@ -7,6 +7,7 @@
 //! airframe feels the air (FWA-8), the propeller (FWP-5) and gravity. The duty cycle and the
 //! surfaces' commands are inputs held for the step. A step allocates nothing.
 
+mod controlled;
 mod propulsor;
 mod state;
 
@@ -25,6 +26,7 @@ use mjk_env::{Air, Gravity};
 use mjk_math::so3::right_jacobian_inverse;
 use mjk_math::{Quat, StateHash, StateHasher, UnitQuat, Vec3, World};
 
+pub use controlled::{WING_HZ, WingFlight, WingMode, wing_state};
 pub use propulsor::{Propulsor, PropulsorChoice, Push, SpeedTier};
 pub use state::{FixedWingState, FixedWingTangent, Servos};
 
