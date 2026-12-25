@@ -217,7 +217,8 @@ impl RouteFlight {
                     sample.time_s >= change.time_s
                         && (sample.wanted_m_s - change.wanted_m_s).abs() <= 0.0
                 });
-                let mut off = after.filter(|s| (s.airspeed_m_s - s.wanted_m_s).abs() > SETTLED_M_S);
+                let near = -SETTLED_M_S..=SETTLED_M_S;
+                let mut off = after.filter(|s| !near.contains(&(s.airspeed_m_s - s.wanted_m_s)));
                 off.next_back()
                     .map_or(0.0, |last| last.time_s - change.time_s)
             })
