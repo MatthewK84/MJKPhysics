@@ -169,13 +169,13 @@ const fn end(north: f64, east: f64, clockwise: bool) -> RouteStep {
     }
 }
 
-/// The largest magnitude of `value` over `samples`; not a number if one is not.
+/// The largest magnitude of `value` over `samples`; infinite if one is not a number.
 fn worst(samples: &[Sample], value: impl Fn(&Sample) -> f64) -> f64 {
     samples.iter().map(value).fold(0.0, |most, found| {
-        if found.abs() > most || found.is_nan() {
-            found.abs()
+        if found.is_nan() {
+            f64::INFINITY
         } else {
-            most
+            found.abs().max(most)
         }
     })
 }
