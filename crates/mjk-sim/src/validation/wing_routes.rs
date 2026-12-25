@@ -21,6 +21,10 @@ use crate::validation::determinism::MASTER_SEED;
 /// The ticks from one sample to the next.
 const SAMPLE_TICKS: u32 = 10;
 
+/// The longest a flight of the study may last, s: beyond any of them, so that a mistake in a
+/// route's length cannot keep the study flying for hours.
+const LONGEST_S: f64 = 300.0;
+
 /// The height of every route, m.
 const HEIGHT_M: f64 = 100.0;
 
@@ -254,7 +258,8 @@ fn sample(session: &RouteSession) -> Option<Sample> {
     })
 }
 
-/// `aircraft` along `steps` from above the origin, for `time_s`.
+/// `aircraft` along `steps` from above the origin, for `time_s` or [`LONGEST_S`] if that is
+/// shorter.
 fn flown(
     aircraft: Aircraft,
     steps: &[RouteStep],
@@ -266,7 +271,7 @@ fn flown(
         name: aircraft.name().to_owned(),
         airframe: String::new(),
         seed: MASTER_SEED,
-        ticks: tick_at_or_after(time_s).unwrap_or(0),
+        ticks: tick_at_or_after(time_s.min(LONGEST_S)).unwrap_or(0),
         start_m,
         airspeed_m_s,
         route: Route::plan(start_m, steps, airspeed_m_s, &ROUTE_LIMITS)
