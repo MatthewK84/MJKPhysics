@@ -144,3 +144,41 @@ void test('an airframe is drawn as its file says, and a bad file is a ConfigErro
     (error: unknown) => error instanceof EngineError && error.kind === 'ConfigError',
   );
 });
+
+const route = read('../../scenarios/fixed-wing/x8-rectangle.toml');
+const x8 = read('../../airframes/skywalker-x8.toml');
+
+void test('an aircraft has wings cut into strips, with a flap where its elevon is', () => {
+  const shape = engine.airframeShape(route, x8);
+  assert.equal(shape.wings.length, 4);
+  const [right] = shape.wings;
+  assert.deepEqual(
+    right?.strips.map(({ flap }) => flap?.surface),
+    [undefined, undefined, 1, undefined],
+  );
+  assert.deepEqual(right.section[0]?.[0], 1);
+  const root = right.strips[0]?.ends[0];
+  assert.deepEqual(root?.leadingEdge, [0.36, 0, 0]);
+  assert.ok(Math.abs(Math.hypot(...root.aft) - 0.62) < 1e-12);
+});
+
+void test('an aircraft has hinges and a body', () => {
+  const shape = engine.airframeShape(route, x8);
+  const [left, elevon] = shape.surfaces;
+  assert.deepEqual([left?.name, elevon?.name, elevon?.index], ['left elevon', 'right elevon', 1]);
+  assert.ok(elevon !== undefined && elevon.minRad < 0 && elevon.maxRad > 0);
+  assert.ok(Math.abs(Math.hypot(...elevon.axis) - 1) < 1e-12);
+  assert.equal(shape.fuselages[0]?.length, 8);
+  assert.equal(shape.fuselages[0][0]?.widthM, 0.03);
+});
+
+void test("an aircraft's elevons move apart in a turn", () => {
+  const flight = engine.start(route, x8);
+  assert.equal(flight.length(), 240_000);
+  flight.step(35_000);
+  const [one, other] = [0, 1].map(
+    (index) => flight.state()[engine.fieldIndex(`surface_angle_${String(index)}`)],
+  );
+  assert.ok(one !== undefined && other !== undefined && Math.abs(one - other) > 1e-4);
+  flight.dispose();
+});

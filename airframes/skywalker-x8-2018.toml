@@ -174,3 +174,50 @@ servo = "elevon"
 [fixed_wing.servos.elevon]
 natural_frequency = { value = 100, unit = "rad/s", source = "low-hansen" }
 damping = { value = 0.707, unit = "1", source = "low-hansen" }
+
+# For drawing only: nothing here changes a flight.
+[visual]
+frame_material = "foam"
+color = "#e6e4dc"
+motor_diameter = { value = 42, unit = "mm", source = "estimate" }
+motor_height = { value = 45, unit = "mm", source = "estimate" }
+
+[[visual.fuselages.body.sections]]
+position = { value = [415, 0, 0], unit = "mm", source = "estimate" }
+width = { value = 30, unit = "mm", source = "estimate" }
+height = { value = 24, unit = "mm", source = "estimate" }
+
+[[visual.fuselages.body.sections]]
+position = { value = [400, 0, 0], unit = "mm", source = "estimate" }
+width = { value = 85, unit = "mm", source = "estimate" }
+height = { value = 58, unit = "mm", source = "estimate" }
+
+[[visual.fuselages.body.sections]]
+position = { value = [350, 0, -4], unit = "mm", source = "estimate" }
+width = { value = 145, unit = "mm", source = "estimate" }
+height = { value = 100, unit = "mm", source = "estimate" }
+
+[[visual.fuselages.body.sections]]
+position = { value = [260, 0, -8], unit = "mm", source = "estimate" }
+width = { value = 185, unit = "mm", source = "estimate" }
+height = { value = 128, unit = "mm", source = "estimate" }
+
+[[visual.fuselages.body.sections]]
+position = { value = [130, 0, -10], unit = "mm", source = "estimate" }
+width = { value = 200, unit = "mm", source = "estimate" }
+height = { value = 140, unit = "mm", source = "estimate" }
+
+[[visual.fuselages.body.sections]]
+position = { value = [-20, 0, -8], unit = "mm", source = "estimate" }
+width = { value = 185, unit = "mm", source = "estimate" }
+height = { value = 124, unit = "mm", source = "estimate" }
+
+[[visual.fuselages.body.sections]]
+position = { value = [-150, 0, -4], unit = "mm", source = "estimate" }
+width = { value = 140, unit = "mm", source = "estimate" }
+height = { value = 92, unit = "mm", source = "estimate" }
+
+[[visual.fuselages.body.sections]]
+position = { value = [-250, 0, 0], unit = "mm", source = "estimate" }
+width = { value = 80, unit = "mm", source = "estimate" }
+height = { value = 62, unit = "mm", source = "estimate" }

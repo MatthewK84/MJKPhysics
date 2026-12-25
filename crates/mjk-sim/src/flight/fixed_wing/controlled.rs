@@ -47,7 +47,7 @@ pub struct WingFlight {
     mode: WingMode,
     due: Rate,
     outer_due: Rate,
-    /// What the autopilot last asked for.
+    /// What the autopilot, or else the mode, last asked for.
     asked: AttitudeDemand,
     controls: WingControls,
     held_rad: [f64; MAX_SURFACES],
@@ -171,6 +171,12 @@ impl WingFlight {
         Ok(())
     }
 
+    /// The attitude and throttle the loops were last given.
+    #[must_use]
+    pub const fn asked(&self) -> &AttitudeDemand {
+        &self.asked
+    }
+
     /// The controls the loops last asked for.
     #[must_use]
     pub const fn controls(&self) -> &WingControls {
@@ -200,12 +206,12 @@ impl WingFlight {
     /// The loops' tick for the aircraft in state `now`.
     fn control(&mut self, now: &WingState) {
         let dt_s = 1.0 / f64::from(WING_HZ);
-        let demand = match &mut self.mode {
+        self.asked = match &mut self.mode {
             WingMode::Attitude(demand) => *demand,
             WingMode::Pilot(pilot) => pilot.demand(now, self.loops.gains(), dt_s),
             WingMode::Route(_) => self.asked,
         };
-        self.controls = self.loops.update(&demand, now, self.feedback, dt_s);
+        self.controls = self.loops.update(&self.asked, now, self.feedback, dt_s);
         let asked = deflections(&self.controls);
         self.held_rad = self.plant.mixer.surfaces(&asked);
         for (angle, (low, high)) in self

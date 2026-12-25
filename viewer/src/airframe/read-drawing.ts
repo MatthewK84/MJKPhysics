@@ -1,10 +1,19 @@
 /** Reads an airframe's shape out of the engine's memory into plain objects a worker can send. */
 import type { NedVector } from '../frames.ts';
-import type { AirframeDrawing, PropellerDrawing, RotorDrawing } from '../wasm/mjk_wasm.js';
+import type {
+  AirframeDrawing,
+  FuselageDrawing,
+  PropellerDrawing,
+  RotorDrawing,
+  StripDrawing,
+  SurfaceDrawing,
+  WingDrawing,
+} from '../wasm/mjk_wasm.js';
 import type {
   AirframeShape,
   BladeStation,
   Box,
+  CrossSection,
   FrameMaterial,
   LandingGear,
   LandingGearKind,
@@ -12,6 +21,10 @@ import type {
   RotorShape,
   SectionPoint,
   Spin,
+  SurfaceShape,
+  WingSection,
+  WingShape,
+  WingStrip,
 } from './shape.ts';
 
 const MATERIALS: readonly FrameMaterial[] = [
@@ -77,6 +90,49 @@ function readPropeller(drawing: PropellerDrawing): PropellerShape {
   };
 }
 
+function wingSection(numbers: Float64Array): WingSection {
+  return {
+    leadingEdge: vector(numbers.subarray(0, 3)),
+    aft: vector(numbers.subarray(3, 6)),
+    up: vector(numbers.subarray(6, 9)),
+  };
+}
+
+/** Reads `drawing` and frees its memory in the engine. */
+function readStrip(drawing: StripDrawing): WingStrip {
+  const { ends, surface, hinge } = drawing;
+  drawing.free();
+  return {
+    ends: [wingSection(ends.subarray(0, 9)), wingSection(ends.subarray(9, 18))],
+    ...(surface === undefined || hinge === undefined ? {} : { flap: { surface, hinge } }),
+  };
+}
+
+/** Reads `drawing` and frees its memory in the engine. */
+function readWing(drawing: WingDrawing): WingShape {
+  const { section, strips } = drawing;
+  drawing.free();
+  return { section: rows(section, 2).map(point), strips: strips.map(readStrip) };
+}
+
+/** Reads `drawing` and frees its memory in the engine. */
+function readSurface(drawing: SurfaceDrawing): SurfaceShape {
+  const { index, name, hinge, axis, limits } = drawing;
+  drawing.free();
+  const [minRad = Number.NaN, maxRad = Number.NaN] = limits;
+  return { index, name, hinge: vector(hinge), axis: vector(axis), minRad, maxRad };
+}
+
+/** Reads `drawing` and frees its memory in the engine. */
+function readFuselage(drawing: FuselageDrawing): readonly CrossSection[] {
+  const { sections } = drawing;
+  drawing.free();
+  return rows(sections, 5).map((row) => {
+    const [, , , widthM = Number.NaN, heightM = Number.NaN] = row;
+    return { center: vector(row), widthM, heightM };
+  });
+}
+
 function readGear({
   landing_gear: kind,
   landing_gear_height: heightM,
@@ -104,6 +160,9 @@ export function readDrawing(drawing: AirframeDrawing): AirframeShape {
     massKg: drawing.mass,
     ...(pressure === undefined ? {} : { centerOfPressure: vector(pressure) }),
     propellers: drawing.propellers.map(readPropeller),
+    wings: drawing.wings.map(readWing),
+    surfaces: drawing.surfaces.map(readSurface),
+    fuselages: drawing.fuselages.map(readFuselage),
   };
   drawing.free();
   return shape;

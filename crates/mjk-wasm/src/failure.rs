@@ -84,9 +84,11 @@ impl From<FlyError> for Failure {
             FlyError::Rotors { .. } | FlyError::Aircraft(_) | FlyError::Command(_) => {
                 FailureKind::Config
             }
-            FlyError::Flight(_) | FlyError::Rate(_) | FlyError::Record(_) | FlyError::Log(_) => {
-                FailureKind::Simulation
-            }
+            FlyError::Flight(_)
+            | FlyError::Rate(_)
+            | FlyError::Record(_)
+            | FlyError::Log(_)
+            | FlyError::Unpiloted => FailureKind::Simulation,
         };
         Self {
             kind,

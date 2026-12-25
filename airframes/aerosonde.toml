@@ -175,3 +175,72 @@ chord_fraction = { value = 0.35, unit = "1", source = "estimate" }
 min_deflection = { value = -25, unit = "deg", source = "estimate" }
 max_deflection = { value = 25, unit = "deg", source = "estimate" }
 mix = { value = [1, 0, 1], unit = "1", source = "estimate" }
+
+# For drawing only: nothing here changes a flight.
+[visual]
+color = "#d8dadd"
+motor_diameter = { value = 60, unit = "mm", source = "estimate" }
+motor_height = { value = 50, unit = "mm", source = "estimate" }
+
+[[visual.fuselages.pod.sections]]
+position = { value = [620, 0, 0], unit = "mm", source = "estimate" }
+width = { value = 36, unit = "mm", source = "estimate" }
+height = { value = 36, unit = "mm", source = "estimate" }
+
+[[visual.fuselages.pod.sections]]
+position = { value = [600, 0, 0], unit = "mm", source = "estimate" }
+width = { value = 92, unit = "mm", source = "estimate" }
+height = { value = 92, unit = "mm", source = "estimate" }
+
+[[visual.fuselages.pod.sections]]
+position = { value = [540, 0, 0], unit = "mm", source = "estimate" }
+width = { value = 146, unit = "mm", source = "estimate" }
+height = { value = 150, unit = "mm", source = "estimate" }
+
+[[visual.fuselages.pod.sections]]
+position = { value = [420, 0, 0], unit = "mm", source = "estimate" }
+width = { value = 178, unit = "mm", source = "estimate" }
+height = { value = 190, unit = "mm", source = "estimate" }
+
+[[visual.fuselages.pod.sections]]
+position = { value = [200, 0, 0], unit = "mm", source = "estimate" }
+width = { value = 190, unit = "mm", source = "estimate" }
+height = { value = 206, unit = "mm", source = "estimate" }
+
+[[visual.fuselages.pod.sections]]
+position = { value = [-100, 0, 0], unit = "mm", source = "estimate" }
+width = { value = 182, unit = "mm", source = "estimate" }
+height = { value = 194, unit = "mm", source = "estimate" }
+
+[[visual.fuselages.pod.sections]]
+position = { value = [-270, 0, 0], unit = "mm", source = "estimate" }
+width = { value = 140, unit = "mm", source = "estimate" }
+height = { value = 148, unit = "mm", source = "estimate" }
+
+[[visual.fuselages.pod.sections]]
+position = { value = [-390, 0, 0], unit = "mm", source = "estimate" }
+width = { value = 84, unit = "mm", source = "estimate" }
+height = { value = 86, unit = "mm", source = "estimate" }
+
+[visual.fuselages.boom]
+mirrored = true
+
+[[visual.fuselages.boom.sections]]
+position = { value = [70, 252.8, -46], unit = "mm", source = "estimate" }
+width = { value = 18, unit = "mm", source = "estimate" }
+height = { value = 18, unit = "mm", source = "estimate" }
+
+[[visual.fuselages.boom.sections]]
+position = { value = [50, 252.8, -46], unit = "mm", source = "estimate" }
+width = { value = 30, unit = "mm", source = "estimate" }
+height = { value = 30, unit = "mm", source = "estimate" }
+
+[[visual.fuselages.boom.sections]]
+position = { value = [-940, 252.8, -38], unit = "mm", source = "estimate" }
+width = { value = 26, unit = "mm", source = "estimate" }
+height = { value = 26, unit = "mm", source = "estimate" }
+
+[[visual.fuselages.boom.sections]]
+position = { value = [-1010, 252.8, -38], unit = "mm", source = "estimate" }
+width = { value = 14, unit = "mm", source = "estimate" }
+height = { value = 14, unit = "mm", source = "estimate" }

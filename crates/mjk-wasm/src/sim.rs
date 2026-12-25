@@ -2,9 +2,9 @@
 
 use mjk_control::multirotor::{PilotCommand, Sticks};
 use mjk_math::Vec3;
-use mjk_sim::config::{Scenario, load_airframe, load_scenario};
+use mjk_sim::config::load_airframe;
+use mjk_sim::flyable::{AnySession, Flyable};
 use mjk_sim::run_log::{ScenarioSource, hex, record_session};
-use mjk_sim::scenario::Session;
 use mjk_sim::snapshot::{Snapshot, fields};
 use mjk_sim::telemetry::{TELEMETRY_FIELDS, Telemetry};
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -14,12 +14,12 @@ use crate::failure::{Failure, FailureKind};
 /// What errors call the scenario, whose own file name the engine never sees.
 pub(crate) const SCENARIO_NAME: &str = "scenario";
 
-/// A scenario in flight, with a copy of its state for JavaScript to read in place.
+/// A scenario or a route in flight, with a copy of its state for JavaScript to read in place.
 #[wasm_bindgen]
 pub struct Sim {
-    scenario: Scenario,
+    flyable: Flyable,
     source: ScenarioSource,
-    session: Session,
+    session: AnySession,
     /// On the heap, so its address holds for as long as the `Sim` lives.
     snapshot: Box<Snapshot>,
     /// As the snapshot.
@@ -28,28 +28,29 @@ pub struct Sim {
 
 #[wasm_bindgen]
 impl Sim {
-    /// Starts a scenario from the text of its file and of the airframe file it names
+    /// Starts a scenario or a route from the text of its file and of the airframe file it names
     /// (`airframe_file` says which).
     ///
     /// # Errors
     ///
-    /// Throws a `ConfigError` if either text is malformed or the airframe is not a quadrotor, and
+    /// Throws a `ConfigError` if either text is malformed or the airframe is not a quadrotor, or for a
+    /// route not a fixed-wing aircraft, and
     /// a `SimulationError` if the vehicle cannot be built or trimmed in hover.
     #[wasm_bindgen(constructor)]
     pub fn new(scenario_toml: &str, airframe_toml: &str) -> Result<Self, Failure> {
-        let scenario = load_scenario(SCENARIO_NAME, scenario_toml)?;
-        let airframe = load_airframe(&scenario.airframe, airframe_toml)?.airframe;
-        let session = Session::new(&scenario, &airframe)?;
+        let flyable = Flyable::load(SCENARIO_NAME, scenario_toml)?;
+        let airframe = load_airframe(flyable.airframe(), airframe_toml)?.airframe;
+        let session = AnySession::new(&flyable, &airframe)?;
         let snapshot = Box::new(session.snapshot());
         let telemetry = Box::new(session.telemetry());
         let source = ScenarioSource {
             scenario_file: SCENARIO_NAME.to_owned(),
             scenario_text: scenario_toml.to_owned(),
-            airframe_file: scenario.airframe.clone(),
+            airframe_file: flyable.airframe().to_owned(),
             airframe_text: airframe_toml.to_owned(),
         };
         Ok(Self {
-            scenario,
+            flyable,
             source,
             session,
             snapshot,
@@ -79,7 +80,7 @@ impl Sim {
     /// # Errors
     ///
     /// Throws a `ConfigError` for another mode or a value out of range, and a `SimulationError` if the airframe's
-    /// controller has no pilot's modes.
+    /// controller has no pilot's modes or a route is flown.
     pub fn command(
         &mut self,
         mode: &str,
@@ -128,7 +129,7 @@ impl Sim {
     ///
     /// Throws a `SimulationError` if the log cannot be written as JSON, which its types rule out.
     pub fn run_log(&self) -> Result<String, Failure> {
-        let log = record_session(&self.source, &self.scenario, &self.session);
+        let log = record_session(&self.source, &self.flyable, &self.session);
         serde_json::to_string(&log).map_err(|error| Failure {
             kind: FailureKind::Simulation,
             message: error.to_string(),
@@ -152,7 +153,7 @@ impl Sim {
     /// The ticks from the scenario's start to its end.
     #[must_use]
     pub fn length(&self) -> u32 {
-        u32::try_from(self.scenario.ticks).unwrap_or(u32::MAX)
+        u32::try_from(self.flyable.ticks()).unwrap_or(u32::MAX)
     }
 
     /// True at the scenario's end, or where a piloted flight came down.
@@ -175,7 +176,9 @@ impl Sim {
 /// Throws a `ConfigError` if the scenario is malformed.
 #[wasm_bindgen]
 pub fn airframe_file(scenario_toml: &str) -> Result<String, Failure> {
-    Ok(load_scenario(SCENARIO_NAME, scenario_toml)?.airframe)
+    Ok(Flyable::load(SCENARIO_NAME, scenario_toml)?
+        .airframe()
+        .to_owned())
 }
 
 /// The names of the snapshot's fields, in order.
