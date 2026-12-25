@@ -143,7 +143,7 @@ fn unknown_studies_and_options_are_usage_errors() {
         ),
         (
             &["validate", "fly"][..],
-            "flight-control, geometric-control and tier-mission",
+            "flight-control, geometric-control, wing-routes and tier-mission",
         ),
         (&["validate", "--out"][..], "--out takes a directory"),
         (&["validate", "--suite"][..], "--suite takes a suite"),
