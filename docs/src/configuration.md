@@ -357,8 +357,7 @@ elevator and for the aileron, and for the rudder if yaw's `rudder` is not zero.
 The [aerodynamics](models/fixed-wing-aero.md) use the coefficients, and the
 [actuators](models/actuators.md) the servos, limits and mixes, and the
 [plant](models/fixed-wing-plant.md) the propeller's polynomials and the supply. A fixed-wing airframe
-cannot be flown from a scenario file yet
-([#49](https://github.com/MatthewK84/MJKPhysics/issues/49)).
+is flown from a [route file](scenarios.md#routes-for-fixed-wing-aircraft).
 
 ### Drag, controller and visual hints
 
@@ -436,7 +435,7 @@ warning: example.toml: mass.mass: no source
 with a request to update MJKPhysics. A file older than the oldest supported version is refused
 with a pointer to this section.
 
-Airframes are at version 2, scenarios at version 1. Until v0.1.0
+Airframes are at version 2, scenarios and routes at version 1. Until v0.1.0
 ([#85](https://github.com/MatthewK84/MJKPhysics/issues/85)), the formats may change as they grow,
 and files that no longer fit fail with a clear error.
 - **Airframe version 2** ([#43](https://github.com/MatthewK84/MJKPhysics/issues/43)) added

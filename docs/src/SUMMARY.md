@@ -41,6 +41,7 @@
   - [Steady flight (trim)](models/trim.md)
   - [Linear models and natural motions](models/modes.md)
   - [Fixed-wing flight control](models/fixed-wing-control.md)
+  - [Fixed-wing routes](models/fixed-wing-routes.md)
   - [Vehicle plant](models/vehicle.md)
   - [Control allocation](models/allocation.md)
   - [Multirotor flight controllers](models/flight-control.md)
