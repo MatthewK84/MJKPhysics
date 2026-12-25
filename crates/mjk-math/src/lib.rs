@@ -34,7 +34,9 @@ pub mod so3;
 mod vec3;
 
 pub use dense::{Cholesky, DenseError, DenseMatrix};
-pub use eigen::{JACOBI_TOLERANCE, MAX_JACOBI_SWEEPS, SymmetricEigen};
+pub use eigen::{
+    Complex, JACOBI_TOLERANCE, MAX_JACOBI_SWEEPS, MAX_QR_STEPS_EACH, SymmetricEigen, eigenvalues,
+};
 pub use euler::{EulerAngles, GIMBAL_LOCK_COS};
 pub use frame::{Body, Frame, Part, Stability, Wind, World};
 pub use hash::{StateHash, StateHasher, state_hash};
