@@ -16,6 +16,8 @@ pub enum DocumentKind {
     Airframe,
     /// A scenario: an airframe, a mission, events and assertions.
     Scenario,
+    /// A route: a fixed-wing airframe, a route and assertions.
+    Route,
 }
 
 impl DocumentKind {
@@ -25,6 +27,7 @@ impl DocumentKind {
         match self {
             Self::Airframe => "airframe",
             Self::Scenario => "scenario",
+            Self::Route => "route",
         }
     }
 
@@ -33,9 +36,17 @@ impl DocumentKind {
     pub const fn newest_version(self) -> i64 {
         match self {
             Self::Airframe => 2,
-            Self::Scenario => 1,
+            Self::Scenario | Self::Route => 1,
         }
     }
+}
+
+/// True if the header of `text` names `kind`; false for one that cannot be read.
+pub(crate) fn is_kind(text: &str, kind: DocumentKind) -> bool {
+    toml::from_str::<toml::Table>(text).is_ok_and(|table| {
+        let named = table.get("kind").and_then(toml::Value::as_str);
+        named == Some(kind.name())
+    })
 }
 
 /// Parses `text` as a document of `kind` into `T`.
