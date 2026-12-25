@@ -12,7 +12,7 @@ use mjk_core::EngineError;
 use mjk_env::EnvironmentError;
 use mjk_math::Complex;
 
-pub use equations::{COEFFICIENTS, CoefficientCheck};
+pub use equations::{ALPHAS_DEG, BETAS_DEG, COEFFICIENTS, CoefficientCheck, REST};
 pub use flight::{INPUTS, PublishedFlight, ROWS, SteadyFlight, SteadyValue};
 pub use report::markdown;
 
