@@ -162,7 +162,8 @@ pass: position within 0.1 m of (0, 0, 0) m from 29 s to 30 s: worst 0.066 m at 2
 
 ## The examples
 
-The `scenarios/` directory holds five examples. Three fly the example quadrotor with the
+The `scenarios/` directory holds five examples, and two
+[routes](#routes-for-fixed-wing-aircraft) in `fixed-wing/`. Three fly the example quadrotor with the
 coefficient rotor model and the cascaded PID controller its file names; the others fly the
 [Crazyflie 2.x](validation/crazyflie.md) with its firmware's gains and the
 [Holybro X500 V2](validation/x500.md) with PX4's. The worst values below are
@@ -200,6 +201,66 @@ touchdown height, the vehicle settles toward the landing point over several seco
 4 to 7 cm away at the end. The whole-run tracking limits are set to cover the descents; the
 level-flight windows hold the tight limits.
 
+## Routes for fixed-wing aircraft
+
+A file of `kind = "route"` flies a [fixed-wing aircraft](airframes/skywalker-x8.md) along legs it can follow
+without stopping ([Fixed-wing routes](models/fixed-wing-routes.md)). `mjk run` and `mjk replay` take either
+kind.
+
+```toml
+schema_version = 1
+kind = "route"
+name = "out-and-home"
+airframe = "../../airframes/skywalker-x8.toml"
+duration_s = 90.0
+start_m = [0.0, 0.0, -100.0]
+airspeed_m_s = 18.0
+
+[[route]]
+waypoint = { position_m = [600.0, 0.0, -120.0] }
+
+[[route]]
+loiter = { center_m = [600.0, 200.0, -120.0], radius_m = 80.0, turns = 2.0 }
+
+[[route]]
+return_to_launch = { radius_m = 80.0 }
+
+[[assertions]]
+cross_track = { max_m = 3.0 }
+```
+
+`name`, `airframe`, `seed`, `duration_s` and `start_m` are as above. The aircraft starts in trimmed flight along
+its first leg. `airspeed_m_s` is required: the airspeed its controller is designed for, which holds until a step
+gives another.
+
+| Step | Fields | What it does |
+|---|---|---|
+| `waypoint` | `position_m`, optional `airspeed_m_s` | Flies to the point and cuts its corner with an arc, climbing evenly on the way |
+| `loiter` | `center_m`, `radius_m`, optional `turns` and `airspeed_m_s` | Circles the center at its height, clockwise from above for positive turns. After that many turns it leaves when it next faces the step that follows; without `turns` it stays |
+| `return_to_launch` | `radius_m` | Circles the start, at the start's height, for good |
+
+The last step must be a circle flown for good, since the aircraft cannot stop. A step that cannot be flown is
+refused naming it, for example `route[3]`.
+
+| Assertion | Fields | The value it limits |
+|---|---|---|
+| `cross_track` | `max_m` | Distance to the side of the route, m |
+| `height` | `max_m` | Height above or below it, m |
+| `airspeed` | `max_m_s` | Difference from the airspeed asked for, m/s |
+
+Each takes `from_s` and `to_s` as above. The two examples are in `scenarios/fixed-wing/`. The viewer does not fly
+them yet ([#52](https://github.com/MatthewK84/MJKPhysics/issues/52)).
+
+| Route | Flies | Assertion | Limit | Worst |
+|---|---|---|---:|---:|
+| `x8-rectangle.toml` (240 s) | The X8 around a rectangle of 600 m by 400 m, two turns of a loiter 20 m higher, and home | cross-track | 2.5 m | 1.980 m |
+| | | height | 1 m | 0.692 m |
+| | | airspeed | 0.3 m/s | 0.198 m/s |
+| `aerosonde-speeds.toml` (100 s) | The Aerosonde straight on at 25, 28.75 and 21.5 m/s | height | 0.4 m | 0.314 m |
+| | | cross-track | 1 m | 0.076 m |
+| | | airspeed, 38–42 s | 0.2 m/s | 0.012 m/s |
+| | | airspeed, 75–100 s | 0.2 m/s | 0.016 m/s |
+
 ## Times and ticks
 
 Every time becomes a tick of the 1000 Hz physics clock: the first tick at or after it. A time
@@ -209,8 +270,8 @@ counts as on a tick if it is within a millionth of a tick of it, so the rounding
 
 ## Limitations
 
-- **Quadrotors only.** The runner flies four-rotor vehicles; any other airframe is refused with
-  its rotor count.
+- **Quadrotors only.** A scenario flies four-rotor vehicles; any other airframe is refused with
+  its rotor count. Fixed-wing aircraft fly [routes](#routes-for-fixed-wing-aircraft).
 - **No ground, wind, sensors or faults.** Landing descends to down = 0 and hovers there:
   touchdown, arming and disarming wait for contact
   ([#55](https://github.com/MatthewK84/MJKPhysics/issues/55)–[#61](https://github.com/MatthewK84/MJKPhysics/issues/61)).
