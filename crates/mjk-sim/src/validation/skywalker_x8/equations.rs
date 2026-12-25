@@ -14,17 +14,20 @@ pub const COEFFICIENTS: [&str; 6] = ["C_L", "C_D", "C_Y", "C_l", "C_m", "C_n"];
 /// The airspeed of every point, m/s.
 const AIRSPEED_M_S: f64 = 18.0;
 
-/// The angles of attack and sideslips, degrees.
-const ALPHAS_DEG: [f64; 5] = [-4.0, 0.0, 4.0, 8.0, 12.0];
-const BETAS_DEG: [f64; 5] = [-10.0, -3.0, 0.0, 4.0, 10.0];
+/// The angles of attack, degrees, in order.
+pub const ALPHAS_DEG: [f64; 5] = [-4.0, 0.0, 4.0, 8.0, 12.0];
 
-/// Rates, rad/s, with elevator, aileron, degrees, and the propeller's thrust coefficient.
-const REST: [[f64; 6]; 5] = [
+/// The sideslips, degrees, in order.
+pub const BETAS_DEG: [f64; 5] = [-10.0, -3.0, 0.0, 4.0, 10.0];
+
+/// Rates, rad/s, with elevator, aileron, degrees, and the propeller's thrust coefficient. Each rate and
+/// deflection takes both signs.
+pub const REST: [[f64; 6]; 5] = [
     [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
     [1.2, 0.0, 0.0, -10.0, 4.0, 0.03],
     [0.0, 0.8, 0.0, 6.0, -12.0, 0.06],
     [0.0, 0.0, -0.9, 15.0, 0.0, 0.09],
-    [-0.7, -0.5, 0.6, -3.0, 9.0, 0.12],
+    [-0.7, -0.5, 0.6, 3.0, 9.0, 0.12],
 ];
 
 /// A flight point as the papers' equations read it.
