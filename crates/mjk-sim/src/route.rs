@@ -4,6 +4,7 @@
 //! first leg, and has the autopilot follow it. It takes the checkpoints and samples that
 //! [`fly`](crate::scenario::fly) takes, and checks each assertion on every tick of its window.
 
+use mjk_aero::propulsion::Bus;
 use mjk_control::fixed_wing::{Autopilot, Leg, Route, RouteError, RouteStep};
 use mjk_dynamics::{Rkmk4, World};
 use mjk_env::G0_M_S2;
@@ -14,7 +15,9 @@ use crate::config::{Airframe, Check, ROUTE_LIMITS, RouteScenario, sea_level};
 use crate::flight::fixed_wing::{
     FixedWingPlant, FixedWingState, PropulsorChoice, WingFlight, WingMode, motion, wing_state,
 };
-use crate::scenario::{Flown, FlyError, Observer};
+use crate::scenario::{Flown, FlyError, Observer, ROTORS, TICK_S};
+use crate::snapshot::{Moment, Snapshot, check_finite, snapshot, turn};
+use crate::telemetry::{Telemetry, wing_telemetry};
 use crate::validation::determinism::PHYSICS_HZ;
 
 /// A turn on the map.
@@ -26,6 +29,13 @@ pub struct RouteSession {
     ticks: u64,
     airspeed_m_s: f64,
     observer: Observer,
+    /// How far the propeller has turned, in the first place, as in a scenario's session.
+    rotor_angles_rad: [f64; ROTORS],
+}
+
+/// `value` for the propeller; the vehicle has no other rotor.
+const fn propeller(value: f64) -> [f64; ROTORS] {
+    [value, 0.0, 0.0, 0.0]
 }
 
 /// The aircraft of `plant` in level flight at the start of `scenario`, moving along its first leg.
@@ -89,6 +99,7 @@ impl RouteSession {
             ticks: scenario.ticks,
             airspeed_m_s: scenario.airspeed_m_s,
             observer: Observer::new(scenario.ticks, &scenario.assertions)?,
+            rotor_angles_rad: [0.0; ROTORS],
         };
         session.observe()?;
         Ok(session)
@@ -99,16 +110,68 @@ impl RouteSession {
     ///
     /// # Errors
     ///
-    /// [`FlyError::Record`] or [`FlyError::Log`], which the sizing rules out.
+    /// [`FlyError::State`] with an [`EngineError::Numerical`](mjk_core::EngineError::Numerical)
+    /// naming the first field of the [`RouteSession::snapshot`] that is not finite. The session
+    /// stays at that tick, and every later call gives the same error.
     pub fn step(&mut self, ticks: u32) -> Result<u32, FlyError> {
+        check_finite(&self.snapshot()).map_err(FlyError::State)?;
         for flown in 0..ticks {
             if self.finished() {
                 return Ok(flown);
             }
-            self.world.step();
-            self.observe()?;
+            self.tick_once()?;
+            check_finite(&self.snapshot()).map_err(FlyError::State)?;
         }
         Ok(ticks)
+    }
+
+    /// One tick, and what is recorded after it.
+    fn tick_once(&mut self) -> Result<(), FlyError> {
+        let before = self.rotor_speeds_rad_s();
+        self.world.step();
+        let after = self.rotor_speeds_rad_s();
+        turn(&mut self.rotor_angles_rad, before, after, TICK_S);
+        self.observe()
+    }
+
+    fn rotor_speeds_rad_s(&self) -> [f64; ROTORS] {
+        let plant = self.world.model().plant();
+        propeller(plant.propeller_speed_rad_s(self.world.current()))
+    }
+
+    /// The state now, the throttle held over the last tick, how far the propeller has turned and
+    /// where the control surfaces are.
+    #[must_use]
+    pub fn snapshot(&self) -> Snapshot {
+        let state = self.world.current();
+        let plant = self.world.model().plant();
+        let no_bus = Bus {
+            voltage_v: f64::NAN,
+            current_a: f64::NAN,
+        };
+        snapshot(&Moment {
+            time_s: self.time_s(),
+            body: &state.body,
+            rotor_speeds_rad_s: self.rotor_speeds_rad_s(),
+            commands: propeller(plant.held().duty),
+            bus: plant.bus(state).unwrap_or(no_bus),
+            charge_drawn_a_s: state.power.battery.charge_drawn_a_s,
+            rotor_angles_rad: self.rotor_angles_rad,
+            surfaces_rad: plant.surfaces_rad(state),
+        })
+    }
+
+    /// What the instruments show now, computed when asked for.
+    #[must_use]
+    pub fn telemetry(&self) -> Telemetry {
+        let started = self.tick() > 0;
+        wing_telemetry(self.world.model(), self.world.current(), started)
+    }
+
+    /// The fingerprint of the state now.
+    #[must_use]
+    pub fn state_hash(&self) -> u64 {
+        self.world.state_hash()
     }
 
     /// Leaves the route, for a circle about the route's start, or wherever `step` says, from the
@@ -159,7 +222,7 @@ impl RouteSession {
     /// The flight so far, as recorded.
     #[must_use]
     pub fn flown(&self) -> Flown {
-        self.observer.flown(self.tick(), self.world.state_hash())
+        self.observer.flown(self.tick(), self.state_hash())
     }
 
     fn observe(&mut self) -> Result<(), FlyError> {
@@ -199,7 +262,7 @@ fn measure(check: Check, flight: &WingFlight, state: &FixedWingState) -> Option<
 pub fn fly_route(scenario: &RouteScenario, airframe: &Airframe) -> Result<Flown, FlyError> {
     let mut session = RouteSession::new(scenario, airframe)?;
     for _ in 0..scenario.ticks {
-        session.step(1)?;
+        session.tick_once()?;
     }
     Ok(session.flown())
 }

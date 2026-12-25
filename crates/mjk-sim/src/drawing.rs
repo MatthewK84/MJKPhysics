@@ -6,11 +6,17 @@
 //! mass, in body axes, as there. The airframe's `[visual]` table adds the parts no model needs. The
 //! book's *Airframe shapes* page lists what stands in for a field that is left out.
 
+mod wings;
+
 use mjk_aero::rotor::Station;
 use mjk_math::{Body, Vec3};
 
 use crate::airfoils;
-use crate::config::{Airframe, Cuboid, FrameMaterial, LandingGear, Propeller, Spin};
+use crate::config::{
+    Airframe, CrossSection, Cuboid, FrameMaterial, Fuselage, LandingGear, Propeller, Spin,
+};
+
+pub use wings::{DrawnSurface, DrawnWing, Flap, Section, Strip};
 
 /// The body's size over the distance from its center to the farthest hub, if `[visual]` has none.
 const BODY_RATIO: [f64; 3] = [0.5, 0.5, 0.12];
@@ -68,7 +74,7 @@ pub struct Drawing {
     pub frame_material: FrameMaterial,
     /// Color of the body, `#rrggbb`, if the file gives one.
     pub color: Option<String>,
-    /// The central body.
+    /// The central body of a vehicle without wings.
     pub body: Cuboid,
     /// Width of the arms, m.
     pub arm_width_m: f64,
@@ -90,6 +96,13 @@ pub struct Drawing {
     pub center_of_pressure_m: Option<Vec3<Body>>,
     /// Every propeller that a rotor carries, by its key's order.
     pub propellers: Vec<DrawnPropeller>,
+    /// Wings, tails and fins, by key; the right half of a mirrored one, then the left.
+    pub wings: Vec<DrawnWing>,
+    /// Every control surface, in the file's order.
+    pub surfaces: Vec<DrawnSurface>,
+    /// Each fuselage's cross-sections from the center of mass, nose to tail, by key; the right one
+    /// of a mirrored pair, then the left.
+    pub fuselages: Vec<Vec<CrossSection>>,
 }
 
 impl Drawing {
@@ -100,6 +113,9 @@ impl Drawing {
         let visual = airframe.visual.clone().unwrap_or_default();
         let center_m = visual.body_position_m.unwrap_or_else(Vec3::zero) - cg_m;
         let propellers = propellers(airframe, cg_m);
+        let (wings, surfaces) = wings::wings(airframe);
+        let bodies = visual.fuselages.values();
+        let fuselages = bodies.flat_map(|own| placed(own, cg_m)).collect();
         let reach_m = reach(&propellers, center_m);
         let diameter_m = propellers.first().map_or(0.0, |first| 2.0 * first.radius_m);
         let motor_m = MOTOR_RATIO * diameter_m;
@@ -128,6 +144,9 @@ impl Drawing {
                 .as_ref()
                 .map(|drag| drag.center_of_pressure_m.unwrap_or(cg_m) - cg_m),
             propellers,
+            wings,
+            surfaces,
+            fuselages,
         }
     }
 
@@ -137,6 +156,26 @@ impl Drawing {
             .iter()
             .flat_map(|propeller| &propeller.rotors)
     }
+}
+
+/// The cross-sections of `fuselage` from the center of mass, and those of its mirror image.
+fn placed(fuselage: &Fuselage, cg_m: Vec3<Body>) -> Vec<Vec<CrossSection>> {
+    let sides: &[f64] = if fuselage.mirrored {
+        &[1.0, -1.0]
+    } else {
+        &[1.0]
+    };
+    let own = |side: f64| {
+        let sections = fuselage.sections.iter().map(|section| {
+            let Vec3 { x, y, z, .. } = section.center_m;
+            CrossSection {
+                center_m: Vec3::new(x, side * y, z) - cg_m,
+                ..*section
+            }
+        });
+        sections.collect()
+    };
+    sides.iter().map(|side| own(*side)).collect()
 }
 
 /// From the body's center to the farthest hub, m.

@@ -1,4 +1,4 @@
-//! The two kinds of document a run can fly: a scenario and a route.
+//! The two kinds of document a run can fly, a scenario and a route, and either one in flight.
 
 use mjk_control::multirotor::PilotCommand;
 use mjk_core::EngineError;
@@ -7,8 +7,10 @@ use mjk_dynamics::InputLog;
 use crate::config::{
     Airframe, DocumentKind, RouteScenario, Scenario, is_kind, load_route, load_scenario,
 };
-use crate::route::fly_route;
-use crate::scenario::{Flown, FlyError, fly_recorded};
+use crate::route::{RouteSession, fly_route};
+use crate::scenario::{Flown, FlyError, Session, Touchdown, fly_recorded};
+use crate::snapshot::Snapshot;
+use crate::telemetry::Telemetry;
 
 /// A document that can be flown, checked and planned.
 #[derive(Clone, Debug, PartialEq)]
@@ -84,6 +86,119 @@ impl Flyable {
         match self {
             Self::Scenario(scenario) => fly_recorded(scenario, airframe, commands, ticks),
             Self::Route(route) => fly_route(route, airframe),
+        }
+    }
+}
+
+/// A scenario or a route in flight, for a front end that draws whichever it is given.
+pub enum AnySession {
+    /// A multirotor's.
+    Scenario(Box<Session>),
+    /// A fixed-wing aircraft's.
+    Route(Box<RouteSession>),
+}
+
+impl AnySession {
+    /// `flyable` with `airframe` at tick 0.
+    ///
+    /// # Errors
+    ///
+    /// As [`Session::new`] and [`RouteSession::new`].
+    pub fn new(flyable: &Flyable, airframe: &Airframe) -> Result<Self, FlyError> {
+        match flyable {
+            Flyable::Scenario(scenario) => {
+                Session::new(scenario, airframe).map(|own| Self::Scenario(Box::new(own)))
+            }
+            Flyable::Route(route) => {
+                RouteSession::new(route, airframe).map(|own| Self::Route(Box::new(own)))
+            }
+        }
+    }
+
+    /// Advances by `ticks`, or by as many as are left, and returns how many were flown.
+    ///
+    /// # Errors
+    ///
+    /// As [`Session::step`] and [`RouteSession::step`].
+    pub fn step(&mut self, ticks: u32) -> Result<u32, FlyError> {
+        match self {
+            Self::Scenario(session) => session.step(ticks),
+            Self::Route(session) => session.step(ticks),
+        }
+    }
+
+    /// Hands a multirotor to the pilot, as [`Session::command`].
+    ///
+    /// # Errors
+    ///
+    /// As [`Session::command`], and [`FlyError::Unpiloted`] for a route.
+    pub fn command(&mut self, command: PilotCommand) -> Result<(), FlyError> {
+        match self {
+            Self::Scenario(session) => session.command(command),
+            Self::Route(_) => Err(FlyError::Unpiloted),
+        }
+    }
+
+    /// The pilot's commands so far; none for a route.
+    #[must_use]
+    pub fn commands(&self) -> Option<&InputLog<PilotCommand>> {
+        match self {
+            Self::Scenario(session) => Some(session.commands()),
+            Self::Route(_) => None,
+        }
+    }
+
+    /// The flight so far, as recorded.
+    #[must_use]
+    pub fn flown(&self) -> Flown {
+        match self {
+            Self::Scenario(session) => session.flown(),
+            Self::Route(session) => session.flown(),
+        }
+    }
+
+    /// Where a piloted flight came down, once it has.
+    #[must_use]
+    pub fn touchdown(&self) -> Option<Touchdown> {
+        match self {
+            Self::Scenario(session) => session.touchdown(),
+            Self::Route(_) => None,
+        }
+    }
+
+    /// The state now.
+    #[must_use]
+    pub fn snapshot(&self) -> Snapshot {
+        match self {
+            Self::Scenario(session) => session.snapshot(),
+            Self::Route(session) => session.snapshot(),
+        }
+    }
+
+    /// What the instruments show now.
+    #[must_use]
+    pub fn telemetry(&self) -> Telemetry {
+        match self {
+            Self::Scenario(session) => session.telemetry(),
+            Self::Route(session) => session.telemetry(),
+        }
+    }
+
+    /// True once the flight is over.
+    #[must_use]
+    pub fn finished(&self) -> bool {
+        match self {
+            Self::Scenario(session) => session.finished(),
+            Self::Route(session) => session.finished(),
+        }
+    }
+
+    /// The fingerprint of the state now.
+    #[must_use]
+    pub fn state_hash(&self) -> u64 {
+        match self {
+            Self::Scenario(session) => session.state_hash(),
+            Self::Route(session) => session.state_hash(),
         }
     }
 }
