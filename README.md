@@ -313,6 +313,13 @@ Do the same with the Holybro X500 V2, on PX4's gains
 cargo run -p mjk-cli --release -- run scenarios/x500-hover.toml
 ```
 
+Fly the Skywalker X8 around a rectangle and home
+([how it follows a route](https://matthewk84.github.io/MJKPhysics/models/fixed-wing-routes.html)):
+
+```bash
+cargo run -p mjk-cli --release -- run scenarios/fixed-wing/x8-rectangle.toml
+```
+
 Check crate layering, equation citations and the Power of Ten rules:
 
 ```bash
@@ -338,7 +345,7 @@ crates/
   mjk-wasm       WebAssembly bindings for the browser viewer
   mjk-alloc-counter  counting allocator for the zero-allocation test (test support only)
 airframes/       airframe files, one per aircraft
-scenarios/       example scenario files: hover, square, figure-eight
+scenarios/       example scenario files: hover, square, figure-eight, fixed-wing routes
 xtask/           repository automation (`cargo xtask layering | equations | standards`)
 docs/            the engineering book (mdBook)
 viewer/          browser viewer (TypeScript), and the lint policy shared by all scripts

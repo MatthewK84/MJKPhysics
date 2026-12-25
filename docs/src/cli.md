@@ -11,12 +11,12 @@ reads and writes every file and turns engine errors into messages and exit codes
 | Command | What it does |
 |---|---|
 | `mjk validate [--out <dir>]` | Runs every validation study but `tier-mission`, which takes minutes, and writes each table into `<dir>`, by default `docs/src/validation`, the book's copy. Lists each table with `pass` or `FAIL`. |
-| `mjk validate <study>` | Prints one study's table: `integrators`, `determinism`, `atmosphere`, `analytic`, `motor`, `battery`, `propeller`, `rotor-drag`, `dynamic-inflow`, `rotor-tiers`, `body-aero`, `flight-control`, `geometric-control` or `tier-mission`. The last flies a mission with blade element rotors and takes about ten minutes. |
+| `mjk validate <study>` | Prints one study's table: `integrators`, `determinism`, `atmosphere`, `analytic`, `motor`, `battery`, `propeller`, `rotor-drag`, `dynamic-inflow`, `rotor-tiers`, `body-aero`, `flight-control`, `geometric-control`, `wing-routes` or `tier-mission`. The last flies a mission with blade element rotors and takes about ten minutes. |
 | `mjk validate --suite multirotor` | Prints the [multirotor validation report](validation/multirotor-report.md): whole vehicles checked together, with plots and known gaps. Exits with code 1 if any check fails. |
 | `mjk validate integrators --timing` | Prints the wall-clock time per step of each integration method. These numbers depend on the machine. |
-| `mjk run (reference \| <scenario.toml>) [--seed <n>] [--log <file.json>] [--csv <file.csv>]` | Flies the [reference scenario](determinism.md#the-reference-run) for 10 s, or a [scenario file](scenarios.md), and prints a summary and each assertion's verdict. `--seed` replaces the scenario's seed. Writes the run log as JSON and the state log as CSV. |
+| `mjk run (reference \| <scenario.toml>) [--seed <n>] [--log <file.json>] [--csv <file.csv>]` | Flies the [reference scenario](determinism.md#the-reference-run) for 10 s, or a [scenario or route file](scenarios.md), and prints a summary and each assertion's verdict. `--seed` replaces the scenario's seed. Writes the run log as JSON and the state log as CSV. |
 | `mjk replay <file.json>` | Flies a recorded run again, the reference scenario with its recorded inputs or a scenario file from the text its log carries, and checks every sample and fingerprint. |
-| `mjk trace <scenario.toml> <file>` | Flies a scenario file and writes its fingerprint and state at every tick, to [compare builds](#traces). |
+| `mjk trace <scenario.toml> <file>` | Flies a scenario file and writes its fingerprint and state at every tick, to [compare builds](#traces). It refuses a route, which has no rotor telemetry. |
 | `mjk airframe <file.toml>` | Loads an airframe file and prints its page: every parameter with its unit, SI value, uncertainty and source ([Configuration files](configuration.md#the-airframe-format)). Warnings go to standard error. |
 | `mjk modes <airframe.toml> <m/s> [<m/s>]` | Trims a [fixed-wing](models/trim.md) airframe in level flight in sea-level air and prints its [natural motions](models/modes.md) as a table, or, with a second airspeed, the points of a root locus as CSV. |
 | `mjk random <seed> <name>... --bytes <n>` | Writes named random streams for statistical test suites ([Determinism](determinism.md#random-numbers)). |
@@ -53,7 +53,7 @@ cargo run -p mjk-cli --release -- validate
 | 0 | Done: every check passed, or the replay matched its record. |
 | 1 | Done, but a validation check or a scenario's assertion failed, or the replay diverged. The table, report or log is still written. |
 | 2 | The command line is wrong. The usage follows the message. |
-| 3 | An input file is malformed, unsupported or physically implausible: an `EngineError::Config`. The message names the file and the field, for example `run.json: inputs[2].tick`. A scenario whose airframe is not a quadrotor exits with this code too. |
+| 3 | An input file is malformed, unsupported or physically implausible: an `EngineError::Config`. The message names the file and the field, for example `run.json: inputs[2].tick`. A scenario whose airframe is not a quadrotor, or a route whose is not a fixed-wing aircraft, exits with this code too. |
 | 4 | The simulation failed: a numerical or convergence error, or a built-in scenario that could not run. |
 | 5 | A file could not be read or written. |
 
