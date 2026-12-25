@@ -4,8 +4,9 @@
 use core::f64::consts::{FRAC_PI_2, PI, TAU};
 
 use mjk_control::fixed_wing::{
-    EnergyDemand, EnergyGains, EnergyLoops, EnergyState, Follower, GuidanceGains, Leg, Motion,
-    Route, RouteError, RouteStep, TurnLimits, WingControls, bank_toward,
+    AttitudeDemand, Autopilot, EnergyDemand, EnergyGains, EnergyLoops, EnergyState, Follower,
+    GuidanceGains, Leg, Motion, Route, RouteError, RouteStep, TurnLimits, WingControls, WingState,
+    bank_toward,
 };
 use mjk_math::{Vec3, World};
 
@@ -412,6 +413,8 @@ fn a_point_mass_follows_its_route() -> Result<(), Failure> {
         }
         assert!(near(errors.above_m, 0.0, 0.05), "{step}: {errors:?}");
         assert!(near(demand.airspeed_m_s, 20.0, 1e-12));
+        let slope = follower.leg().map_or(f64::NAN, Leg::slope);
+        assert!(near(demand.climb_m_s, 20.0 * slope, 1e-9), "{demand:?}");
         flown = flown.max(follower.index());
     }
     assert_eq!(flown + 1, legs);
@@ -419,6 +422,95 @@ fn a_point_mass_follows_its_route() -> Result<(), Failure> {
     assert!(worst < 2.0, "{worst}");
     let late = follower.errors(motion.position_m).right_m;
     assert!(near(late, 0.0, 0.05), "{late}");
+    Ok(())
+}
+
+/// A leg gives way to the next the switch time before its end, to the meter flown.
+#[test]
+fn a_leg_ends_early_by_the_switch_time() -> Result<(), Failure> {
+    let steps = [point(500.0, 0.0, 100.0), circle(900.0, 100.0, None, true)];
+    let route = Route::plan(at(0.0, 0.0, 100.0), &steps, 20.0, &LIMITS)?;
+    let first = route.legs().first().map(Leg::length_m);
+    assert_eq!(first, Some(500.0));
+    for (north, index) in [(489.9, 0), (490.0, 1), (490.1, 1)] {
+        let mut follower = Follower::new(route.clone(), GUIDE);
+        follower.update(&moving(at(north, 0.0, 100.0), 20.0, 0.0));
+        assert_eq!(follower.index(), index, "{north}");
+    }
+    Ok(())
+}
+
+/// A circle of three turns is flown for three turns.
+#[test]
+fn turns_are_counted() -> Result<(), Failure> {
+    let steps = [
+        circle(500.0, 100.0, Some(2.5), true),
+        circle(1500.0, 100.0, None, true),
+    ];
+    let route = Route::plan(at(0.0, 0.0, 100.0), &steps, 20.0, &LIMITS)?;
+    let mut follower = Follower::new(route, GUIDE);
+    follower.update(&moving(at(495.0, 0.0, 100.0), 20.0, 0.0));
+    assert_eq!(follower.index(), 1);
+    let mut left = None;
+    for step in 0..2000 {
+        let angle = f64::from(step) * 0.01;
+        let (sin, cos) = (libm::sin(angle), libm::cos(angle));
+        let place = at(500.0 + 100.0 * sin, 100.0 - 100.0 * cos, 100.0);
+        follower.update(&moving(place, 20.0 * cos, 20.0 * sin));
+        if follower.index() == 2 {
+            left = Some(angle);
+            break;
+        }
+    }
+    // Ten meters before the end is a tenth of a radian.
+    let around = left.ok_or("the circle ends")?;
+    assert!(near(around, 3.0 * TAU - 0.1, 0.011), "{around}");
+    Ok(())
+}
+
+/// The autopilot asks for the guidance's bank and the energy loops' pitch and throttle.
+#[test]
+fn the_autopilot_joins_the_guidance_and_the_energy_loops() -> Result<(), Failure> {
+    let straight = [circle(900.0, 100.0, None, true)];
+    let route = Route::plan(at(0.0, 0.0, 100.0), &straight, 20.0, &LIMITS)?;
+    let motion = Motion {
+        position_m: at(50.0, 6.0, 99.0),
+        velocity_m_s: Vec3::new(20.0, 0.0, -0.3),
+    };
+    let state = WingState {
+        roll_rad: 0.3,
+        airspeed_m_s: 21.0,
+        ..WingState::default()
+    };
+    let mut autopilot = Autopilot::new(route.clone(), GUIDE, GAINS);
+    let mut follower = Follower::new(route, GUIDE);
+    let (roll_rad, wanted) = follower.update(&motion);
+    let found = EnergyState {
+        height_m: 99.0,
+        climb_m_s: 0.3,
+        airspeed_m_s: 21.0,
+        roll_rad: 0.3,
+    };
+    let (pitch_rad, throttle) = EnergyLoops::new(GAINS).update(&wanted, &found, 0.02);
+    let demand = AttitudeDemand {
+        roll_rad,
+        pitch_rad,
+        throttle,
+        ..AttitudeDemand::default()
+    };
+    assert!(roll_rad < -0.1 && pitch_rad > 0.05 && throttle > 0.1);
+    assert_eq!(autopilot.demand(&state, &motion, 0.02), demand);
+    let beside = autopilot.errors(&motion);
+    assert!(near(beside.right_m, 6.0, 1e-9) && near(beside.above_m, -1.0, 1e-9));
+    // Given another route, it flies that one from its start.
+    let home = Route::loiter(
+        at(0.0, 0.0, 100.0),
+        around(200.0, None, None),
+        20.0,
+        &LIMITS,
+    )?;
+    autopilot.fly(home.clone());
+    assert_eq!(autopilot.follower(), &Follower::new(home, GUIDE));
     Ok(())
 }
 
@@ -585,4 +677,29 @@ fn the_acceleration_is_filtered() {
     // After one time constant, 1 − 1/e of 0.1 g times the throttle's gain.
     let wanted = 2.0 * 0.1 * (1.0 - libm::exp(-1.0));
     assert!(near(found, wanted, 0.002), "{found} {wanted}");
+}
+
+/// Speeding up while climbing: what is found counts in both loops, and at full throttle it is the
+/// energy there is to share.
+#[test]
+fn an_acceleration_counts_with_the_climb() {
+    let after = |demand: &EnergyDemand, climb_m_s: f64| {
+        let mut loops = EnergyLoops::new(GAINS);
+        loops.update(&hold(100.0, 20.0), &LEVEL, 0.5);
+        let mut state = LEVEL;
+        state.airspeed_m_s = 21.0;
+        state.climb_m_s = climb_m_s;
+        loops.update(demand, &state, 0.5)
+    };
+    // 1 m/s gained over the filter's half second and the step's, in units of gravity.
+    let gained = 1.0 / G;
+    let (pitch, throttle) = after(&hold(100.0, 21.0), 0.0);
+    assert!(near(throttle, 0.5 - 2.0 * gained, 1e-12), "{throttle}");
+    assert!(near(pitch, 0.05 + 0.5 * gained, 1e-12), "{pitch}");
+    // At full throttle a slope of 0.2 is kept, and the speed gives what is missing for it.
+    let (up, full) = after(&hold(900.0, 21.0), 0.42);
+    let given = 0.2 - (0.02 + gained);
+    let error = 0.5 * (0.2 - 0.02 + given + gained);
+    assert!(near(full, 1.0, 1e-12), "{full}");
+    assert!(near(up, 0.05 + 0.2 + error, 1e-12), "{up}");
 }

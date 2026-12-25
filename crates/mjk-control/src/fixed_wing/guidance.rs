@@ -55,7 +55,7 @@ pub fn bank_toward(aim: [f64; 2], motion: &Motion, gains: &GuidanceGains) -> f64
     let right = aim[1] - motion.position_m.y;
     let distance = libm::hypot(ahead, right).max(1.0);
     let sine = (north * right - east * ahead) / (speed * distance);
-    let facing = north * ahead + east * right > 0.0;
+    let facing = (north * ahead + east * right).is_sign_positive();
     // Facing away from the point, the sharpest turn toward it.
     let turning = if facing { sine } else { 1.0_f64.copysign(sine) };
     atan(2.0 * speed * turning / (gains.lead_s * gains.gravity_m_s2))
