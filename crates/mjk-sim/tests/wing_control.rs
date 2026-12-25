@@ -21,6 +21,19 @@ const AEROSONDE: &str = include_str!("../../../airframes/aerosonde.toml");
 const X8: &str = include_str!("../../../airframes/skywalker-x8.toml");
 const HZ: u32 = 1000;
 
+/// The X8's supply, and a battery to fly it on instead.
+const SUPPLY: &str = "[supply]\nvoltage = { value = 15.8, unit = \"V\", source = \"low-hansen\", uncertainty = 0.6 }\n";
+const BATTERY: &str = r#"[battery]
+cells = { value = 4, unit = "1", source = "gryte" }
+capacity = { value = 5000, unit = "mAh", source = "gryte" }
+cell_resistance = { value = 5, unit = "mohm", source = "gryte" }
+cutoff_voltage = { value = 3.6, unit = "V", source = "gryte" }
+ocv = [
+{ soc = { value = 0, unit = "1", source = "gryte" }, voltage = { value = 3.0, unit = "V", source = "gryte" } },
+{ soc = { value = 1, unit = "1", source = "gryte" }, voltage = { value = 4.2, unit = "V", source = "gryte" } },
+]
+"#;
+
 type Failure = Box<dyn std::error::Error>;
 type Flown = World<WingFlight, Rkmk4>;
 type Asks = fn(Sticks) -> WingPilotCommand;
@@ -243,6 +256,8 @@ fn gains_come_from_the_linear_model() -> Result<(), Failure> {
         assert!(near(rate.i, rate.p * INTEGRAL_PER_S), "{row:?}");
     }
 
+    assert!(near(yaw.sideslip_p, 2.0));
+
     let damping = find(StateName::P, StateName::P).ok_or("roll damping")?;
     let ailerons = effect(StateName::P, 1).ok_or("ailerons")?;
     assert!(near(damping + ailerons * gains.roll.rate.ff, 0.0));
@@ -314,6 +329,29 @@ fn controls_past_the_surfaces_are_reported() -> Result<(), Failure> {
     for (angle, (low, high)) in held.iter().zip(limits) {
         assert!((low..=high).contains(angle), "{held:?}");
     }
+    Ok(())
+}
+
+/// A battery flown empty stops the motor, and the loops go on holding the attitude.
+#[test]
+fn an_empty_battery_leaves_a_glider() -> Result<(), Failure> {
+    let text = X8.replace(SUPPLY, BATTERY);
+    let (full, gains) = flown(X8, 18.0, 18.0)?;
+    let mut start = *full.current();
+    start.power.battery.charge_drawn_a_s = 9000.0;
+    let model = WingFlight::new(plant(&text)?, gains, *full.model().mode(), HZ)
+        .map_err(|error| format!("{error:?}"))?;
+    let mut world = World::new(model, Rkmk4, start, HZ).map_err(|error| format!("{error:?}"))?;
+    let glide = record(&mut world, 3.0)?;
+    let event = world.model().cutoff().ok_or("a cutoff")?;
+    assert!(event.cell_voltage_v < 3.6, "{event:?}");
+    let bus = world.model().plant().bus(world.current()).ok_or("a bus")?;
+    assert!(bus.voltage_v.abs() <= 0.0);
+    let end = glide.last().ok_or("a state")?;
+    assert!(
+        end.airspeed_m_s < 17.0 && end.roll_rad.abs() < 0.02,
+        "{end:?}"
+    );
     Ok(())
 }
 
