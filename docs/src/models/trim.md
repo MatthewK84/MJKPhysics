@@ -1,7 +1,7 @@
 # Steady flight (trim)
 
 - **Issue:** [#47](https://github.com/MatthewK84/MJKPhysics/issues/47)
-- **Code:** `mjk_sim::analysis::{trim, Trim, TrimTarget, BodyRates, body_rates, jacobian}`
+- **Code:** `mjk_sim::analysis::{trim, Trim, TrimTarget, BodyRates, body_rates, jacobian, least_squares}`
 - **Equation prefix:** `TRIM`
 
 ## Summary
@@ -111,7 +111,7 @@ It ends when every rate is below $`10^{-11}`$, or fails after 100 steps.
 
 | Parameter | Value | Why |
 |---|---:|---|
-| First guess | $`\alpha`$ = 0.05 rad, half throttle, the bank of a point turning level | near any cruise |
+| First guess | $`\alpha`$ = 0.05 rad, half throttle, the bank of a point turning level, 700 rad/s | near any cruise; without the bank, turns of 60 m are not found |
 | Scale of $`\Omega`$ and $`\dot\Omega`$ | 1000 rad/s | alike in size to the other unknowns and rates |
 | Largest rate left | $`10^{-11}`$ | $`10^{-8}`$ rad/s² for the propeller |
 | Most steps | 100 | the tests' flights take four or five |
@@ -131,6 +131,13 @@ It ends when every rate is below $`10^{-11}`$, or fails after 100 steps.
   straight and level, climbing, turning level at 120 m, and descending in a 90 m turn to the left.
   Every rate of (TRIM-1) stays below $`10^{-8}`$, and the aircraft ends within a micrometer of the
   circle or line it was asked to fly.
+- **The iteration alone** solves problems worked out by hand. From 3, undamped steps for the arctangent's
+  zero run away; the solver refuses four of them, takes the fifth at the damping of (TRIM-8), and arrives.
+  No flight in the tests needs a step refused, so this is what checks it.
+- **Across the envelope,** 2835 targets for three airframe files, 10 to 36 m/s, climbing and descending up to
+  0.6 rad, straight and in turns down to 25 m, were tried once. Of these, 1617 have a trim that the solver
+  finds, in at most 8 steps; the others stall, need more than full throttle or less than none, or have not
+  been looked into.
 - **The published flight of the X8.** At 17.9 m/s, where its source took its linear models:
 
 | | Trim here | Published flight |

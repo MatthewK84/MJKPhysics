@@ -12,23 +12,16 @@ use mjk_aero::fixed_wing::Deflections;
 use mjk_aero::propulsion::{MotorSpeed, PowerState};
 use mjk_core::EngineError;
 use mjk_dynamics::{RigidBodyCoordinates, RigidBodyState};
-use mjk_math::{Cholesky, DenseMatrix, EulerAngles, Rotation, Vec3};
+use mjk_math::{EulerAngles, Rotation, Vec3};
 
-use super::jacobian::{STEP, jacobian};
+use super::least_squares::{Search, least_squares};
 use super::rates::{BodyRates, body_rates};
 use crate::flight::fixed_wing::{
     ControlInputs, FixedWingPlant, FixedWingState, HeldInputs, SpeedTier,
 };
 
-/// The largest rate left in a trimmed state, m/s² or rad/s², the propeller's as a part of
-/// [`SPEED_SCALE_RAD_S`].
-pub const TOLERANCE: f64 = 1e-11;
-
-/// The scale of the propeller's speed, rad/s, beside angles of order 1.
+/// The scale of the propeller's speed and its rate, rad/s and rad/s², beside angles of order 1.
 pub const SPEED_SCALE_RAD_S: f64 = 1000.0;
-
-/// The most steps the solver tries.
-pub const MAX_ITERATIONS: u32 = 100;
 
 /// The largest angle of attack, sideslip and rudder tried, rad.
 const MAX_FLOW_ANGLE_RAD: f64 = 0.6;
@@ -39,8 +32,8 @@ const MAX_BANK_RAD: f64 = 1.5;
 /// The fastest propeller tried, rad/s.
 const MAX_SPEED_RAD_S: f64 = 1e4;
 
-/// The advance ratio the propeller's speed starts from.
-const FIRST_ADVANCE_RATIO: f64 = 0.5;
+/// The propeller's speed the solver starts from, rad/s.
+const FIRST_SPEED_RAD_S: f64 = 700.0;
 
 /// The steady flight to find.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -147,7 +140,7 @@ fn turn_rate(target: &TrimTarget) -> Result<f64, EngineError> {
     if !(speed.is_finite() && speed > 0.0) {
         return Err(unusable("the trim's airspeed", speed));
     }
-    if climb.is_nan() || climb.abs() > MAX_BANK_RAD {
+    if !(-MAX_BANK_RAD..=MAX_BANK_RAD).contains(&climb) {
         return Err(unusable("the trim's climb angle", climb));
     }
     target.turn_radius_m.map_or(Ok(0.0), |radius| {
@@ -209,10 +202,7 @@ impl<'a> Problem<'a> {
     fn first(&self) -> Row {
         let gravity = self.plant.gravity_m_s2().norm();
         let bank = atan(self.target.airspeed_m_s * self.turn_rate / gravity);
-        let turns =
-            self.target.airspeed_m_s / (FIRST_ADVANCE_RATIO * self.plant.propulsor().diameter_m());
-        let speed = core::f64::consts::TAU * turns;
-        [0.05, 0.0, bank, 0.0, 0.0, 0.5, speed]
+        [0.05, 0.0, bank, 0.0, 0.0, 0.5, FIRST_SPEED_RAD_S]
     }
 
     /// The sideslip with the unknowns `x`, rad.
@@ -284,14 +274,9 @@ impl<'a> Problem<'a> {
         all.iter().all(|rate| rate.is_finite()).then_some(all)
     }
 
-    /// The unknowns `step` from `at`, within their limits.
-    fn moved(&self, at: &[f64], step: &[f64]) -> Vec<f64> {
-        let limits = self.lowest.iter().zip(&self.highest);
-        at.iter()
-            .zip(step)
-            .zip(limits)
-            .map(|((value, change), (low, high))| (value + change).clamp(*low, *high))
-            .collect()
+    /// The part of `row` that belongs to the unknowns of this problem.
+    fn solved<'b>(&self, row: &'b Row) -> &'b [f64] {
+        row.get(..self.count).unwrap_or(row)
     }
 
     fn finish(&self, unknowns: &[f64], iterations: u32) -> Option<Trim> {
@@ -314,31 +299,6 @@ impl<'a> Problem<'a> {
     }
 }
 
-/// The sum of the squares of `values`.
-fn squares(values: &[f64]) -> f64 {
-    values.iter().map(|value| value * value).sum()
-}
-
-/// The largest size among `values`.
-fn largest(values: &[f64]) -> f64 {
-    values.iter().fold(0.0, |most, value| value.abs().max(most))
-}
-
-/// The damped least-squares step, Eq. (TRIM-7); none if the system cannot be solved.
-fn damped_step(slopes: &DenseMatrix, residuals: &[f64], damping: f64) -> Option<Vec<f64>> {
-    let mut normal = slopes.gram();
-    let size = slopes.columns();
-    for entry in normal.iter_mut().step_by(size + 1) {
-        *entry *= 1.0 + damping;
-    }
-    let against: Vec<f64> = slopes
-        .transpose_times(residuals)
-        .iter()
-        .map(|entry| -entry)
-        .collect();
-    Cholesky::factor(&normal, size).ok()?.solve(&against).ok()
-}
-
 /// The steady flight of `plant` at `target`, by a damped least-squares iteration, Eqs. (TRIM-6)
 /// to (TRIM-8). The plant's own held controls do not matter. A battery is taken as full.
 ///
@@ -346,41 +306,19 @@ fn damped_step(slopes: &DenseMatrix, residuals: &[f64], damping: f64) -> Option<
 ///
 /// [`EngineError::Numerical`] if the target is not usable or a model gives no result near it, and
 /// [`EngineError::Convergence`] with the largest rate left, if no steady flight is found within
-/// [`MAX_ITERATIONS`] steps and the controls' limits.
+/// [`MAX_ITERATIONS`](super::MAX_ITERATIONS) steps and the controls' limits.
 pub fn trim(plant: &FixedWingPlant, target: TrimTarget) -> Result<Trim, EngineError> {
     let problem = Problem::new(plant, target)?;
-    let evaluate = |at: &[f64]| problem.residuals(at);
-    let refused = || unusable("the trim's rates", f64::NAN);
-    let mut at: Vec<f64> = problem
-        .first()
-        .iter()
-        .copied()
-        .take(problem.count)
-        .collect();
-    let mut left = evaluate(&at).ok_or_else(refused)?;
-    let mut slopes = jacobian(evaluate, &at, &SCALES, STEP)?;
-    let mut damping = 1e-3;
-    for iteration in 0..MAX_ITERATIONS {
-        if largest(&left) < TOLERANCE {
-            return problem.finish(&at, iteration).ok_or_else(refused);
-        }
-        let step = damped_step(&slopes, &left, damping);
-        let tried = step.map(|step| problem.moved(&at, &step));
-        let better = tried
-            .and_then(|next| Some((evaluate(&next)?, next)))
-            .filter(|(rates, _)| squares(rates) < squares(&left));
-        let Some((rates, next)) = better else {
-            // Eq. (TRIM-8): a step that does not help is taken shorter.
-            damping *= 10.0;
-            continue;
-        };
-        damping *= 0.1;
-        slopes = jacobian(evaluate, &next, &SCALES, STEP)?;
-        (left, at) = (rates, next);
-    }
-    Err(EngineError::Convergence {
-        solver: "fixed-wing trim",
-        iterations: MAX_ITERATIONS,
-        residual: largest(&left),
-    })
+    let first = problem.first();
+    let search = Search {
+        name: "fixed-wing trim",
+        first: problem.solved(&first),
+        scales: problem.solved(&SCALES),
+        lowest: problem.solved(&problem.lowest),
+        highest: problem.solved(&problem.highest),
+    };
+    let (at, iterations) = least_squares(|at| problem.residuals(at), &search)?;
+    problem
+        .finish(&at, iterations)
+        .ok_or_else(|| unusable("the trim's rates", f64::NAN))
 }
