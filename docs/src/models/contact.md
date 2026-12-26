@@ -171,7 +171,8 @@ and the same for the turning at the body's farthest point.
   method: the report's residual shows it.
 - **Slopes that tip the vehicle.** The controller holds the vehicle level until its motors stop, and it then drops
   onto its downhill legs. With its estimated springs the X500 tips over there on 15°, across the short side of its skids.
-- **Several impacts at once** are resolved one after the other. Newton's cradle does not come out right.
+- **Several impacts at once** are resolved one after the other. Newton's cradle does not come out right if its balls
+  touch ([contact report](../validation/contact-report.md#known-limits)).
 
 ## Parameters
 
