@@ -441,6 +441,35 @@ fn a_scenario_record_holds_its_source_and_its_verdicts() {
     assert_eq!(reseeded.log.seed, 5);
 }
 
+const TURBULENCE: &str = "\n[wind]\nspeed_m_s = 6.0\nfrom_deg = 90.0\n\
+    turbulence = { spectrum = \"dryden\" }\n";
+
+/// The final fingerprint of `text` flown with `seed`, once its log has replayed to the bit.
+fn seeded_flight(text: &str, seed: Option<u64>) -> Result<String, String> {
+    let record = record_scenario(&source(text), seed).map_err(|error| error.to_string())?;
+    let log = record.log;
+    let report = replay_run("run.json", &log).map_err(|error| error.to_string())?;
+    assert_eq!(report.divergence, None);
+    Ok(log.final_hash)
+}
+
+/// The seed is flown and not only written down, and a log is flown again with its own.
+#[test]
+fn the_seed_sets_the_turbulence_of_a_scenario_and_of_its_replay() -> Result<(), String> {
+    let windy = format!("{SCENARIO}{TURBULENCE}");
+    let own = windy.replacen("duration_s = 1.0", "seed = 5\nduration_s = 1.0", 1);
+    let five = seeded_flight(&windy, Some(5))?;
+    assert_eq!(seeded_flight(&own, None)?, five);
+    assert_ne!(seeded_flight(&windy, None)?, five);
+    assert_ne!(seeded_flight(&own, Some(6))?, five);
+    let record = record_scenario(&source(&windy), Some(5)).map_err(|error| error.to_string())?;
+    let mut log = record.log;
+    log.seed = 6;
+    let report = replay_run("run.json", &log).map_err(|error| error.to_string())?;
+    assert!(report.divergence.is_some());
+    Ok(())
+}
+
 #[test]
 fn a_scenario_record_replays_to_the_bit_and_a_change_is_found() {
     let report = scenario_replay_after(|_| {})

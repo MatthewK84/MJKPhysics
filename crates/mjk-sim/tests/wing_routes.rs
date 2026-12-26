@@ -8,7 +8,7 @@ use mjk_math::Vec3;
 use mjk_sim::analysis::design_energy;
 use mjk_sim::config::{Check, RouteScenario, load_airframe, load_route, sea_level};
 use mjk_sim::flight::fixed_wing::{FixedWingPlant, PropulsorChoice, motion, wing_state};
-use mjk_sim::flyable::Flyable;
+use mjk_sim::flyable::{AnySession, Flyable};
 use mjk_sim::route::{RouteSession, fly_route};
 use mjk_sim::run_log::{ReplayError, ScenarioSource, record_scenario, replay_run};
 use mjk_sim::scenario::{FlyError, Verdict, fly};
@@ -18,6 +18,7 @@ const X8: &str = include_str!("../../../airframes/skywalker-x8.toml");
 const QUADROTOR: &str = include_str!("../../../airframes/crazyflie-2.toml");
 const HOVER: &str = include_str!("../../../scenarios/crazyflie-hover.toml");
 const RECTANGLE: &str = include_str!("../../../scenarios/fixed-wing/x8-rectangle.toml");
+const CROSSWIND: &str = include_str!("../../../scenarios/fixed-wing/x8-crosswind.toml");
 const SPEEDS: &str = include_str!("../../../scenarios/fixed-wing/aerosonde-speeds.toml");
 
 type Failure = Box<dyn std::error::Error>;
@@ -59,6 +60,25 @@ fn the_example_routes_pass_and_replay() -> Result<(), Failure> {
         let short = replay_run("log.json", &log);
         assert!(matches!(short, Err(ReplayError::Log(_))), "{short:?}");
     }
+    Ok(())
+}
+
+/// A seed given in place of the route's own is flown, and not only written down.
+#[test]
+fn another_seed_is_another_wind_on_a_route() -> Result<(), Failure> {
+    let route = Flyable::load("route.toml", CROSSWIND)?;
+    let own = route.seed();
+    let other = route.clone().seeded(Some(own + 1));
+    assert_eq!(other.seed(), own + 1);
+    assert_eq!(route.clone().seeded(None), route);
+    let aircraft = load_airframe("a.toml", X8)?.airframe;
+    let mut hashes = Vec::new();
+    for flyable in [&route, &other] {
+        let mut flight = AnySession::new(flyable, &aircraft).map_err(|error| error.to_string())?;
+        flight.step(200).map_err(|error| error.to_string())?;
+        hashes.push(flight.state_hash());
+    }
+    assert_ne!(hashes.first(), hashes.get(1));
     Ok(())
 }
 
