@@ -8,6 +8,7 @@
 
 use mjk_math::{Part, Rotation, Vec3, World};
 
+use crate::bounds::Bounds;
 use crate::shape::Shape;
 use crate::simplex::{Simplex, Vertex};
 use crate::{epa, gjk};
@@ -81,9 +82,9 @@ impl Placed<'_> {
         direction.dot(farthest) + self.shape.radius_m()
     }
 
-    /// The least and the greatest coordinates of the shape along the world's axes, m.
+    /// The least box along the world's axes that holds the shape; without end for a half-space.
     #[must_use]
-    pub fn bounds_m(&self) -> [Vec3<World>; 2] {
+    pub fn bounds(&self) -> Bounds {
         let far = |side: f64| {
             Vec3::new(
                 side * self.reach_m(Vec3::new(side, 0.0, 0.0)),
@@ -91,7 +92,10 @@ impl Placed<'_> {
                 side * self.reach_m(Vec3::new(0.0, 0.0, side)),
             )
         };
-        [far(-1.0), far(1.0)]
+        Bounds {
+            low_m: far(-1.0),
+            high_m: far(1.0),
+        }
     }
 
     /// The outward normal of a half-space: up out of the ground.

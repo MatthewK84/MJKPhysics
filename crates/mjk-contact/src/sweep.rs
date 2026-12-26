@@ -5,12 +5,16 @@
 //! close the distance between them, until they touch.
 
 use mjk_dynamics::RigidBodyState;
+use mjk_math::{Vec3, World};
 
 use crate::distance::{Separation, distance};
 use crate::fixture::Fixture;
 
 /// Shapes this close have met, m.
 pub const TOUCHING_M: f64 = 1e-5;
+
+/// The gap the search aims for, m, so that it ends once below [`TOUCHING_M`].
+const AIM_M: f64 = 5e-6;
 
 /// Advances before the search settles for a time that is surely early enough.
 const MAX_ADVANCES: usize = 64;
@@ -33,8 +37,36 @@ fn moved(state: &RigidBodyState, time_s: f64) -> RigidBodyState {
     }
 }
 
+/// Moves two shapes on until they touch: `apart` gives their separation after some time, or some
+/// way, and `closing` how fast at most they close along its normal. Gives when they touch and
+/// their separation then; none if they do not by `limit`, Eq. (COL-12).
+pub fn advance(
+    apart: impl Fn(f64) -> Separation,
+    closing: impl Fn(Vec3<World>) -> f64,
+    limit: f64,
+) -> Option<(f64, Separation)> {
+    let mut at = 0.0;
+    let mut met = None;
+    for _ in 0..MAX_ADVANCES {
+        let separation = apart(at);
+        met = Some((at, separation));
+        if separation.distance_m <= TOUCHING_M {
+            break;
+        }
+        let speed = closing(separation.normal);
+        if speed <= 0.0 {
+            return None;
+        }
+        at += (separation.distance_m - AIM_M) / speed;
+        if at.total_cmp(&limit).is_gt() {
+            return None;
+        }
+    }
+    met
+}
+
 /// When the fixture `a` on its body first meets `b` within `dt_s`, both moving at the velocity and
-/// body rates they have; none if they do not, Eq. (COL-12).
+/// body rates they have; none if they do not.
 #[must_use]
 pub fn impact(
     a: (&Fixture, &RigidBodyState),
@@ -53,23 +85,10 @@ pub fn impact(
     };
     let turning_m_s = spin(shape_a, state_a) + spin(shape_b, state_b);
     let approach = state_a.velocity_m_s - state_b.velocity_m_s;
-    let mut time_s = 0.0;
-    let mut met = None;
-    for _ in 0..MAX_ADVANCES {
+    let apart = |time_s: f64| {
         let (then_a, then_b) = (moved(state_a, time_s), moved(state_b, time_s));
-        let separation = distance(&shape_a.placed(&then_a), &shape_b.placed(&then_b));
-        met = Some(Impact { time_s, separation });
-        if separation.distance_m <= TOUCHING_M {
-            break;
-        }
-        let closing_m_s = approach.dot(separation.normal) + turning_m_s;
-        if closing_m_s <= 0.0 {
-            return None;
-        }
-        time_s += (separation.distance_m - 0.5 * TOUCHING_M) / closing_m_s;
-        if time_s.total_cmp(&dt_s).is_gt() {
-            return None;
-        }
-    }
-    met
+        distance(&shape_a.placed(&then_a), &shape_b.placed(&then_b))
+    };
+    let met = advance(apart, |normal| approach.dot(normal) + turning_m_s, dt_s);
+    met.map(|(time_s, separation)| Impact { time_s, separation })
 }

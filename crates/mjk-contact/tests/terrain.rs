@@ -216,6 +216,21 @@ fn a_ball_does_not_catch_on_the_end_of_a_ridge() -> Result<(), Failure> {
     Ok(())
 }
 
+/// A ball over level ground is near the slope that rises beside it, in the next cell to each side,
+/// though its box does not reach that cell.
+#[test]
+fn a_slope_in_the_next_cell_is_near() -> Result<(), Failure> {
+    let rise = |past_m: f64| 4.0 * past_m.max(0.0);
+    let ball = Shape::sphere(0.3)?;
+    for (north, east) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
+        let valley = ground(|n, e| rise(n * north + e * east - 0.5))?;
+        let at = Vec3::new(0.19 * north, 0.19 * east, -1.0);
+        let found = manifolds(&valley, &placed(&ball, at, Rotation::identity()), 0.3);
+        assert!(!found.is_empty(), "{north} {east}");
+    }
+    Ok(())
+}
+
 /// A ball beside a ridge far from the world's origin is pushed by the slope below it alone, and not by
 /// the one that faces away on the other side.
 #[test]
@@ -232,6 +247,23 @@ fn the_far_side_of_a_ridge_does_not_push() -> Result<(), Failure> {
     assert!((deepest_m(&found) - 0.1).abs() < 1e-9, "{found:?}");
     for manifold in &found {
         assert!((manifold.normal - up).norm() < 1e-9, "{manifold:?}");
+    }
+    Ok(())
+}
+
+/// The grid may start anywhere on the map.
+#[test]
+fn a_ball_touches_ground_far_from_the_origin() -> Result<(), Failure> {
+    let ball = Shape::sphere(0.3)?;
+    for corner_m in [-30.0, 30.0] {
+        let origin_m = Vec3::new(corner_m, 2.0 * corner_m, 0.0);
+        let flat = HeightField::new(origin_m, SPACING_M, [9, 9], &[0.0; 81])?;
+        let at = placed(
+            &ball,
+            origin_m + Vec3::new(1.1, 1.3, -0.2),
+            Rotation::identity(),
+        );
+        assert!((deepest_m(&manifolds(&flat, &at, 0.0)) + 0.1).abs() < 1e-9);
     }
     Ok(())
 }

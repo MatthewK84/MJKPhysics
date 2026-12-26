@@ -10,7 +10,10 @@ use std::fmt;
 
 use mjk_math::{Part, Rotation, Vec3, World};
 
+use crate::bounds::{Bounds, Ray};
+use crate::cast::Hit;
 use crate::distance::{Placed, Separation, distance};
+use crate::fixed_tree::FixedTree;
 use crate::manifold::{Manifold, over_face, touching};
 use crate::shape::Shape;
 
@@ -90,6 +93,7 @@ pub struct HeightField {
     east: usize,
     heights_m: Vec<f64>,
     triangles: Vec<Triangle>,
+    tree: FixedTree<usize>,
 }
 
 /// A place in a grid: steps toward north and east.
@@ -165,6 +169,30 @@ impl Triangle {
         }
     }
 
+    /// The least box around the triangle, without its prism.
+    fn bounds(&self) -> Bounds {
+        let points = self.corners_m.map(|corner| Bounds {
+            low_m: corner,
+            high_m: corner,
+        });
+        let [first, second, third] = points;
+        first.union(&second).union(&third)
+    }
+
+    /// How far along `ray` it meets the triangle from above, m.
+    fn below(&self, ray: &Ray) -> Option<f64> {
+        let [a, b, c] = self.corners_m;
+        let fall = -ray.direction.dot(self.normal);
+        let at = (ray.origin_m - a).dot(self.normal) / fall;
+        let point = ray.at_m(at);
+        let is_inside = [(a, b), (b, c), (c, a)].into_iter().all(|(from, to)| {
+            let along = to - from;
+            self.normal.dot(along.cross(point - from)) >= -ON_EDGE_M * along.norm()
+        });
+        let is_above = fall.total_cmp(&0.0).is_gt();
+        (is_above && is_inside && (0.0..=ray.length_m).contains(&at)).then_some(at)
+    }
+
     /// Which of its edges `at_m` lies on: from the first corner to the second, and so on.
     fn on_edges(&self, at_m: Vec3<World>) -> [bool; 3] {
         let [a, b, c] = self.corners_m;
@@ -199,6 +227,7 @@ impl HeightField {
             east,
             heights_m: heights_m.to_vec(),
             triangles: Vec::new(),
+            tree: FixedTree::new(Vec::new()),
         };
         let lowest_m = heights_m.iter().copied().fold(f64::INFINITY, f64::min);
         let bottom_m = origin_m.z - lowest_m + DEPTH_M;
@@ -210,6 +239,8 @@ impl HeightField {
         });
         let triangles: Option<Vec<Triangle>> = triangles.collect();
         field.triangles = triangles.ok_or(TerrainError::Height)?;
+        let boxes = field.triangles.iter().map(Triangle::bounds);
+        field.tree = FixedTree::new(boxes.zip(0..).collect());
         Ok(field)
     }
 
@@ -317,13 +348,16 @@ impl HeightField {
         shape: &'a Placed<'a>,
         margin_m: f64,
     ) -> impl Iterator<Item = (usize, Manifold)> + 'a {
-        let [low, high] = shape.bounds_m();
-        let middle = (low + high) * 0.5;
+        let bounds = shape.bounds();
+        let middle = bounds.middle_m();
         let ground_m = self.height_m(middle.x, middle.y);
         let above = ground_m.is_some_and(|height_m| height_m.total_cmp(&-middle.z).is_lt());
         let middle = above.then_some(middle);
         let margin = Vec3::new(margin_m, margin_m, 0.0);
-        let (low, high) = (low - margin - self.origin_m, high + margin - self.origin_m);
+        let (low, high) = (
+            bounds.low_m - margin - self.origin_m,
+            bounds.high_m + margin - self.origin_m,
+        );
         let columns = self.cells(low.y, high.y, self.east);
         let cells = self
             .cells(low.x, high.x, self.north)
@@ -352,5 +386,65 @@ impl HeightField {
         let up = self.triangles.get(number)?.normal;
         let offset = up.x * north + up.y * east;
         Some(offset / up.z - corner.z)
+    }
+
+    /// Where `ray` first meets the ground; none if it does not.
+    #[must_use]
+    pub fn ray_cast(&self, ray: &Ray) -> Option<Hit> {
+        let start = ray.origin_m;
+        if self
+            .height_m(start.x, start.y)
+            .is_some_and(|height_m| -start.z <= height_m)
+        {
+            return Some(Hit::at_once(ray));
+        }
+        let mut first: Option<Hit> = None;
+        let meets = |number: usize| {
+            let triangle = self.triangles.get(number)?;
+            let distance_m = triangle.below(ray)?;
+            Some(Hit {
+                distance_m,
+                normal: triangle.normal,
+            })
+        };
+        self.tree.along(ray, |number| {
+            let nearer = |hit: &Hit| {
+                first.is_none_or(|held| hit.distance_m.total_cmp(&held.distance_m).is_lt())
+            };
+            first = meets(number).filter(nearer).or(first);
+        });
+        first
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ON_EDGE_M, Triangle};
+    use crate::bounds::Ray;
+    use mjk_math::Vec3;
+
+    /// Rounding must not let a ray slip between two triangles, however large they are.
+    #[test]
+    fn a_ray_within_rounding_of_an_edge_meets_the_triangle() {
+        let corners_m = [
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(100.0, 0.0, 0.0),
+            Vec3::new(0.0, 100.0, 0.0),
+        ];
+        let turned = [corners_m[0], corners_m[2], corners_m[1]];
+        let found = [corners_m, turned].map(|corners| Triangle::new(corners, 10.0));
+        let up = |triangle: &&Triangle| triangle.normal.z < 0.0;
+        let triangle = found.iter().flatten().find(up).expect("one faces up");
+        let down = |outside_m: f64| {
+            let from = Vec3::new(50.0, -outside_m, -2.0);
+            let ray = Ray {
+                origin_m: from,
+                direction: Vec3::new(0.0, 0.0, 1.0),
+                length_m: 5.0,
+            };
+            triangle.below(&ray)
+        };
+        assert_eq!(down(0.5 * ON_EDGE_M), Some(2.0));
+        assert_eq!(down(2.0 * ON_EDGE_M), None);
     }
 }
