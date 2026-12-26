@@ -142,15 +142,18 @@ impl Slung {
         vehicle.position_m + vehicle.q_wb.rotate(self.hook_m)
     }
 
-    /// The rope from the vehicle's end to the load's, world axes, m.
-    fn rope_w(&self, vehicle: &RigidBodyState) -> Vec3<World> {
-        self.state.position_m + self.state.q_wb.rotate(self.payload.eye_m) - self.hook_w(vehicle)
+    /// The rope's ends, at the vehicle and at the load, world axes, m.
+    #[must_use]
+    pub fn ends_w(&self, vehicle: &RigidBodyState) -> [Vec3<World>; 2] {
+        let eye_w = self.state.position_m + self.state.q_wb.rotate(self.payload.eye_m);
+        [self.hook_w(vehicle), eye_w]
     }
 
     /// The angle of the rope under `vehicle` from the vertical, degrees.
     #[must_use]
     pub fn swing_deg(&self, vehicle: &RigidBodyState) -> f64 {
-        let rope = self.rope_w(vehicle);
+        let [top, end] = self.ends_w(vehicle);
+        let rope = end - top;
         libm::atan2(libm::hypot(rope.x, rope.y), rope.z).to_degrees()
     }
 

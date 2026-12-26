@@ -106,7 +106,8 @@ keeping its result.
 
 ## The telemetry
 
-`flight.telemetry()` returns a second view, of 43 floats that follow from the state and the controller.
+`flight.telemetry()` returns a second view, of 94 floats that follow from the state and the controller,
+and of what is around the vehicle.
 They are computed once for each call of `flight.step`, and never change the flight.
 
 | Fields | Meaning | Unit |
@@ -126,6 +127,21 @@ They are computed once for each call of `flight.step`, and never change the flig
 | `aero_force_north`, `aero_force_east`, `aero_force_down` | the force of the air in all, the rotors' and the drag, world axes | N |
 | `aero_moment_x`, `aero_moment_y`, `aero_moment_z` | its moment about the center of mass, body axes | N·m |
 | `position_setpoint_north`, `position_setpoint_east`, `position_setpoint_down` | where the controller is told to be | m |
+| `mass_center_x`, `mass_center_y`, `mass_center_z` | how far the center of mass has moved in the vehicle since parts [came off](models/crash.md), body axes; 0 for a whole one | m |
+| `rope_top_north`, `rope_top_east`, `rope_top_down` | the end of a [load's](scenarios.md#slung-loads) rope at the vehicle | m |
+| `rope_end_north`, `rope_end_east`, `rope_end_down` | its end at the load | m |
+| `load_north`, `load_east`, `load_down` | the load's center of mass | m |
+| `load_attitude_w`, `load_attitude_x`, `load_attitude_y`, `load_attitude_z` | its attitude | 1 |
+| `part_north_0`, `part_east_0`, `part_down_0` | the center of mass of rotor 0's propeller, once it has come off | m |
+| `part_attitude_w_0`, `part_attitude_x_0`, `part_attitude_y_0`, `part_attitude_z_0` | its attitude | 1 |
+| `part_north_1`, `part_east_1`, `part_down_1` | the same of rotor 1's propeller | m |
+| `part_attitude_w_1`, `part_attitude_x_1`, `part_attitude_y_1`, `part_attitude_z_1` | its attitude | 1 |
+| `part_north_2`, `part_east_2`, `part_down_2` | the same of rotor 2's propeller | m |
+| `part_attitude_w_2`, `part_attitude_x_2`, `part_attitude_y_2`, `part_attitude_z_2` | its attitude | 1 |
+| `part_north_3`, `part_east_3`, `part_down_3` | the same of rotor 3's propeller | m |
+| `part_attitude_w_3`, `part_attitude_x_3`, `part_attitude_y_3`, `part_attitude_z_3` | its attitude | 1 |
+| `part_north_4`, `part_east_4`, `part_down_4` | the same of the battery | m |
+| `part_attitude_w_4`, `part_attitude_x_4`, `part_attitude_y_4`, `part_attitude_z_4` | its attitude | 1 |
 
 The loads are the ones the flight is computed with, Eqs. (BODY-7) and (BODY-8) of
 [body aerodynamics](models/body-aero.md). A rotor's thrust is the part of its force along its axis.
@@ -134,8 +150,8 @@ their gyroscopic moment, Eq. (VEH-3) of [the vehicle](models/vehicle.md), which 
 
 A number that a flight does not have is NaN, never 0: an attitude asked for in acro, an angular velocity
 asked for by the [geometric controller](models/flight-control.md), the current of a motor in the `lag`
-tier, the drag of an airframe whose file has none, or a position asked for while a pilot flies by
-angles. A fixed-wing aircraft has no yaw angle asked for, and its drag is part of `aero_force`, the force of
+tier, the drag of an airframe whose file has none, a position asked for while a pilot flies by
+angles, or the place of a load that is not there or of a part that has not come off. A fixed-wing aircraft has no yaw angle asked for, and its drag is part of `aero_force`, the force of
 the air on the whole aircraft with its propeller. Its `position_setpoint` is the nearest point of the
 route's leg. The order is defined in `crates/mjk-sim/src/telemetry.rs`.
 
@@ -149,6 +165,12 @@ axes from the center of mass, the point the state's position gives. A rotor's `i
 its `rotor_speed_` field, and a surface's the number in its `surface_angle_` field. `reference` is the airframe's reference point, where a model's origin goes,
 `massKg` is its mass, and `centerOfPressure` is where the drag acts, if the file gives any.
 [Airframe shapes](airframe-shapes.md) describes how the viewer draws it.
+
+## What is around a flight
+
+`engine.scenery` returns the obstacles as solids, each with its kind, center, size and attitude in world axes, the
+sides of the load and of the battery that can come off, the rope's length and the slope of the ground
+(`viewer/src/scenery/shape.ts`). They stand still, so they are read once; what moves is in the telemetry.
 
 ## Errors
 

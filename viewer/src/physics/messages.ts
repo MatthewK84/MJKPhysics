@@ -1,6 +1,7 @@
 /** What the page and the physics worker say to each other. */
 import type { AirframeShape } from '../airframe/shape.ts';
 import type { PilotCommand } from '../engine.ts';
+import type { SceneryShape } from '../scenery/shape.ts';
 import type { FlightClock } from './pacer.ts';
 
 /** From the page: fly the scenario called `scenario`. Sent once to each worker. */
@@ -62,6 +63,7 @@ export interface ReadyMessage {
   /** The scenario's length, in milliseconds of flight. */
   readonly lengthMs: number;
   readonly airframe: AirframeShape;
+  readonly scenery: SceneryShape;
 }
 
 /** What was flown since the last one. The worker gives its buffer away, so nothing is copied twice. */

@@ -18,6 +18,10 @@ const SCENES = {
   free: 'scenario=square&at=2.5&camera=free',
   x8: 'scenario=fixed-wing/x8-rectangle&at=5',
   overlays: 'scenario=square&at=21.2&camera=orbit&overlays=all',
+  obstacles: 'scenario=x500-crash&at=4&camera=observer',
+  wreck: 'scenario=x500-crash&at=11&camera=orbit',
+  'slung-load': 'scenario=x500-slung-load&at=2.2',
+  slope: 'scenario=x500-slope&at=25&camera=orbit',
 } as const;
 
 for (const [name, query] of Object.entries(SCENES)) {

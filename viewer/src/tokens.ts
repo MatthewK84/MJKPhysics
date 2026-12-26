@@ -2,6 +2,7 @@
 import { Color } from 'three/webgpu';
 
 import type { AirframeColors } from './airframe/materials.ts';
+import type { SceneryColors } from './scene.ts';
 
 /** The color in tokens.css called `--<name>`. */
 export function tokenColor(name: string): Color {
@@ -31,5 +32,20 @@ export function airframeColors(): AirframeColors {
     battery: sceneColor('battery'),
     propeller: sceneColor('propeller'),
     front: sceneColor('front'),
+  };
+}
+
+/** The colors of what is around a flight. */
+export function sceneryColors(): SceneryColors {
+  return {
+    building: sceneColor('building'),
+    pole: sceneColor('pole'),
+    trunk: sceneColor('trunk'),
+    crown: sceneColor('crown'),
+    net: sceneColor('net'),
+    rope: sceneColor('rope'),
+    load: sceneColor('load'),
+    battery: sceneColor('battery'),
+    propeller: sceneColor('propeller'),
   };
 }

@@ -18,8 +18,13 @@ import { toRenderAttitude, toRenderPosition } from './frames.ts';
 import type { Pose } from './interpolate.ts';
 import type { Shutter } from './light/camera.ts';
 import type { Daylight } from './light/presets.ts';
-import { buildOutdoors, startRenderer } from './outdoors.ts';
+import { buildOutdoors, startRenderer, tilt } from './outdoors.ts';
 import type { Outdoors } from './outdoors.ts';
+import { buildLoose } from './scenery/loose.ts';
+import type { LooseColors, LooseThings } from './scenery/loose.ts';
+import { buildObstacles } from './scenery/obstacles.ts';
+import type { ObstacleColors } from './scenery/obstacles.ts';
+import type { SceneryShape } from './scenery/shape.ts';
 
 /** Until the engine says what flies, the cameras stand as for a vehicle of this span. */
 const USUAL_SPAN_M = 0.76;
@@ -29,6 +34,9 @@ const NEAR_M = 0.05;
 const MAX_PIXEL_RATIO = 2;
 /** A lens that bends less than this moves nothing by a twentieth of a point, on a 4K screen too. */
 const LEAST_BEND = 0.0001;
+
+/** The colors of what is around a flight. */
+export type SceneryColors = ObstacleColors & LooseColors;
 
 /** How a flight is looked at. */
 export interface Look {
@@ -57,6 +65,7 @@ export class FlightScene {
     mount: new Vector3(),
   };
   #vehicle: Vehicle | undefined;
+  #loose: LooseThings | undefined;
   /** When the picture before was shown, in milliseconds; none before the first pose. */
   #shownMs: number | undefined;
 
@@ -97,9 +106,10 @@ export class FlightScene {
     await this.#renderer.setAnimationLoop(frame);
   }
 
-  /** Watches a vehicle of `shape`, before it is there to draw. */
-  expect(shape: AirframeShape): void {
-    this.#subject = { ...this.#subject, spanM: spanM(shape), mount: mountOf(shape) };
+  /** Watches a vehicle of `shape` and its load, before they are there to draw. */
+  expect(shape: AirframeShape, { ropeM = 0 }: SceneryShape): void {
+    const wide = Math.max(spanM(shape), ropeM);
+    this.#subject = { ...this.#subject, spanM: wide, mount: mountOf(shape) };
     this.#camera.near = NEAR_M * Math.min(this.#subject.spanM / USUAL_SPAN_M, 1);
     this.#reshape();
     this.#shownMs = undefined;
@@ -110,6 +120,14 @@ export class FlightScene {
     this.#vehicle = vehicle;
     this.#vehicle.group.visible = false;
     this.#outdoors.scene.add(vehicle.group);
+  }
+
+  /** Puts what is around a flight of `shape` in the scene: obstacles, and what moves on its own. */
+  furnish(shape: AirframeShape, scenery: SceneryShape, colors: SceneryColors): void {
+    const { scene, ground } = this.#outdoors;
+    tilt(ground, scenery.rise);
+    this.#loose = buildLoose(shape, scenery, colors);
+    scene.add(buildObstacles(scenery, colors), this.#loose.group);
   }
 
   /** Puts `group` in the scene: drawings that are no part of the world. */
@@ -135,13 +153,15 @@ export class FlightScene {
     const attitude = new Quaternion(...toRenderAttitude(pose.attitude));
     this.#subject = { ...this.#subject, place, attitude };
     if (this.#vehicle !== undefined) {
-      const { group, turn, deflect } = this.#vehicle;
+      const { group, turn, deflect, holdBattery } = this.#vehicle;
       group.position.copy(place);
       group.quaternion.copy(attitude);
       group.visible = true;
       turn(pose.rotors, this.#shutter);
       deflect(pose.surfaces);
+      holdBattery(pose.loose.parts.at(-1) === undefined);
     }
+    this.#loose?.show(pose.loose);
     this.#fit();
     const dtS = (timeMs - (this.#shownMs ?? timeMs)) / 1000;
     const steering = this.#input.take();

@@ -149,6 +149,40 @@ export class RotorDrawing {
 }
 
 /**
+ * What is around a flight.
+ */
+export class Scenery {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * The sides of the battery that can come off.
+     */
+    readonly battery: Float64Array | undefined;
+    /**
+     * What each solid is: `building`, `pole`, `trunk`, `crown` or `net`.
+     */
+    readonly kinds: string[];
+    /**
+     * The sides of the box on the rope; none for a point or without a load.
+     */
+    readonly load: Float64Array | undefined;
+    /**
+     * How much the ground rises for each meter north, and for each meter east.
+     */
+    readonly rise: Float64Array;
+    /**
+     * The rope's length, if there is one.
+     */
+    readonly rope: number | undefined;
+    /**
+     * Each solid's center (north, east, down), its size along its own axes, and its attitude, scalar
+     * first: ten numbers.
+     */
+    readonly solids: Float64Array;
+}
+
+/**
  * A scenario or a route in flight, with a copy of its state for JavaScript to read in place.
  */
 export class Sim {
@@ -311,6 +345,15 @@ export function airframe_drawing(scenario_toml: string, airframe_toml: string): 
 export function airframe_file(scenario_toml: string): string;
 
 /**
+ * What is around a flight, from the text of its file and of the airframe file it names.
+ *
+ * # Errors
+ *
+ * As [`airframe_drawing`].
+ */
+export function scenery(scenario_toml: string, airframe_toml: string): Scenery;
+
+/**
  * The names of the snapshot's fields, in order.
  */
 export function snapshot_fields(): string[];
@@ -328,6 +371,7 @@ export interface InitOutput {
     readonly __wbg_fuselagedrawing_free: (a: number, b: number) => void;
     readonly __wbg_propellerdrawing_free: (a: number, b: number) => void;
     readonly __wbg_rotordrawing_free: (a: number, b: number) => void;
+    readonly __wbg_scenery_free: (a: number, b: number) => void;
     readonly __wbg_sim_free: (a: number, b: number) => void;
     readonly __wbg_stripdrawing_free: (a: number, b: number) => void;
     readonly __wbg_surfacedrawing_free: (a: number, b: number) => void;
@@ -361,6 +405,13 @@ export interface InitOutput {
     readonly rotordrawing_hub: (a: number) => [number, number];
     readonly rotordrawing_index: (a: number) => number;
     readonly rotordrawing_spin: (a: number) => [number, number];
+    readonly scenery: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly scenery_battery: (a: number) => [number, number];
+    readonly scenery_kinds: (a: number) => [number, number];
+    readonly scenery_load: (a: number) => [number, number];
+    readonly scenery_rise: (a: number) => [number, number];
+    readonly scenery_rope: (a: number) => [number, number];
+    readonly scenery_solids: (a: number) => [number, number];
     readonly sim_command: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly sim_finished: (a: number) => number;
     readonly sim_length: (a: number) => number;

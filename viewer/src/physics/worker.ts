@@ -33,6 +33,7 @@ async function fly({ scenario: name, pauseAtS }: FlyMessage): Promise<LiveFlight
     fields: [...engine.fields, ...engine.telemetryFields],
     lengthMs: first.length(),
     airframe: engine.airframeShape(scenario, airframe),
+    scenery: engine.scenery(scenario, airframe),
   });
   first.dispose();
   const start = (): Flight => engine.start(scenario, airframe);

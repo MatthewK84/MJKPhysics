@@ -6,6 +6,7 @@
 //! mass, in body axes, as there. The airframe's `[visual]` table adds the parts no model needs. The
 //! book's *Airframe shapes* page lists what stands in for a field that is left out.
 
+mod scene;
 mod wings;
 
 use mjk_aero::rotor::Station;
@@ -16,6 +17,7 @@ use crate::config::{
     Airframe, CrossSection, Cuboid, FrameMaterial, Fuselage, LandingGear, Propeller, Spin,
 };
 
+pub use scene::{DrawnSolid, SceneDrawing, SolidKind};
 pub use wings::{DrawnSurface, DrawnWing, Flap, Section, Strip};
 
 /// The body's size over the distance from its center to the farthest hub, if `[visual]` has none.

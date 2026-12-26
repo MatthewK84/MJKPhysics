@@ -7,7 +7,8 @@ use mjk_sim::config::{load_airframe, load_scenario};
 use mjk_sim::run_log::hex;
 use mjk_sim::scenario::fly;
 use mjk_wasm::{
-    Failure, FailureKind, Sim, airframe_drawing, airframe_file, snapshot_fields, telemetry_fields,
+    Failure, FailureKind, Sim, airframe_drawing, airframe_file, scenery, snapshot_fields,
+    telemetry_fields,
 };
 
 const SCENARIO: &str = include_str!("../../../scenarios/hover.toml");
@@ -16,6 +17,9 @@ const CRAZYFLIE_HOVER: &str = include_str!("../../../scenarios/crazyflie-hover.t
 const CRAZYFLIE: &str = include_str!("../../../airframes/crazyflie-2.toml");
 const ROUTE: &str = include_str!("../../../scenarios/fixed-wing/x8-rectangle.toml");
 const X8: &str = include_str!("../../../airframes/skywalker-x8.toml");
+const CRASH: &str = include_str!("../../../scenarios/x500-crash.toml");
+const SLUNG: &str = include_str!("../../../scenarios/x500-slung-load.toml");
+const X500: &str = include_str!("../../../airframes/holybro-x500-v2.toml");
 const PAGE: &str = include_str!("../../../docs/src/bindings.md");
 
 fn refused(scenario: &str, airframe: &str) -> Option<Failure> {
@@ -103,7 +107,7 @@ fn the_field_names_are_distinct_and_in_the_book() {
     }
     names.sort();
     names.dedup();
-    assert_eq!(names.len(), 37 + 43);
+    assert_eq!(names.len(), 37 + 94);
 }
 
 fn near(found: &[f64], expected: &[f64]) -> bool {
@@ -280,4 +284,23 @@ fn an_aircraft_is_drawn_with_its_wings_and_surfaces() {
     assert_eq!(body.len(), 40);
     let nose = body.get(..5).expect("five numbers");
     assert!(near(nose, &[0.415, 0.0, 0.0, 0.03, 0.024]), "{nose:?}");
+}
+
+/// The same numbers as [`SceneDrawing`](mjk_sim::drawing::SceneDrawing), in rows of ten.
+#[test]
+fn what_is_around_a_flight_is_listed() {
+    let crash = scenery(CRASH, X500).expect("loads");
+    assert_eq!(crash.kinds(), ["pole", "trunk", "crown", "building"]);
+    let solids = crash.solids();
+    assert_eq!(solids.len(), 40);
+    let pole = [10.0, 0.25, -3.0, 0.16, 0.16, 6.0, 1.0, 0.0, 0.0, 0.0];
+    assert!(near(&solids[..10], &pole));
+    assert_eq!((crash.load(), crash.rope()), (None, None));
+    assert_eq!(crash.battery().map(|sides| sides.len()), Some(3));
+    assert!(near(&crash.rise(), &[0.0; 2]));
+    let slung = scenery(SLUNG, X500).expect("loads");
+    assert!(near(&slung.load().expect("a box"), &[0.15, 0.15, 0.1]));
+    assert_eq!(slung.rope(), Some(1.5));
+    assert!(slung.solids().is_empty());
+    assert!(scenery("kind = 3", X500).is_err());
 }

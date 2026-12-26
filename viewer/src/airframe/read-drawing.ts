@@ -39,7 +39,7 @@ const GEARS: readonly LandingGearKind[] = ['feet', 'skids'];
 const SPINS: readonly Spin[] = ['cw', 'ccw'];
 
 /** The one of `names` that `text` is. Fails if this page is older or newer than the engine. */
-function oneOf<Name extends string>(names: readonly Name[], text: string): Name {
+export function oneOf<Name extends string>(names: readonly Name[], text: string): Name {
   const found = names.find((name) => name === text);
   if (found === undefined) {
     throw new RangeError(`"${text}" is not one of ${names.join(', ')}`);
@@ -48,13 +48,17 @@ function oneOf<Name extends string>(names: readonly Name[], text: string): Name 
 }
 
 /** `numbers` in rows of `width`. */
-function rows(numbers: Float64Array, width: number): readonly (readonly number[])[] {
+export function rows(numbers: Float64Array, width: number): readonly (readonly number[])[] {
   return Array.from({ length: numbers.length / width }, (_, row) =>
     Array.from(numbers.subarray(row * width, (row + 1) * width)),
   );
 }
 
-function vector([x = Number.NaN, y = Number.NaN, z = Number.NaN]: Iterable<number>): NedVector {
+export function vector([
+  x = Number.NaN,
+  y = Number.NaN,
+  z = Number.NaN,
+]: Iterable<number>): NedVector {
   return [x, y, z];
 }
 

@@ -34,10 +34,11 @@ import type {
 import { Cockpit } from './pilot/cockpit.ts';
 import { Playback } from './playback.ts';
 import { FlightScene } from './scene.ts';
+import type { SceneryShape } from './scenery/shape.ts';
 import { SilenceMeter } from './silence.ts';
 import { Strip } from './strip.ts';
 import { TimeControls } from './time/controls.ts';
-import { airframeColors } from './tokens.ts';
+import { airframeColors, sceneryColors } from './tokens.ts';
 
 /** What shows a flight. */
 interface Parts {
@@ -199,13 +200,13 @@ class Viewer {
   }
 
   #begin(message: ReadyMessage): void {
-    const { airframe, fields } = message;
+    const { airframe, fields, scenery } = message;
     this.#playback = new Playback(message);
     this.#instruments.begin(airframe, fields);
     this.#overlays.begin(airframe, fields, this.#playback.history.slots);
     this.#cockpit.flying(!hasWings(airframe));
     this.#tell({ kind: 'speed', speed: this.#time.speed });
-    this.#place(airframe).catch((error: unknown) => {
+    this.#place(airframe, scenery).catch((error: unknown) => {
       this.#stop(error instanceof Error ? error.message : String(error));
     });
   }
@@ -232,12 +233,13 @@ class Viewer {
   }
 
   /** Puts the vehicle in the scene. A model takes a moment to arrive; the flight does not wait. */
-  async #place(shape: AirframeShape): Promise<void> {
+  async #place(shape: AirframeShape, scenery: SceneryShape): Promise<void> {
     if (this.#hasVehicle) {
       return;
     }
     this.#hasVehicle = true;
-    this.#scene.expect(shape);
+    this.#scene.expect(shape, scenery);
+    this.#scene.furnish(shape, scenery, sceneryColors());
     this.#scene.place(await loadAirframe(shape, airframeColors()));
   }
 

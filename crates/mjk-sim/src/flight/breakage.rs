@@ -71,6 +71,8 @@ pub struct Breakage {
     aircraft: BodyId,
     /// The mass properties of what is left.
     props: MassProperties,
+    /// The center of mass of the whole.
+    whole_m: Vec3<Body>,
     /// The number of the first propeller's disk among the aircraft's shapes and parts.
     first: usize,
     blades: Vec<Blades>,
@@ -224,6 +226,7 @@ impl Breakage {
         Ok(Self {
             aircraft,
             props: airframe.mass,
+            whole_m: airframe.mass.cg_m(),
             first,
             blades,
             breaks_j: propellers.map_or(f64::INFINITY, |own| own.breaks_j),
@@ -245,6 +248,12 @@ impl Breakage {
             *share = blades.left();
         }
         shares
+    }
+
+    /// How far the center of mass has moved in the aircraft since parts came off, m.
+    #[must_use]
+    pub fn shift_m(&self) -> Vec3<Body> {
+        self.props.cg_m() - self.whole_m
     }
 
     /// True once the battery is off.

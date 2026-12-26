@@ -1,0 +1,33 @@
+/** Reads what is around a flight out of the engine's memory into plain objects a worker can send. */
+import { oneOf, rows, vector } from '../airframe/read-drawing.ts';
+import type { Scenery } from '../wasm/mjk_wasm.js';
+import type { SceneryShape, Solid, SolidKind } from './shape.ts';
+
+const KINDS: readonly SolidKind[] = ['building', 'pole', 'trunk', 'crown', 'net'];
+/** A solid's center, size and attitude. */
+const NUMBERS_OF_A_SOLID = 10;
+
+function solid(kind: string, row: readonly number[]): Solid {
+  const [w = Number.NaN, x = Number.NaN, y = Number.NaN, z = Number.NaN] = row.slice(6);
+  return {
+    kind: oneOf(KINDS, kind),
+    center: vector(row.slice(0, 3)),
+    size: vector(row.slice(3, 6)),
+    attitude: [w, x, y, z],
+  };
+}
+
+/** Reads `scenery` and frees its memory in the engine. */
+export function readScenery(scenery: Scenery): SceneryShape {
+  const { kinds, solids, load, rope: ropeM, battery, rise } = scenery;
+  scenery.free();
+  const numbers = rows(solids, NUMBERS_OF_A_SOLID);
+  const [north = 0, east = 0] = rise;
+  return {
+    solids: kinds.map((kind, index) => solid(kind, numbers[index] ?? [])),
+    ...(load === undefined ? {} : { load: vector(load) }),
+    ...(ropeM === undefined ? {} : { ropeM }),
+    ...(battery === undefined ? {} : { battery: vector(battery) }),
+    rise: { north, east },
+  };
+}

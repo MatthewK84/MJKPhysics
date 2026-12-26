@@ -7,7 +7,7 @@
 use mjk_math::Vec3;
 use mjk_sim::config::{CrossSection, Cuboid, load_airframe};
 use mjk_sim::drawing::{
-    Drawing, DrawnPropeller, DrawnRotor, DrawnSurface, DrawnWing, Section, Strip,
+    Drawing, DrawnPropeller, DrawnRotor, DrawnSurface, DrawnWing, SceneDrawing, Section, Strip,
 };
 use mjk_sim::flyable::Flyable;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -43,6 +43,10 @@ pub struct SurfaceDrawing(DrawnSurface);
 #[wasm_bindgen]
 pub struct FuselageDrawing(Vec<CrossSection>);
 
+/// What is around a flight.
+#[wasm_bindgen]
+pub struct Scenery(SceneDrawing);
+
 /// The shape of the airframe a scenario names, from the text of both files.
 ///
 /// # Errors
@@ -56,6 +60,72 @@ pub fn airframe_drawing(
     let flyable = Flyable::load(SCENARIO_NAME, scenario_toml)?;
     let loaded = load_airframe(flyable.airframe(), airframe_toml)?;
     Ok(AirframeDrawing(Drawing::new(&loaded.airframe)))
+}
+
+/// What is around a flight, from the text of its file and of the airframe file it names.
+///
+/// # Errors
+///
+/// As [`airframe_drawing`].
+#[wasm_bindgen]
+pub fn scenery(scenario_toml: &str, airframe_toml: &str) -> Result<Scenery, Failure> {
+    let flyable = Flyable::load(SCENARIO_NAME, scenario_toml)?;
+    let loaded = load_airframe(flyable.airframe(), airframe_toml)?;
+    Ok(Scenery(SceneDrawing::new(&flyable, &loaded.airframe)))
+}
+
+#[wasm_bindgen]
+impl Scenery {
+    /// What each solid is: `building`, `pole`, `trunk`, `crown` or `net`.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn kinds(&self) -> Vec<String> {
+        let solids = self.0.solids.iter();
+        solids.map(|solid| solid.kind.name().to_owned()).collect()
+    }
+
+    /// Each solid's center (north, east, down), its size along its own axes, and its attitude, scalar
+    /// first: ten numbers.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn solids(&self) -> Vec<f64> {
+        let solids = self.0.solids.iter();
+        let rows = solids.flat_map(|solid| {
+            let q = solid.q_wp.unit_quat().quat();
+            let attitude = [q.w, q.x, q.y, q.z];
+            let place = solid.center_m.to_array().into_iter().chain(solid.size_m);
+            place.chain(attitude)
+        });
+        rows.collect()
+    }
+
+    /// The sides of the box on the rope; none for a point or without a load.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn load(&self) -> Option<Vec<f64>> {
+        self.0.load_m.map(|size| size.to_vec())
+    }
+
+    /// The rope's length, if there is one.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn rope(&self) -> Option<f64> {
+        self.0.rope_m
+    }
+
+    /// The sides of the battery that can come off.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn battery(&self) -> Option<Vec<f64>> {
+        self.0.battery_m.map(|size| size.to_vec())
+    }
+
+    /// How much the ground rises for each meter north, and for each meter east.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn rise(&self) -> Vec<f64> {
+        self.0.rise.to_vec()
+    }
 }
 
 /// A box's center, then its size.

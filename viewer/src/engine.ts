@@ -7,10 +7,13 @@
  */
 import { readDrawing } from './airframe/read-drawing.ts';
 import type { AirframeShape } from './airframe/shape.ts';
+import { readScenery } from './scenery/read-scenery.ts';
+import type { SceneryShape } from './scenery/shape.ts';
 import init, {
   Sim,
   airframe_drawing,
   airframe_file,
+  scenery,
   snapshot_fields,
   telemetry_fields,
 } from './wasm/mjk_wasm.js';
@@ -221,6 +224,15 @@ export class Engine {
   airframeShape(scenarioToml: string, airframeToml: string): AirframeShape {
     try {
       return readDrawing(airframe_drawing(scenarioToml, airframeToml));
+    } catch (error) {
+      throw converted(error);
+    }
+  }
+
+  /** What is around the flight, from the text of both files. */
+  scenery(scenarioToml: string, airframeToml: string): SceneryShape {
+    try {
+      return readScenery(scenery(scenarioToml, airframeToml));
     } catch (error) {
       throw converted(error);
     }

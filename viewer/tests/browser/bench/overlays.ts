@@ -46,6 +46,7 @@ const POSE: Pose = {
   attitude: [Math.SQRT1_2, 0, 0, Math.SQRT1_2],
   rotors: [],
   surfaces: [],
+  loose: { parts: [] },
 };
 
 /** An arrow to look for: its overlay and its color's token. */
