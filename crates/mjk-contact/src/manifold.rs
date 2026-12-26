@@ -22,7 +22,7 @@ const ALIGNED: f64 = 1.0 - 1e-6;
 
 /// What touches at a point: the same from step to step as long as the shapes touch in the same way,
 /// so that the solver can start from the last step's impulses.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Feature {
     /// True if the face is the second shape's and the lines are the first's.
     pub on_second: bool,

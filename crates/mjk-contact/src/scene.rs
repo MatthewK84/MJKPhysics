@@ -1,0 +1,333 @@
+//! Bodies that touch each other and the ground, and the impulses between them
+//! ([#57](https://github.com/MatthewK84/MJKPhysics/issues/57)), by the method of ADR 0003.
+//!
+//! The step without contacts comes first, by whichever integrator. Then the contacts change its
+//! velocities by impulses, one point after the other, over and over, until none of them changes
+//! anything; and the bodies that were pushed take the step again at the new velocities. A body that
+//! nothing touches keeps the integrator's step to the last bit.
+
+use core::fmt;
+
+use mjk_dynamics::RigidBodyState;
+use mjk_dynamics::mass::MassProperties;
+use mjk_math::{Part, Rotation, Vec3, World};
+
+use crate::body::Mover;
+use crate::fixture::Fixture;
+use crate::gather::{Colliders, Points, Surface};
+use crate::point::{Key, Point, Softness};
+use crate::rest::Rests;
+use crate::shape::Shape;
+use crate::terrain::HeightField;
+
+/// The most bodies in a scene.
+pub const MAX_BODIES: usize = 16;
+
+/// The most passes over the points of one step.
+pub const MAX_ITERATIONS: u32 = 50;
+
+/// The change of speed below which the impulses count as found, m/s.
+const FOUND_M_S: f64 = 1e-7;
+
+/// What a surface is made of.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Material {
+    /// The coefficient of friction.
+    pub friction: f64,
+    /// The share of the speed at which it is hit that it gives back, from 0 to 1.
+    pub restitution: f64,
+}
+
+impl Material {
+    /// Two materials against each other: the geometric mean of the frictions, and the greater
+    /// restitution.
+    #[must_use]
+    pub fn with(self, other: Self) -> Self {
+        Self {
+            friction: (self.friction * other.friction).sqrt(),
+            restitution: self.restitution.max(other.restitution),
+        }
+    }
+}
+
+/// A body's name in its scene.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct BodyId(usize);
+
+/// Why a body could not join a scene.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SceneError {
+    /// There are [`MAX_BODIES`] already.
+    Full,
+}
+
+impl fmt::Display for SceneError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "a scene holds no more than {MAX_BODIES} bodies")
+    }
+}
+
+impl std::error::Error for SceneError {}
+
+/// How the impulses of a step were found.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SolveReport {
+    /// The points where bodies touched or might have touched within the step.
+    pub points: usize,
+    /// The points there was no room for: more than zero is a fault of the scene.
+    pub dropped: u32,
+    /// The passes made over the points to find the impulses.
+    pub iterations: u32,
+    /// The most the last pass changed the speed at which two bodies part, m/s.
+    pub residual_m_s: f64,
+    /// The bodies asleep.
+    pub asleep: usize,
+}
+
+/// A point where something pushed a body.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Touch {
+    /// The first body; none is the world.
+    pub first: Option<BodyId>,
+    /// The second.
+    pub second: Option<BodyId>,
+    /// Where they touch, m.
+    pub position_m: Vec3<World>,
+    /// The unit vector from the first to the second.
+    pub normal: Vec3<World>,
+    /// The impulse on the second in the last step, N·s.
+    pub impulse_n_s: Vec3<World>,
+    /// The speed at which they met, m/s; negative if they parted.
+    pub approach_m_s: f64,
+}
+
+/// An impulse kept for the next step.
+#[derive(Clone, Copy, Debug)]
+struct Memory {
+    key: Key,
+    impulse_n_s: Vec3<World>,
+}
+
+/// A scene of bodies, obstacles and ground.
+#[derive(Clone, Debug)]
+pub struct ContactWorld {
+    /// The world itself, and then the bodies.
+    movers: Vec<Mover>,
+    reaches_m: Vec<f64>,
+    colliders: Colliders,
+    points: Points,
+    memory: Vec<Memory>,
+    rests: Rests,
+}
+
+impl Default for ContactWorld {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// The body of number `index`; none for the world.
+fn name(index: usize) -> Option<BodyId> {
+    (index > 0).then_some(BodyId(index))
+}
+
+impl ContactWorld {
+    /// An empty scene.
+    #[must_use]
+    pub fn new() -> Self {
+        let mut rests = Rests::default();
+        rests.add();
+        Self {
+            movers: vec![Mover::world()],
+            reaches_m: vec![0.0],
+            colliders: Colliders::new(),
+            points: Points::new(),
+            memory: Vec::with_capacity(crate::gather::MAX_POINTS),
+            rests,
+        }
+    }
+
+    /// Adds a body of one or more shapes.
+    ///
+    /// # Errors
+    ///
+    /// [`SceneError::Full`] if there are [`MAX_BODIES`] already.
+    pub fn add_body(
+        &mut self,
+        props: &MassProperties,
+        shapes: &[(Fixture, Material)],
+    ) -> Result<BodyId, SceneError> {
+        let body = self.movers.len();
+        if body > MAX_BODIES {
+            return Err(SceneError::Full);
+        }
+        self.movers.push(Mover::new(props));
+        self.rests.add();
+        for (fixture, material) in shapes {
+            self.colliders.add(body, fixture.clone(), *material);
+        }
+        self.reaches_m.push(self.colliders.reach_m(body));
+        Ok(BodyId(body))
+    }
+
+    /// Adds a shape that does not move, at `position_m` with the axes `q_wp`: an obstacle, or flat
+    /// ground.
+    pub fn add_fixed(
+        &mut self,
+        shape: Shape,
+        (position_m, q_wp): (Vec3<World>, Rotation<World, Part>),
+        material: Material,
+    ) {
+        let fixture = Fixture {
+            shape,
+            position_m: Vec3::from_array(position_m.to_array()),
+            q_bp: Rotation::from_unit_quat(q_wp.unit_quat()),
+        };
+        self.colliders.add_fixed(Surface::Shape(fixture), material);
+    }
+
+    /// Adds uneven ground.
+    pub fn add_ground(&mut self, ground: HeightField, material: Material) {
+        self.colliders.add_fixed(Surface::Ground(ground), material);
+    }
+
+    /// Gives a body's next step: where it starts, and where it would end without contacts.
+    pub fn place(&mut self, body: BodyId, start: &RigidBodyState, free: &RigidBodyState) {
+        if let Some(mover) = self.movers.get_mut(body.0) {
+            mover.begin(start, free);
+        }
+    }
+
+    /// The state of a body at the end of the step.
+    #[must_use]
+    pub fn state(&self, body: BodyId) -> Option<RigidBodyState> {
+        self.movers.get(body.0).map(Mover::end)
+    }
+
+    /// The points where something pushed in the last step.
+    pub fn touches(&self) -> impl Iterator<Item = Touch> {
+        let pushing = self.points.found.iter().filter(|point| point.is_pushing());
+        pushing.map(|point| {
+            let [first, second] = point.bodies.map(name);
+            Touch {
+                first,
+                second,
+                position_m: point.position_m,
+                normal: point.normal(),
+                impulse_n_s: point.impulse_n_s(),
+                approach_m_s: -point.parting_m_s,
+            }
+        })
+    }
+
+    /// Finds the impulses of a step of `dt_s`, for all bodies placed before.
+    pub fn solve(&mut self, dt_s: f64) -> SolveReport {
+        self.colliders.gather(&self.movers, &mut self.points, dt_s);
+        let near = &self.points.found;
+        self.rests.wake(&self.movers, &self.reaches_m, near, dt_s);
+        self.recall();
+        let (iterations, residual_m_s) = self.stop(dt_s);
+        self.hold();
+        let points = &self.points.found;
+        self.rests
+            .settle(&self.movers, &self.reaches_m, points, dt_s);
+        self.keep();
+        SolveReport {
+            points: self.points.found.len(),
+            dropped: self.points.dropped,
+            iterations,
+            residual_m_s,
+            asleep: self.rests.asleep(),
+        }
+    }
+
+    /// Starts each point from its impulse in the last step, Eq. (CON-8).
+    fn recall(&mut self) {
+        for point in &mut self.points.found {
+            let kept = self
+                .memory
+                .binary_search_by_key(&point.key, |kept| kept.key);
+            if let Some(last) = kept.ok().and_then(|index| self.memory.get(index)) {
+                point.start_from(&mut self.movers, last.impulse_n_s);
+            }
+        }
+    }
+
+    /// Keeps the impulses for the next step.
+    fn keep(&mut self) {
+        self.memory.clear();
+        let kept = self.points.found.iter().map(|point| Memory {
+            key: point.key,
+            impulse_n_s: point.impulse_n_s(),
+        });
+        self.memory.extend(kept);
+    }
+
+    /// Goes over the points until a pass changes nothing. Gives the passes made and what the last
+    /// one changed, m/s.
+    fn repeat(&mut self, mut change: impl FnMut(&mut Point, &mut [Mover]) -> f64) -> (u32, f64) {
+        let rests = &self.rests;
+        // Between bodies that sleep nothing changes.
+        let is_busy = |point: &&mut Point| {
+            let moves = |body: &usize| *body > 0 && !rests.is_asleep(*body);
+            point.bodies.iter().any(moves)
+        };
+        let mut left_m_s = 0.0;
+        for pass in 1..=MAX_ITERATIONS {
+            let points = self.points.found.iter_mut().filter(is_busy);
+            left_m_s = points
+                .map(|point| change(point, &mut self.movers))
+                .fold(0.0, f64::max);
+            if left_m_s.total_cmp(&FOUND_M_S).is_lt() {
+                return (pass, left_m_s);
+            }
+        }
+        (MAX_ITERATIONS, left_m_s)
+    }
+
+    /// Stops the bodies that would run into each other, moves them, and lets them bounce.
+    fn stop(&mut self, dt_s: f64) -> (u32, f64) {
+        if self.points.found.is_empty() {
+            return (0, 0.0);
+        }
+        let soft = Softness::new(dt_s);
+        let found = self.repeat(|point, movers| point.solve(movers, Some(soft), dt_s));
+        for mover in &mut self.movers {
+            mover.travel(dt_s);
+        }
+        self.mark();
+        // The speed that removed the overlap is not the bodies' own.
+        let relaxed = self.repeat(|point, movers| point.solve(movers, None, dt_s));
+        let bounced = self.repeat(|point, movers| {
+            if point.bounces() {
+                point.bounce(movers)
+            } else {
+                0.0
+            }
+        });
+        self.mark();
+        let rounds = [found, relaxed, bounced];
+        let iterations = rounds.iter().map(|(passes, _)| passes).sum();
+        let residuals = rounds.iter().map(|(_, left_m_s)| *left_m_s);
+        (iterations, residuals.fold(0.0, f64::max))
+    }
+
+    /// Marks the bodies that something pushes.
+    fn mark(&mut self) {
+        let points = self.points.found.iter().filter(|point| point.is_pushing());
+        for body in points.flat_map(|point| point.bodies) {
+            if let Some(mover) = self.movers.get_mut(body) {
+                mover.is_pushed = true;
+            }
+        }
+    }
+
+    /// Holds the bodies that sleep.
+    fn hold(&mut self) {
+        for (body, mover) in self.movers.iter_mut().enumerate() {
+            if self.rests.is_asleep(body) {
+                mover.hold();
+            }
+        }
+    }
+}
