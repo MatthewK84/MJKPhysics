@@ -7,6 +7,7 @@ import {
   InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
+  Mesh,
   MeshStandardNodeMaterial,
   Quaternion,
   Vector3,
@@ -28,6 +29,8 @@ const SPINS: readonly Spin[] = ['cw', 'ccw'];
 const UP = new Vector3(0, 1, 0);
 const ROUGHNESS = 0.35;
 const NUMBERS_OF_A_MOTION = 4;
+/** The place of a propeller that has come off: it is drawn as nothing there. */
+const NOWHERE = new Matrix4().makeScale(0, 0, 0);
 
 /** Which way a rotor turns about its thrust: 1 is counterclockwise seen from above. */
 function sense(spin: Spin): number {
@@ -67,6 +70,11 @@ function atRotors(
   });
   mesh.name = name;
   return mesh;
+}
+
+/** Where `rotor`'s propeller goes: nowhere once it has come off. */
+function home(rotor: RotorShape, turns: readonly RotorTurn[]): Matrix4 {
+  return turns[rotor.index]?.isBare === true ? NOWHERE : placed(rotor);
 }
 
 /** Blades of `base` color that fade as their blur takes over. */
@@ -119,7 +127,8 @@ function blades(shape: PropellerShape, spin: Spin, base: Color): readonly Turnin
   const turn: Turn = (turns, shutter) => {
     turnsOf(rotors, turns).forEach((rotor, place) => {
       const angle = sense(spin) * (rotor.angleRad % (2 * Math.PI));
-      turned.makeRotationY(angle).premultiply(places[place] ?? new Matrix4());
+      const at = rotor.isBare === true ? NOWHERE : places[place];
+      turned.makeRotationY(angle).premultiply(at ?? NOWHERE);
       mesh.setMatrixAt(place, turned);
       shown.setX(place, 1 - blurOf(shape, rotor, shutter));
     });
@@ -145,6 +154,10 @@ function blur(shape: PropellerShape, base: Color, readoutS: Readout): Turning {
       motion.setXYZW(place, angleRad % spacing, sweep, speedRadS, sense(spin));
       shown.setX(place, blurOf(shape, rotor, shutter));
     });
+    rotors.forEach((rotor, place) => {
+      mesh.setMatrixAt(place, home(rotor, turns));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
     motion.needsUpdate = true;
     shown.needsUpdate = true;
     mesh.visible = shown.array.some((share) => share > 0);
@@ -169,10 +182,26 @@ export function buildPropellers(shape: PropellerShape, base: Color): Propellers 
   const hubs = atRotors(shape.rotors, hubGeometry(shape), plastic(base, ROUGHNESS), 'hubs');
   const turn: Turn = (turns, shutter) => {
     readoutS.value = shutter.readoutS;
+    shape.rotors.forEach((rotor, place) => {
+      hubs.setMatrixAt(place, home(rotor, turns));
+    });
+    hubs.instanceMatrix.needsUpdate = true;
     for (const part of turning) {
       part.turn(turns, shutter);
     }
   };
   turn([], { openS: 0, readoutS: 0 });
   return { meshes: [hubs, ...turning.map(({ mesh }) => mesh)], turn };
+}
+
+/** The propeller of `rotor`, around its hub and standing still. */
+export function loosePropeller(
+  shape: PropellerShape,
+  rotor: RotorShape,
+  base: Color,
+): readonly Mesh[] {
+  const material = plastic(base, ROUGHNESS);
+  const about = placed({ ...rotor, hub: [0, 0, 0] });
+  const parts = [bladesGeometry(shape, rotor.spin), hubGeometry(shape)];
+  return parts.map((geometry) => new Mesh(geometry.applyMatrix4(about), material));
 }

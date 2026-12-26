@@ -41,6 +41,30 @@ If a running flight sends nothing for a second, the status reads *Stale* with th
 update, because the picture is then that old. It clears when the flight is heard from again. A page that
 was hidden or slow to draw is not a silent flight, so no frame counts for more than a quarter of a second.
 
+## What is around a flight
+
+What a scenario puts around its flight is drawn as the engine has it, so what looks like a touch is one:
+
+- **Obstacles** are the shapes the solver uses: a building is a box, a pole a bar with round ends, a tree a
+  trunk under a ball, and a net a sheet of threads in the middle of its box.
+- **A slope** tilts the ground and the markers on it. [Uneven ground](scenarios.md#uneven-ground) is drawn flat
+  for now ([#62](https://github.com/MatthewK84/MJKPhysics/issues/62)).
+- **A load** hangs on its rope, and the cameras stand back far enough for both. A load without a size is a ball
+  of 5 cm radius. The engine only knows the ends of a slack rope, which pulls at nothing: the curve between them
+  has the rope's length and stops at the ground.
+- **Parts that come off** leave their place and are drawn where they fly and lie. A propeller that breaks off is
+  drawn with solid blades. If the airframe has a [model of its own](airframe-shapes.md), the model keeps its
+  battery.
+
+![A quadrotor upside down on a concrete apron, with its battery and a propeller lying beside it](images/scenery-wreck.png)
+
+![A quadrotor in the air with a box hanging from it on a rope](images/scenery-slung-load.png)
+
+*The end of `x500-crash`, and `x500-slung-load` on its way.*
+
+After a part comes off, the state's position is the center of mass of what is left. The viewer draws the vehicle
+about the center of mass it had whole, which it finds from the [telemetry](bindings.md#the-telemetry).
+
 ## Time controls
 
 The bar under the scene changes how the flight's time goes, never the flight:
@@ -70,7 +94,7 @@ Physics and drawing keep their own time, so neither can delay or change the othe
    after the last, and hands the copies over: the buffer moves to the page without being copied again. The page shares no memory with the worker, because GitHub Pages can't send
    the headers that sharing needs.
 2. **The page draws.** Before each repaint, `src/playback.ts` finds the moment to show, 8 ms ago,
-   and blends the two rows around it. `src/time/history.ts` keeps every row, about 4 MB for a
+   and blends the two rows around it. `src/time/history.ts` keeps every row, about 8 MB for a
    minute of flight. If the worker is late, the vehicle waits at the latest
    state; it is never drawn where it has not been.
 
@@ -122,6 +146,7 @@ does not arrive, the page uses the reader's own.
 | Instruments and plots show the engine's numbers, in less than 1 ms of a picture | see [Instruments and telemetry](instruments.md#what-ci-checks) |
 | Overlays show the engine's forces, in less than 1 ms of a picture | see [Debug overlays](overlays.md#what-ci-checks) |
 | The page brings its fonts, and flies without them if it must | `viewer/tests/browser/viewer.spec.ts` |
+| Obstacles, loads and lost parts are drawn where the engine has them | `viewer/tests/unit/scenery.test.ts`, `loose.test.ts` and `viewer/tests/engine.test.ts` |
 | The viewer looks as it did | see [Expected pictures](pictures.md) |
 | Axes are converted correctly | `viewer/tests/unit/frames.test.ts`: each axis, roll, pitch and yaw, and 200 attitudes for which turning then converting must equal converting then turning |
 | Blending and pacing | `viewer/tests/unit/playback.test.ts`, `history.test.ts` and `timing.test.ts` |

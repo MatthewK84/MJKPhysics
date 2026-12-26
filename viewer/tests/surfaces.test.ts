@@ -14,6 +14,7 @@ import { buildAirframe } from '../src/airframe/build.ts';
 import type { Vehicle } from '../src/airframe/build.ts';
 import type { AirframeShape, SurfaceShape } from '../src/airframe/shape.ts';
 import { loadEngine } from '../src/engine.ts';
+import type { Flight } from '../src/engine.ts';
 import { toRenderPosition } from '../src/frames.ts';
 import { poseAt, poseLayout, readPose } from '../src/interpolate.ts';
 import { surfaceLine } from '../src/overlays/surface-line.ts';
@@ -26,7 +27,12 @@ const WITHIN_RAD = 1e-5;
 const FLOWN_S = 60;
 
 const engine = await loadEngine(readFileSync(WASM));
-const layout = poseLayout(engine.fields);
+const layout = poseLayout([...engine.fields, ...engine.telemetryFields]);
+
+/** The state and the telemetry of `flight` now, as the worker sends them. */
+function rowOf(flight: Flight): Float64Array {
+  return Float64Array.of(...flight.state(), ...flight.telemetry());
+}
 
 /** The angle by which the drawn `surface` has turned, measured at its rearmost corner. */
 function drawnAngle(vehicle: Vehicle, { name, hinge, axis }: SurfaceShape): number {
@@ -61,10 +67,10 @@ for (const file of readdirSync(ROUTES)) {
     const vehicle = buildAirframe(shape, GRAY);
     const flight = engine.start(route, airframe);
     const largest = shape.surfaces.map(() => 0);
-    let before = readPose(flight.state(), layout);
+    let before = readPose(rowOf(flight), layout);
     for (let second = 0; second < FLOWN_S; second += 1) {
       flight.step(1000);
-      const state = flight.state();
+      const state = rowOf(flight);
       const pose = readPose(state, layout);
       vehicle.deflect(poseAt(before, pose, pose.timeS).surfaces);
       before = pose;

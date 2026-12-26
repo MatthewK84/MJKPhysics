@@ -1,5 +1,13 @@
 /** The outdoors around a flight: sun, sky, ground and markers, seen through a camera's settings. */
-import { AgXToneMapping, FogExp2, PCFShadowMap, Scene, WebGPURenderer } from 'three/webgpu';
+import {
+  AgXToneMapping,
+  FogExp2,
+  Group,
+  PCFShadowMap,
+  Scene,
+  Vector3,
+  WebGPURenderer,
+} from 'three/webgpu';
 
 import type { RenderVector } from './frames.ts';
 import { toRenderPosition } from './frames.ts';
@@ -10,6 +18,7 @@ import { buildSunlight } from './light/shadows.ts';
 import type { Sunlight } from './light/shadows.ts';
 import { buildSky, hazeColor, skyLight } from './light/sky.ts';
 import { buildMarkers } from './markers.ts';
+import type { Rise } from './scenery/shape.ts';
 import { sceneColor } from './tokens.ts';
 
 /** How far one sees on a clear day, in meters: dark things there keep 2% of their contrast. */
@@ -48,6 +57,14 @@ export async function startRenderer(
 export interface Outdoors {
   readonly scene: Scene;
   readonly sunlight: Sunlight;
+  /** The ground and the markers on it. */
+  readonly ground: Group;
+}
+
+/** Tilts `ground` about the start so that it rises as `rise` says. */
+export function tilt(ground: Group, { north, east }: Rise): void {
+  const up = new Vector3(...toRenderPosition([0 - north, 0 - east, -1])).normalize();
+  ground.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), up);
 }
 
 /** Builds the scene around a flight, lit for `daylight`. */
@@ -61,12 +78,11 @@ export function buildOutdoors(renderer: WebGPURenderer, daylight: Daylight): Out
   // Flights stay over the apron, so its concrete is what lights a vehicle from below.
   scene.environment = skyLight(renderer, sun, altitudeDeg, concrete);
   scene.fog = new FogExp2(hazeColor(sun, altitudeDeg), Math.sqrt(-Math.log(0.02)) / VISIBILITY_M);
-  scene.add(
-    buildSky(sun, altitudeDeg),
-    sunlight.lamp,
-    sunlight.lamp.target,
+  const ground = new Group();
+  ground.add(
     buildGround({ grass: sceneColor('grass'), concrete, asphalt: sceneColor('asphalt'), paint }),
     buildMarkers(sceneColor('marker'), paint),
   );
-  return { scene, sunlight };
+  scene.add(buildSky(sun, altitudeDeg), sunlight.lamp, sunlight.lamp.target, ground);
+  return { scene, sunlight, ground };
 }

@@ -1,6 +1,7 @@
 //! What a flight's instruments show, as a fixed row of numbers
 //! ([#40](https://github.com/MatthewK84/MJKPhysics/issues/40)), and its overlays
-//! ([#41](https://github.com/MatthewK84/MJKPhysics/issues/41)).
+//! ([#41](https://github.com/MatthewK84/MJKPhysics/issues/41)), and what flies or lies around it
+//! ([#83](https://github.com/MatthewK84/MJKPhysics/issues/83)): a load on its rope, and lost parts.
 //!
 //! A [`Snapshot`](crate::snapshot::Snapshot) is the state itself, checked on every tick. This is what
 //! follows from it: the attitude as angles, what the controller asks for, what each rotor gives and
@@ -10,9 +11,12 @@
 //! Some flights lack some of these: a rate-controlled vehicle has no attitude asked for, a motor of
 //! the lag tier no current, an airframe without drag data no drag. Such a number is NaN, never 0.
 
+mod around;
+
 use mjk_env::wind::WindSample;
 use mjk_math::{Body, EulerAngles, Frame, Rotation, Vec3, World};
 
+use self::around::{AROUND_LEN, Around, around};
 use crate::flight::fixed_wing::{FixedWingState, WingFlight};
 use crate::flight::plant::{PlantState, VehiclePlant};
 use crate::flight::vehicle::Flight;
@@ -26,7 +30,7 @@ const fn channel(name: &'static str, unit: &'static str) -> Channel {
 }
 
 /// The numbers in a row of telemetry.
-pub const TELEMETRY_LEN: usize = 43;
+pub const TELEMETRY_LEN: usize = 43 + AROUND_LEN;
 
 /// Each number's name and unit, in order.
 pub const TELEMETRY_FIELDS: [Channel; TELEMETRY_LEN] = [
@@ -73,6 +77,57 @@ pub const TELEMETRY_FIELDS: [Channel; TELEMETRY_LEN] = [
     channel("position_setpoint_north", "m"),
     channel("position_setpoint_east", "m"),
     channel("position_setpoint_down", "m"),
+    channel("mass_center_x", "m"),
+    channel("mass_center_y", "m"),
+    channel("mass_center_z", "m"),
+    channel("rope_top_north", "m"),
+    channel("rope_top_east", "m"),
+    channel("rope_top_down", "m"),
+    channel("rope_end_north", "m"),
+    channel("rope_end_east", "m"),
+    channel("rope_end_down", "m"),
+    channel("load_north", "m"),
+    channel("load_east", "m"),
+    channel("load_down", "m"),
+    channel("load_attitude_w", "1"),
+    channel("load_attitude_x", "1"),
+    channel("load_attitude_y", "1"),
+    channel("load_attitude_z", "1"),
+    channel("part_north_0", "m"),
+    channel("part_east_0", "m"),
+    channel("part_down_0", "m"),
+    channel("part_attitude_w_0", "1"),
+    channel("part_attitude_x_0", "1"),
+    channel("part_attitude_y_0", "1"),
+    channel("part_attitude_z_0", "1"),
+    channel("part_north_1", "m"),
+    channel("part_east_1", "m"),
+    channel("part_down_1", "m"),
+    channel("part_attitude_w_1", "1"),
+    channel("part_attitude_x_1", "1"),
+    channel("part_attitude_y_1", "1"),
+    channel("part_attitude_z_1", "1"),
+    channel("part_north_2", "m"),
+    channel("part_east_2", "m"),
+    channel("part_down_2", "m"),
+    channel("part_attitude_w_2", "1"),
+    channel("part_attitude_x_2", "1"),
+    channel("part_attitude_y_2", "1"),
+    channel("part_attitude_z_2", "1"),
+    channel("part_north_3", "m"),
+    channel("part_east_3", "m"),
+    channel("part_down_3", "m"),
+    channel("part_attitude_w_3", "1"),
+    channel("part_attitude_x_3", "1"),
+    channel("part_attitude_y_3", "1"),
+    channel("part_attitude_z_3", "1"),
+    channel("part_north_4", "m"),
+    channel("part_east_4", "m"),
+    channel("part_down_4", "m"),
+    channel("part_attitude_w_4", "1"),
+    channel("part_attitude_x_4", "1"),
+    channel("part_attitude_y_4", "1"),
+    channel("part_attitude_z_4", "1"),
 ];
 
 /// One moment of a flight's telemetry, in the order of [`TELEMETRY_FIELDS`]. NaN where the flight has
@@ -144,6 +199,7 @@ struct Readings {
     /// The drag, and the air's force and moment in all.
     sums: [[f64; 3]; 3],
     position_setpoint: [f64; 3],
+    around: Around,
 }
 
 impl Readings {
@@ -158,7 +214,8 @@ impl Readings {
             .chain(self.speeds)
             .chain(self.rotor_forces_n.into_iter().flatten())
             .chain(self.sums.into_iter().flatten())
-            .chain(self.position_setpoint);
+            .chain(self.position_setpoint)
+            .chain(self.around);
         let mut row = [f64::NAN; TELEMETRY_LEN];
         for (slot, value) in row.iter_mut().zip(values) {
             *slot = value;
@@ -192,6 +249,7 @@ pub fn telemetry(flight: &Flight<ROTORS>, y: &PlantState<ROTORS>) -> Telemetry {
         rotor_forces_n: rotor_forces_n(loads.as_ref()),
         sums: sums(plant, loads.as_ref()),
         position_setpoint: coordinates(flight.position_setpoint()),
+        around: around(flight.contacts(), y.body.to_state().as_ref()),
     }
     .row()
 }
@@ -246,6 +304,7 @@ pub fn wing_telemetry(flight: &WingFlight, y: &FixedWingState, started: bool) ->
             coordinates(loads.map(|loads| loads.total.moment_b)),
         ],
         position_setpoint: coordinates(beside_route(flight, y.body.position)),
+        around: around(flight.contacts(), y.body.to_state().as_ref()),
     }
     .row()
 }

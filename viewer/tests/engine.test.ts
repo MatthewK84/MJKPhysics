@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url';
 import { EngineError, loadEngine } from '../src/engine.ts';
 import type { Engine } from '../src/engine.ts';
 import { rotorsOf } from '../src/airframe/shape.ts';
+import { poseLayout, readPose } from '../src/interpolate.ts';
+import type { Pose } from '../src/interpolate.ts';
 
 function pathOf(relative: string): string {
   return fileURLToPath(new URL(relative, import.meta.url));
@@ -180,5 +182,45 @@ void test("an aircraft's elevons move apart in a turn", () => {
     (index) => flight.state()[engine.fieldIndex(`surface_angle_${String(index)}`)],
   );
   assert.ok(one !== undefined && other !== undefined && Math.abs(one - other) > 1e-4);
+  flight.dispose();
+});
+
+const crash = read('../../scenarios/x500-crash.toml');
+const x500 = read('../../airframes/holybro-x500-v2.toml');
+
+void test('what is around a flight is as its file says', () => {
+  const { solids, battery, rise, load, ropeM } = engine.scenery(crash, x500);
+  assert.deepEqual(
+    solids.map(({ kind }) => kind),
+    ['pole', 'trunk', 'crown', 'building'],
+  );
+  assert.deepEqual(solids[0]?.center, [10, 0.25, -3]);
+  assert.deepEqual(solids[3]?.size, [4, 6, 3]);
+  assert.ok(Math.abs(solids[3].attitude[3] - Math.sin(Math.PI / 18)) < 1e-12);
+  assert.equal(battery?.length, 3);
+  assert.deepEqual([load, ropeM, rise], [undefined, undefined, { north: 0, east: 0 }]);
+  const slung = engine.scenery(read('../../scenarios/x500-slung-load.toml'), x500);
+  assert.deepEqual([slung.load, slung.ropeM], [[0.15, 0.15, 0.1], 1.5]);
+  assert.throws(() => engine.scenery('kind = 3', x500), EngineError);
+});
+
+void test('a propeller that breaks off is a thing of its own', () => {
+  const flight = engine.start(crash, x500);
+  const layout = poseLayout([...engine.fields, ...engine.telemetryFields]);
+  const poseNow = (): Pose =>
+    readPose(Float64Array.of(...flight.state(), ...flight.telemetry()), layout);
+  flight.step(5000);
+  assert.deepEqual(
+    poseNow().loose.parts,
+    Array.from({ length: 5 }, () => undefined),
+  );
+  flight.step(500);
+  const { loose, rotors, position } = poseNow();
+  assert.deepEqual(
+    rotors.map(({ isBare }) => isBare),
+    [true, false, false, false],
+  );
+  const [north = Number.NaN] = loose.parts[0]?.position ?? [];
+  assert.ok(Math.abs(north - position[0]) < 2);
   flight.dispose();
 });

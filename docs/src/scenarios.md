@@ -206,7 +206,7 @@ heights_m = [
 
 Between four heights lie two triangles ([Collision detection](models/collision.md)). There is nothing beyond the grid, so a
 vehicle falls past its edge. The flight has to start above the grid. `land` and `takeoff` do not know the
-heights: they count from height 0. The [viewer](viewer.md) does not draw it yet
+heights: they count from height 0. The [viewer](viewer.md) draws it flat for now
 ([#62](https://github.com/MatthewK84/MJKPhysics/issues/62)).
 
 ## Obstacles

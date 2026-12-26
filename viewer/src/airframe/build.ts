@@ -95,6 +95,8 @@ export interface Vehicle {
   readonly turn: (turns: readonly RotorTurn[], shutter: Shutter) => void;
   /** Turns the control surfaces to `angles`, in the airframe file's order, in radians. */
   readonly deflect: (angles: readonly number[]) => void;
+  /** Draws the battery in its place, or not once it has come off. A model's own stays. */
+  readonly holdBattery: (isHeld: boolean) => void;
 }
 
 /** Fails if `drawn` is too much to draw. */
@@ -138,6 +140,11 @@ export function buildAirframe(
     turn: (turns, shutter): void => {
       for (const kind of propellers) {
         kind.turn(turns, shutter);
+      }
+    },
+    holdBattery: (isHeld): void => {
+      for (const own of parts.filter(({ name }) => name === 'battery')) {
+        own.visible = isHeld;
       }
     },
     deflect: (angles): void => {

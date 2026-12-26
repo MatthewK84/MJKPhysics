@@ -90,6 +90,13 @@
   --scene-asphalt: #595a5b;
   --scene-paint: #dcdcd7;
   --scene-marker: #d9621e; /* cones, and bands on the post */
+  --scene-building: #9a8f80;
+  --scene-pole: #7f868c;
+  --scene-trunk: #5b4a3a;
+  --scene-crown: #4b6135;
+  --scene-net: #2f3a36;
+  --scene-rope: #c4491d;
+  --scene-load: #b0834f; /* cardboard */
 
   /* The vehicle. An airframe file may give its body another color. */
   --scene-carbon-fiber: #2b2b2b;
