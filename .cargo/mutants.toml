@@ -144,6 +144,11 @@ exclude_re = [
     # The significand's mask clears bit 52, so setting the implicit bit there with `|` or `^`
     # gives the same integer.
     'config/scenario\.rs:.*replace \| with \^ in whole$',
+    # The tilt breaks ties between corners equally far along a direction; either way does.
+    'mjk-contact/src/epa\.rs:.*replace \+ with - in overlap$',
+    # A segment about its middle is its own mirror image: exchanging the ends of the second one
+    # splits the parallelogram of the difference along its other diagonal, into the same whole.
+    'mjk-contact/src/distance\.rs:.*replace \+ with - in between_rounds$',
 ]
 
 # Tests are fast, so a mutant that makes one loop forever is cut off quickly.
