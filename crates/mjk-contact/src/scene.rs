@@ -10,7 +10,7 @@ use core::fmt;
 
 use mjk_dynamics::RigidBodyState;
 use mjk_dynamics::mass::MassProperties;
-use mjk_math::{Body, Part, Rotation, StateHash, StateHasher, Vec3, World};
+use mjk_math::{Body, Part, Rotation, StateHash, StateHasher, Vec3, World, larger};
 
 use crate::body::Mover;
 use crate::fixture::Fixture;
@@ -72,7 +72,7 @@ impl Material {
     pub fn with(self, other: Self) -> Self {
         Self {
             friction: (self.friction * other.friction).sqrt(),
-            restitution: self.restitution.max(other.restitution),
+            restitution: larger(self.restitution, other.restitution),
             spring: match (self.spring, other.spring) {
                 (Some(one), Some(second)) => Some(one.with(second)),
                 (one, second) => one.or(second),
@@ -443,12 +443,12 @@ impl ContactWorld {
             let links = self.links.iter_mut().filter(|link| is_busy(link.bodies));
             let joined_m_s = links
                 .map(|link| link.solve(&mut self.movers, phase))
-                .fold(0.0, f64::max);
+                .fold(0.0, larger);
             let points = self.points.found.iter_mut();
             left_m_s = points
                 .filter(|point| is_busy(point.bodies))
                 .map(|point| change(point, &mut self.movers))
-                .fold(joined_m_s, f64::max);
+                .fold(joined_m_s, larger);
             if left_m_s.total_cmp(&FOUND_M_S).is_lt() {
                 return (pass, left_m_s);
             }
@@ -498,7 +498,7 @@ impl ContactWorld {
         let rounds = [found, relaxed, bounced];
         let iterations = rounds.iter().map(|(passes, _)| passes).sum();
         let residuals = rounds.iter().map(|(_, left_m_s)| *left_m_s);
-        (iterations, residuals.fold(0.0, f64::max))
+        (iterations, residuals.fold(0.0, larger))
     }
 
     /// Marks the bodies that something pushes or holds.

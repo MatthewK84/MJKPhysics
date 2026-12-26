@@ -8,7 +8,7 @@
 
 use std::fmt;
 
-use mjk_math::{Part, Rotation, Vec3, World};
+use mjk_math::{Part, Rotation, Vec3, World, smaller};
 
 use crate::bounds::{Bounds, Ray};
 use crate::cast::Hit;
@@ -229,7 +229,7 @@ impl HeightField {
             triangles: Vec::new(),
             tree: FixedTree::new(Vec::new()),
         };
-        let lowest_m = heights_m.iter().copied().fold(f64::INFINITY, f64::min);
+        let lowest_m = heights_m.iter().copied().fold(f64::INFINITY, smaller);
         let bottom_m = origin_m.z - lowest_m + DEPTH_M;
         let places = (1..north).flat_map(|n| (1..east).map(move |e| [n - 1, e - 1]));
         let halves = places.flat_map(|place| [(place, 0), (place, 1)]);

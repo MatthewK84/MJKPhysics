@@ -2,7 +2,7 @@
 
 use core::f64::consts::TAU;
 
-use mjk_math::{Vec3, World};
+use mjk_math::{Vec3, World, larger, smaller};
 
 use crate::body::{Mover, Pair, pair};
 use crate::manifold::{Contact, Feature};
@@ -224,7 +224,7 @@ impl Point {
         let parting_m_s = self.parting([one, other]).dot(self.normal.direction);
         let row = &mut self.normal;
         let missing = (wanted_m_s - parting_m_s) * soft.share * row.mass_kg;
-        let now = (row.impulse_n_s * (1.0 - soft.release) + missing).max(0.0);
+        let now = larger(row.impulse_n_s * (1.0 - soft.release) + missing, 0.0);
         let change = now - row.impulse_n_s;
         row.impulse_n_s = now;
         row.push([one, other], change);
@@ -248,7 +248,7 @@ impl Point {
             let change = want * keep - row.impulse_n_s;
             row.impulse_n_s = want * keep;
             row.push([&mut *one, &mut *other], change);
-            changed = changed.max(change.abs() / row.mass_kg);
+            changed = larger(changed, change.abs() / row.mass_kg);
         }
         changed
     }
@@ -274,11 +274,11 @@ impl Point {
                 (-gap_m * give.rate_1_s, give)
             }
             _ if is_apart => (-gap_m / dt_s, RIGID),
-            (Some(hard), None) => ((-gap_m * hard.rate_1_s).min(PUSH_OUT_M_S), hard),
+            (Some(hard), None) => (smaller(-gap_m * hard.rate_1_s, PUSH_OUT_M_S), hard),
             (None, None) => (0.0, RIGID),
         };
         let slid = self.rub([&mut *one, &mut *other]);
-        slid.max(self.press([one, other], wanted_m_s, softness))
+        larger(slid, self.press([one, other], wanted_m_s, softness))
     }
 
     /// True if the bodies bounce here: they are hard, met fast enough, and touched.

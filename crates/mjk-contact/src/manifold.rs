@@ -5,7 +5,7 @@
 //! let the shape rock about it. So the other shape's face, or a capsule's axis, is clipped to the
 //! first one's, and up to four of the points that are left stand for the whole.
 
-use mjk_math::{Vec3, World};
+use mjk_math::{Vec3, World, larger};
 
 pub use crate::clip::Line;
 use crate::clip::{Meeting, Outline, Side};
@@ -269,7 +269,7 @@ fn few(
     };
     let last = most(near, &contact, |at| {
         let sides = [[a, b], [b, c], [c, a]].map(|side| -area(side, at));
-        sides.into_iter().fold(0.0, f64::max)
+        sides.into_iter().fold(0.0, larger)
     });
     [deepest, far, wide, last].map(Some)
 }

@@ -1,6 +1,6 @@
 //! Finding the points where the bodies of a scene touch each other and the world.
 
-use mjk_math::{Body, Vec3};
+use mjk_math::{Body, Vec3, larger};
 
 use crate::body::Mover;
 use crate::bounds::Bounds;
@@ -226,7 +226,7 @@ impl Colliders {
     /// How far a body's shapes reach from its center of mass, m.
     pub fn reach_m(&self, body: usize) -> f64 {
         let own = self.moving.iter().filter(|collider| collider.body == body);
-        own.map(|collider| collider.reach_m).fold(0.0, f64::max)
+        own.map(|collider| collider.reach_m).fold(0.0, larger)
     }
 
     /// How far a point of the collider moves in the step, m, at most.

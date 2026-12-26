@@ -7,7 +7,7 @@
 
 use std::fmt;
 
-use mjk_math::{Part, Vec3};
+use mjk_math::{Part, Vec3, larger};
 
 use crate::hull::{ConvexHull, MAX_HULL_POINTS};
 
@@ -177,14 +177,9 @@ impl Shape {
         match self {
             Self::Round(round) => {
                 let [one, other] = [-round.half_m, round.half_m].map(|z| Vec3::new(0.0, 0.0, z));
-                far(one).max(far(other)) + round.radius_m
+                larger(far(one), far(other)) + round.radius_m
             }
-            Self::Hull(hull) => hull
-                .corners_m()
-                .iter()
-                .copied()
-                .map(far)
-                .fold(0.0, f64::max),
+            Self::Hull(hull) => hull.corners_m().iter().copied().map(far).fold(0.0, larger),
             Self::HalfSpace => f64::INFINITY,
         }
     }

@@ -5,7 +5,7 @@
 
 use std::cmp::Ordering;
 
-use mjk_math::{Part, Vec3};
+use mjk_math::{Part, Vec3, larger, smaller};
 
 use crate::shape::ShapeError;
 
@@ -67,7 +67,7 @@ fn cloud(points_m: &[Vec3<Part>]) -> Result<Cloud, ShapeError> {
 /// other, to within [`TOLERANCE_M`] at their ends, are equal.
 fn turn(normal: Vec3<Part>, one: Vec3<Part>, other: Vec3<Part>) -> Ordering {
     let left = normal.dot(one.cross(other));
-    let least = one.norm().max(other.norm()) * TOLERANCE_M;
+    let least = larger(one.norm(), other.norm()) * TOLERANCE_M;
     if left.abs().total_cmp(&least).is_le() {
         return Ordering::Equal;
     }
@@ -85,7 +85,7 @@ impl Cloud {
         }
         let heights = self.points_m.iter().map(|point| normal.dot(*point - a));
         let (low, high) = heights.fold((0.0_f64, 0.0_f64), |(low, high), height| {
-            (low.min(height), high.max(height))
+            (smaller(low, height), larger(high, height))
         });
         let is_flat = |height: f64| height.abs().total_cmp(&TOLERANCE_M).is_le();
         if is_flat(high) {

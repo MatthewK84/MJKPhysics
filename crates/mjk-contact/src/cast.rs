@@ -2,7 +2,7 @@
 //! ([#56](https://github.com/MatthewK84/MJKPhysics/issues/56)): for rangefinders and for cameras
 //! that must not pass through walls.
 
-use mjk_math::{Part, Vec3, World};
+use mjk_math::{Part, Vec3, World, smaller};
 
 use crate::bounds::Ray;
 use crate::distance::{Placed, Separation, distance};
@@ -66,7 +66,7 @@ fn into_hull([origin, along]: Line, hull: &ConvexHull) -> Option<Entry> {
                 entry
             };
         } else if fall < 0.0 {
-            leaves = leaves.min(at);
+            leaves = smaller(leaves, at);
         } else if height.total_cmp(&0.0).is_gt() {
             return None;
         }
