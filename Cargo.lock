@@ -224,8 +224,10 @@ dependencies = [
 name = "mjk-contact"
 version = "0.0.0"
 dependencies = [
+ "libm",
  "mjk-dynamics",
  "mjk-math",
+ "proptest",
 ]
 
 [[package]]
