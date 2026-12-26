@@ -51,6 +51,7 @@
   - [Collision detection](models/collision.md)
   - [Contact solver](models/contact.md)
   - [Ropes and joints](models/joints.md)
+  - [Crashes](models/crash.md)
 - [Validation](validation/README.md)
   - [Crazyflie 2.x](validation/crazyflie.md)
   - [Holybro X500 V2](validation/x500.md)

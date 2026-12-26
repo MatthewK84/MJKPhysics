@@ -10,7 +10,7 @@ use core::fmt;
 
 use mjk_dynamics::RigidBodyState;
 use mjk_dynamics::mass::MassProperties;
-use mjk_math::{Part, Rotation, StateHash, StateHasher, Vec3, World};
+use mjk_math::{Body, Part, Rotation, StateHash, StateHasher, Vec3, World};
 
 use crate::body::Mover;
 use crate::fixture::Fixture;
@@ -152,6 +152,12 @@ pub struct Touch {
     pub impulse_n_s: Vec3<World>,
     /// The speed at which they met, m/s; negative if they parted.
     pub approach_m_s: f64,
+    /// The energy that the impulse took from the two in the last step, J, Eq. (CON-12); negative if it
+    /// gave them some.
+    pub taken_j: f64,
+    /// Which of the first body's shapes, and which of the second's, touch: their numbers in the order
+    /// in which each body's, or the world's, were added.
+    pub shapes: [usize; 2],
 }
 
 /// An impulse kept for the next step.
@@ -310,20 +316,64 @@ impl ContactWorld {
         self.movers.get(body.0).map(Mover::end)
     }
 
+    /// True if a body is asleep.
+    #[must_use]
+    pub fn is_asleep(&self, body: BodyId) -> bool {
+        self.rests.is_asleep(body.0)
+    }
+
     /// The points where something pushed in the last step.
-    pub fn touches(&self) -> impl Iterator<Item = Touch> {
+    pub fn touches(&self) -> impl Iterator<Item = Touch> + Clone {
         let pushing = self.points.found.iter().filter(|point| point.is_pushing());
-        pushing.map(|point| {
-            let [first, second] = point.bodies.map(name);
-            Touch {
-                first,
-                second,
-                position_m: point.position_m,
-                normal: point.normal(),
-                impulse_n_s: point.impulse_n_s(),
-                approach_m_s: -point.parting_m_s,
-            }
-        })
+        pushing.map(|point| self.touch(point))
+    }
+
+    fn touch(&self, point: &Point) -> Touch {
+        let [first, second] = point.bodies;
+        let [one, other] = point.key.colliders.map(|own| self.colliders.shape(own));
+        let movers = self.movers.get(first).zip(self.movers.get(second));
+        Touch {
+            first: name(first),
+            second: name(second),
+            position_m: point.position_m,
+            normal: point.normal(),
+            impulse_n_s: point.impulse_n_s(),
+            approach_m_s: -point.parting_m_s,
+            taken_j: movers.map_or(0.0, |(a, b)| point.taken_j([a, b])),
+            // A point with the world is named by the body's shape first.
+            shapes: if first == 0 {
+                [other, one]
+            } else {
+                [one, other]
+            },
+        }
+    }
+
+    /// Lets everything pass through a body's shape, given by its number in the order in which the body's
+    /// were added, or makes it solid again.
+    pub fn set_solid(&mut self, body: BodyId, shape: usize, is_solid: bool) {
+        self.colliders.set_solid(body.0, shape, is_solid);
+    }
+
+    /// Lets two bodies pass through each other for good.
+    pub fn let_through(&mut self, one: BodyId, other: BodyId) {
+        self.colliders.join([one.0, other.0]);
+    }
+
+    /// Gives a body that has lost a part the mass properties `props`, and measures its shapes and its
+    /// ends of joints from its new center of mass, which is `by_m` from the old one. Where it is, is
+    /// the caller's to say with the next [`ContactWorld::place`].
+    pub fn reweigh(&mut self, body: BodyId, props: &MassProperties, by_m: Vec3<Body>) {
+        if let Some(mover) = self.movers.get_mut(body.0) {
+            mover.reweigh(props);
+        }
+        self.colliders.recenter(body.0, by_m);
+        if let Some(reach_m) = self.reaches_m.get_mut(body.0) {
+            *reach_m = self.colliders.reach_m(body.0);
+        }
+        for link in &mut self.links {
+            link.recenter(body.0, by_m);
+        }
     }
 
     /// Finds the impulses of a step of `dt_s`, for all bodies placed before.

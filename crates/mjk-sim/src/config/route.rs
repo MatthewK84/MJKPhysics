@@ -11,8 +11,9 @@ use mjk_math::{Vec3, World};
 use serde::Deserialize;
 
 use super::document::{DocumentKind, parse_document};
-use super::ground::{Ground, GroundConfig};
+use super::ground::{Ground, GroundConfig, check_above};
 use super::launch::{Launch, LaunchConfig};
+use super::obstacle::{Obstacle, ObstacleConfig, obstacles};
 use super::scenario::{Assertion, Check, check_named, checked, limit, run_ticks};
 use super::wind::{Wind, WindConfig};
 use crate::analysis::turn_limits;
@@ -47,6 +48,9 @@ pub struct RouteConfig {
     pub wind: Option<WindConfig>,
     /// The ground the aircraft can touch; none if absent.
     pub ground: Option<GroundConfig>,
+    /// What stands in the way.
+    #[serde(default)]
+    pub obstacles: Vec<ObstacleConfig>,
     /// How it gets into the air; it starts in trimmed flight if absent.
     pub launch: Option<LaunchConfig>,
     /// What the run must show.
@@ -209,6 +213,8 @@ pub struct RouteScenario {
     pub wind: Option<Wind>,
     /// The ground the aircraft can touch, if there is any.
     pub ground: Option<Ground>,
+    /// What stands in the way.
+    pub obstacles: Vec<Obstacle>,
     /// How it gets into the air; it starts in trimmed flight if none.
     pub launch: Option<Launch>,
     /// The assertions, in the order written.
@@ -265,6 +271,7 @@ impl RouteConfig {
             route,
             wind,
             ground,
+            obstacles: obstacles(document, &self.obstacles, start_m)?,
             launch,
             assertions: assertions.collect::<Result<Vec<Assertion>, EngineError>>()?,
         })
@@ -276,7 +283,8 @@ impl RouteConfig {
     fn ground(&self, document: &str) -> Result<Option<Ground>, EngineError> {
         let own = self.ground.as_ref();
         let ground = own.map(|own| own.resolve(document)).transpose()?;
-        if ground.is_some_and(|found| found.standing) {
+        check_above(document, ground.as_ref(), Vec3::from_array(self.start_m))?;
+        if ground.as_ref().is_some_and(|found| found.standing) {
             let path = FieldPath::root().key("ground").key("standing");
             let reason = "only a multirotor starts standing; an aircraft takes a `[launch]`";
             return Err(EngineError::config(document, path, reason));

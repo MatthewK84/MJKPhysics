@@ -689,6 +689,13 @@ impl<const N: usize> Model for Flight<N> {
     fn after_step(&mut self, clock: &Clock, y: &mut PlantState<N>) {
         if let Some(contacts) = &mut self.contacts {
             contacts.finish(&mut y.body, clock.dt_s());
+            let times = (clock.time_s(), clock.dt_s());
+            let mut speeds = y.power.speeds.map(|speed| speed.speed_rad_s);
+            contacts.crash(times, &mut y.body, &mut speeds);
+            if let Some(breakage) = contacts.breakage() {
+                self.plant.lose(breakage);
+            }
+            y.power.speeds = speeds.map(|speed_rad_s| MotorSpeed { speed_rad_s });
             let is_touching = contacts.is_grounded();
             if let Some(landing) = &mut self.landing {
                 landing.count(clock.time_s(), clock.dt_s(), is_touching);

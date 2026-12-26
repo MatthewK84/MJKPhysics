@@ -457,6 +457,8 @@ fn a_sleeping_box_wakes_when_something_changes() -> Result<(), Failure> {
     };
     let mut scene = on_flat_ground(rough);
     bed(&mut scene)?;
+    let (sleeper, _) = *scene.bodies.first().ok_or("a box")?;
+    assert!(!scene.world.is_asleep(sleeper));
     let mut slept = 0;
     for tick in 1..=600_u32 {
         slept = if scene.step().asleep == 1 {
@@ -469,6 +471,7 @@ fn a_sleeping_box_wakes_when_something_changes() -> Result<(), Failure> {
     // A little more weight does not wake it; a push does, and it slides.
     scene.gravity_m_s2 = Vec3::new(0.0, 0.0, GRAVITY_M_S2 + 0.04);
     assert_eq!(scene.step().asleep, 1);
+    assert!(scene.world.is_asleep(sleeper));
     scene.gravity_m_s2 = Vec3::new(7.0, 0.0, GRAVITY_M_S2);
     assert_eq!(scene.step().asleep, 0);
     for _ in 0..99 {

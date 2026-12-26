@@ -24,6 +24,7 @@ use mjk_math::Vec3;
 use serde::{Deserialize, Serialize};
 
 use crate::config::{Airframe, load_airframe};
+use crate::flight::crash::Crash;
 use crate::flyable::{AnySession, Flyable};
 use crate::log::{ChannelLog, ColumnLog, Sample};
 use crate::scenario::{Flown, FlyError, Verdict};
@@ -72,6 +73,42 @@ pub struct RunLog {
     /// replay does not compare it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub load: Vec<ChannelLog>,
+    /// What the aircraft ran into and lost, in order; none if nothing stands in its way. A replay does
+    /// not compare it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub crashes: Vec<LoggedCrash>,
+}
+
+/// A crash in a run log.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LoggedCrash {
+    /// When it began, s.
+    pub time_s: f64,
+    /// `impact`, `strike` or `loss`.
+    pub kind: String,
+    /// The part of the aircraft.
+    pub part: String,
+    /// What it hit; absent for a loss.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub against: Option<String>,
+    /// The impulse on the aircraft, or that broke the part off, N·s.
+    pub impulse_n_s: f64,
+    /// The energy the aircraft lost, or that broke the part off, J.
+    pub energy_j: f64,
+}
+
+impl From<&Crash> for LoggedCrash {
+    fn from(crash: &Crash) -> Self {
+        Self {
+            time_s: crash.time_s,
+            kind: crash.kind.name().to_owned(),
+            part: crash.part.clone(),
+            against: crash.against.clone(),
+            impulse_n_s: crash.impulse_n_s,
+            energy_j: crash.energy_j,
+        }
+    }
 }
 
 /// The files a scenario run was flown from: the names they were read under, for messages, and
@@ -253,6 +290,7 @@ pub fn record_reference(seed: u64) -> Result<RunLog, ScenarioError> {
         channels: log.channel_logs(),
         contacts: Vec::new(),
         load: Vec::new(),
+        crashes: Vec::new(),
     })
 }
 
@@ -271,6 +309,8 @@ fn logged(checkpoints: &[Checkpoint]) -> Vec<LoggedCheckpoint> {
 pub struct ScenarioRecord {
     /// The run log.
     pub log: RunLog,
+    /// What the aircraft ran into and lost, in order.
+    pub crashes: Vec<Crash>,
     /// One verdict per assertion, in the scenario's order.
     pub verdicts: Vec<Verdict>,
 }
@@ -313,6 +353,7 @@ pub fn record_scenario(
         .map_err(RecordScenarioError::Fly)?;
     Ok(ScenarioRecord {
         log: scenario_log(source, (flyable.name(), seed), &flown, Vec::new()),
+        crashes: flown.crashes,
         verdicts: flown.verdicts,
     })
 }
@@ -359,6 +400,7 @@ fn scenario_log(
             .iter()
             .flat_map(ColumnLog::channel_logs)
             .collect(),
+        crashes: flown.crashes.iter().map(LoggedCrash::from).collect(),
     }
 }
 

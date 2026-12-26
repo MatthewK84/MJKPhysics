@@ -101,6 +101,15 @@ fn the_moment_is_the_lever_crossed_with_the_force() -> Result<(), BodyError> {
     Ok(())
 }
 
+/// If the center of mass moves, the force stays where it is, so its lever changes by as much.
+#[test]
+fn the_lever_follows_the_center_of_mass() -> Result<(), BodyError> {
+    let mut model = drag(Vec3::new(0.1, 0.2, -0.3))?;
+    model.recenter(Vec3::new(0.02, -0.01, 0.04));
+    assert_eq!(model, drag(Vec3::new(0.1 - 0.02, 0.2 + 0.01, -0.3 - 0.04))?);
+    Ok(())
+}
+
 #[test]
 fn the_drag_model_refuses_bad_areas_and_levers() {
     for area in [-1e-6, f64::NAN, f64::INFINITY] {

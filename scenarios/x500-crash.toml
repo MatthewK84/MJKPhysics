@@ -1,0 +1,28 @@
+# The Holybro X500 V2 flies into a pole that is not on its map (#60): a propeller strikes it and breaks,
+# and what is left tumbles to the ground.
+schema_version = 1
+kind = "scenario"
+name = "x500-crash"
+airframe = "../airframes/holybro-x500-v2.toml"
+rotor_model = "coefficients"
+duration_s = 12.0
+start_m = [0.0, 0.0, -3.0]
+cruise_m_s = 4.0
+
+[ground]
+friction = 0.6
+
+[[obstacles]]
+pole = { name = "lamp post", foot_m = [10.0, 0.25, 0.0], height_m = 6.0, radius_m = 0.08 }
+
+[[obstacles]]
+tree = { name = "oak", foot_m = [14.0, -4.0, 0.0], height_m = 7.0, trunk_radius_m = 0.2, crown_radius_m = 2.0 }
+
+[[obstacles]]
+building = { name = "shed", foot_m = [18.0, 3.0, 0.0], size_m = [4.0, 6.0, 3.0], yaw_deg = 20.0 }
+
+[[mission]]
+waypoint = { position_m = [20.0, 0.0, -3.0], stop = true }
+
+[[mission]]
+hold = { duration_s = 1.0 }

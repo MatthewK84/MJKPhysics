@@ -387,6 +387,20 @@ shape = "sphere"
 position = { value = [-159.1, 159.1, -22], unit = "mm", source = "illustrative" }
 radius = { value = 14, unit = "mm", source = "illustrative" }
 
+# What breaks in a crash (#60).
+[crash.propellers]
+mass = { value = 12, unit = "g", source = "illustrative" }
+thickness = { value = 10, unit = "mm", source = "illustrative" }
+stiffness = { value = 2, unit = "N/mm", source = "illustrative" }
+damping = { value = 5, unit = "N s/m", source = "illustrative" }
+breaks_at = { value = 5, unit = "J", source = "illustrative" }
+
+[crash.battery]
+mass = { value = 350, unit = "g", source = "illustrative", uncertainty = 5 }
+position = { value = [0, 0, 35], unit = "mm", source = "illustrative" }
+size = { value = [140, 45, 35], unit = "mm", source = "illustrative" }
+holds = { value = 2, unit = "N s", source = "illustrative" }
+
 # For drawing only: nothing here changes a flight. The battery is the mass component above.
 [visual]
 body_size = { value = [120, 120, 40], unit = "mm", source = "illustrative" }

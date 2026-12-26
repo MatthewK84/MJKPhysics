@@ -29,6 +29,7 @@ use mjk_env::{Air, Gravity};
 use mjk_math::so3::right_jacobian_inverse;
 use mjk_math::{Quat, StateHash, StateHasher, UnitQuat, Vec3, World};
 
+use super::breakage::Breakage;
 use crate::config::{Airframe, DriveError, RotorChoice, battery_model, drive_train};
 use crate::rotor_inflow::{RotorInflow, VehicleInflow};
 use crate::vehicle::{Multirotor, VehicleError, VehicleLoads};
@@ -347,6 +348,18 @@ impl<const N: usize> VehiclePlant<N> {
     /// Holds `wind` for the next step.
     pub const fn set_wind(&mut self, wind: WindSample) {
         self.wind = Some(wind);
+    }
+
+    /// Leaves the vehicle what `breakage` left of it, Eqs. (CRA-4) and (CRA-6): its mass, the share of its
+    /// loads that each rotor still gives, and its battery if that is still on.
+    pub fn lose(&mut self, breakage: &Breakage) {
+        let props = breakage.props();
+        self.vehicle.set_left(breakage.left());
+        self.vehicle.recenter(props.cg_m() - self.props.cg_m());
+        self.props = *props;
+        if breakage.has_lost_battery() {
+            self.power.unplug();
+        }
     }
 
     /// The duty cycles held for the step.

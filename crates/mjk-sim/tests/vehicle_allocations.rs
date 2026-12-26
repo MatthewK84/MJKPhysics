@@ -2,7 +2,7 @@
 //! (#25): 100 loads of the example quadrotor at each rotor tier, near the ground, moving and
 //! turning, 1000 commands, many of them saturated, and 100 steps of the whole vehicle with its
 //! rotors' induced flow as a state (#109), and 1000 ticks of a scenario stepped as a session
-//! (#32), and 3000 of one that lands (#57), and 1000 steps of a fixed-wing aircraft (#46), under a counting global allocator.
+//! (#32), and 3000 of one that lands (#57), and 7000 of one that crashes (#60), and 1000 steps of a fixed-wing aircraft (#46), under a counting global allocator.
 //!
 //! This test runs without the test harness (`harness = false`), so no other thread allocates
 //! while it measures; `main` panics through an assertion on any allocation.
@@ -37,6 +37,7 @@ const EXAMPLE: &str = include_str!("../../../airframes/example-quadrotor.toml");
 const SQUARE: &str = include_str!("../../../scenarios/square.toml");
 
 const SLUNG: &str = include_str!("../../../scenarios/x500-slung-load.toml");
+const CRASH: &str = include_str!("../../../scenarios/x500-crash.toml");
 const LANDING: &str = include_str!("../../../scenarios/x500-landing.toml");
 
 const X500: &str = include_str!("../../../airframes/holybro-x500-v2.toml");
@@ -91,6 +92,7 @@ fn main() {
     wing_steps();
     landing_steps();
     slung_steps();
+    crashing_steps();
     controlled_wing_steps();
 }
 
@@ -206,6 +208,28 @@ fn landing_steps() {
     let rows = flown.contacts.map_or(0, |contacts| contacts.rows());
     assert!(rows > 500, "{rows} steps on the ground");
     println!("vehicle_allocations: 3000 ticks of landing with no allocation");
+}
+
+/// 7000 ticks of the X500 from just before it hits a post until what is left of it lies still (#60).
+fn crashing_steps() {
+    let scenario = load_scenario("crash.toml", CRASH);
+    let airframe = load_airframe("holybro-x500-v2.toml", X500);
+    assert!(scenario.is_ok() && airframe.is_ok(), "the files load");
+    let (Ok(scenario), Ok(loaded)) = (scenario, airframe) else {
+        return;
+    };
+    let session = Session::new(&scenario, &loaded.airframe);
+    assert!(session.is_ok(), "the crash can be flown");
+    let Ok(mut session) = session else { return };
+    assert!(session.step(5000).is_ok(), "the way there flies");
+    let before = allocations();
+    for _ in 0..7000 {
+        assert!(session.step(1).is_ok(), "the crash flies");
+    }
+    let during = allocations() - before;
+    assert_eq!(during, 0, "7000 ticks of crashing allocated {during} times");
+    assert!(session.flown().crashes.len() > 5, "it crashed");
+    println!("vehicle_allocations: 7000 ticks of crashing with no allocation");
 }
 
 /// 3000 ticks of the X500 as it carries a load on a rope (#59).

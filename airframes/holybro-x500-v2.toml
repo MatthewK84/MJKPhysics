@@ -388,6 +388,20 @@ shape = "sphere"
 position = { value = [-176.777, 176.777, -46], unit = "mm", source = "estimates" }
 radius = { value = 14, unit = "mm", source = "estimates" }
 
+# What breaks in a crash (#60). Nobody publishes this: all are estimates.
+[crash.propellers]
+mass = { value = 16.0769, unit = "g", source = "gazebo-x500" }
+thickness = { value = 10, unit = "mm", source = "estimates" }
+stiffness = { value = 2, unit = "N/mm", source = "estimates" }
+damping = { value = 5, unit = "N s/m", source = "estimates" }
+breaks_at = { value = 5, unit = "J", source = "estimates" }
+
+[crash.battery]
+mass = { value = 480, unit = "g", source = "estimates" }
+position = { value = [0, 0, 44], unit = "mm", source = "estimates" }
+size = { value = [145, 45, 35], unit = "mm", source = "estimates" }
+holds = { value = 2, unit = "N s", source = "estimates" }
+
 # For drawing only: nothing here changes a flight.
 [visual]
 body_size = { value = [144, 144, 32], unit = "mm", source = "holybro-kit" }

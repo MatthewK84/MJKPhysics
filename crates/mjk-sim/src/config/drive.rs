@@ -68,7 +68,7 @@ fn motor_of<'a>(airframe: &'a Airframe, rotor: &Rotor) -> Option<(&'a String, &'
 }
 
 /// The inertia a rotor's motor turns: its own rotor's and the propeller's, kg·m².
-fn turned_inertia(airframe: &Airframe, rotor: &Rotor) -> f64 {
+pub(crate) fn turned_inertia(airframe: &Airframe, rotor: &Rotor) -> f64 {
     let motor = motor_of(airframe, rotor)
         .and_then(|(_, motor)| motor.inertia_kg_m2)
         .unwrap_or(0.0);

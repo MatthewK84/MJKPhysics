@@ -410,6 +410,28 @@ airframe without the table flies as before and cannot be used over a ground.
 | | `stiffness` | stiffness, `N/m` or `N/mm` | Of a part that gives way, such as a landing leg, at each point where it is touched. Positive. |
 | | `damping` | damping constant, `N s/m` | The damper beside that spring. Positive. Each needs the other. |
 
+### What breaks
+
+`[crash]` says what comes off the vehicle in a [crash](models/crash.md)
+([#60](https://github.com/MatthewK84/MJKPhysics/issues/60)). It needs `schema_version = 2` and a `[collision]`
+table. Both tables in it are optional: without the first, the propellers touch nothing.
+
+| Table | Field | Quantity | Rule |
+|---|---|---|---|
+| `[crash.propellers]` | **`mass`** | mass | Of one propeller. Positive. |
+| | **`thickness`** | length | Of the disk that the turning blades are for what they touch. Positive. |
+| | **`stiffness`** | stiffness, `N/m` or `N/mm` | Of the blades where something touches them. Positive. |
+| | **`damping`** | damping constant, `N s/m` | The damper beside that spring. Positive. |
+| | **`breaks_at`** | energy, `J` | The energy of the strikes that break one off. Positive. |
+| `[crash.battery]` | **`mass`** | mass | Positive. |
+| | **`position`** | length, vector | Its center from the reference point, body axes. |
+| | **`size`** | length, vector | Its edge lengths along the body axes. Positive. |
+| | **`holds`** | impulse, `N s` | The largest impulse that its strap gives it. Positive. |
+
+- **The parts are in `[mass]` already.** The masses here say how much of it leaves. A file whose vehicle would not be
+  a body without them is refused.
+- **Every rotor needs an inertia,** from its motor or its propeller, which is what its strikes get their energy from.
+
 ## Warnings
 
 A file with warnings still loads. `mjk airframe` prints each warning to standard error, and the
@@ -464,7 +486,8 @@ Airframes are at version 2, scenarios and routes at version 1. Until v0.1.0
 and files that no longer fit fail with a clear error.
 - **Airframe version 2** ([#43](https://github.com/MatthewK84/MJKPhysics/issues/43)) added
   `[fixed_wing]`, `[supply]`, a propeller's `polynomials` and a motor's `back_emf`;
-  [#57](https://github.com/MatthewK84/MJKPhysics/issues/57) added `[collision]`. Version 1 files
+  [#57](https://github.com/MatthewK84/MJKPhysics/issues/57) added `[collision]`, and
+  [#60](https://github.com/MatthewK84/MJKPhysics/issues/60) `[crash]`. Version 1 files
   load as before and mean the same; one that uses any of these is asked for `schema_version = 2`.
   To move a file to version 2, change the number.
 - **#18 used that latitude:** it replaced the first slice's bare SI fields, such as `mass_kg`,

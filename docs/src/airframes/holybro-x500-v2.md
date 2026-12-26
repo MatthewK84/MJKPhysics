@@ -204,6 +204,15 @@ The mass properties are built up from these parts: `mass.components[#]` below.
 | `collision.parts[5].radius` | 14 | `mm` | 0.014 m | — | `estimates` |
 | `collision.parts[6].position` | [-176.777, 176.777, -46] | `mm` | [-0.176777, 0.176777, -0.046] m | — | `estimates` |
 | `collision.parts[6].radius` | 14 | `mm` | 0.014 m | — | `estimates` |
+| `crash.propellers.mass` | 16.0769 | `g` | 0.0160769 kg | — | `gazebo-x500` |
+| `crash.propellers.thickness` | 10 | `mm` | 0.01 m | — | `estimates` |
+| `crash.propellers.stiffness` | 2 | `N/mm` | 2000 N/m | — | `estimates` |
+| `crash.propellers.damping` | 5 | `N s/m` | 5 N·s/m | — | `estimates` |
+| `crash.propellers.breaks_at` | 5 | `J` | 5 J | — | `estimates` |
+| `crash.battery.mass` | 480 | `g` | 0.48 kg | — | `estimates` |
+| `crash.battery.position` | [0, 0, 44] | `mm` | [0, 0, 0.044] m | — | `estimates` |
+| `crash.battery.size` | [145, 45, 35] | `mm` | [0.145, 0.045, 0.035] m | — | `estimates` |
+| `crash.battery.holds` | 2 | `N s` | 2 N·s | — | `estimates` |
 | `visual.arm_width` | 16 | `mm` | 0.016 m | — | `holybro-kit` |
 | `visual.motor_diameter` | 28 | `mm` | 0.028 m | — | `estimates` |
 | `visual.motor_height` | 30 | `mm` | 0.03 m | — | `estimates` |

@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 
 use super::body::{BodyDrag, Controller, ControllerConfig, DragConfig};
 use super::collision::{Collision, CollisionConfig};
+use super::crash::{Crash, CrashConfig, check_crash};
 use super::document::{DocumentKind, parse_document};
 use super::drive::check_drive_trains;
 use super::fixed_wing::{FixedWing, FixedWingConfig};
@@ -70,6 +71,9 @@ pub struct AirframeConfig {
     pub controller: Option<ControllerConfig>,
     /// What of it touches the ground.
     pub collision: Option<CollisionConfig>,
+    /// What breaks off it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crash: Option<CrashConfig>,
     /// Hints for drawing it.
     pub visual: Option<VisualConfig>,
 }
@@ -101,6 +105,8 @@ pub struct Airframe {
     pub controller: Option<Controller>,
     /// What of it touches the ground.
     pub collision: Option<Collision>,
+    /// What breaks off it.
+    pub crash: Option<Crash>,
     /// Hints for drawing it.
     pub visual: Option<Visual>,
 }
@@ -151,6 +157,7 @@ impl AirframeConfig {
         let airframe = self.airframe(&mut resolver)?;
         check_rotors(&resolver, &airframe)?;
         check_drive_trains(&resolver, &airframe)?;
+        check_crash(&resolver, &airframe)?;
         self.warn_unused(&mut resolver);
         let (parameters, warnings) = resolver.finish();
         Ok(LoadedAirframe {
@@ -197,6 +204,7 @@ impl AirframeConfig {
             ("fixed_wing", self.fixed_wing.is_some()),
             ("supply", self.supply.is_some()),
             ("collision", self.collision.is_some()),
+            ("crash", self.crash.is_some()),
         ];
         tables
             .into_iter()
@@ -243,6 +251,7 @@ impl AirframeConfig {
                 "collision",
                 CollisionConfig::resolve,
             )?,
+            crash: optional(self.crash.as_ref(), resolver, "crash", CrashConfig::resolve)?,
             visual: optional(
                 self.visual.as_ref(),
                 resolver,

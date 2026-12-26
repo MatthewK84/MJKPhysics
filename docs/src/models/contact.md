@@ -149,6 +149,19 @@ At rest nothing is left to correct, and three passes are enough. The bodies that
 
 with the velocities before the overlap's speed is taken away.
 
+### Energy
+
+The impulse at a point takes from the two bodies the energy
+
+```math
+E_i = -\tfrac12\,\boldsymbol\lambda_i\cdot\left(\mathbf v_i^- + \mathbf v_i^+\right)
+\qquad\text{(CON-12)}
+```
+
+where $`\mathbf v_i^-`$ is the velocity at which they would part at the point after a step without contacts, and
+$`\mathbf v_i^+`$ the one at which they do. Over all points of a step this adds up to the whole loss, because
+velocities change in proportion to the impulses. [Crashes](crash.md) are logged with it.
+
 ### Sleep
 
 Bodies that push each other form a group. If all of a group have been slower than 2 mm/s for 0.5 s, at

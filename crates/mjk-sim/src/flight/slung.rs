@@ -3,13 +3,11 @@
 
 use mjk_contact::{BodyId, ContactWorld, Fixture, Joint, JointEnd, JointId, Material, SceneError};
 use mjk_control::multirotor::SlungLoad;
-use mjk_dynamics::mass::MassProperties;
-use mjk_dynamics::{
-    Integrator, LoadModel, Loads, RigidBodyCoordinates, RigidBodyState, RigidBodySystem, Rkmk4,
-};
+use mjk_dynamics::RigidBodyState;
 use mjk_env::Gravity;
 use mjk_math::{Body, Rotation, StateHash, StateHasher, Vec3, World};
 
+use super::falling::place_falling;
 use crate::config::Payload;
 use crate::log::Channel;
 
@@ -29,19 +27,6 @@ pub const LOAD_CHANNELS: [Channel; 10] = [
 
 const fn channel(name: &'static str, unit: &'static str) -> Channel {
     Channel { name, unit }
-}
-
-/// The weight of a body, and no air.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Weight;
-
-impl LoadModel for Weight {
-    fn loads(&self, _: f64, _: &RigidBodyState, props: &MassProperties) -> Loads {
-        Loads {
-            force_w: Gravity::Standard.acceleration_w(0.0) * props.mass_kg(),
-            moment_b: Vec3::zero(),
-        }
-    }
 }
 
 /// A load on its rope.
@@ -109,6 +94,17 @@ impl Slung {
         })
     }
 
+    /// Measures the vehicle's end of the rope from a center of mass that has moved by `by_m`.
+    pub fn recenter(&mut self, by_m: Vec3<Body>) {
+        self.hook_m -= by_m;
+    }
+
+    /// Its body in the world.
+    #[must_use]
+    pub const fn body(&self) -> BodyId {
+        self.body
+    }
+
     /// Where it is, and how it moves.
     #[must_use]
     pub const fn state(&self) -> &RigidBodyState {
@@ -169,14 +165,7 @@ impl Slung {
 
     /// Hands `world` the step of `dt_s` that it would take without its rope.
     pub fn place(&self, world: &mut ContactWorld, dt_s: f64) {
-        let falling = RigidBodySystem {
-            props: self.payload.props,
-            loads: Weight,
-        };
-        let start = RigidBodyCoordinates::from(self.state);
-        if let Some(free) = Rkmk4.step(&falling, 0.0, &start, dt_s).to_state() {
-            world.place(self.body, &self.state, &free);
-        }
+        place_falling(world, self.body, (&self.payload.props, &self.state), dt_s);
     }
 
     /// Takes the end of the step of `dt_s` that `world` found.
