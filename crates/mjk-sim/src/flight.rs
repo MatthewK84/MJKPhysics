@@ -7,5 +7,6 @@
 
 pub mod fixed_wing;
 pub mod ground;
+pub mod launch;
 pub mod plant;
 pub mod vehicle;

@@ -21,6 +21,7 @@ use mjk_math::{StateHash, StateHasher};
 
 use super::{FixedWingPlant, FixedWingState, HeldInputs};
 use crate::flight::ground::GroundContact;
+use crate::flight::launch::Launcher;
 
 /// The inner loops' rate, Hz.
 pub const WING_HZ: u32 = 500;
@@ -48,6 +49,7 @@ pub struct WingFlight {
     plant: FixedWingPlant,
     wind: Option<WindField>,
     ground: Option<GroundContact>,
+    launcher: Option<Launcher>,
     esc: EscState,
     loops: InnerLoops,
     mode: WingMode,
@@ -110,6 +112,7 @@ impl WingFlight {
             plant,
             wind: None,
             ground: None,
+            launcher: None,
             esc,
             loops: InnerLoops::new(gains),
             mode,
@@ -128,6 +131,36 @@ impl WingFlight {
         self.plant
             .set_wind(WindSample::steady(*wind.steady(), height_m));
         self.wind = Some(wind);
+    }
+
+    /// Starts in `launcher`, with the surfaces trimmed and the motor stopped until it lets go.
+    pub fn set_launcher(&mut self, launcher: Launcher) {
+        self.launcher = Some(launcher);
+        self.esc = self.plant.propulsor.esc().start(0.0);
+        self.plant.hold(&HeldInputs {
+            duty: self.esc.duty(),
+            surfaces_rad: self.held_rad,
+        });
+    }
+
+    /// The launcher, if the aircraft starts in one.
+    #[must_use]
+    pub const fn launcher(&self) -> Option<&Launcher> {
+        self.launcher.as_ref()
+    }
+
+    /// True while a launcher still pushes the aircraft.
+    fn is_launching(&self) -> bool {
+        self.launcher
+            .is_some_and(|launcher| launcher.released_s().is_none())
+    }
+
+    /// The throttle that the motor gets at `time_s`: none until the launcher frees it.
+    fn throttle(&self, time_s: f64) -> f64 {
+        let is_free = self
+            .launcher
+            .is_none_or(|launcher| launcher.frees_motor(time_s));
+        if is_free { self.controls.throttle } else { 0.0 }
     }
 
     /// Puts `ground` under the aircraft.
@@ -282,7 +315,12 @@ impl Model for WingFlight {
             let sample = wind.step(clock.time_s(), height_m, y.body.velocity);
             self.plant.set_wind(sample);
         }
-        if self.due.is_due(clock.tick())
+        let push = self
+            .launcher
+            .and_then(|launcher| launcher.push(clock.time_s(), clock.dt_s()));
+        self.plant.set_launch(push);
+        if !self.is_launching()
+            && self.due.is_due(clock.tick())
             && let Some(now) = wing_state(&self.plant, y)
         {
             if self.outer_due.is_due(clock.tick()) {
@@ -290,15 +328,20 @@ impl Model for WingFlight {
             }
             self.control(&now);
         }
+        let throttle = self.throttle(clock.time_s());
         let inputs = HeldInputs {
-            duty: self.esc.update(self.controls.throttle),
+            duty: self.esc.update(throttle),
             surfaces_rad: self.held_rad,
         };
         self.plant.hold(&inputs);
     }
 
     fn after_step(&mut self, clock: &Clock, y: &mut FixedWingState) {
-        if let Some(ground) = &mut self.ground {
+        if self.is_launching() {
+            if let Some(launcher) = &mut self.launcher {
+                launcher.guide(clock.time_s(), &mut y.body);
+            }
+        } else if let Some(ground) = &mut self.ground {
             ground.finish(&mut y.body, clock.dt_s());
         }
         *y = self.plant.settle(y);
@@ -309,7 +352,8 @@ impl Model for WingFlight {
 }
 
 impl StateHash for WingFlight {
-    /// The plant's held inputs and cutoff latch, the throttle, and the wind if there is any.
+    /// The plant's held inputs and cutoff latch, the throttle, and the wind, the ground
+    /// and the launcher if there are any.
     fn hash_state(&self, hasher: &mut StateHasher) {
         self.plant.hash_state(hasher);
         self.controls.throttle.hash_state(hasher);
@@ -318,6 +362,9 @@ impl StateHash for WingFlight {
         }
         if let Some(ground) = &self.ground {
             ground.hash_state(hasher);
+        }
+        if let Some(launcher) = &self.launcher {
+            launcher.hash_state(hasher);
         }
     }
 }

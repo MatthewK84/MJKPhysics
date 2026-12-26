@@ -210,7 +210,8 @@ and the same for the turning at the body's farthest point.
   uphill. On one 5 % steeper they slide, at Coulomb's $`g(\sin\theta-\mu\cos\theta)`$ to 2 %.
 - **Slopes.** `scenarios/x500-slope.toml` starts the X500 on a slope of 10° with its motors stopped, flies it up the
   slope, and lands it there. It ends standing square to the slope.
-- **Bellies.** The Aerosonde and the X8 come down at trim speed with the throttle closed, slide and stop, the right way up.
+- **Bellies.** The Aerosonde and the X8 come down at trim speed with the throttle closed, slide and stop, the right way up. The
+  friction slows the X8 by $`\mu g`$, to 3 %, once its wings carry next to nothing.
 - **Free flight** is the same to the last bit with ground below as without.
 
 ## Implementation notes

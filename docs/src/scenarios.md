@@ -323,13 +323,37 @@ gives another.
 The last step must be a circle flown for good, since the aircraft cannot stop. A step that cannot be flown is
 refused naming it, for example `route[3]`.
 
+### Launching
+
+With `[launch]` the aircraft starts at rest at `start_m` instead of in flight, and is
+[pushed into the air](models/launch.md):
+
+```toml
+[launch]
+push = { bungee = { force_n = 130.0, end_force_n = 10.0, stroke_m = 6.0 } }
+climb_deg = 15.0
+motor_delay_s = 0.3
+```
+
+| Field | | Meaning |
+|---|---|---|
+| `push` | required | `{ hand = { impulse_n_s = …, duration_s = … } }`, a throw of that impulse in at most 5 s, or `{ bungee = { force_n = …, end_force_n = …, stroke_m = … } }`, a cord whose pull falls evenly over its stroke, to 0 without `end_force_n` |
+| `climb_deg` | required | How steeply it leaves, from 0 to 60 degrees above the horizontal |
+| `heading_deg` | optional | The heading in which it leaves, degrees clockwise from north; along the first leg if absent |
+| `motor_delay_s` | optional | How long after the release the motor may start, from 0 to 10 s; at once if absent |
+
+A launched aircraft cannot `return_to_launch`, which would circle at the launcher's height: end with a `loiter`.
+Launch into the wind, as a throw gives less speed than the aircraft needs to fly.
+
+### What a route checks
+
 | Assertion | Fields | The value it limits |
 |---|---|---|
 | `cross_track` | `max_m` | Distance to the side of the route, m |
 | `height` | `max_m` | Height above or below it, m |
 | `airspeed` | `max_m_s` | Difference from the airspeed asked for, m/s |
 
-Each takes `from_s` and `to_s` as above. The three examples are in `scenarios/fixed-wing/`. The
+Each takes `from_s` and `to_s` as above. The five examples are in `scenarios/fixed-wing/`. The
 [viewer](viewer.md) flies them as `?scenario=fixed-wing/x8-rectangle` and `?scenario=fixed-wing/aerosonde-speeds`.
 
 | Route | Flies | Assertion | Limit | Worst |
@@ -345,6 +369,14 @@ Each takes `from_s` and `to_s` as above. The three examples are in `scenarios/fi
 | | | cross-track | 15 m | 11.141 m |
 | | | height | 2 m | 1.038 m |
 | | | airspeed | 1.5 m/s | 0.562 m/s |
+| `x8-bungee.toml` (60 s) | The X8 off a ramp by bungee cord, up to 40 m and around a circle | height | 2.5 m | 1.354 m |
+| | | height, from 30 s | 1 m | 0.233 m |
+| | | cross-track | 3 m | 1.384 m |
+| | | airspeed, from 10 s | 1 m/s | 0.293 m/s |
+| `x8-hand-launch.toml` (60 s) | The same, thrown by hand into a wind of 5 m/s | height | 2.5 m | 1.733 m |
+| | | height, from 30 s | 1 m | 0.388 m |
+| | | cross-track | 3 m | 2.008 m |
+| | | airspeed, from 10 s | 1 m/s | 0.394 m/s |
 
 ## Times and ticks
 

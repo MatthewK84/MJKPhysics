@@ -203,6 +203,27 @@ fn wings_slide_to_a_stop_on_their_bellies() -> Result<(), Failure> {
     Ok(())
 }
 
+/// A belly slows an aircraft down by Coulomb's μg, once the wings carry next to nothing: the friction
+/// is the geometric mean of the skin's and the ground's.
+#[test]
+fn skids_brake_as_friction_says() -> Result<(), Failure> {
+    let ground = load_scenario("g.toml", &holding(1.0, 1.0, GROUND))?.ground;
+    let mut own = gliding(X8, 18.0, &ground.ok_or("a ground")?)?;
+    let mut marks = Vec::new();
+    for tick in 0..20_000_u32 {
+        own.step();
+        let speed = own.current().body.velocity.norm();
+        marks.push((f64::from(tick) * DT_S, speed));
+    }
+    let time_below = |limit: f64| marks.iter().find(|mark| mark.1 < limit).copied();
+    let (fast, slow) = (time_below(2.0), time_below(0.5));
+    let ((early_s, fast), (late_s, slow)) = fast.zip(slow).ok_or("a stop")?;
+    let braking = (fast - slow) / (late_s - early_s);
+    let wanted = G0_M_S2 * (0.5_f64 * 0.6).sqrt();
+    assert!((braking / wanted - 1.0).abs() < 0.03, "{braking} {wanted}");
+    Ok(())
+}
+
 /// Ground needs an airframe that says what of it touches it, and coefficients that make sense.
 #[test]
 fn a_ground_that_cannot_be_used_is_refused() -> Result<(), Failure> {

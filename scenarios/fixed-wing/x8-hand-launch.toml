@@ -1,0 +1,43 @@
+# Someone throws the Skywalker X8 into a headwind of 5 m/s; it climbs away and circles.
+#
+#   mjk run scenarios/fixed-wing/x8-hand-launch.toml
+#
+# The throw gives 7.3 m/s over the ground, too slow to fly: it takes the wind and the motor to do the rest.
+# The format is described in the book's Scenario files page.
+schema_version = 1
+kind = "route"
+name = "x8-hand-launch"
+airframe = "../../airframes/skywalker-x8.toml"
+duration_s = 60.0
+start_m = [0.0, 0.0, -2.0]
+airspeed_m_s = 18.0
+
+[wind]
+speed_m_s = 5.0
+from_deg = 0.0
+
+[ground]
+friction = 0.5
+
+[launch]
+push = { hand = { impulse_n_s = 28.0, duration_s = 0.3 } }
+climb_deg = 15.0
+motor_delay_s = 0.2
+
+[[route]]
+waypoint = { position_m = [400.0, 0.0, -40.0] }
+
+[[route]]
+loiter = { center_m = [400.0, 150.0, -40.0], radius_m = 80.0 }
+
+[[assertions]]
+height = { max_m = 2.5 }
+
+[[assertions]]
+height = { max_m = 1.0, from_s = 30.0 }
+
+[[assertions]]
+cross_track = { max_m = 3.0 }
+
+[[assertions]]
+airspeed = { max_m_s = 1.0, from_s = 10.0 }

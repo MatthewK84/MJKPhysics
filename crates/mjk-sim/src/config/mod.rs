@@ -25,6 +25,7 @@ mod fixed_wing;
 mod fuselage;
 mod ground;
 mod inflow;
+mod launch;
 mod mass;
 mod page;
 mod parameter;
@@ -58,6 +59,7 @@ pub use fuselage::{
 };
 pub use ground::{Ground, GroundConfig};
 pub use inflow::{InflowKind, RotorChoice, inflow_profile};
+pub use launch::{Launch, LaunchConfig, PushConfig};
 pub use mass::{ComponentConfig, MassConfig, ShapeKind};
 pub use page::airframe_page;
 pub use parameter::{
