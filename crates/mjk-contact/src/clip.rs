@@ -12,7 +12,7 @@ const MAX_OUTLINE: usize = 128;
 const BESIDE_M: f64 = 1e-6;
 
 /// A line that bounds the outline.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Line {
     /// The edge of the outline's own shape that starts at this corner.
     Own(usize),
