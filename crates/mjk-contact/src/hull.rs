@@ -228,10 +228,40 @@ impl ConvexHull {
     /// The corner farthest along `direction`, m; the first of several.
     #[must_use]
     pub fn support_m(&self, direction: Vec3<Part>) -> Vec3<Part> {
-        let depth = |corner: &Vec3<Part>| -direction.dot(*corner);
-        let corners = self.corners_m.iter().copied();
-        corners
-            .min_by(|one, other| depth(one).total_cmp(&depth(other)))
-            .unwrap_or_default()
+        let farthest = self.support(direction);
+        self.corners_m.get(farthest).copied().unwrap_or_default()
     }
+
+    /// The number of that corner.
+    fn support(&self, direction: Vec3<Part>) -> usize {
+        let depths = self.corners_m.iter().map(|corner| -direction.dot(*corner));
+        let first = depths
+            .enumerate()
+            .min_by(|(_, one), (_, other)| one.total_cmp(other));
+        first.map_or(0, |(index, _)| index)
+    }
+
+    /// The face that looks most along `direction`.
+    #[must_use]
+    pub fn face_along(&self, direction: Vec3<Part>) -> Option<&Face> {
+        most_along(self.faces.iter(), direction)
+    }
+
+    /// Of the faces that meet at the corner farthest along `direction`, the one that looks most
+    /// that way.
+    #[must_use]
+    pub fn face_at_support(&self, direction: Vec3<Part>) -> Option<&Face> {
+        let corner = self.support(direction);
+        let meets = |face: &&Face| face.corners.contains(&corner);
+        most_along(self.faces.iter().filter(meets), direction)
+    }
+}
+
+/// The first of the faces that look most along `direction`.
+fn most_along<'a>(
+    faces: impl Iterator<Item = &'a Face>,
+    direction: Vec3<Part>,
+) -> Option<&'a Face> {
+    let away = |face: &Face| -face.normal.dot(direction);
+    faces.min_by(|one, other| away(one).total_cmp(&away(other)))
 }

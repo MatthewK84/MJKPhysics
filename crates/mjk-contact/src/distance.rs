@@ -71,8 +71,31 @@ impl Placed<'_> {
         self.q_wp.rotate(self.shape.core_support_m(own))
     }
 
+    /// How far the shape reaches along the unit vector `direction` from the world's origin, m.
+    #[must_use]
+    pub fn reach_m(&self, direction: Vec3<World>) -> f64 {
+        if matches!(self.shape, Shape::HalfSpace) {
+            return f64::INFINITY;
+        }
+        let farthest = self.position_m + self.core_support_m(direction);
+        direction.dot(farthest) + self.shape.radius_m()
+    }
+
+    /// The least and the greatest coordinates of the shape along the world's axes, m.
+    #[must_use]
+    pub fn bounds_m(&self) -> [Vec3<World>; 2] {
+        let far = |side: f64| {
+            Vec3::new(
+                side * self.reach_m(Vec3::new(side, 0.0, 0.0)),
+                side * self.reach_m(Vec3::new(0.0, side, 0.0)),
+                side * self.reach_m(Vec3::new(0.0, 0.0, side)),
+            )
+        };
+        [far(-1.0), far(1.0)]
+    }
+
     /// The outward normal of a half-space: up out of the ground.
-    fn up(&self) -> Vec3<World> {
+    pub(crate) fn up(&self) -> Vec3<World> {
         self.q_wp.rotate(Vec3::new(0.0, 0.0, -1.0))
     }
 }

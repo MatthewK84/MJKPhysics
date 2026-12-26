@@ -1,0 +1,312 @@
+//! Uneven ground: its height, and that nothing catches on the seams between its triangles.
+
+use mjk_contact::{HeightField, Manifold, Placed, Shape, TerrainError, distance};
+use mjk_math::{EulerAngles, Part, Rotation, Vec3, World};
+use proptest::prelude::*;
+
+type Failure = Box<dyn std::error::Error>;
+
+const SPACING_M: f64 = 0.5;
+
+fn placed(shape: &Shape, position_m: Vec3<World>, q_wp: Rotation<World, Part>) -> Placed<'_> {
+    Placed {
+        shape,
+        position_m,
+        q_wp,
+    }
+}
+
+/// Ground 4 m square whose height at each point is `height_m` of its north and east.
+fn ground(height_m: impl Fn(f64, f64) -> f64) -> Result<HeightField, TerrainError> {
+    let along = |step: u32| f64::from(step) * SPACING_M - 2.0;
+    let heights = (0..9).flat_map(|n| (0..9).map(move |e| (along(n), along(e))));
+    let heights: Vec<f64> = heights.map(|(north, east)| height_m(north, east)).collect();
+    HeightField::new(Vec3::new(-2.0, -2.0, 0.0), SPACING_M, [9, 9], &heights)
+}
+
+fn manifolds(ground: &HeightField, shape: &Placed<'_>, margin_m: f64) -> Vec<Manifold> {
+    let found = ground.manifolds(shape, margin_m);
+    found.map(|(_, manifold)| manifold).collect()
+}
+
+fn deepest_m(found: &[Manifold]) -> f64 {
+    let contacts = found.iter().flat_map(Manifold::contacts);
+    contacts
+        .map(|contact| contact.distance_m)
+        .fold(f64::INFINITY, f64::min)
+}
+
+#[test]
+fn a_grid_must_be_whole() {
+    let origin = Vec3::zero();
+    let refused = |spacing_m: f64, points: [usize; 2], heights: &[f64]| {
+        HeightField::new(origin, spacing_m, points, heights).err()
+    };
+    let four = [0.0; 4];
+    assert_eq!(
+        refused(0.0, [2, 2], &four),
+        Some(TerrainError::Spacing(0.0))
+    );
+    assert_eq!(
+        refused(f64::INFINITY, [2, 2], &four),
+        Some(TerrainError::Spacing(f64::INFINITY))
+    );
+    assert_eq!(
+        refused(1.0, [1, 4], &four),
+        Some(TerrainError::Grid { north: 1, east: 4 })
+    );
+    assert_eq!(
+        refused(1.0, [4, 0], &four),
+        Some(TerrainError::Grid { north: 4, east: 0 })
+    );
+    assert_eq!(
+        refused(1.0, [130, 129], &four),
+        Some(TerrainError::Grid {
+            north: 130,
+            east: 129
+        })
+    );
+    let wrong = TerrainError::Heights {
+        found: 4,
+        points: 16_641,
+    };
+    assert_eq!(refused(1.0, [129, 129], &four), Some(wrong));
+    assert_eq!(
+        refused(1.0, [2, 2], &[0.0, 0.0, f64::NAN, 0.0]),
+        Some(TerrainError::Height)
+    );
+    assert_eq!(refused(1.0, [2, 2], &four), None);
+}
+
+#[test]
+fn a_refusal_says_what_is_wrong() {
+    let says = |error: TerrainError, text: &str| assert_eq!(error.to_string(), text);
+    says(
+        TerrainError::Spacing(-1.0),
+        "the spacing must be positive and finite; found -1 m",
+    );
+    says(
+        TerrainError::Grid { north: 1, east: 4 },
+        "a grid needs 2 points or more each way and at most 16384 cells; found 1 by 4 points",
+    );
+    says(
+        TerrainError::Heights {
+            found: 4,
+            points: 6,
+        },
+        "the grid has 6 points; found 4 heights",
+    );
+    says(TerrainError::Height, "every height must be finite");
+}
+
+#[test]
+fn the_height_runs_straight_between_the_points() -> Result<(), Failure> {
+    let origin = Vec3::new(10.0, 20.0, -3.0);
+    let field = HeightField::new(origin, 2.0, [2, 3], &[0.0, 1.0, 2.0, 4.0, 3.0, 8.0])?;
+    let height = |north: f64, east: f64| field.height_m(10.0 + north, 20.0 + east);
+    let near = |found: Option<f64>, wanted: f64| found.is_some_and(|m| (m - wanted).abs() < 1e-12);
+    // The corners, in rows from the south.
+    for (north, east, wanted) in [
+        (0.0, 0.0, 3.0),
+        (0.0, 2.0, 4.0),
+        (0.0, 4.0, 5.0),
+        (2.0, 0.0, 7.0),
+        (2.0, 2.0, 6.0),
+        (2.0, 4.0, 11.0),
+    ] {
+        assert!(
+            near(height(north, east), wanted),
+            "{north}, {east}: {:?}",
+            height(north, east)
+        );
+    }
+    // On either side of the way northeast, and on it.
+    assert!(near(height(0.5, 1.5), 3.0 + 0.75 + 0.25 * 2.0));
+    assert!(near(height(1.5, 0.5), 3.0 + 0.75 * 4.0 - 0.25));
+    assert!(near(height(1.0, 3.0), 4.0 + 3.5));
+    for (north, east) in [(-0.1, 1.0), (2.1, 1.0), (1.0, -0.1), (1.0, 4.1)] {
+        assert_eq!(height(north, east), None);
+    }
+    Ok(())
+}
+
+/// A ball in a gutter touches both sides, and one on a ridge pushes straight up.
+#[test]
+fn a_ball_rests_in_a_gutter_and_on_a_ridge() -> Result<(), Failure> {
+    let ball = Shape::sphere(0.3)?;
+    let half = 0.5_f64.sqrt();
+    let gutter = ground(|north, _| north.abs())?;
+    let low = placed(
+        &ball,
+        Vec3::new(0.0, 0.1, -0.3 / half + 0.01),
+        Rotation::identity(),
+    );
+    let sides = manifolds(&gutter, &low, 0.0);
+    let mut leans: Vec<f64> = sides.iter().map(|found| found.normal.x).collect();
+    leans.sort_by(f64::total_cmp);
+    leans.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
+    assert_eq!(leans.len(), 2, "{sides:?}");
+    assert!(
+        leans
+            .iter()
+            .zip([-half, half])
+            .all(|(found, wanted)| (found - wanted).abs() < 1e-9)
+    );
+    let ridge = ground(|north, _| -north.abs())?;
+    let high = placed(&ball, Vec3::new(0.0, 0.1, -0.29), Rotation::identity());
+    let top = manifolds(&ridge, &high, 0.0);
+    assert!(!top.is_empty());
+    for found in &top {
+        assert!(
+            (found.normal + Vec3::new(0.0, 0.0, 1.0)).norm() < 1e-9,
+            "{found:?}"
+        );
+    }
+    assert!((deepest_m(&top) + 0.01).abs() < 1e-9);
+    Ok(())
+}
+
+/// A box across a ridge is held by the ridge along its own face.
+#[test]
+fn a_box_balances_on_a_ridge() -> Result<(), Failure> {
+    let ridge = ground(|north, _| -0.5 * north.abs())?;
+    let slab = Shape::cuboid([0.8, 0.6, 0.1])?;
+    let above = placed(&slab, Vec3::new(0.1, 0.05, -0.09), Rotation::identity());
+    let found = manifolds(&ridge, &above, 0.0);
+    assert!(!found.is_empty());
+    assert!((deepest_m(&found) + 0.01).abs() < 1e-9, "{found:#?}");
+    for manifold in &found {
+        assert!((manifold.normal.z + 1.0).abs() < 1e-9, "{manifold:?}");
+    }
+    let ends = found.iter().flat_map(Manifold::contacts);
+    let along: Vec<f64> = ends
+        .filter(|contact| contact.position_m.x.abs() < 1e-9)
+        .map(|contact| contact.position_m.y)
+        .collect();
+    let (low, high) = along.iter().fold((0.0_f64, 0.0_f64), |(low, high), y| {
+        (low.min(*y), high.max(*y))
+    });
+    assert!(
+        (low + 0.55).abs() < 1e-9 && (high - 0.65).abs() < 1e-9,
+        "{along:?}"
+    );
+    Ok(())
+}
+
+/// Nothing is there beyond the grid or far above it.
+#[test]
+fn a_shape_away_from_the_ground_touches_nothing() -> Result<(), Failure> {
+    let flat = ground(|_, _| 0.0)?;
+    let ball = Shape::sphere(0.3)?;
+    for (x, y, z) in [(5.0, 0.0, 0.0), (0.0, -5.0, 0.0), (0.0, 0.0, -0.31)] {
+        let away = placed(&ball, Vec3::new(x, y, z), Rotation::identity());
+        assert!(manifolds(&flat, &away, 0.0).is_empty());
+    }
+    let near = placed(&ball, Vec3::new(0.0, 0.0, -0.31), Rotation::identity());
+    assert!((deepest_m(&manifolds(&flat, &near, 0.02)) - 0.01).abs() < 1e-12);
+    // Sunk by more than a cell's width, it is still pushed up.
+    let sunk = placed(&ball, Vec3::new(0.05, 0.1, 0.6), Rotation::identity());
+    let found = manifolds(&flat, &sunk, 0.0);
+    assert!((deepest_m(&found) + 0.9).abs() < 1e-9, "{found:?}");
+    assert!(
+        found
+            .iter()
+            .all(|manifold| (manifold.normal.z + 1.0).abs() < 1e-9)
+    );
+    Ok(())
+}
+
+/// The distance of a point from a triangle, m, by the triangle as a thin plate would give it: the
+/// least over its corners, edges and side.
+fn from_triangle_m(point: Vec3<World>, [a, b, c]: [Vec3<World>; 3]) -> f64 {
+    let to_edge = |from: Vec3<World>, to: Vec3<World>| {
+        let along = to - from;
+        let share = ((point - from).dot(along) / along.norm_squared()).clamp(0.0, 1.0);
+        (point - from - along * share).norm()
+    };
+    let edges = [(a, b), (b, c), (c, a)].map(|(from, to)| to_edge(from, to));
+    let normal = (b - a).cross(c - a);
+    let inside = [(a, b), (b, c), (c, a)]
+        .into_iter()
+        .all(|(from, to)| normal.dot((to - from).cross(point - from)) >= 0.0);
+    let side = if inside {
+        ((point - a).dot(normal) / normal.norm()).abs()
+    } else {
+        f64::INFINITY
+    };
+    edges.into_iter().fold(side, f64::min)
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(500))]
+
+    /// On an even slope the grid is a plane: a box meets it everywhere along the slope's normal, as
+    /// deep as the plane, wherever it lies over the seams.
+    #[test]
+    fn a_box_does_not_catch_on_seams(
+        (north_slope, east_slope) in (-0.8..0.8_f64, -0.8..0.8_f64),
+        (x, y, height) in (-0.8..0.8_f64, -0.8..0.8_f64, -0.1..0.02_f64),
+        (yaw, tilt) in (-3.0..3.0_f64, -0.3..0.3_f64),
+    ) {
+        let slope = ground(|north, east| north_slope * north + east_slope * east)
+            .map_err(|error| TestCaseError::fail(error.to_string()))?;
+        let shape = Shape::cuboid([0.6, 0.3, 0.1])
+            .map_err(|error| TestCaseError::fail(error.to_string()))?;
+        let up = Vec3::<World>::new(-north_slope, -east_slope, -1.0);
+        let up = up / up.norm();
+        let turned = EulerAngles { yaw_rad: yaw, pitch_rad: tilt, roll_rad: 0.1 };
+        let q_wp = Rotation::from_euler(turned);
+        let mut above = placed(&shape, Vec3::new(x, y, 0.0), q_wp);
+        // Put its lowest corner at `height` along the normal.
+        let plane = Placed {
+            shape: &Shape::HalfSpace,
+            position_m: Vec3::zero(),
+            q_wp: Rotation::from_matrix(frame(up)).ok_or_else(|| TestCaseError::fail("a frame"))?,
+        };
+        above.position_m += up * (height - distance(&plane, &above).distance_m);
+        let found = manifolds(&slope, &above, 0.03);
+        prop_assert!((deepest_m(&found) - height).abs() < 1e-9, "{found:?}");
+        for manifold in &found {
+            prop_assert!((manifold.normal - up).norm() < 1e-6, "{manifold:?} for {up:?}");
+        }
+    }
+
+    /// Over rough ground a ball whose center is above it is as far from it as from the nearest of
+    /// its triangles.
+    #[test]
+    fn a_ball_meets_the_nearest_of_the_ground(
+        heights in prop::collection::vec(-0.3..0.3_f64, 81),
+        (x, y, above) in (-1.0..1.0_f64, -1.0..1.0_f64, 0.02..0.5_f64),
+    ) {
+        let origin = Vec3::new(-2.0, -2.0, 0.0);
+        let rough = HeightField::new(origin, SPACING_M, [9, 9], &heights)
+            .map_err(|error| TestCaseError::fail(error.to_string()))?;
+        let ball = Shape::sphere(0.4).map_err(|error| TestCaseError::fail(error.to_string()))?;
+        let level_m = rough.height_m(x, y).ok_or_else(|| TestCaseError::fail("a height"))?;
+        let center = Vec3::new(x, y, -level_m - above);
+        let point = |n: usize, e: usize| {
+            let along = |step: usize| f64::from(u32::try_from(step).unwrap_or(0)) * SPACING_M - 2.0;
+            let height = heights.get(n * 9 + e).copied().unwrap_or(f64::NAN);
+            Vec3::new(along(n), along(e), -height)
+        };
+        let cells = (0..8).flat_map(|n| (0..8).map(move |e| (n, e)));
+        let triangles = cells.flat_map(|(n, e)| {
+            let (sw, se) = (point(n, e), point(n, e + 1));
+            let (nw, ne) = (point(n + 1, e), point(n + 1, e + 1));
+            [[sw, se, ne], [sw, ne, nw]]
+        });
+        let nearest = triangles.map(|corners| from_triangle_m(center, corners));
+        let wanted = nearest.fold(f64::INFINITY, f64::min) - 0.4;
+        let found = manifolds(&rough, &placed(&ball, center, Rotation::identity()), 0.2);
+        prop_assert!((deepest_m(&found) - wanted).abs() < 1e-9, "{wanted} m, {found:?}");
+    }
+}
+
+/// A rotation whose `z` axis points against `up`, by rows.
+fn frame(up: Vec3<World>) -> [[f64; 3]; 3] {
+    let z = -up;
+    let side = z.cross(Vec3::new(1.0, 0.0, 0.0));
+    let y = side / side.norm();
+    let x = y.cross(z);
+    [[x.x, y.x, z.x], [x.y, y.y, z.y], [x.z, y.z, z.z]]
+}
