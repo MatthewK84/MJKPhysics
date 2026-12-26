@@ -82,14 +82,18 @@ impl StateHash for Rest {
 
 /// The bodies that hold each other up: for each its group's number, the least of the group's
 /// bodies. The world, body zero, holds everything without joining it.
-fn groups(bodies: usize, points: &[Point], group: &mut Vec<usize>) {
+fn groups(
+    bodies: usize,
+    touching: &(impl Iterator<Item = [usize; 2]> + Clone),
+    group: &mut Vec<usize>,
+) {
     group.clear();
     group.extend(0..bodies);
     // Each pass carries the least number at least one body further.
     for _ in 0..bodies {
         let mut changed = false;
-        for point in points.iter().filter(|point| !point.bodies.contains(&0)) {
-            changed |= join(group, point.bodies);
+        for both in touching.clone().filter(|both| !both.contains(&0)) {
+            changed |= join(group, both);
         }
         if !changed {
             break;
@@ -145,11 +149,17 @@ impl Rests {
 
     /// Before the impulses act: wakes each group one of whose bodies is awake or driven otherwise
     /// than when it fell asleep.
-    pub fn wake(&mut self, movers: &[Mover], reaches_m: &[f64], points: &[Point], dt_s: f64) {
+    pub fn wake(
+        &mut self,
+        movers: &[Mover],
+        reaches_m: &[f64],
+        touching: &(impl Iterator<Item = [usize; 2]> + Clone),
+        dt_s: f64,
+    ) {
         for ((rest, mover), reach_m) in self.rests.iter_mut().zip(movers).zip(reaches_m) {
             rest.watch(mover, *reach_m, dt_s);
         }
-        groups(movers.len(), points, &mut self.group);
+        groups(movers.len(), touching, &mut self.group);
         for body in 1..self.rests.len() {
             let number = self.group.get(body).copied().unwrap_or_default();
             let is_disturbed = !self.all(number, Rest::is_asleep);
@@ -264,7 +274,7 @@ mod tests {
         // In this order one pass carries the least number only one body on.
         let points = [[3, 4], [2, 3], [1, 2], [0, 5], [0, 1]].map(touching);
         let mut group = Vec::new();
-        groups(7, &points, &mut group);
+        groups(7, &points.iter().map(|point| point.bodies), &mut group);
         assert_eq!(group, [0, 1, 1, 1, 1, 5, 6]);
         assert!(!join(&mut group, [1, 4]));
         assert!(join(&mut group, [5, 6]));
@@ -291,7 +301,8 @@ mod tests {
         assert!(points.iter().all(super::Point::is_pushing));
         let reaches_m = [0.1; 5];
         for _ in 0..600 {
-            rests.wake(&movers, &reaches_m, &points, DT_S);
+            let touching = points.iter().map(|point| point.bodies);
+            rests.wake(&movers, &reaches_m, &touching, DT_S);
             rests.settle(&movers, &reaches_m, &points, DT_S);
         }
         let asleep = [0, 1, 2, 3, 4].map(|body| rests.is_asleep(body));
