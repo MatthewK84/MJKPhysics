@@ -351,6 +351,8 @@ position = { value = [0, -166.4, 225.9], unit = "mm", source = "estimates" }
 orientation = { value = [0, 90, 0], unit = "deg", source = "estimates" }
 radius = { value = 5.1, unit = "mm", source = "estimates" }
 length = { value = 235, unit = "mm", source = "estimates" }
+stiffness = { value = 10, unit = "N/mm", source = "estimates" }
+damping = { value = 100, unit = "N s/m", source = "estimates" }
 
 [[collision.parts]]
 name = "right skid"
@@ -359,6 +361,8 @@ position = { value = [0, 166.4, 225.9], unit = "mm", source = "estimates" }
 orientation = { value = [0, 90, 0], unit = "deg", source = "estimates" }
 radius = { value = 5.1, unit = "mm", source = "estimates" }
 length = { value = 235, unit = "mm", source = "estimates" }
+stiffness = { value = 10, unit = "N/mm", source = "estimates" }
+damping = { value = 100, unit = "N s/m", source = "estimates" }
 
 [[collision.parts]]
 name = "motor front right"

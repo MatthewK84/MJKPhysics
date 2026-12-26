@@ -296,6 +296,15 @@ fn what_a_route_file_refuses() {
 }
 
 #[test]
+fn a_route_does_not_start_standing() {
+    let ground = "[ground]\nfriction = 0.5\nstanding = true\n";
+    let found = refused(&file(60.0, 18.0, &format!("{OUT}{HOME}{ground}")));
+    let (path, reason) = found.unwrap_or_default();
+    assert_eq!(path, "ground.standing");
+    assert!(reason.contains("a route starts in flight"), "{reason}");
+}
+
+#[test]
 fn each_kind_of_document_needs_its_kind_of_aircraft() -> Result<(), Failure> {
     let route = load_route("r.toml", &file(60.0, 18.0, &format!("{OUT}{HOME}")))?;
     let quadrotor = load_airframe("q.toml", QUADROTOR)?.airframe;

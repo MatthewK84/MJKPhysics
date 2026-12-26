@@ -114,6 +114,37 @@ fn a_landing_descends_straight_to_the_ground() -> Result<(), Failure> {
     Ok(())
 }
 
+/// Over a slope, takeoff and landing measure from the ground below the vehicle.
+#[test]
+fn a_slope_moves_takeoffs_and_landings_with_the_ground() -> Result<(), Failure> {
+    let start = Vec3::new(0.0, 0.0, 0.0);
+    let there = Vec3::new(20.0, -10.0, -30.0);
+    let mission = [
+        Primitive::Takeoff { altitude_m: 5.0 },
+        waypoint(there, true),
+        Primitive::Takeoff { altitude_m: 7.0 },
+        Primitive::Land,
+    ];
+    // The ground rises 0.5 m for each meter north and 0.25 m for each meter east.
+    let trajectory = Trajectory::plan_over([0.5, 0.25], start, YAW, &mission, CRUISE)?;
+    let landed = Vec3::new(20.0, -10.0, -7.5);
+    assert!(near_vec(trajectory.end().position_m, landed, 1e-12));
+    let descent_s = trajectory.last_leg_s();
+    let above = trajectory.sample(descent_s).position_m;
+    assert!(
+        near_vec(above, Vec3::new(20.0, -10.0, -14.5), 1e-9),
+        "{above:?}"
+    );
+    let leg_s = STOP_FACTOR * 7.0 / CRUISE;
+    assert!(near(trajectory.duration_s() - descent_s, leg_s, 1e-9));
+    assert!(near(
+        Trajectory::plan(start, YAW, &[], CRUISE)?.last_leg_s(),
+        0.0,
+        0.0
+    ));
+    Ok(())
+}
+
 #[test]
 fn a_hold_stops_and_waits_in_place() -> Result<(), Failure> {
     let first = Vec3::new(10.0, 0.0, -10.0);

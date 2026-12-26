@@ -136,12 +136,12 @@ A gust has a `time_s` when the vehicle meets it, its peak `velocity_m_s`, `[nort
 - **The seed sets the turbulence**, so a run repeats to the bit.
 - **Hovering is outside the turbulence model's range**, which assumes fast forward flight
   ([Validity range](models/wind.md#validity-range)).
-- **[Routes](#routes-for-fixed-wing-aircraft) take the same table.** A fixed-wing aircraft starts already
+- **[Routes](#routes-for-fixed-wing-aircraft) take the same table,** without `standing`. A fixed-wing aircraft starts already
   carried by the steady wind, its nose turned into it. The steady wind there must be slower than the aircraft.
 
 ## Ground
 
-`[ground]` puts level ground at height 0 that the vehicle can touch, land on and stand on
+`[ground]` puts ground at height 0, level or sloping, that the vehicle can touch, land on and stand on
 ([Contact](models/contact.md)):
 
 ```toml
@@ -153,15 +153,23 @@ friction = 0.6
 |---|---|---|
 | `friction` | required | The coefficient of friction, from 0 to 5 |
 | `restitution` | optional | The share of the speed at which it is hit that it gives back, from 0 to 1; 0 if absent |
+| `slope_deg` | optional | How steep it is, from 0 to 60 degrees; level if absent |
+| `uphill_deg` | optional | The heading that leads straight up it, degrees clockwise from north; north if absent |
+| `standing` | optional | True if the vehicle starts standing on it with its motors stopped |
 
 - **What touches it** are the shapes in the airframe's
   [`[collision]` table](configuration.md#collision-shapes). An airframe without one is refused.
 - **Two materials meet.** The friction is the geometric mean of the ground's and the vehicle's, and the
   restitution is the larger of the two.
-- **Start in the air.** `start_m` is the airframe's reference point, which stands above the ground: 0.231 m for the
-  X500.
-- **Landing.** `land` still aims at down = 0, which the vehicle cannot reach: it stands on its landing
-  gear while the controller closes the throttle. The motors keep turning at idle, as nothing disarms them.
+- **A slope** runs through the world's origin. `takeoff` climbs to a height above the ground there, and `land`
+  descends to it. Waypoints keep their own heights.
+- **Where it starts.** In the air, `start_m` is the vehicle's center of mass, which has to be clear of the ground: the
+  X500 stands at 0.231 m. With `standing = true` it is the point of the ground below it instead, and the vehicle
+  starts at rest, square to the slope and heading north.
+- **Landing.** `land` aims at the ground itself, which the center of mass cannot reach, so the vehicle comes down
+  on its legs. Once it has touched the ground for 0.2 s on end during the last descent of a mission that ends with
+  `land`, the motors stop. Without that, a vehicle with one leg on a slope would try to level itself and roll
+  over. A pilot who has taken over keeps the motors.
 - **Above the ground nothing changes:** a flight that never touches it is the same to the last bit as
   without it. Its fingerprint is not, since that counts what the ground remembers.
 - **The log.** Each step in which the ground was near, and the vehicle not at rest, has a row in the

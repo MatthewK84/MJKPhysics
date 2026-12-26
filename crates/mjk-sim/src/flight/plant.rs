@@ -532,7 +532,8 @@ impl<const N: usize> LieSystem for VehiclePlant<N> {
                 attitude: base.body.attitude * turn,
                 angular_velocity: base.body.angular_velocity + u.body.angular_velocity,
             },
-            power: base.power + u.power,
+            // A rotor that runs down stops: it does not turn back.
+            power: (base.power + u.power).project(),
             inflow: base.inflow + u.inflow,
         }
     }

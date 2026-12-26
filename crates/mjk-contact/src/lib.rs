@@ -37,7 +37,7 @@ pub use fixed_tree::FixedTree;
 pub use fixture::Fixture;
 pub use hull::{ConvexHull, Face, MAX_HULL_POINTS};
 pub use manifold::{Contact, Feature, Line, MAX_CONTACTS, Manifold, manifold};
-pub use scene::{BodyId, ContactWorld, Material, SceneError, SolveReport, Touch};
+pub use scene::{BodyId, ContactWorld, Material, SceneError, SolveReport, Spring, Touch};
 pub use shape::{Shape, ShapeError};
 pub use sweep::{Impact, impact};
 pub use terrain::{HeightField, TerrainError};

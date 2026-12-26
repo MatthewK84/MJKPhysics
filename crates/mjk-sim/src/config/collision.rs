@@ -1,13 +1,14 @@
 //! The `[collision]` table of an airframe ([#57](https://github.com/MatthewK84/MJKPhysics/issues/57)):
 //! the shapes that touch the ground, and what they are made of.
 
-use mjk_contact::{Fixture, Material, Shape, ShapeError};
+use mjk_contact::{Fixture, Material, Shape, ShapeError, Spring};
 use mjk_core::{EngineError, FieldPath};
 use mjk_math::{EulerAngles, Rotation, Vec3};
 use serde::{Deserialize, Serialize};
 
 use super::parameter::{Parameter, Resolver};
-use super::units::quantities::{ANGLE_RAD, LENGTH_M, PURE};
+use super::units::Quantity;
+use super::units::quantities::{ANGLE_RAD, DAMPING_N_S_M, LENGTH_M, PURE, STIFFNESS_N_M};
 
 /// The largest coefficient of friction a file may give.
 const MAX_FRICTION: f64 = 5.0;
@@ -76,6 +77,10 @@ pub struct CollisionPartConfig {
     pub length: Option<Parameter<f64>>,
     /// Edge lengths of a box, along the part's axes.
     pub size: Option<Parameter<[f64; 3]>>,
+    /// How stiff it is where something touches it, such as a landing leg; hard if absent.
+    pub stiffness: Option<Parameter<f64>>,
+    /// How it is damped there. Needs `stiffness`, and is needed by it.
+    pub damping: Option<Parameter<f64>>,
 }
 
 /// One shape of an airframe.
@@ -85,6 +90,8 @@ pub struct CollisionPart {
     pub name: String,
     /// The shape and its place, from the airframe's reference point, m.
     pub fixture: Fixture,
+    /// How it gives way at each point where something touches it; none if it is hard.
+    pub spring: Option<Spring>,
 }
 
 /// What of an airframe touches the ground.
@@ -127,6 +134,7 @@ impl CollisionConfig {
             material: Material {
                 friction,
                 restitution,
+                spring: None,
             },
             parts,
         })
@@ -177,7 +185,37 @@ impl CollisionPartConfig {
                 position_m: Vec3::from_array(position_m),
                 q_bp,
             },
+            spring: self.spring(resolver, path)?,
         })
+    }
+
+    fn spring(
+        &self,
+        resolver: &mut Resolver<'_>,
+        path: &FieldPath,
+    ) -> Result<Option<Spring>, EngineError> {
+        let (stiffness, damping) = match (&self.stiffness, &self.damping) {
+            (None, None) => return Ok(None),
+            (Some(stiffness), Some(damping)) => (stiffness, damping),
+            (Some(_), None) => {
+                return Err(resolver.error(path.key("damping"), "missing beside `stiffness`"));
+            }
+            (None, Some(_)) => {
+                return Err(resolver.error(path.key("stiffness"), "missing beside `damping`"));
+            }
+        };
+        let mut positive = |name: &str, given: &Parameter<f64>, quantity: Quantity| {
+            let field = path.key(name);
+            let value = resolver.si(&field, given, quantity)?;
+            if value > 0.0 {
+                return Ok(value);
+            }
+            Err(resolver.error(field.key("value"), "must be positive"))
+        };
+        Ok(Some(Spring {
+            stiffness_n_m: positive("stiffness", stiffness, STIFFNESS_N_M)?,
+            damping_n_s_m: positive("damping", damping, DAMPING_N_S_M)?,
+        }))
     }
 
     /// Refuses a measure that is missing or that the shape does not have.

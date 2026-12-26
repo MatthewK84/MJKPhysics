@@ -22,8 +22,8 @@ use mjk_aero::propulsion::{BatteryError, Bus, CutoffEvent, EscState, PowerState}
 use mjk_aero::rotor::RotorError;
 use mjk_dynamics::mass::MassProperties;
 use mjk_dynamics::{
-    Clock, LieSystem, Loads, Model, RigidBodyCoordinates, RigidBodyState, RigidBodyTangent,
-    StateDerivative, System, derivative,
+    Clock, Coordinates, LieSystem, Loads, Model, RigidBodyCoordinates, RigidBodyState,
+    RigidBodyTangent, StateDerivative, System, derivative,
 };
 use mjk_env::wind::WindSample;
 use mjk_env::{Air, Gravity};
@@ -485,7 +485,8 @@ impl LieSystem for FixedWingPlant {
                 attitude: base.body.attitude * turn,
                 angular_velocity: base.body.angular_velocity + u.body.angular_velocity,
             },
-            power: base.power + u.power,
+            // A propeller that runs down stops: it does not turn back.
+            power: (base.power + u.power).project(),
             servos: base.servos + u.servos,
         }
     }

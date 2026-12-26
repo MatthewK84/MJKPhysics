@@ -37,7 +37,7 @@ use crate::config::{
     Action, Airframe, Assertion, Check, Event, RotorChoice, Scenario, rotor_span_m, sea_level,
 };
 use crate::flight::fixed_wing::AircraftError;
-use crate::flight::ground::{CONTACT_CHANNELS, GroundContact, GroundError};
+use crate::flight::ground::{CONTACT_CHANNELS, GroundContact, GroundError, standing};
 use crate::flight::plant::{PlantState, VehiclePlant};
 use crate::flight::vehicle::{Flight, FlightError, OUTER_HZ};
 use crate::log::{ColumnLog, LogError};
@@ -293,6 +293,29 @@ pub struct Session {
     touchdown: Option<Touchdown>,
 }
 
+/// Puts the scenario's ground under `flight`, and gives the state it starts in: standing on the
+/// ground with its motors stopped if the scenario says so, and else in trimmed hover.
+fn start(
+    flight: &mut Flight<ROTORS>,
+    scenario: &Scenario,
+    airframe: &Airframe,
+) -> Result<PlantState<ROTORS>, FlyError> {
+    if let Some(ground) = &scenario.ground {
+        let contact = GroundContact::new(airframe, ground).map_err(FlyError::Ground)?;
+        flight.set_ground(contact);
+        if scenario.lands {
+            flight.stop_when_landed(scenario.trajectory.last_leg_s());
+        }
+    }
+    match scenario.ground.as_ref().filter(|ground| ground.standing) {
+        None => flight.hover_at(scenario.start_m).map_err(FlyError::Flight),
+        Some(ground) => {
+            let body = standing(airframe, ground, scenario.start_m).map_err(FlyError::Ground)?;
+            Ok(flight.stopped_at(body))
+        }
+    }
+}
+
 impl Session {
     /// `scenario` with `airframe` at tick 0: in trimmed hover at the start, under the controller
     /// its file names, every rotor with the scenario's rotor model and inflow or else its
@@ -318,18 +341,12 @@ impl Session {
         };
         let mut flight = Flight::from_airframe(airframe, choice, sea_level(), PHYSICS_HZ, mode)
             .map_err(FlyError::Flight)?;
-        let mut start = flight
-            .hover_at(scenario.start_m)
-            .map_err(FlyError::Flight)?;
+        let mut start = start(&mut flight, scenario, airframe)?;
         if let Some(wind) = &scenario.wind {
             let field = wind
                 .field(rotor_span_m(airframe), scenario.seed)
                 .map_err(FlyError::Wind)?;
             flight.set_wind(field, -scenario.start_m.z);
-        }
-        if let Some(ground) = &scenario.ground {
-            let contact = GroundContact::new(airframe, ground).map_err(FlyError::Ground)?;
-            flight.set_ground(contact);
         }
         let events = scenario.events.clone();
         let applied = apply_due(&events, 0, 0, &mut start.body);

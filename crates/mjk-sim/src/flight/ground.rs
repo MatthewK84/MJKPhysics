@@ -6,9 +6,12 @@
 
 use std::fmt;
 
-use mjk_contact::{BodyId, ContactWorld, Fixture, Material, SceneError, Shape, SolveReport, Touch};
+use mjk_contact::{
+    BodyId, ContactWorld, Fixture, Material, Placed, SceneError, Shape, SolveReport, Touch,
+    distance,
+};
 use mjk_dynamics::{RigidBodyCoordinates, RigidBodyState};
-use mjk_math::{Rotation, StateHash, StateHasher, Vec3};
+use mjk_math::{StateHash, StateHasher, Vec3, World};
 
 use crate::config::{Airframe, Collision, Ground};
 use crate::log::Channel;
@@ -78,9 +81,47 @@ fn shapes(airframe: &Airframe, collision: &Collision) -> Vec<(Fixture, Material)
         position_m: part.fixture.position_m - cg_m,
         ..part.fixture.clone()
     });
+    let springs = collision.parts.iter().map(|part| part.spring);
     shifted
-        .map(|fixture| (fixture, collision.material))
+        .zip(springs)
+        .map(|(fixture, spring)| {
+            let material = Material {
+                spring,
+                ..collision.material
+            };
+            (fixture, material)
+        })
         .collect()
+}
+
+/// Where an aircraft of `airframe` stands on `ground` heading north, its center of mass above the
+/// point `at_m` of it: the lowest of its shapes just touches.
+///
+/// # Errors
+///
+/// [`GroundError::NoShapes`] if the airframe does not say what of it touches the ground.
+pub fn standing(
+    airframe: &Airframe,
+    ground: &Ground,
+    at_m: Vec3<World>,
+) -> Result<RigidBodyState, GroundError> {
+    let collision = airframe.collision.as_ref().ok_or(GroundError::NoShapes)?;
+    let sunk = RigidBodyState::at_rest(at_m, ground.attitude());
+    let surface = Placed {
+        shape: &Shape::HalfSpace,
+        position_m: at_m,
+        q_wp: ground.attitude(),
+    };
+    let lowest_m = shapes(airframe, collision)
+        .iter()
+        .map(|(fixture, _)| distance(&surface, &fixture.placed(&sunk)).distance_m)
+        .fold(0.0, f64::min);
+    // Straight up takes it farther than along the ground's normal.
+    let up = surface.q_wp.rotate(Vec3::new(0.0, 0.0, 1.0)).z;
+    Ok(RigidBodyState {
+        position_m: at_m + Vec3::new(0.0, 0.0, lowest_m / up),
+        ..sunk
+    })
 }
 
 impl GroundContact {
@@ -92,8 +133,8 @@ impl GroundContact {
     pub fn new(airframe: &Airframe, ground: &Ground) -> Result<Self, GroundError> {
         let collision = airframe.collision.as_ref().ok_or(GroundError::NoShapes)?;
         let mut world = ContactWorld::new();
-        let level = (Vec3::zero(), Rotation::identity());
-        world.add_fixed(Shape::HalfSpace, level, ground.material);
+        let place = (Vec3::zero(), ground.attitude());
+        world.add_fixed(Shape::HalfSpace, place, ground.material);
         let aircraft = world
             .add_body(&airframe.mass, &shapes(airframe, collision))
             .map_err(GroundError::Scene)?;

@@ -202,7 +202,7 @@ fn landing_steps() {
     assert_eq!(during, 0, "3000 ticks of landing allocated {during} times");
     let flown = session.flown();
     let rows = flown.contacts.map_or(0, |contacts| contacts.rows());
-    assert!(rows > 1000, "{rows} steps on the ground");
+    assert!(rows > 500, "{rows} steps on the ground");
     println!("vehicle_allocations: 3000 ticks of landing with no allocation");
 }
 

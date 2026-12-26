@@ -336,6 +336,20 @@ pub mod quantities {
     );
     /// Force, N.
     pub const FORCE_N: Quantity = quantity("a force", FORCE, "N", "N, gf or kgf");
+    /// Stiffness, N/m.
+    pub const STIFFNESS_N_M: Quantity = quantity(
+        "a stiffness",
+        FORCE.times(LENGTH.power(-1)),
+        "N/m",
+        "N/m or N/mm",
+    );
+    /// Damping, N·s/m.
+    pub const DAMPING_N_S_M: Quantity = quantity(
+        "a damping constant",
+        FORCE.times(TIME).times(LENGTH.power(-1)),
+        "N·s/m",
+        "N s/m",
+    );
     /// Time, s.
     pub const TIME_S: Quantity = quantity("a time", TIME, "s", "s or ms");
     /// Rate, 1/s.

@@ -211,10 +211,14 @@ The mass properties are built up from these parts: `mass.components[#]` below.
 | `collision.parts[1].orientation` | [0, 90, 0] | `deg` | [0, 1.5708, 0] rad | — | `illustrative` |
 | `collision.parts[1].radius` | 6.4 | `mm` | 0.0064 m | — | `illustrative` |
 | `collision.parts[1].length` | 191 | `mm` | 0.191 m | — | `illustrative` |
+| `collision.parts[1].stiffness` | 5 | `N/mm` | 5000 N/m | — | `illustrative` |
+| `collision.parts[1].damping` | 50 | `N s/m` | 50 N·s/m | — | `illustrative` |
 | `collision.parts[2].position` | [0, 111, 133.6] | `mm` | [0, 0.111, 0.1336] m | — | `illustrative` |
 | `collision.parts[2].orientation` | [0, 90, 0] | `deg` | [0, 1.5708, 0] rad | — | `illustrative` |
 | `collision.parts[2].radius` | 6.4 | `mm` | 0.0064 m | — | `illustrative` |
 | `collision.parts[2].length` | 191 | `mm` | 0.191 m | — | `illustrative` |
+| `collision.parts[2].stiffness` | 5 | `N/mm` | 5000 N/m | — | `illustrative` |
+| `collision.parts[2].damping` | 50 | `N s/m` | 50 N·s/m | — | `illustrative` |
 | `collision.parts[3].position` | [159.1, 159.1, -22] | `mm` | [0.1591, 0.1591, -0.022] m | — | `illustrative` |
 | `collision.parts[3].radius` | 14 | `mm` | 0.014 m | — | `illustrative` |
 | `collision.parts[4].position` | [-159.1, -159.1, -22] | `mm` | [-0.1591, -0.1591, -0.022] m | — | `illustrative` |

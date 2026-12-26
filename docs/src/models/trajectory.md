@@ -25,7 +25,7 @@ Cholesky factorization (Richter, Bry and Roy).
 | Waypoint | A point flown through, or stopped at, with a new heading or the same one |
 | Hold for a time | A stop where the vehicle is, and a rest there for that long |
 | Orbit a center | A stop at the nearest point of the circle, then a point every 30° or less, flown through at the center's height, keeping the heading |
-| Land | A stop straight below the vehicle on the ground, `z = 0` |
+| Land | A stop straight below the vehicle on the ground |
 
 The mission always starts at rest and ends at rest. Sampling the trajectory evaluates one segment
 and allocates nothing. Before the start it gives the start at rest, after the end the end at rest,
@@ -42,8 +42,9 @@ and at a NaN time NaN everywhere.
    it (up to 1.2 times on the tested orbit's final segments).
 3. **Stops are at rest to jerk.** Velocity, acceleration and jerk are zero where the vehicle stops.
    Snap is not, and it may jump there.
-4. **The ground is not modeled here.** Takeoff and land measure height from `z = 0`, and nothing
-   stops a waypoint below it. Ground contact arrives with M5.
+4. **The ground is a plane.** Takeoff and land measure height from `z = 0`, or from the slope that the
+   [scenario's ground](../scenarios.md#ground) has. Nothing stops a waypoint below it: the ground does that when
+   the vehicle gets there ([Contact](contact.md)).
 5. **Every run is solved dense.** A mission becomes at most 256 points, and an orbit flies at most
    10 turns, so each system has fewer than 800 unknowns.
 

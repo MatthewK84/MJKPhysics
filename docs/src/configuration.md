@@ -407,6 +407,8 @@ airframe without the table flies as before and cannot be used over a ground.
 | | `radius` | length | Of a sphere or capsule, which need it. Positive. |
 | | `length` | length | Of a capsule along its z axis, between the centers of its ends. Positive. |
 | | `size` | length, vector | Edge lengths of a box. Positive. |
+| | `stiffness` | stiffness, `N/m` or `N/mm` | Of a part that gives way, such as a landing leg, at each point where it is touched. Positive. |
+| | `damping` | damping constant, `N s/m` | The damper beside that spring. Positive. Each needs the other. |
 
 ## Warnings
 

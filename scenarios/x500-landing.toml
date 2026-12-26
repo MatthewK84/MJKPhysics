@@ -1,6 +1,6 @@
 # The Holybro X500 V2 let down onto the ground and standing there (#57): it starts in the air, climbs,
-# holds and lands on its skids. Its reference point stands 0.231 m above the ground, so the landing's
-# goal at height 0 is out of reach and the controller closes the throttle.
+# holds and lands on its skids. Its reference point stands 0.231 m above the ground, and its motors stop
+# once it stands there.
 schema_version = 1
 kind = "scenario"
 name = "x500-landing"

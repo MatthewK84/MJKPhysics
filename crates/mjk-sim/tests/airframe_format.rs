@@ -2,7 +2,7 @@
 //! quantity; every part of an airframe loads into SI values or is refused with the field at
 //! fault; and the generated page lists every parameter with its source.
 
-use mjk_contact::Shape;
+use mjk_contact::{Shape, Spring};
 use mjk_core::EngineError;
 use mjk_math::Vec3;
 use mjk_sim::config::units::{Dimension, UnitError, parse_unit, quantities};
@@ -984,6 +984,8 @@ fn colliding(friction: f64, part: &str) -> String {
         .replace("MM", &own("[1, 2, 3]", "mm"))
         .replace("DEG", &own("[0, 90, 0]", "deg"))
         .replace("CM", &own("4", "cm"))
+        .replace("SPRING", &own("2", "N/mm"))
+        .replace("DAMPER", &own("30", "N s/m"))
         .replace("ZERO", &own("0", "cm"));
     let valid = VALID.replacen("schema_version = 1", "schema_version = 2", 1);
     format!(
@@ -1058,6 +1060,55 @@ fn bad_collision_shapes_are_refused() {
     for (friction, shape, path, reason) in cases {
         let (at, said) = refusal(Some(colliding(friction, &shape))).expect("a refusal");
         assert_eq!(at, path, "{said}");
+        assert!(said.contains(reason), "{said}");
+    }
+}
+
+/// A part gives way if it has both a stiffness and a damping, both positive.
+#[test]
+fn collision_parts_can_be_springy() {
+    let ball = "name = \"foot\"\nshape = \"sphere\"\nposition = MM\nradius = CM\n";
+    let with = |extra: &str| colliding(0.5, &format!("{ball}{extra}"));
+    let spring = |text: String| {
+        let collision = load(&text).expect("it loads").airframe.collision;
+        collision.and_then(|own| own.parts.first().and_then(|part| part.spring))
+    };
+    assert_eq!(spring(with("")), None);
+    let given = Spring {
+        stiffness_n_m: 2000.0,
+        damping_n_s_m: 30.0,
+    };
+    let both = "stiffness = SPRING\ndamping = DAMPER\n";
+    assert_eq!(spring(with(both)), Some(given));
+    for (extra, field, reason) in [
+        (
+            "stiffness = SPRING\n",
+            "damping",
+            "missing beside `stiffness`",
+        ),
+        (
+            "damping = DAMPER\n",
+            "stiffness",
+            "missing beside `damping`",
+        ),
+        (
+            "stiffness = { value = 0, unit = \"N/m\", source = \"sheet\" }\ndamping = DAMPER\n",
+            "stiffness.value",
+            "must be positive",
+        ),
+        (
+            "stiffness = SPRING\ndamping = { value = -1, unit = \"N s/m\", source = \"sheet\" }\n",
+            "damping.value",
+            "must be positive",
+        ),
+        (
+            "stiffness = CM\ndamping = DAMPER\n",
+            "stiffness.unit",
+            "a stiffness",
+        ),
+    ] {
+        let (at, said) = refusal(Some(with(extra))).expect("a refusal");
+        assert_eq!(at, format!("collision.parts[0].{field}"), "{said}");
         assert!(said.contains(reason), "{said}");
     }
 }
@@ -1239,7 +1290,7 @@ fn the_published_page_matches_the_example_airframe() {
 fn the_page_lists_every_parameter_with_its_source() {
     let loaded = load(EXAMPLE).expect("loads");
     let page = airframe_page(&loaded);
-    assert_eq!(loaded.parameters.len(), 104 + 3 * 18 + 1 + 20);
+    assert_eq!(loaded.parameters.len(), 104 + 3 * 18 + 1 + 24);
     for record in &loaded.parameters {
         let row = format!(
             "| `{}` | {} | `{}` | {} |",
