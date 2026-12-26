@@ -24,17 +24,17 @@ fn product([a, b]: Complex, [c, d]: Complex) -> Complex {
     [a * c - b * d, a * d + b * c]
 }
 
-/// `exp(−i·angle)`.
+/// `exp(i·angle)`.
 fn turned(angle: f64) -> Complex {
-    [libm::cos(angle), -libm::sin(angle)]
+    [libm::cos(angle), libm::sin(angle)]
 }
 
-/// The discrete Fourier transform of `values`, whose length is [`SEGMENT`], in place.
+/// The discrete Fourier transform of `values`, whose length is [`SEGMENT`], in place. It turns the way
+/// `exp(i·angle)` does; a real signal's power is the same either way.
 fn transform(values: &mut [Complex]) {
     for (index, reversed) in (0..SEGMENT).map(|i| (i, reversed(i))) {
-        if index < reversed {
-            values.swap(index, reversed);
-        }
+        // Each pair changes places once: from its other end this swaps a value with itself.
+        values.swap(index, index.max(reversed));
     }
     let mut half = 1_usize;
     for doubling in 0..LOG_SEGMENT {
