@@ -25,6 +25,7 @@ use mjk_sim::validation::rotor_drag::{self, rotor_drag_study};
 use mjk_sim::validation::rotor_tiers::{self, rotor_tiers_study};
 use mjk_sim::validation::skywalker_x8::{self, skywalker_study};
 use mjk_sim::validation::tier_mission::{self, tier_mission_study};
+use mjk_sim::validation::turbulence::{self, turbulence_study};
 use mjk_sim::validation::wing_routes::{self, wing_routes_study};
 
 use crate::args::Study;
@@ -106,6 +107,15 @@ fn skywalker_table() -> Result<Table, String> {
     )
 }
 
+/// The turbulence beside the published spectra.
+fn turbulence_table() -> Result<Table, String> {
+    tabulate(
+        turbulence_study(),
+        |rows| turbulence::markdown(rows),
+        |rows| turbulence::passed(rows),
+    )
+}
+
 /// A rotor whose induced flow is a state, beside the quasi-steady solve.
 fn dynamic_inflow_table() -> Result<Table, String> {
     tabulate(
@@ -162,6 +172,7 @@ fn tabulated(study: Study) -> Result<Table, String> {
         Study::WingRoutes => wing_routes_table(),
         Study::SkywalkerX8 => skywalker_table(),
         Study::Aerosonde => tabulate(aerosonde_study(), aerosonde::markdown, aerosonde::passed),
+        Study::Turbulence => turbulence_table(),
         Study::TierMission => tier_mission_table(),
         Study::Multirotor => tabulate(multirotor_study(), multirotor::markdown, multirotor::passed),
     }

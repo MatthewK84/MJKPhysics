@@ -29,8 +29,8 @@ gravity model matches the exact field of the WGS-84 ellipsoid to $`1.5\times10^{
    uses it as height above the WGS-84 ellipsoid: the two differ by the geoid height, at most
    about 100 m, which changes gravity by about $`3\times10^{-5}`$ of its value.
 2. **Air is a still, dry ideal gas** of constant composition below 20 km, as the standard
-   defines it. Humidity and weather are not modeled; wind arrives with
-   [#53](https://github.com/MatthewK84/MJKPhysics/issues/53).
+   defines it. Humidity and weather are not modeled; the air's motion has its own page,
+   [Wind and turbulence](wind.md).
 3. **A temperature offset shifts every layer equally.** Sea-level pressure stays 101 325 Pa,
    and pressure follows from hydrostatic balance with the warmer or colder air.
 4. **Gravity points along** $`+\mathbf{z}_W`$, on the flat earth of the

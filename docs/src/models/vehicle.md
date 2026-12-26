@@ -266,8 +266,8 @@ braking included.
   solve, not with a flight test or a measured rotor of this size.
 - **Rotor inertia across its axis** is lumped into the body's mass properties; only the inertia
   about the spin axis is carried apart.
-- **The air does not change with altitude**, and there is no wind before
-  [#53](https://github.com/MatthewK84/MJKPhysics/issues/53).
+- **The air does not change with altitude**, and it is still: the [wind](wind.md) reaches the
+  vehicle with [#54](https://github.com/MatthewK84/MJKPhysics/issues/54).
 - **No ground contact** before [#55](https://github.com/MatthewK84/MJKPhysics/issues/55).
 - **Lag-tier motors** give no spin-up reaction.
 

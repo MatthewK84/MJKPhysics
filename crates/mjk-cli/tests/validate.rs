@@ -20,6 +20,7 @@ const FLIGHT_CONTROL: &str = include_str!("../../../docs/src/validation/flight-c
 const GEOMETRIC_CONTROL: &str = include_str!("../../../docs/src/validation/geometric-control.md");
 const WING_ROUTES: &str = include_str!("../../../docs/src/validation/wing-routes.md");
 const SKYWALKER_X8: &str = include_str!("../../../docs/src/validation/skywalker-x8.md");
+const TURBULENCE: &str = include_str!("../../../docs/src/validation/turbulence.md");
 const AEROSONDE: &str = include_str!("../../../docs/src/validation/aerosonde.md");
 const MULTIROTOR: &str = include_str!("../../../docs/src/validation/multirotor.md");
 
@@ -46,6 +47,7 @@ fn each_study_is_byte_identical_and_matches_the_book() {
         ("wing-routes", WING_ROUTES),
         ("skywalker-x8", SKYWALKER_X8),
         ("aerosonde", AEROSONDE),
+        ("turbulence", TURBULENCE),
     ];
     for (study, published) in studies {
         let first = mjk(&["validate", study]).expect("the mjk binary runs");
@@ -97,13 +99,14 @@ fn validate_writes_every_table_byte_identically_and_as_published() {
         ("wing-routes.md", WING_ROUTES),
         ("skywalker-x8.md", SKYWALKER_X8),
         ("aerosonde.md", AEROSONDE),
+        ("turbulence.md", TURBULENCE),
         ("multirotor.md", MULTIROTOR),
     ];
     for dir in [&first, &second] {
         let output = mjk(&["validate", "--out", &dir.to_string_lossy()]).expect("runs");
         assert!(output.status.success(), "{output:?}");
         let listing = String::from_utf8_lossy(&output.stdout);
-        assert_eq!(listing.lines().count(), 17, "{listing}");
+        assert_eq!(listing.lines().count(), published.len(), "{listing}");
         assert!(
             listing.lines().all(|line| line.starts_with("pass  ")),
             "{listing}"
@@ -149,7 +152,7 @@ fn unknown_studies_and_options_are_usage_errors() {
         ),
         (
             &["validate", "fly"][..],
-            "geometric-control, wing-routes, skywalker-x8, aerosonde and tier-mission",
+            "geometric-control, wing-routes, skywalker-x8, aerosonde, turbulence and tier-mission",
         ),
         (&["validate", "--out"][..], "--out takes a directory"),
         (&["validate", "--suite"][..], "--suite takes a suite"),

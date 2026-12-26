@@ -22,4 +22,5 @@ pub mod rotor_drag;
 pub mod rotor_tiers;
 pub mod skywalker_x8;
 pub mod tier_mission;
+pub mod turbulence;
 pub mod wing_routes;

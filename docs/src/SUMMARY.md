@@ -29,6 +29,7 @@
   - [Rigid-body dynamics](models/rigid-body.md)
   - [Integrators](models/integrators.md)
   - [Atmosphere and gravity](models/atmosphere.md)
+  - [Wind and turbulence](models/wind.md)
   - [Motor and ESC](models/motor.md)
   - [Battery](models/battery.md)
   - [Propeller (BEMT)](models/propeller.md)

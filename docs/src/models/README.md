@@ -36,7 +36,7 @@ planned pages so IDs never collide.
 | Trim | `TRIM` | [#47](https://github.com/MatthewK84/MJKPhysics/issues/47), [page](trim.md) |
 | Linearization and modes | `LIN` | [#48](https://github.com/MatthewK84/MJKPhysics/issues/48), [page](modes.md) |
 | Fixed-wing autopilot | `FWC` | [#49](https://github.com/MatthewK84/MJKPhysics/issues/49), [control loops](fixed-wing-control.md), [routes](fixed-wing-routes.md) |
-| Wind and turbulence | `WIND` | [#53](https://github.com/MatthewK84/MJKPhysics/issues/53) |
+| Wind and turbulence | `WIND` | [#53](https://github.com/MatthewK84/MJKPhysics/issues/53), [page](wind.md) |
 | Collision detection | `COL` | [#55](https://github.com/MatthewK84/MJKPhysics/issues/55) |
 | Contact solver | `CON` | [#57](https://github.com/MatthewK84/MJKPhysics/issues/57) |
 | Joints and slung payloads | `JNT` | [#59](https://github.com/MatthewK84/MJKPhysics/issues/59) |
