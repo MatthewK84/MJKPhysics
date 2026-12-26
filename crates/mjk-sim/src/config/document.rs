@@ -2,9 +2,9 @@
 
 use mjk_core::{EngineError, FieldPath, Segment};
 use serde::de::DeserializeOwned;
-use toml::de::DeTable;
+use toml::de::{DeTable, DeValue};
 
-use super::reader::{ReadError, Reader};
+use super::reader::{ReadError, Reader, integer};
 
 /// Oldest `schema_version` this build reads.
 pub const OLDEST_SCHEMA_VERSION: i64 = 1;
@@ -43,9 +43,9 @@ impl DocumentKind {
 
 /// True if the header of `text` names `kind`; false for one that cannot be read.
 pub(crate) fn is_kind(text: &str, kind: DocumentKind) -> bool {
-    toml::from_str::<toml::Table>(text).is_ok_and(|table| {
-        let named = table.get("kind").and_then(toml::Value::as_str);
-        named == Some(kind.name())
+    DeTable::parse(text).is_ok_and(|table| {
+        let named = table.get_ref().get("kind").map(toml::Spanned::get_ref);
+        matches!(named, Some(DeValue::String(name)) if *name == kind.name())
     })
 }
 
@@ -59,24 +59,22 @@ pub(crate) fn parse_document<T: DeserializeOwned>(
     text: &str,
     kind: DocumentKind,
 ) -> Result<T, EngineError> {
-    let table: toml::Table =
-        toml::from_str(text).map_err(|error| syntax_error(document, text, &error))?;
-    check_header(document, &table, kind)?;
     let root = DeTable::parse(text).map_err(|error| syntax_error(document, text, &error))?;
-    serde_path_to_error::deserialize(Reader::new(root))
-        .map_err(|error| shape_error(document, text, &error))
+    check_header(document, root.get_ref(), kind)?;
+    T::deserialize(Reader::new(root)).map_err(|error| shape_error(document, text, error))
 }
 
 fn check_header(
     document: &str,
-    table: &toml::Table,
+    table: &DeTable<'_>,
     kind: DocumentKind,
 ) -> Result<(), EngineError> {
     let version_path = FieldPath::root().key("schema_version");
-    let version = match table.get("schema_version") {
-        Some(toml::Value::Integer(version)) => *version,
+    let version = match table.get("schema_version").map(toml::Spanned::get_ref) {
+        // One too large for an integer is newer than any this build reads.
+        Some(DeValue::Integer(version)) => integer(version).unwrap_or(i64::MAX),
         Some(other) => {
-            let found = other.type_str();
+            let found = type_name(other);
             return Err(EngineError::config(
                 document,
                 version_path,
@@ -94,15 +92,15 @@ fn check_header(
     check_version(document, version_path, version, kind)?;
     let kind_path = FieldPath::root().key("kind");
     let expected = kind.name();
-    match table.get("kind") {
-        Some(toml::Value::String(found)) if found == expected => Ok(()),
-        Some(toml::Value::String(found)) => Err(EngineError::config(
+    match table.get("kind").map(toml::Spanned::get_ref) {
+        Some(DeValue::String(found)) if *found == expected => Ok(()),
+        Some(DeValue::String(found)) => Err(EngineError::config(
             document,
             kind_path,
             format!("expected \"{expected}\" for this loader; found \"{found}\""),
         )),
         Some(other) => {
-            let found = other.type_str();
+            let found = type_name(other);
             Err(EngineError::config(
                 document,
                 kind_path,
@@ -114,6 +112,19 @@ fn check_header(
             kind_path,
             format!("missing; add `kind = \"{expected}\"`"),
         )),
+    }
+}
+
+/// What TOML calls the type of `value`.
+fn type_name(value: &DeValue<'_>) -> &'static str {
+    match value {
+        DeValue::String(_) => "string",
+        DeValue::Integer(_) => "integer",
+        DeValue::Float(_) => "float",
+        DeValue::Boolean(_) => "boolean",
+        DeValue::Datetime(_) => "datetime",
+        DeValue::Array(_) => "array",
+        DeValue::Table(_) => "table",
     }
 }
 
@@ -181,34 +192,18 @@ fn syntax_error(document: &str, text: &str, error: &toml::de::Error) -> EngineEr
     )
 }
 
-fn shape_error(
-    document: &str,
-    text: &str,
-    error: &serde_path_to_error::Error<ReadError>,
-) -> EngineError {
-    let inner = error.inner();
-    EngineError::config(
-        document,
-        field_path(error.path(), &inner.message),
-        located(text, &inner.message, inner.offset),
-    )
+fn shape_error(document: &str, text: &str, error: ReadError) -> EngineError {
+    let reason = located(text, &error.message, error.offset);
+    let way = error.inside.into_iter().rev().collect();
+    EngineError::config(document, field_at(way, &error.message), reason)
 }
 
-/// The field a deserialization error names: serde's path to it and, for serde's "unknown field"
-/// error, the unknown key itself. `message` is the error's message.
+/// The field a deserialization error names: the way to it and, for serde's "unknown field" error,
+/// the unknown key itself. `message` is the error's message.
 ///
 /// Front ends use it for documents in other formats, such as the JSON of a recorded run.
 #[must_use]
-pub fn field_path(path: &serde_path_to_error::Path, message: &str) -> FieldPath {
-    let mut segments: Vec<Segment> = path
-        .iter()
-        .filter_map(|segment| match segment {
-            serde_path_to_error::Segment::Map { key } => Some(Segment::Key(key.clone())),
-            serde_path_to_error::Segment::Seq { index } => Some(Segment::Index(*index)),
-            serde_path_to_error::Segment::Enum { variant } => Some(Segment::Key(variant.clone())),
-            serde_path_to_error::Segment::Unknown => None,
-        })
-        .collect();
+pub fn field_at(mut segments: Vec<Segment>, message: &str) -> FieldPath {
     if let Some(unknown) = unknown_field(message) {
         // Point at the unknown key itself, unless the path already ends with it.
         let key = Segment::Key(unknown);

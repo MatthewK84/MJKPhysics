@@ -180,7 +180,7 @@ to review (below).
 - **Rust.** `cargo-deny` fails the build on any RustSec advisory (vulnerable, unmaintained or
   unsound crates), a yanked crate, a license outside MIT, Apache-2.0 and Unicode-3.0, two versions
   of one crate, a wildcard version, or a source other than crates.io. Engine crates may depend on
-  only four external crates (`libm`, `serde`, `serde_path_to_error`, `toml`), enforced by the
+  only three external crates (`libm`, `serde`, `toml`), enforced by the
   layering check.
 - **npm.** Versions are pinned exactly, and `npm audit` must report nothing.
 - **Updates.** Dependabot proposes a release only once it is 14 days old, so a compromised or

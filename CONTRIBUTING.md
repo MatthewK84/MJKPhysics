@@ -252,8 +252,8 @@ updates are never delayed.
 
 Crates form layers (`mjk-core` → `mjk-math` → … → `mjk-sim` → front ends). `cargo xtask layering`
 rejects any dependency outside a crate's allowed set, and engine crates may use only `libm`,
-`serde`, `serde_path_to_error` and `toml` as external dependencies outside of tests. Adding a crate or an engine dependency means updating
-the rule table in `xtask/src/layering.rs` and recording the decision in an architecture decision
+`serde` and `toml` as external dependencies outside of tests. Adding a crate or an engine
+dependency means updating the rule table in `xtask/src/layering.rs` and recording the decision in an architecture decision
 record ([#6](https://github.com/MatthewK84/MJKPhysics/issues/6)).
 
 ## TypeScript and JavaScript coding standard

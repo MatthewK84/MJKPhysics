@@ -72,3 +72,11 @@ versioned headers, rejection of unknown fields, field-path messages and plausibi
   crate written for exactly this job.
 - **Hand-written `Deserialize` implementations instead of serde's derive.** Far more code for
   each format change, with more room for error.
+
+## Amendment: paths without `serde_path_to_error`
+
+`serde_path_to_error` wraps every type that is read, which the compiler builds once per type: 22 of the 490 KB
+of the browser's engine. For [#57](https://github.com/MatthewK84/MJKPhysics/issues/57), which adds much code to it, the
+configuration reader collects the path itself while an error leaves the values it is in. Messages stay the
+same. The engine's allowlist is `libm`, `serde` and `toml`; only `mjk-cli` still uses the crate, for
+run logs.

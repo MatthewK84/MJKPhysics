@@ -1,8 +1,8 @@
 //! `mjk replay`: flies a recorded run again with its recorded inputs, and checks that every
 //! sample, every checkpoint and the final fingerprint come out the same, to the bit.
 
-use mjk_core::{EngineError, FieldPath};
-use mjk_sim::config::field_path;
+use mjk_core::{EngineError, FieldPath, Segment};
+use mjk_sim::config::field_at;
 use mjk_sim::run_log::{ReplayError, RunLog, replay_run};
 
 use crate::exit::{Exit, Failure};
@@ -38,6 +38,18 @@ pub fn run(path: &str) -> Result<Exit, Failure> {
     }
 }
 
+/// The way to a field of a run log.
+fn way(path: &serde_path_to_error::Path) -> Vec<Segment> {
+    path.iter()
+        .filter_map(|segment| match segment {
+            serde_path_to_error::Segment::Map { key } => Some(Segment::Key(key.clone())),
+            serde_path_to_error::Segment::Seq { index } => Some(Segment::Index(*index)),
+            serde_path_to_error::Segment::Enum { variant } => Some(Segment::Key(variant.clone())),
+            serde_path_to_error::Segment::Unknown => None,
+        })
+        .collect()
+}
+
 /// Parses a run log, naming the field at fault on error.
 ///
 /// # Errors
@@ -48,7 +60,7 @@ pub fn parse(document: &str, text: &str) -> Result<RunLog, Failure> {
     let mut deserializer = serde_json::Deserializer::from_str(text);
     let log: RunLog = serde_path_to_error::deserialize(&mut deserializer).map_err(|error| {
         let message = error.inner().to_string();
-        let path = field_path(error.path(), &message);
+        let path = field_at(way(error.path()), &message);
         Failure::engine(&EngineError::config(document, path, message))
     })?;
     deserializer.end().map_err(|error| {

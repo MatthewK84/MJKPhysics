@@ -41,7 +41,7 @@ mod wind;
 pub use airframe::{Airframe, AirframeConfig, LoadedAirframe, load_airframe};
 pub use body::{BodyDrag, CASCADED_PID, Controller, ControllerConfig, DragConfig, GEOMETRIC_SE3};
 pub(crate) use document::is_kind;
-pub use document::{DocumentKind, OLDEST_SCHEMA_VERSION, field_path};
+pub use document::{DocumentKind, OLDEST_SCHEMA_VERSION, field_at};
 pub use drive::{DriveError, DriveTrain, battery_model, drive_train, steady_drive, turns_inertia};
 pub use fixed_wing::{
     AerodynamicsConfig, ControlSurface, ControlSurfaceConfig, DragTermsConfig, FixedWing,
