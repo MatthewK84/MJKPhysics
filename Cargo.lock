@@ -296,7 +296,6 @@ dependencies = [
  "mjk-math",
  "mjk-sensors",
  "serde",
- "serde_path_to_error",
  "toml",
 ]
 

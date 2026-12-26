@@ -20,7 +20,6 @@ mjk-contact.workspace = true
 mjk-control.workspace = true
 mjk-sensors.workspace = true
 serde.workspace = true
-serde_path_to_error.workspace = true
 toml.workspace = true
 
 [dev-dependencies]

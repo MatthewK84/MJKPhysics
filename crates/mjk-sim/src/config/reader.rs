@@ -4,10 +4,12 @@
 //! The `toml` crate reads a type through three kinds of table: tables, dates and values with a
 //! position. The compiler then builds the reading code of every configuration table three times,
 //! which was over half of the browser's download. Documents hold only the first kind, so this
-//! reader has one, and that code is built once.
+//! reader has one, and that code is built once. For the same reason, an error collects the path to
+//! its field on its way out, rather than a wrapper around every type keeping track of it.
 
 use std::fmt;
 
+use mjk_core::Segment;
 use serde::de::value::StringDeserializer;
 use serde::de::{
     DeserializeSeed, Deserializer, EnumAccess, Error, IntoDeserializer, MapAccess, SeqAccess,
@@ -24,6 +26,8 @@ pub struct ReadError {
     pub message: String,
     /// The byte offset of the value at fault, once known.
     pub offset: Option<usize>,
+    /// The way to it, from the inside out.
+    pub inside: Vec<Segment>,
 }
 
 impl fmt::Display for ReadError {
@@ -39,6 +43,7 @@ impl Error for ReadError {
         Self {
             message: message.to_string(),
             offset: None,
+            inside: Vec::new(),
         }
     }
 }
@@ -50,6 +55,12 @@ impl ReadError {
             offset: self.offset.or(Some(offset)),
             ..self
         }
+    }
+
+    /// The same error, of a value in `segment` of another.
+    fn within(mut self, segment: Segment) -> Self {
+        self.inside.push(segment);
+        self
     }
 }
 
@@ -76,12 +87,35 @@ impl<'i> Reader<'i> {
     }
 }
 
+/// The value of `number`, unless it is too large.
+pub fn integer(number: &DeInteger<'_>) -> Option<i64> {
+    i64::from_str_radix(number.as_str(), number.radix()).ok()
+}
+
+/// What `value` is, for the message that it is not what was wanted.
+fn unexpected<'a>(value: &'a DeValue<'_>) -> Unexpected<'a> {
+    match value {
+        DeValue::String(text) => Unexpected::Str(text),
+        DeValue::Integer(number) => {
+            integer(number).map_or(Unexpected::Other("integer"), Unexpected::Signed)
+        }
+        DeValue::Float(number) => {
+            let real = number.as_str().parse::<f64>();
+            real.map_or(Unexpected::Other("float"), Unexpected::Float)
+        }
+        DeValue::Boolean(value) => Unexpected::Bool(*value),
+        DeValue::Datetime(_) => Unexpected::Other("date"),
+        DeValue::Array(_) => Unexpected::Seq,
+        DeValue::Table(_) => Unexpected::Map,
+    }
+}
+
 fn read_integer<'de, V: Visitor<'de>>(
     number: &DeInteger<'_>,
     visitor: V,
 ) -> Result<V::Value, ReadError> {
-    i64::from_str_radix(number.as_str(), number.radix()).map_or_else(
-        |_| Err(ReadError::custom("integer number overflowed")),
+    integer(number).map_or_else(
+        || Err(ReadError::custom("integer number overflowed")),
         |value| visitor.visit_i64(value),
     )
 }
@@ -145,21 +179,35 @@ impl<'de> Deserializer<'de> for Reader<'de> {
         .map_err(|error| error.at(self.offset))
     }
 
+    /// Only a table is one: a list of its fields' values without their names is not.
+    fn deserialize_struct<V: Visitor<'de>>(
+        self,
+        _name: &'static str,
+        _fields: &'static [&'static str],
+        visitor: V,
+    ) -> Result<V::Value, ReadError> {
+        match self.value {
+            DeValue::Table(fields) => visitor.visit_map(Fields::new(fields)),
+            other => Err(ReadError::invalid_type(unexpected(&other), &visitor)),
+        }
+        .map_err(|error| error.at(self.offset))
+    }
+
     forward_to_deserialize_any! {
         bool i8 i16 i32 i64 i128 u8 u16 u32 u64 u128 f32 f64 char str string bytes byte_buf unit
-        unit_struct seq tuple tuple_struct map struct identifier ignored_any
+        unit_struct seq tuple tuple_struct map identifier ignored_any
     }
 }
 
 /// The entries of an array, in order.
 struct Entries<'i> {
-    entries: std::vec::IntoIter<Spanned<DeValue<'i>>>,
+    entries: std::iter::Enumerate<std::vec::IntoIter<Spanned<DeValue<'i>>>>,
 }
 
 impl<'i> Entries<'i> {
     fn new(entries: DeArray<'i>) -> Self {
         Self {
-            entries: entries.into_iter(),
+            entries: entries.into_iter().enumerate(),
         }
     }
 }
@@ -171,25 +219,27 @@ impl<'de> SeqAccess<'de> for Entries<'de> {
         &mut self,
         seed: T,
     ) -> Result<Option<T::Value>, ReadError> {
-        let entry = self.entries.next();
-        entry
-            .map(|value| seed.deserialize(Reader::of(value)))
-            .transpose()
+        let Some((index, value)) = self.entries.next() else {
+            return Ok(None);
+        };
+        seed.deserialize(Reader::of(value))
+            .map(Some)
+            .map_err(|error| error.within(Segment::Index(index)))
     }
 }
 
 /// The fields of a table.
 struct Fields<'i> {
     fields: <DeTable<'i> as IntoIterator>::IntoIter,
-    /// The value of the last key read.
-    value: Option<Spanned<DeValue<'i>>>,
+    /// The last key read, and its value.
+    last: Option<(String, Spanned<DeValue<'i>>)>,
 }
 
 impl<'i> Fields<'i> {
     fn new(fields: DeTable<'i>) -> Self {
         Self {
             fields: fields.into_iter(),
-            value: None,
+            last: None,
         }
     }
 }
@@ -204,51 +254,64 @@ impl<'de> MapAccess<'de> for Fields<'de> {
         let Some((key, value)) = self.fields.next() else {
             return Ok(None);
         };
-        self.value = Some(value);
         let offset = key.span().start;
-        let name: StringDeserializer<ReadError> = key.into_inner().into_owned().into_deserializer();
-        seed.deserialize(name)
+        let name = key.into_inner().into_owned();
+        self.last = Some((name.clone(), value));
+        let reader: StringDeserializer<ReadError> = name.into_deserializer();
+        seed.deserialize(reader)
             .map(Some)
             .map_err(|error| error.at(offset))
     }
 
     fn next_value_seed<V: DeserializeSeed<'de>>(&mut self, seed: V) -> Result<V::Value, ReadError> {
-        let value = self.value.take();
-        let value = value.ok_or_else(|| ReadError::custom("a value was read before its key"))?;
+        let last = self.last.take();
+        let (key, value) =
+            last.ok_or_else(|| ReadError::custom("a value was read before its key"))?;
         let reader = Reader::of(value);
         let offset = reader.offset;
-        seed.deserialize(reader).map_err(|error| error.at(offset))
+        seed.deserialize(reader)
+            .map_err(|error| error.at(offset).within(Segment::Key(key)))
     }
 }
 
 /// A table that holds one key, naming which kind of thing its value is.
 impl<'de> EnumAccess<'de> for Fields<'de> {
     type Error = ReadError;
-    type Variant = Reader<'de>;
+    type Variant = Kind<'de>;
 
     fn variant_seed<V: DeserializeSeed<'de>>(
         mut self,
         seed: V,
-    ) -> Result<(V::Value, Reader<'de>), ReadError> {
+    ) -> Result<(V::Value, Kind<'de>), ReadError> {
         let one = || ReadError::custom("must hold exactly one key, naming its kind");
         if self.fields.len() != 1 {
             return Err(one());
         }
         let kind = self.next_key_seed(seed)?.ok_or_else(one)?;
-        let value = self.value.take().ok_or_else(one)?;
-        Ok((kind, Reader::of(value)))
+        let (name, value) = self.last.take().ok_or_else(one)?;
+        let content = Reader::of(value);
+        Ok((kind, Kind { name, content }))
     }
 }
 
-impl<'de> VariantAccess<'de> for Reader<'de> {
+/// Which kind of thing a table holds, and what it says of it.
+struct Kind<'i> {
+    name: String,
+    content: Reader<'i>,
+}
+
+impl<'de> VariantAccess<'de> for Kind<'de> {
     type Error = ReadError;
 
     fn unit_variant(self) -> Result<(), ReadError> {
-        Err(ReadError::custom("takes no value: write its name alone").at(self.offset))
+        Err(ReadError::custom("takes no value: write its name alone")
+            .at(self.content.offset)
+            .within(Segment::Key(self.name)))
     }
 
     fn newtype_variant_seed<T: DeserializeSeed<'de>>(self, seed: T) -> Result<T::Value, ReadError> {
-        seed.deserialize(self)
+        seed.deserialize(self.content)
+            .map_err(|error| error.within(Segment::Key(self.name)))
     }
 
     fn tuple_variant<V: Visitor<'de>>(
@@ -256,15 +319,17 @@ impl<'de> VariantAccess<'de> for Reader<'de> {
         _len: usize,
         visitor: V,
     ) -> Result<V::Value, ReadError> {
-        self.deserialize_any(visitor)
+        let read = self.content.deserialize_any(visitor);
+        read.map_err(|error| error.within(Segment::Key(self.name)))
     }
 
     fn struct_variant<V: Visitor<'de>>(
         self,
-        _fields: &'static [&'static str],
+        fields: &'static [&'static str],
         visitor: V,
     ) -> Result<V::Value, ReadError> {
-        self.deserialize_any(visitor)
+        let read = self.content.deserialize_struct("", fields, visitor);
+        read.map_err(|error| error.within(Segment::Key(self.name)))
     }
 }
 
@@ -272,6 +337,7 @@ impl<'de> VariantAccess<'de> for Reader<'de> {
 mod tests {
     use std::collections::BTreeMap;
 
+    use mjk_core::FieldPath;
     use serde::Deserialize;
     use toml::de::DeTable;
 
@@ -309,6 +375,7 @@ mod tests {
         let root = DeTable::parse(text).map_err(|error| ReadError {
             message: error.message().to_owned(),
             offset: Some(usize::MAX),
+            inside: Vec::new(),
         })?;
         T::deserialize(Reader::new(root))
     }
@@ -363,6 +430,47 @@ mod tests {
         assert!(matches!(key, Some((message, Some(11))) if message.starts_with("unknown field")));
         let missing = refusal::<BTreeMap<String, Everything>>("ab = { text = \"a\" }");
         assert_eq!(missing, Some(at("missing field `whole`", 5)));
+    }
+
+    /// The way to the value a table is refused for, from the outside in.
+    fn way<'de, T: Deserialize<'de>>(text: &'de str) -> Option<String> {
+        let inside = read::<T>(text).err()?.inside;
+        Some(FieldPath::from_segments(inside.into_iter().rev().collect()).to_string())
+    }
+
+    #[test]
+    fn errors_know_the_way_to_the_value_at_fault() {
+        let nested = way::<BTreeMap<String, Vec<bool>>>("a = [true, true, 5]");
+        assert_eq!(nested.as_deref(), Some("a[2]"));
+        let shapes = way::<BTreeMap<String, Vec<Shape>>>;
+        for (text, expected) in [
+            ("a = [\"flat\", { flat = 1 }]", "a[1].flat"),
+            ("a = [{ round = true }]", "a[0].round"),
+            ("a = [{ boxed = { width = 1.5 } }]", "a[0].boxed.width"),
+            ("a = [{ pair = [1, \"b\"] }]", "a[0].pair[1]"),
+        ] {
+            assert_eq!(shapes(text).as_deref(), Some(expected), "{text}");
+        }
+    }
+
+    #[test]
+    fn only_a_table_is_a_struct() {
+        for (value, found) in [
+            ("\"b\"", "string \"b\""),
+            ("0x1f", "integer `31`"),
+            ("9223372036854775808", "integer"),
+            ("2.5", "floating point `2.5`"),
+            ("true", "boolean `true`"),
+            ("2026-01-02", "date"),
+            ("[\"b\", 1]", "sequence"),
+        ] {
+            let refused = refusal::<BTreeMap<String, Everything>>(&format!("a = {value}"));
+            let message = format!("invalid type: {found}, expected struct Everything");
+            assert_eq!(refused, Some(at(&message, 4)));
+        }
+        let boxed = refusal::<BTreeMap<String, Shape>>("a = { boxed = [1] }");
+        let message = "invalid type: sequence, expected struct variant Shape::Boxed";
+        assert_eq!(boxed, Some(at(message, 14)));
     }
 
     #[test]

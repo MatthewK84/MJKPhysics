@@ -209,3 +209,29 @@ fn messages_read_as_document_field_reason() {
          kilograms; found -1.5"
     );
 }
+
+/// A header whose values are of the wrong type says which type they have.
+#[test]
+fn a_header_of_the_wrong_type_is_refused() {
+    let refusal = |text: String| {
+        let refused = load_airframe("a.toml", &text).err();
+        refused.map(|error| error.to_string())
+    };
+    for (value, found) in [
+        ("\"1\"", "string"),
+        ("1.0", "float"),
+        ("true", "boolean"),
+        ("2026-01-02", "datetime"),
+        ("[1]", "array"),
+        ("{ is = 1 }", "table"),
+    ] {
+        let version = refusal(format!("schema_version = {value}\nkind = \"airframe\"\n"));
+        let expected = format!("a.toml: schema_version: must be an integer; found a {found}");
+        assert_eq!(version, Some(expected));
+    }
+    let kind = refusal("schema_version = 1\nkind = 0x1\n".to_owned());
+    let expected = "a.toml: kind: must be a string; found a integer";
+    assert_eq!(kind.as_deref(), Some(expected));
+    let huge = refusal("schema_version = 9223372036854775808\nkind = \"airframe\"\n".to_owned());
+    assert!(huge.is_some_and(|text| text.contains("update MJKPhysics")));
+}

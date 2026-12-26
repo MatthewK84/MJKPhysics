@@ -96,7 +96,7 @@ pub const ENGINE: &[&str] = &[
 
 /// External crates engine crates may use outside of tests.
 /// See ADR 0001 and ADR 0006.
-pub const ENGINE_EXTERNAL_ALLOWED: &[&str] = &["libm", "serde", "serde_path_to_error", "toml"];
+pub const ENGINE_EXTERNAL_ALLOWED: &[&str] = &["libm", "serde", "toml"];
 
 /// Test-support crates: any crate may use them as development dependencies, and no crate may
 /// use them for anything else. `mjk-alloc-counter` holds the repository's only unsafe code.
