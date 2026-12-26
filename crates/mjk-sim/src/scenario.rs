@@ -15,8 +15,11 @@
 //!
 //! A pilot can take a session over ([#39](https://github.com/MatthewK84/MJKPhysics/issues/39)):
 //! from the first [`Session::command`] on, the pilot's commands replace the mission. The session
-//! records each with the tick it took effect at, and [`fly_recorded`] flies them again. There is
-//! no ground contact yet, so a piloted flight ends when it comes down to height 0.
+//! records each with the tick it took effect at, and [`fly_recorded`] flies them again.
+//! Without a ground in the scenario, a piloted flight ends when it comes down to height 0.
+//!
+//! A scenario with a `[ground]` ([#57](https://github.com/MatthewK84/MJKPhysics/issues/57)) lets the vehicle
+//! land and stand on it: see [`GroundContact`].
 
 use std::fmt;
 
@@ -34,6 +37,7 @@ use crate::config::{
     Action, Airframe, Assertion, Check, Event, RotorChoice, Scenario, rotor_span_m, sea_level,
 };
 use crate::flight::fixed_wing::AircraftError;
+use crate::flight::ground::{CONTACT_CHANNELS, GroundContact, GroundError};
 use crate::flight::plant::{PlantState, VehiclePlant};
 use crate::flight::vehicle::{Flight, FlightError, OUTER_HZ};
 use crate::log::{ColumnLog, LogError};
@@ -137,6 +141,8 @@ pub enum FlyError {
     Flight(FlightError),
     /// The vehicle cannot fly in the scenario's wind.
     Wind(WindError),
+    /// The airframe cannot touch the scenario's ground.
+    Ground(GroundError),
     /// The wind at the start is not slower than the aircraft, which could not fly its route.
     Outblown {
         /// The wind's speed, m/s.
@@ -170,6 +176,7 @@ impl fmt::Display for FlyError {
             Self::Flight(error) => write!(f, "the airframe cannot be flown: {error}"),
             Self::Aircraft(error) => write!(f, "the airframe cannot fly a route: {error}"),
             Self::Wind(error) => write!(f, "the airframe cannot fly in this wind: {error}"),
+            Self::Ground(error) => write!(f, "the airframe cannot touch the ground: {error}"),
             Self::Outblown {
                 wind_m_s,
                 airspeed_m_s,
@@ -252,6 +259,9 @@ pub struct Flown {
     pub final_hash: u64,
     /// The state at [`SAMPLE_HZ`] in [`CHANNELS`].
     pub log: ColumnLog,
+    /// Each step that the ground took part in, in
+    /// [`CONTACT_CHANNELS`]; none without a ground.
+    pub contacts: Option<ColumnLog>,
     /// One verdict per assertion, in the scenario's order.
     pub verdicts: Vec<Verdict>,
 }
@@ -317,6 +327,10 @@ impl Session {
                 .map_err(FlyError::Wind)?;
             flight.set_wind(field, -scenario.start_m.z);
         }
+        if let Some(ground) = &scenario.ground {
+            let contact = GroundContact::new(airframe, ground).map_err(FlyError::Ground)?;
+            flight.set_ground(contact);
+        }
         let events = scenario.events.clone();
         let applied = apply_due(&events, 0, 0, &mut start.body);
         let mission = Mission {
@@ -328,7 +342,11 @@ impl Session {
             world: World::new(mission, Rkmk4, start, PHYSICS_HZ)?,
             ticks: scenario.ticks,
             trajectory: scenario.trajectory.clone(),
-            observer: Observer::new(scenario.ticks, &scenario.assertions)?,
+            observer: Observer::new(
+                scenario.ticks,
+                &scenario.assertions,
+                scenario.ground.is_some(),
+            )?,
             rotor_angles_rad: [0.0; ROTORS],
             commands: InputLog::with_capacity(0),
             airborne: false,
@@ -425,14 +443,17 @@ impl Session {
         self.world.checkpoint(&mut self.observer.checkpoints)?;
         let clock = self.world.clock();
         let (time_s, body) = (clock.time_s(), &self.world.current().body);
+        let contact = self.world.model().flight.ground();
+        self.observer.note_contact(time_s, contact)?;
         self.observer.observe(clock.tick(), time_s, body, |check| {
             measure(check, body, &self.trajectory, time_s)
         })
     }
 
-    /// Ends a piloted flight that has come down to height 0.
+    /// Ends a piloted flight that has come down to height 0, if there is no ground to stand on.
     fn watch_ground(&mut self) {
-        if self.world.model().flight.pilot().is_none() {
+        let flight = &self.world.model().flight;
+        if flight.pilot().is_none() || flight.ground().is_some() {
             return;
         }
         let body = &self.world.current().body;
@@ -546,14 +567,20 @@ pub(crate) struct Observer {
     checkpoints: Checkpoints,
     sampler: Rate,
     log: ColumnLog,
+    contacts: Option<ColumnLog>,
     verdicts: Vec<Verdict>,
 }
 
 impl Observer {
-    /// Ready for a run of `ticks` that must show `assertions`.
-    pub(crate) fn new(ticks: u64, assertions: &[Assertion]) -> Result<Self, FlyError> {
+    /// Ready for a run of `ticks` that must show `assertions`, with or without a ground.
+    pub(crate) fn new(
+        ticks: u64,
+        assertions: &[Assertion],
+        has_ground: bool,
+    ) -> Result<Self, FlyError> {
         let checkpoint_rate = Rate::new(PHYSICS_HZ, CHECKPOINT_HZ)?;
         let sampler = Rate::new(PHYSICS_HZ, SAMPLE_HZ)?;
+        let every_tick = Rate::new(PHYSICS_HZ, PHYSICS_HZ)?;
         let verdicts = assertions
             .iter()
             .map(|assertion| Verdict {
@@ -566,6 +593,8 @@ impl Observer {
             checkpoints: Checkpoints::new(checkpoint_rate, due_on(ticks, checkpoint_rate)),
             sampler,
             log: ColumnLog::new(&CHANNELS, due_on(ticks, sampler)),
+            contacts: has_ground
+                .then(|| ColumnLog::new(&CONTACT_CHANNELS, due_on(ticks, every_tick))),
             verdicts,
         })
     }
@@ -582,8 +611,22 @@ impl Observer {
             checkpoints: self.checkpoints.records().to_vec(),
             final_hash,
             log: self.log.clone(),
+            contacts: self.contacts.clone(),
             verdicts: self.verdicts.clone(),
         }
+    }
+
+    /// Logs how the ground's impulses of the last step were found, if it took part in it.
+    pub(crate) fn note_contact(
+        &mut self,
+        time_s: f64,
+        contact: Option<&GroundContact>,
+    ) -> Result<(), FlyError> {
+        let row = contact.and_then(|ground| ground.row(time_s));
+        if let Some((log, row)) = self.contacts.as_mut().zip(row) {
+            log.push(&row)?;
+        }
+        Ok(())
     }
 
     /// Logs the state if a sample is due, and has every assertion whose window covers the tick

@@ -2,7 +2,7 @@
 //! Eq. (CON-10).
 
 use mjk_dynamics::RigidBodyState;
-use mjk_math::{Vec3, World};
+use mjk_math::{StateHash, StateHasher, Vec3, World};
 
 use crate::body::Mover;
 use crate::point::Point;
@@ -17,7 +17,7 @@ const SETTLE_S: f64 = 0.5;
 const WAKE_M_S2: f64 = 0.05;
 
 /// What a body's rest is judged by.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rest {
     /// How long it has been still, s.
     still_s: f64,
@@ -70,6 +70,16 @@ impl Rest {
     }
 }
 
+impl StateHash for Rest {
+    fn hash_state(&self, hasher: &mut StateHasher) {
+        self.still_s.hash_state(hasher);
+        u32::from(self.is_asleep()).hash_state(hasher);
+        for velocity in self.asleep.iter().flatten() {
+            velocity.hash_state(hasher);
+        }
+    }
+}
+
 /// The bodies that hold each other up: for each its group's number, the least of the group's
 /// bodies. The world, body zero, holds everything without joining it.
 fn groups(bodies: usize, points: &[Point], group: &mut Vec<usize>) {
@@ -100,10 +110,16 @@ fn join(group: &mut [usize], bodies: [usize; 2]) -> bool {
 }
 
 /// The state of rest of all bodies.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Rests {
     rests: Vec<Rest>,
     group: Vec<usize>,
+}
+
+impl StateHash for Rests {
+    fn hash_state(&self, hasher: &mut StateHasher) {
+        self.rests.hash_state(hasher);
+    }
 }
 
 impl Rests {
@@ -173,9 +189,38 @@ mod tests {
     use crate::body::Mover;
     use crate::point::tests::{ball, below};
     use mjk_dynamics::RigidBodyState;
-    use mjk_math::{Vec3, World};
+    use mjk_math::{StateHash, StateHasher, Vec3, World};
 
     const DT_S: f64 = 1e-3;
+
+    fn hash(own: &impl StateHash) -> u64 {
+        let mut hasher = StateHasher::new();
+        own.hash_state(&mut hasher);
+        hasher.finish()
+    }
+
+    /// The fingerprint counts how long a body has been still, and what it fell asleep under.
+    #[test]
+    fn a_rest_has_its_fingerprint() {
+        let drive = |down: f64| Some([Vec3::new(0.0, 0.0, down), Vec3::zero()]);
+        let rests = [
+            (0.0, None),
+            (0.1, None),
+            (0.1, drive(0.0)),
+            (0.1, drive(0.1)),
+        ];
+        let hashes = rests.map(|(still_s, asleep)| {
+            let rest = Rest { still_s, asleep };
+            let both = Rests {
+                rests: vec![Rest::default(), rest],
+                group: vec![0; 2],
+            };
+            assert_ne!(hash(&rest), hash(&both));
+            hash(&both)
+        });
+        let [awake, still, asleep, driven] = hashes;
+        assert!(awake != still && still != asleep && asleep != driven);
+    }
 
     /// A mover that starts at the velocities `before` and would end the step at `after`.
     fn driven(before: [Vec3<World>; 2], after: [Vec3<World>; 2]) -> Mover {

@@ -5,7 +5,7 @@
 #
 # Body axes are FRD: x forward, y right, z down. Every number is a table with its unit and its
 # source; `mjk airframe airframes/example-quadrotor.toml` prints the page the book shows.
-schema_version = 1
+schema_version = 2
 kind = "airframe"
 name = "Example quadrotor"
 
@@ -331,6 +331,57 @@ kind = "cascaded-pid"
 gains.roll_rate_p = { value = 140, unit = "1/s", source = "illustrative" }
 gains.attitude_p = { value = 11, unit = "1/s", source = "illustrative" }
 gains.velocity_p = { value = 4, unit = "1/s", source = "illustrative" }
+
+# What touches the ground, as it is drawn.
+[collision]
+friction = { value = 0.5, unit = "1", source = "illustrative" }
+restitution = { value = 0.1, unit = "1", source = "illustrative" }
+
+[[collision.parts]]
+name = "body"
+shape = "box"
+position = { value = [0, 0, 15], unit = "mm", source = "illustrative" }
+size = { value = [140, 120, 75], unit = "mm", source = "illustrative" }
+
+[[collision.parts]]
+name = "left skid"
+shape = "capsule"
+position = { value = [0, -111, 133.6], unit = "mm", source = "illustrative" }
+orientation = { value = [0, 90, 0], unit = "deg", source = "illustrative" }
+radius = { value = 6.4, unit = "mm", source = "illustrative" }
+length = { value = 191, unit = "mm", source = "illustrative" }
+
+[[collision.parts]]
+name = "right skid"
+shape = "capsule"
+position = { value = [0, 111, 133.6], unit = "mm", source = "illustrative" }
+orientation = { value = [0, 90, 0], unit = "deg", source = "illustrative" }
+radius = { value = 6.4, unit = "mm", source = "illustrative" }
+length = { value = 191, unit = "mm", source = "illustrative" }
+
+[[collision.parts]]
+name = "motor front right"
+shape = "sphere"
+position = { value = [159.1, 159.1, -22], unit = "mm", source = "illustrative" }
+radius = { value = 14, unit = "mm", source = "illustrative" }
+
+[[collision.parts]]
+name = "motor rear left"
+shape = "sphere"
+position = { value = [-159.1, -159.1, -22], unit = "mm", source = "illustrative" }
+radius = { value = 14, unit = "mm", source = "illustrative" }
+
+[[collision.parts]]
+name = "motor front left"
+shape = "sphere"
+position = { value = [159.1, -159.1, -22], unit = "mm", source = "illustrative" }
+radius = { value = 14, unit = "mm", source = "illustrative" }
+
+[[collision.parts]]
+name = "motor rear right"
+shape = "sphere"
+position = { value = [-159.1, 159.1, -22], unit = "mm", source = "illustrative" }
+radius = { value = 14, unit = "mm", source = "illustrative" }
 
 # For drawing only: nothing here changes a flight. The battery is the mass component above.
 [visual]

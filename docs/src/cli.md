@@ -75,6 +75,7 @@ A run log is one JSON document holding what it takes to fly the run again and ch
 | `checkpoints` | The state fingerprint once a second: `tick` and `hash` |
 | `final_hash` | The fingerprint after the last step |
 | `channels` | The state log, one entry per channel: `name`, `unit` and `values` |
+| `contacts` | Only with a [ground](scenarios.md#ground): how its impulses were found, in the same form. One row for each step in which it was near and the vehicle not at rest: `time`, `points`, `iterations`, `residual`, the normal `impulse` of all points and the fastest `approach`. A replay does not compare it. |
 
 A command is one of these. The [pilot's](models/flight-control.md#a-pilot-at-the-sticks) come from
 the [browser](bindings.md#flying-by-hand), as `mjk` has no way to fly by hand:

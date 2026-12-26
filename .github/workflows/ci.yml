@@ -252,9 +252,9 @@ jobs:
           npm run build:wasm
       - name: The committed type definitions match the bindings (#32)
         run: git diff --exit-code -- viewer/src/wasm
-      - name: The engine is under 500 KB gzipped (#32)
+      - name: The engine is under 600 KB gzipped (#32, #57)
         run: |
-          budget=500000
+          budget=600000
           total=0
           {
             echo "### WebAssembly size"

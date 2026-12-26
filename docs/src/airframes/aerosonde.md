@@ -134,6 +134,24 @@ How far each surface moves for one of elevator, aileron and rudder; its own defl
 | `fixed_wing.control_surfaces[3].min_deflection` | -25 | `deg` | -0.436332 rad | — | `estimate` |
 | `fixed_wing.control_surfaces[3].max_deflection` | 25 | `deg` | 0.436332 rad | — | `estimate` |
 | `fixed_wing.control_surfaces[3].mix` | [1, 0, 1] | `1` | [1, 0, 1] | — | `estimate` |
+| `collision.friction` | 0.4 | `1` | 0.4 | — | `estimate` |
+| `collision.restitution` | 0.1 | `1` | 0.1 | — | `estimate` |
+| `collision.parts[0].position` | [115, 0, 0] | `mm` | [0.115, 0, 0] m | — | `estimate` |
+| `collision.parts[0].orientation` | [0, 90, 0] | `deg` | [0, 1.5708, 0] rad | — | `estimate` |
+| `collision.parts[0].radius` | 100 | `mm` | 0.1 m | — | `estimate` |
+| `collision.parts[0].length` | 810 | `mm` | 0.81 m | — | `estimate` |
+| `collision.parts[1].position` | [-35, 0, -60] | `mm` | [-0.035, 0, -0.06] m | — | `estimate` |
+| `collision.parts[1].size` | [190, 2896, 23] | `mm` | [0.19, 2.896, 0.023] m | — | `estimate` |
+| `collision.parts[2].position` | [-470, -252.8, -42] | `mm` | [-0.47, -0.2528, -0.042] m | — | `estimate` |
+| `collision.parts[2].orientation` | [0, 90, 0] | `deg` | [0, 1.5708, 0] rad | — | `estimate` |
+| `collision.parts[2].radius` | 13 | `mm` | 0.013 m | — | `estimate` |
+| `collision.parts[2].length` | 1060 | `mm` | 1.06 m | — | `estimate` |
+| `collision.parts[3].position` | [-470, 252.8, -42] | `mm` | [-0.47, 0.2528, -0.042] m | — | `estimate` |
+| `collision.parts[3].orientation` | [0, 90, 0] | `deg` | [0, 1.5708, 0] rad | — | `estimate` |
+| `collision.parts[3].radius` | 13 | `mm` | 0.013 m | — | `estimate` |
+| `collision.parts[3].length` | 1060 | `mm` | 1.06 m | — | `estimate` |
+| `collision.parts[4].position` | [-925, 0, -144] | `mm` | [-0.925, 0, -0.144] m | — | `estimate` |
+| `collision.parts[4].size` | [150, 506, 212] | `mm` | [0.15, 0.506, 0.212] m | — | `estimate` |
 | `visual.motor_diameter` | 60 | `mm` | 0.06 m | — | `estimate` |
 | `visual.motor_height` | 50 | `mm` | 0.05 m | — | `estimate` |
 | `visual.fuselages.boom.sections[0].position` | [70, 252.8, -46] | `mm` | [0.07, 0.2528, -0.046] m | — | `estimate` |

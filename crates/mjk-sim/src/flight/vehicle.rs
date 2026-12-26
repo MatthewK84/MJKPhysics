@@ -31,6 +31,7 @@ use mjk_env::wind::{WindField, WindSample};
 use mjk_env::{Air, G0_M_S2};
 use mjk_math::{Body, Rotation, StateHash, StateHasher, Vec3, World};
 
+use super::ground::GroundContact;
 use super::plant::{PlantError, PlantState, VehiclePlant};
 use crate::allocator::{Allocator, AllocatorError};
 use crate::config::{Airframe, CASCADED_PID, GEOMETRIC_SE3, RotorChoice};
@@ -237,6 +238,7 @@ struct Schedule {
 pub struct Flight<const N: usize> {
     plant: VehiclePlant<N>,
     wind: Option<WindField>,
+    ground: Option<GroundContact>,
     allocator: Allocator,
     controller: FlightController,
     mode: Mode,
@@ -311,6 +313,7 @@ impl<const N: usize> Flight<N> {
         Ok(Self {
             plant,
             wind: None,
+            ground: None,
             allocator,
             controller,
             mode,
@@ -394,6 +397,17 @@ impl<const N: usize> Flight<N> {
         self.plant
             .set_wind(WindSample::steady(*wind.steady(), height_m));
         self.wind = Some(wind);
+    }
+
+    /// Puts `ground` under the vehicle.
+    pub fn set_ground(&mut self, ground: GroundContact) {
+        self.ground = Some(ground);
+    }
+
+    /// The ground, if there is any.
+    #[must_use]
+    pub const fn ground(&self) -> Option<&GroundContact> {
+        self.ground.as_ref()
     }
 
     /// The plant.
@@ -566,6 +580,9 @@ impl<const N: usize> Model for Flight<N> {
     }
 
     fn update(&mut self, clock: &Clock, y: &PlantState<N>) {
+        if let Some(ground) = &mut self.ground {
+            ground.begin(&y.body);
+        }
         if let Some(state) = y.body.to_state() {
             if let Some(wind) = &mut self.wind {
                 let height_m = -state.position_m.z;
@@ -583,6 +600,9 @@ impl<const N: usize> Model for Flight<N> {
     }
 
     fn after_step(&mut self, clock: &Clock, y: &mut PlantState<N>) {
+        if let Some(ground) = &mut self.ground {
+            ground.finish(&mut y.body, clock.dt_s());
+        }
         if let Some(event) = self.plant.check_cutoff(clock.time_s(), y) {
             self.cutoff = Some(event);
         }
@@ -590,7 +610,8 @@ impl<const N: usize> Model for Flight<N> {
 }
 
 impl<const N: usize> StateHash for Flight<N> {
-    /// The plant's held duty cycles and cutoff latch, the commands, and the wind if there is any.
+    /// The plant's held duty cycles and cutoff latch, the commands, and the wind and
+    /// the ground if there are any.
     fn hash_state(&self, hasher: &mut StateHasher) {
         self.plant.hash_state(hasher);
         for command in &self.commands {
@@ -598,6 +619,9 @@ impl<const N: usize> StateHash for Flight<N> {
         }
         if let Some(wind) = &self.wind {
             wind.hash_state(hasher);
+        }
+        if let Some(ground) = &self.ground {
+            ground.hash_state(hasher);
         }
     }
 }

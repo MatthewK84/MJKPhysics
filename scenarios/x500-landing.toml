@@ -1,0 +1,29 @@
+# The Holybro X500 V2 let down onto the ground and standing there (#57): it starts in the air, climbs,
+# holds and lands on its skids. Its reference point stands 0.231 m above the ground, so the landing's
+# goal at height 0 is out of reach and the controller closes the throttle.
+schema_version = 1
+kind = "scenario"
+name = "x500-landing"
+airframe = "../airframes/holybro-x500-v2.toml"
+rotor_model = "coefficients"
+duration_s = 16.0
+start_m = [0.0, 0.0, -0.6]
+cruise_m_s = 1.0
+
+[ground]
+friction = 0.6
+
+[[mission]]
+takeoff = { altitude_m = 1.5 }
+
+[[mission]]
+hold = { duration_s = 3.0 }
+
+[[mission]]
+land = {}
+
+[[assertions]]
+position = { at_m = [0.0, 0.0, -0.231], max_m = 0.01, from_s = 13.0 }
+
+[[assertions]]
+tilt = { max_deg = 2.0 }

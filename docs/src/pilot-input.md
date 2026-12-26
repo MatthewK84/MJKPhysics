@@ -127,8 +127,8 @@ CI has no gamepad or radio. The tests put simulated ones in the browser's Gamepa
 
 - **No real radio or gamepad has been tried yet.** The channel order and the elevator's direction are
   assumptions; if yours differ, change them in the setup.
-- **No takeoff or landing.** There is no ground to stand on before
-  [#55](https://github.com/MatthewK84/MJKPhysics/issues/55), and no arming.
+- **No ground in the viewer's scenarios yet,** so a flight ends at height 0, and there is no arming. The engine
+  has a [ground](scenarios.md#ground) for scenarios that ask for it.
 - **A flight is as long as its scenario,** 60 s for the square.
 - **No trims, force feedback or touch controls,** and a saved flight can't be opened in the viewer.
 - **An aircraft with wings can't be flown by hand here yet.** On a

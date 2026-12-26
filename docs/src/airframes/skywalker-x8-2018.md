@@ -128,6 +128,18 @@ How far each surface moves for one of elevator, aileron and rudder; its own defl
 | `fixed_wing.control_surfaces[1].min_deflection` | -20 | `deg` | -0.349066 rad | — | `gryte` |
 | `fixed_wing.control_surfaces[1].max_deflection` | 20 | `deg` | 0.349066 rad | — | `gryte` |
 | `fixed_wing.control_surfaces[1].mix` | [1, -1, 0] | `1` | [1, -1, 0] | — | `low-hansen` |
+| `collision.friction` | 0.5 | `1` | 0.5 | — | `estimate` |
+| `collision.restitution` | 0.1 | `1` | 0.1 | — | `estimate` |
+| `collision.parts[0].position` | [82, 0, 0] | `mm` | [0.082, 0, 0] m | — | `estimate` |
+| `collision.parts[0].orientation` | [0, 90, 0] | `deg` | [0, 1.5708, 0] rad | — | `estimate` |
+| `collision.parts[0].radius` | 60 | `mm` | 0.06 m | — | `estimate` |
+| `collision.parts[0].length` | 545 | `mm` | 0.545 m | — | `estimate` |
+| `collision.parts[1].position` | [-176, -580, 0] | `mm` | [-0.176, -0.58, 0] m | — | `estimate` |
+| `collision.parts[1].orientation` | [0, 0, -22.3] | `deg` | [0, 0, -0.389208] rad | — | `estimate` |
+| `collision.parts[1].size` | [330, 930, 35] | `mm` | [0.33, 0.93, 0.035] m | — | `estimate` |
+| `collision.parts[2].position` | [-176, 580, 0] | `mm` | [-0.176, 0.58, 0] m | — | `estimate` |
+| `collision.parts[2].orientation` | [0, 0, 22.3] | `deg` | [0, 0, 0.389208] rad | — | `estimate` |
+| `collision.parts[2].size` | [330, 930, 35] | `mm` | [0.33, 0.93, 0.035] m | — | `estimate` |
 | `visual.motor_diameter` | 42 | `mm` | 0.042 m | — | `estimate` |
 | `visual.motor_height` | 45 | `mm` | 0.045 m | — | `estimate` |
 | `visual.fuselages.body.sections[0].position` | [415, 0, 0] | `mm` | [0.415, 0, 0] m | — | `estimate` |

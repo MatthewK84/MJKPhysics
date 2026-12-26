@@ -16,6 +16,7 @@ use mjk_math::{Body, Vec3, World};
 use serde::Deserialize;
 
 use super::document::{DocumentKind, parse_document};
+use super::ground::{Ground, GroundConfig};
 use super::inflow::InflowKind;
 use super::rotor_model::needs_oblique;
 use super::wind::{Wind, WindConfig};
@@ -61,6 +62,8 @@ pub struct ScenarioConfig {
     pub mission: Vec<StepConfig>,
     /// The wind; still air if absent.
     pub wind: Option<WindConfig>,
+    /// The ground the vehicle can touch; none if absent.
+    pub ground: Option<GroundConfig>,
     /// What happens to the vehicle on the way, in time order.
     #[serde(default)]
     pub events: Vec<EventConfig>,
@@ -248,6 +251,8 @@ pub struct Scenario {
     pub trajectory: Trajectory,
     /// The wind; still air if none.
     pub wind: Option<Wind>,
+    /// The ground the vehicle can touch, if there is any.
+    pub ground: Option<Ground>,
     /// The events, in time order.
     pub events: Vec<Event>,
     /// The assertions, in the order written.
@@ -416,6 +421,8 @@ impl ScenarioConfig {
             .as_ref()
             .map(|wind| wind.resolve(document, self.duration_s))
             .transpose()?;
+        let ground = self.ground.as_ref();
+        let ground = ground.map(|own| own.resolve(document)).transpose()?;
         Ok(Scenario {
             name: self.name.clone(),
             airframe: self.airframe.clone(),
@@ -427,6 +434,7 @@ impl ScenarioConfig {
             start_m,
             trajectory,
             wind,
+            ground,
             events: events(document, &self.events, self.duration_s)?,
             assertions: assertions(document, &self.assertions, self.duration_s)?,
         })

@@ -203,6 +203,26 @@ The mass properties are built up from these parts: `mass.components[#]` below.
 | `controller.gains.attitude_p` | 11 | `1/s` | 11 1/s | — | `illustrative` |
 | `controller.gains.roll_rate_p` | 140 | `1/s` | 140 1/s | — | `illustrative` |
 | `controller.gains.velocity_p` | 4 | `1/s` | 4 1/s | — | `illustrative` |
+| `collision.friction` | 0.5 | `1` | 0.5 | — | `illustrative` |
+| `collision.restitution` | 0.1 | `1` | 0.1 | — | `illustrative` |
+| `collision.parts[0].position` | [0, 0, 15] | `mm` | [0, 0, 0.015] m | — | `illustrative` |
+| `collision.parts[0].size` | [140, 120, 75] | `mm` | [0.14, 0.12, 0.075] m | — | `illustrative` |
+| `collision.parts[1].position` | [0, -111, 133.6] | `mm` | [0, -0.111, 0.1336] m | — | `illustrative` |
+| `collision.parts[1].orientation` | [0, 90, 0] | `deg` | [0, 1.5708, 0] rad | — | `illustrative` |
+| `collision.parts[1].radius` | 6.4 | `mm` | 0.0064 m | — | `illustrative` |
+| `collision.parts[1].length` | 191 | `mm` | 0.191 m | — | `illustrative` |
+| `collision.parts[2].position` | [0, 111, 133.6] | `mm` | [0, 0.111, 0.1336] m | — | `illustrative` |
+| `collision.parts[2].orientation` | [0, 90, 0] | `deg` | [0, 1.5708, 0] rad | — | `illustrative` |
+| `collision.parts[2].radius` | 6.4 | `mm` | 0.0064 m | — | `illustrative` |
+| `collision.parts[2].length` | 191 | `mm` | 0.191 m | — | `illustrative` |
+| `collision.parts[3].position` | [159.1, 159.1, -22] | `mm` | [0.1591, 0.1591, -0.022] m | — | `illustrative` |
+| `collision.parts[3].radius` | 14 | `mm` | 0.014 m | — | `illustrative` |
+| `collision.parts[4].position` | [-159.1, -159.1, -22] | `mm` | [-0.1591, -0.1591, -0.022] m | — | `illustrative` |
+| `collision.parts[4].radius` | 14 | `mm` | 0.014 m | — | `illustrative` |
+| `collision.parts[5].position` | [159.1, -159.1, -22] | `mm` | [0.1591, -0.1591, -0.022] m | — | `illustrative` |
+| `collision.parts[5].radius` | 14 | `mm` | 0.014 m | — | `illustrative` |
+| `collision.parts[6].position` | [-159.1, 159.1, -22] | `mm` | [-0.1591, 0.1591, -0.022] m | — | `illustrative` |
+| `collision.parts[6].radius` | 14 | `mm` | 0.014 m | — | `illustrative` |
 | `visual.arm_width` | 20 | `mm` | 0.02 m | — | `illustrative` |
 | `visual.motor_diameter` | 28 | `mm` | 0.028 m | — | `illustrative` |
 | `visual.motor_height` | 26 | `mm` | 0.026 m | — | `illustrative` |

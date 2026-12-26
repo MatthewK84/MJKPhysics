@@ -4,7 +4,7 @@
 # section compares every value here with the other published ones, and derives the converted
 # ones: the inertia's axes, the thrust coefficient, the speed map and the gains.
 # `mjk airframe airframes/crazyflie-2.toml` prints the page the book shows.
-schema_version = 1
+schema_version = 2
 kind = "airframe"
 name = "Bitcraze Crazyflie 2.x"
 
@@ -228,6 +228,65 @@ gains.max_tilt = { value = 20, unit = "deg", source = "bitcraze-gains" }
 gains.max_speed = { value = 1.1, unit = "m/s", source = "bitcraze-gains" }
 gains.max_climb = { value = 1.1, unit = "m/s", source = "bitcraze-gains" }
 gains.max_descent = { value = 1.1, unit = "m/s", source = "bitcraze-gains" }
+
+# What touches the ground: the feet and motors as they are drawn.
+[collision]
+friction = { value = 0.5, unit = "1", source = "estimates" }
+restitution = { value = 0.1, unit = "1", source = "estimates" }
+
+[[collision.parts]]
+name = "body"
+shape = "box"
+position = { value = [0, 0, 6.5], unit = "mm", source = "estimates" }
+size = { value = [34, 34, 8.6], unit = "mm", source = "estimates" }
+
+[[collision.parts]]
+name = "foot front right"
+shape = "sphere"
+position = { value = [32.527, 32.527, 26.1], unit = "mm", source = "estimates" }
+radius = { value = 1.4, unit = "mm", source = "estimates" }
+
+[[collision.parts]]
+name = "foot rear right"
+shape = "sphere"
+position = { value = [-32.527, 32.527, 26.1], unit = "mm", source = "estimates" }
+radius = { value = 1.4, unit = "mm", source = "estimates" }
+
+[[collision.parts]]
+name = "foot rear left"
+shape = "sphere"
+position = { value = [-32.527, -32.527, 26.1], unit = "mm", source = "estimates" }
+radius = { value = 1.4, unit = "mm", source = "estimates" }
+
+[[collision.parts]]
+name = "foot front left"
+shape = "sphere"
+position = { value = [32.527, -32.527, 26.1], unit = "mm", source = "estimates" }
+radius = { value = 1.4, unit = "mm", source = "estimates" }
+
+[[collision.parts]]
+name = "motor front right"
+shape = "sphere"
+position = { value = [32.527, 32.527, 3.5], unit = "mm", source = "estimates" }
+radius = { value = 3.5, unit = "mm", source = "estimates" }
+
+[[collision.parts]]
+name = "motor rear left"
+shape = "sphere"
+position = { value = [-32.527, -32.527, 3.5], unit = "mm", source = "estimates" }
+radius = { value = 3.5, unit = "mm", source = "estimates" }
+
+[[collision.parts]]
+name = "motor front left"
+shape = "sphere"
+position = { value = [32.527, -32.527, 3.5], unit = "mm", source = "estimates" }
+radius = { value = 3.5, unit = "mm", source = "estimates" }
+
+[[collision.parts]]
+name = "motor rear right"
+shape = "sphere"
+position = { value = [-32.527, 32.527, 3.5], unit = "mm", source = "estimates" }
+radius = { value = 3.5, unit = "mm", source = "estimates" }
 
 # For drawing only: nothing here changes a flight.
 [visual]

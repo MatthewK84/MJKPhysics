@@ -6,5 +6,6 @@
 //! [#26](https://github.com/MatthewK84/MJKPhysics/issues/26).
 
 pub mod fixed_wing;
+pub mod ground;
 pub mod plant;
 pub mod vehicle;

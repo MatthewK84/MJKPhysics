@@ -64,6 +64,10 @@ pub struct RunLog {
     pub final_hash: String,
     /// The state log, one entry per channel.
     pub channels: Vec<ChannelLog>,
+    /// How the ground's impulses were found, one entry per channel, in each step it took part in;
+    /// none without a ground. A replay does not compare it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub contacts: Vec<ChannelLog>,
 }
 
 /// The files a scenario run was flown from: the names they were read under, for messages, and
@@ -243,6 +247,7 @@ pub fn record_reference(seed: u64) -> Result<RunLog, ScenarioError> {
         checkpoints: logged(&run.checkpoints),
         final_hash: hex(run.final_hash),
         channels: log.channel_logs(),
+        contacts: Vec::new(),
     })
 }
 
@@ -339,6 +344,11 @@ fn scenario_log(
         checkpoints: logged(&flown.checkpoints),
         final_hash: hex(flown.final_hash),
         channels: flown.log.channel_logs(),
+        contacts: flown
+            .contacts
+            .iter()
+            .flat_map(ColumnLog::channel_logs)
+            .collect(),
     }
 }
 

@@ -18,7 +18,7 @@ const MAX_HEIGHT: usize = 64;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Leaf(usize);
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct Node<T> {
     bounds: Bounds,
     parent: Option<usize>,
@@ -71,7 +71,7 @@ impl Waiting {
 }
 
 /// The tree. `T` is what a leaf stands for.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct MovingTree<T> {
     nodes: Vec<Node<T>>,
     free: Vec<usize>,

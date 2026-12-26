@@ -19,7 +19,7 @@ pub const MAX_POINTS: usize = 256;
 const MARGIN_M: f64 = 1e-3;
 
 /// A shape of a body.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Collider {
     pub body: usize,
     pub fixture: Fixture,
@@ -30,7 +30,7 @@ pub struct Collider {
 }
 
 /// What does not move.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Surface {
     /// A shape, in a fixture on the world itself.
     Shape(Fixture),
@@ -38,14 +38,14 @@ pub enum Surface {
     Ground(HeightField),
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 struct Fixed {
     surface: Surface,
     material: Material,
 }
 
 /// All that can touch.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Colliders {
     moving: Vec<Collider>,
     tree: MovingTree<usize>,
@@ -59,7 +59,7 @@ pub struct Colliders {
 }
 
 /// The points found, in the order of their keys.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Points {
     pub found: Vec<Point>,
     /// The points there was no room for.

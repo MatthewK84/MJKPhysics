@@ -2,6 +2,7 @@
 //! quantity; every part of an airframe loads into SI values or is refused with the field at
 //! fault; and the generated page lists every parameter with its source.
 
+use mjk_contact::Shape;
 use mjk_core::EngineError;
 use mjk_math::Vec3;
 use mjk_sim::config::units::{Dimension, UnitError, parse_unit, quantities};
@@ -974,6 +975,102 @@ fn bad_values_in_the_other_tables_are_refused() {
     }
 }
 
+/// The valid file with a `[collision]` table whose only part is `part`.
+fn colliding(friction: f64, part: &str) -> String {
+    let own = |value: &str, unit: &str| {
+        format!("{{ value = {value}, unit = \"{unit}\", source = \"sheet\" }}")
+    };
+    let part = part
+        .replace("MM", &own("[1, 2, 3]", "mm"))
+        .replace("DEG", &own("[0, 90, 0]", "deg"))
+        .replace("CM", &own("4", "cm"))
+        .replace("ZERO", &own("0", "cm"));
+    let valid = VALID.replacen("schema_version = 1", "schema_version = 2", 1);
+    format!(
+        "{valid}\n[collision]\nfriction = {}\nrestitution = {}\n[[collision.parts]]\n{part}",
+        own(&format!("{friction:?}"), "1"),
+        own("0.1", "1"),
+    )
+}
+
+#[test]
+fn collision_shapes_load_in_si() {
+    let part = "name = \"skid\"\nshape = \"capsule\"\nposition = MM\norientation = DEG\n\
+                radius = CM\nlength = CM\n";
+    let airframe = load(&colliding(0.5, part)).expect("it loads").airframe;
+    let collision = airframe.collision.expect("a [collision] table");
+    let near = |found: f64, expected: f64| (found - expected).abs() < 1e-15;
+    assert!(near(collision.material.friction, 0.5) && near(collision.material.restitution, 0.1));
+    let [skid] = collision.parts.as_slice() else {
+        panic!("one part: {:?}", collision.parts);
+    };
+    assert_eq!(skid.name, "skid");
+    assert!(near(skid.fixture.position_m.y, 0.002));
+    let rod = Shape::capsule(0.02, 0.04).expect("a capsule");
+    assert_eq!(skid.fixture.shape, rod);
+    let forward = skid.fixture.q_bp.rotate(Vec3::new(0.0, 0.0, 1.0));
+    assert!(near(forward.x, 1.0), "{forward:?}");
+}
+
+#[test]
+fn bad_collision_shapes_are_refused() {
+    let ball = "name = \"ball\"\nshape = \"sphere\"\nposition = MM\n";
+    let whole = format!("{ball}radius = CM\n");
+    let part = "collision.parts[0]";
+    let cases = [
+        (
+            0.5,
+            ball.to_owned(),
+            format!("{part}.radius"),
+            "a sphere needs a radius",
+        ),
+        (
+            0.5,
+            format!("{whole}size = MM\n"),
+            format!("{part}.size"),
+            "a sphere has no size",
+        ),
+        (
+            0.5,
+            format!("{ball}radius = ZERO\n"),
+            part.to_owned(),
+            "positive",
+        ),
+        (
+            0.5,
+            whole.replace("\"ball\"", "\" \""),
+            format!("{part}.name"),
+            "must not be empty",
+        ),
+        (
+            5.5,
+            whole.clone(),
+            "collision.friction.value".to_owned(),
+            "must be from 0 to 5; found 5.5",
+        ),
+        (
+            -0.1,
+            whole,
+            "collision.friction.value".to_owned(),
+            "must be from 0 to 5; found -0.1",
+        ),
+    ];
+    for (friction, shape, path, reason) in cases {
+        let (at, said) = refusal(Some(colliding(friction, &shape))).expect("a refusal");
+        assert_eq!(at, path, "{said}");
+        assert!(said.contains(reason), "{said}");
+    }
+}
+
+#[test]
+fn a_collision_table_needs_version_2_and_parts() {
+    let empty = colliding(0.5, "").replace("[[collision.parts]]\n", "parts = []\n");
+    let old = empty.replacen("schema_version = 2", "schema_version = 1", 1);
+    let refused_at = |text: String| refusal(Some(text)).map(|(path, _)| path);
+    assert_eq!(refused_at(old).as_deref(), Some("collision"));
+    assert_eq!(refused_at(empty).as_deref(), Some("collision.parts"));
+}
+
 #[test]
 fn bad_colors_and_materials_are_refused() {
     let cases = [
@@ -1142,7 +1239,7 @@ fn the_published_page_matches_the_example_airframe() {
 fn the_page_lists_every_parameter_with_its_source() {
     let loaded = load(EXAMPLE).expect("loads");
     let page = airframe_page(&loaded);
-    assert_eq!(loaded.parameters.len(), 104 + 3 * 18 + 1);
+    assert_eq!(loaded.parameters.len(), 104 + 3 * 18 + 1 + 20);
     for record in &loaded.parameters {
         let row = format!(
             "| `{}` | {} | `{}` | {} |",

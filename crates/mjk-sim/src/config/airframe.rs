@@ -16,6 +16,7 @@ use mjk_dynamics::mass::MassProperties;
 use serde::{Deserialize, Serialize};
 
 use super::body::{BodyDrag, Controller, ControllerConfig, DragConfig};
+use super::collision::{Collision, CollisionConfig};
 use super::document::{DocumentKind, parse_document};
 use super::drive::check_drive_trains;
 use super::fixed_wing::{FixedWing, FixedWingConfig};
@@ -67,6 +68,8 @@ pub struct AirframeConfig {
     pub fixed_wing: Option<FixedWingConfig>,
     /// The flight controller.
     pub controller: Option<ControllerConfig>,
+    /// What of it touches the ground.
+    pub collision: Option<CollisionConfig>,
     /// Hints for drawing it.
     pub visual: Option<VisualConfig>,
 }
@@ -96,6 +99,8 @@ pub struct Airframe {
     pub fixed_wing: Option<FixedWing>,
     /// The flight controller.
     pub controller: Option<Controller>,
+    /// What of it touches the ground.
+    pub collision: Option<Collision>,
     /// Hints for drawing it.
     pub visual: Option<Visual>,
 }
@@ -191,6 +196,7 @@ impl AirframeConfig {
         let tables = [
             ("fixed_wing", self.fixed_wing.is_some()),
             ("supply", self.supply.is_some()),
+            ("collision", self.collision.is_some()),
         ];
         tables
             .into_iter()
@@ -208,6 +214,7 @@ impl AirframeConfig {
         let propellers = resolve_propellers(&self.propellers, resolver)?;
         let motors = resolve_table(&self.motors, "motors", resolver, MotorConfig::resolve)?;
         let escs = resolve_table(&self.escs, "escs", resolver, EscConfig::resolve)?;
+        let (battery, supply) = self.supplies(resolver)?;
         Ok(Airframe {
             name: self.name.clone(),
             mass,
@@ -215,18 +222,8 @@ impl AirframeConfig {
             propellers,
             motors,
             escs,
-            battery: optional(
-                self.battery.as_ref(),
-                resolver,
-                "battery",
-                BatteryConfig::resolve,
-            )?,
-            supply: optional(
-                self.supply.as_ref(),
-                resolver,
-                "supply",
-                SupplyConfig::resolve,
-            )?,
+            battery,
+            supply,
             fixed_wing: optional(
                 self.fixed_wing.as_ref(),
                 resolver,
@@ -240,6 +237,12 @@ impl AirframeConfig {
                 "controller",
                 ControllerConfig::resolve,
             )?,
+            collision: optional(
+                self.collision.as_ref(),
+                resolver,
+                "collision",
+                CollisionConfig::resolve,
+            )?,
             visual: optional(
                 self.visual.as_ref(),
                 resolver,
@@ -247,6 +250,19 @@ impl AirframeConfig {
                 VisualConfig::resolve,
             )?,
         })
+    }
+
+    /// What the motors run on: a battery or a supply of fixed voltage.
+    fn supplies(
+        &self,
+        resolver: &mut Resolver<'_>,
+    ) -> Result<(Option<Battery>, Option<Supply>), EngineError> {
+        let battery = self.battery.as_ref();
+        let supply = self.supply.as_ref();
+        Ok((
+            optional(battery, resolver, "battery", BatteryConfig::resolve)?,
+            optional(supply, resolver, "supply", SupplyConfig::resolve)?,
+        ))
     }
 
     fn rotors(&self, resolver: &mut Resolver<'_>) -> Result<Vec<Rotor>, EngineError> {
