@@ -27,9 +27,12 @@ use mjk_dynamics::{
     Checkpoint, Checkpoints, Clock, InputLog, Model, Rate, RateError, RecordError, Replay,
     RigidBodyCoordinates, Rkmk4, World,
 };
+use mjk_env::wind::WindError;
 use mjk_math::{StateHash, StateHasher};
 
-use crate::config::{Action, Airframe, Assertion, Check, Event, RotorChoice, Scenario, sea_level};
+use crate::config::{
+    Action, Airframe, Assertion, Check, Event, RotorChoice, Scenario, rotor_span_m, sea_level,
+};
 use crate::flight::fixed_wing::AircraftError;
 use crate::flight::plant::{PlantState, VehiclePlant};
 use crate::flight::vehicle::{Flight, FlightError, OUTER_HZ};
@@ -132,6 +135,8 @@ pub enum FlyError {
     },
     /// The vehicle could not be built or trimmed.
     Flight(FlightError),
+    /// The vehicle cannot fly in the scenario's wind.
+    Wind(WindError),
     /// A rate does not divide the physics rate, which the built-in rates rule out.
     Rate(RateError),
     /// A checkpoint could not be recorded, which the sizing rules out.
@@ -157,6 +162,7 @@ impl fmt::Display for FlyError {
             ),
             Self::Flight(error) => write!(f, "the airframe cannot be flown: {error}"),
             Self::Aircraft(error) => write!(f, "the airframe cannot fly a route: {error}"),
+            Self::Wind(error) => write!(f, "the airframe cannot fly in this wind: {error}"),
             Self::Rate(error) => write!(f, "{error}"),
             Self::Record(error) => write!(f, "{error}"),
             Self::Log(error) => write!(f, "{error}"),
@@ -166,6 +172,8 @@ impl fmt::Display for FlyError {
         }
     }
 }
+
+impl core::error::Error for FlyError {}
 
 impl From<RateError> for FlyError {
     fn from(error: RateError) -> Self {
@@ -263,12 +271,13 @@ pub struct Session {
 impl Session {
     /// `scenario` with `airframe` at tick 0: in trimmed hover at the start, under the controller
     /// its file names, every rotor with the scenario's rotor model and inflow or else its
-    /// propeller's, in sea-level air.
+    /// propeller's, in sea-level air and the scenario's wind.
     ///
     /// # Errors
     ///
-    /// [`FlyError::Rotors`] unless the airframe is a quadrotor, and [`FlyError::Flight`] if the
-    /// vehicle cannot be built or trimmed in hover.
+    /// [`FlyError::Rotors`] unless the airframe is a quadrotor, [`FlyError::Flight`] if the
+    /// vehicle cannot be built or trimmed in hover, and [`FlyError::Wind`] if it is too small for
+    /// the turbulence model.
     pub fn new(scenario: &Scenario, airframe: &Airframe) -> Result<Self, FlyError> {
         let found = airframe.rotors.len();
         if found != ROTORS {
@@ -287,6 +296,12 @@ impl Session {
         let mut start = flight
             .hover_at(scenario.start_m)
             .map_err(FlyError::Flight)?;
+        if let Some(wind) = &scenario.wind {
+            let field = wind
+                .field(rotor_span_m(airframe), scenario.seed)
+                .map_err(FlyError::Wind)?;
+            flight.set_wind(field, -scenario.start_m.z);
+        }
         let events = scenario.events.clone();
         let applied = apply_due(&events, 0, 0, &mut start.body);
         let mission = Mission {

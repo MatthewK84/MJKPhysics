@@ -36,6 +36,7 @@ mod scenario;
 mod sources;
 pub mod units;
 mod visual;
+mod wind;
 
 pub use airframe::{Airframe, AirframeConfig, LoadedAirframe, load_airframe};
 pub use body::{BodyDrag, CASCADED_PID, Controller, ControllerConfig, DragConfig, GEOMETRIC_SE3};
@@ -78,3 +79,7 @@ pub use scenario::{
 };
 pub use sources::Source;
 pub use visual::{Cuboid, FrameMaterial, LandingGear, Visual, VisualConfig};
+pub use wind::{
+    GustConfig, GustTable, ProfileConfig, REPORTED_M, TurbulenceConfig, Wind, WindConfig,
+    rotor_span_m,
+};

@@ -13,6 +13,9 @@
 //!    cut is fed back to the cascade's loops;
 //! 4. every ESC takes its command and gives the duty cycle the plant holds for the step.
 //!
+//! In wind ([#54](https://github.com/MatthewK84/MJKPhysics/issues/54)) the air at the vehicle is also
+//! found on each tick and held for the step. The controllers are not told of it.
+//!
 //! The battery's cutoff is checked after each step.
 
 use std::fmt;
@@ -24,6 +27,7 @@ use mjk_control::multirotor::{
     PilotCommand, VehicleLimits, reference_for, tracks,
 };
 use mjk_dynamics::{Clock, Model, Rate, RateError, RigidBodyCoordinates, RigidBodyState};
+use mjk_env::wind::{WindField, WindSample};
 use mjk_env::{Air, G0_M_S2};
 use mjk_math::{Body, Rotation, StateHash, StateHasher, Vec3, World};
 
@@ -232,6 +236,7 @@ struct Schedule {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Flight<const N: usize> {
     plant: VehiclePlant<N>,
+    wind: Option<WindField>,
     allocator: Allocator,
     controller: FlightController,
     mode: Mode,
@@ -305,6 +310,7 @@ impl<const N: usize> Flight<N> {
         };
         Ok(Self {
             plant,
+            wind: None,
             allocator,
             controller,
             mode,
@@ -381,6 +387,13 @@ impl<const N: usize> Flight<N> {
             .map(|(esc, duty)| esc.start(*duty))
             .collect();
         Ok(start)
+    }
+
+    /// Flies in `wind` from the next tick on, starting `height_m` above the ground.
+    pub fn set_wind(&mut self, wind: WindField, height_m: f64) {
+        self.plant
+            .set_wind(WindSample::steady(*wind.steady(), height_m));
+        self.wind = Some(wind);
     }
 
     /// The plant.
@@ -554,6 +567,11 @@ impl<const N: usize> Model for Flight<N> {
 
     fn update(&mut self, clock: &Clock, y: &PlantState<N>) {
         if let Some(state) = y.body.to_state() {
+            if let Some(wind) = &mut self.wind {
+                let height_m = -state.position_m.z;
+                let sample = wind.step(clock.time_s(), height_m, state.velocity_m_s);
+                self.plant.set_wind(sample);
+            }
             let bus_v = self.plant.bus(y).voltage_v;
             self.control(clock.tick(), clock.time_s(), &state, bus_v);
         }
@@ -572,11 +590,14 @@ impl<const N: usize> Model for Flight<N> {
 }
 
 impl<const N: usize> StateHash for Flight<N> {
-    /// The plant's held duty cycles and cutoff latch, and the commands.
+    /// The plant's held duty cycles and cutoff latch, the commands, and the wind if there is any.
     fn hash_state(&self, hasher: &mut StateHasher) {
         self.plant.hash_state(hasher);
         for command in &self.commands {
             command.hash_state(hasher);
+        }
+        if let Some(wind) = &self.wind {
+            wind.hash_state(hasher);
         }
     }
 }

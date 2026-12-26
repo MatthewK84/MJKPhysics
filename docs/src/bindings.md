@@ -117,7 +117,7 @@ They are computed once for each call of `flight.step`, and never change the flig
 | `roll_rate_setpoint`, `pitch_rate_setpoint`, `yaw_rate_setpoint` | the angular velocity it asks for | rad/s |
 | `rotor_thrust_0`, `rotor_thrust_1`, `rotor_thrust_2`, `rotor_thrust_3` | each rotor's thrust | N |
 | `rotor_current_0`, `rotor_current_1`, `rotor_current_2`, `rotor_current_3` | the current each motor draws from the battery | A |
-| `airspeed` | speed through the air; there is no wind yet, so it is the vehicle's speed | m/s |
+| `airspeed` | speed through the air at the center of mass, climb included | m/s |
 | `ground_speed` | speed over the ground, without climb or descent | m/s |
 | `rotor_force_x_0`, `rotor_force_y_0`, `rotor_force_z_0` | rotor 0's force on the body, body axes | N |
 | `rotor_force_x_1`, `rotor_force_y_1`, `rotor_force_z_1` | rotor 1's force on the body, body axes | N |

@@ -81,9 +81,10 @@ impl From<FlyError> for Failure {
     fn from(error: FlyError) -> Self {
         let kind = match error {
             FlyError::State(state) => return state.into(),
-            FlyError::Rotors { .. } | FlyError::Aircraft(_) | FlyError::Command(_) => {
-                FailureKind::Config
-            }
+            FlyError::Rotors { .. }
+            | FlyError::Aircraft(_)
+            | FlyError::Wind(_)
+            | FlyError::Command(_) => FailureKind::Config,
             FlyError::Flight(_)
             | FlyError::Rate(_)
             | FlyError::Record(_)

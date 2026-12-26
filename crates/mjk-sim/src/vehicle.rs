@@ -1,6 +1,8 @@
 //! A multirotor's aerodynamic loads on its body ([#24](https://github.com/MatthewK84/MJKPhysics/issues/24)),
 //! Eqs. (BODY-6) to (BODY-8): every rotor's loads at its hub, with the ground effect, placed on
-//! the body, and the airframe's drag, summed about the center of mass.
+//! the body, and the airframe's drag, summed about the center of mass. In wind
+//! ([#54](https://github.com/MatthewK84/MJKPhysics/issues/54)) every rotor and the drag meet the air
+//! at their own point, Eq. (VEH-9).
 //!
 //! [`Multirotor::loads`] is a pure function of the rigid-body state, the rotor speeds and the
 //! air; gravity is left to the caller. The motors and the battery that turn the rotors join it
@@ -16,6 +18,7 @@ use mjk_aero::rotor::{
 };
 use mjk_dynamics::{Loads, RigidBodyState};
 use mjk_env::Air;
+use mjk_env::wind::WindSample;
 use mjk_math::{Body, Rotation, Vec3, World};
 
 use crate::config::{Airframe, RotorChoice, RotorModelError, inflow_profile, rotor_model};
@@ -270,7 +273,7 @@ impl Multirotor {
         speeds_rad_s: &[f64],
         air: &Air,
     ) -> Result<VehicleLoads, VehicleError> {
-        self.loads_in(state, speeds_rad_s, &[], air)
+        self.loads_in(state, speeds_rad_s, &[], air, None)
     }
 
     /// True if any rotor's induced flow is a state.
@@ -280,8 +283,8 @@ impl Multirotor {
     }
 
     /// As [`Multirotor::loads`], with the rotors' induced flow `inflow` in the order of
-    /// [`Multirotor::rotors`], Eqs. (VEH-7) and (VEH-8); a rotor without the state, or past the
-    /// end of `inflow`, is quasi-steady.
+    /// [`Multirotor::rotors`], Eqs. (VEH-7) and (VEH-8), and in `wind`, still air if none, Eq.
+    /// (VEH-9). A rotor without the state, or past the end of `inflow`, is quasi-steady.
     ///
     /// # Errors
     ///
@@ -292,6 +295,7 @@ impl Multirotor {
         speeds_rad_s: &[f64],
         inflow: &[RotorInflow],
         air: &Air,
+        wind: Option<&WindSample>,
     ) -> Result<VehicleLoads, VehicleError> {
         if speeds_rad_s.len() != self.rotors.len() {
             return Err(VehicleError::Speeds {
@@ -300,7 +304,12 @@ impl Multirotor {
             });
         }
         let q_bw = state.q_wb.inverse();
-        let velocity_b = q_bw.rotate(state.velocity_m_s);
+        let at = Hub {
+            state,
+            velocity_b: q_bw.rotate(state.velocity_m_s),
+            air,
+            wind,
+        };
         let mut total = VehicleLoads {
             loads: Loads::default(),
             drag_b: Vec3::zero(),
@@ -309,11 +318,6 @@ impl Multirotor {
         let mut force_b = Vec3::zero();
         let slots = total.rotors.iter_mut().zip(&self.rotors).zip(speeds_rad_s);
         for (index, ((slot, rotor), &speed)) in slots.enumerate() {
-            let at = Hub {
-                state,
-                velocity_b,
-                air,
-            };
             *slot = at
                 .share(rotor, speed, inflow.get(index))
                 .map_err(|error| match error {
@@ -324,7 +328,8 @@ impl Multirotor {
             total.loads.moment_b += slot.moment_b;
         }
         if let Some(drag) = &self.drag {
-            total.drag_b = drag.force_b(velocity_b, air.density_kg_m3);
+            let through_b = at.through_air_b(at.velocity_b, drag.lever_m());
+            total.drag_b = drag.force_b(through_b, air.density_kg_m3);
             force_b += total.drag_b;
             total.loads.moment_b += drag.moment_b(total.drag_b);
         }
@@ -344,10 +349,11 @@ struct Hub<'a> {
     state: &'a RigidBodyState,
     velocity_b: Vec3<Body>,
     air: &'a Air,
+    wind: Option<&'a WindSample>,
 }
 
 /// The rotor's axes in body axes and its relative wind, Eq. (BODY-6): `z` along the thrust,
-/// `x` along the hub's motion in the disk plane, `y = z × x`. With no motion in the disk plane
+/// `x` along the hub's motion through the air in the disk plane, `y = z × x`. With no motion in the disk plane
 /// every tier gives no in-plane force or hub moment, so `x` and `y` are left zero.
 fn rotor_axes(axis_b: Vec3<Body>, hub_velocity_b: Vec3<Body>) -> ([Vec3<Body>; 3], RelativeWind) {
     let axial_m_s = hub_velocity_b.dot(axis_b);
@@ -389,6 +395,15 @@ struct Turning {
 }
 
 impl Hub<'_> {
+    /// The velocity through the air of a point `lever_b` from the center of mass that moves at
+    /// `velocity_b` over the ground, body axes, Eq. (VEH-9).
+    fn through_air_b(&self, velocity_b: Vec3<Body>, lever_b: Vec3<Body>) -> Vec3<Body> {
+        let q_wb = self.state.q_wb;
+        self.wind.map_or(velocity_b, |wind| {
+            velocity_b - q_wb.inverse().rotate(wind.at(q_wb.rotate(lever_b)))
+        })
+    }
+
     /// The rotor's force and moment on the body at `speed_rad_s`, Eq. (BODY-7), in the induced
     /// flow `inflow` if that is a state.
     fn share(
@@ -397,7 +412,8 @@ impl Hub<'_> {
         speed_rad_s: f64,
         inflow: Option<&RotorInflow>,
     ) -> Result<RotorShare, ShareError> {
-        let hub_velocity_b = self.velocity_b + self.state.omega_rad_s.cross(rotor.hub_b);
+        let ground_b = self.velocity_b + self.state.omega_rad_s.cross(rotor.hub_b);
+        let hub_velocity_b = self.through_air_b(ground_b, rotor.hub_b);
         let ([x, y, z], wind) = rotor_axes(rotor.axis_b, hub_velocity_b);
         let dynamic = rotor.dynamic().zip(inflow);
         let axes = if dynamic.is_some() && wind.edgewise_m_s <= 0.0 {
