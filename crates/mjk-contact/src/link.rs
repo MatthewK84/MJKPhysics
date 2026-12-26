@@ -171,6 +171,15 @@ impl Link {
         }
     }
 
+    /// Measures the end on `body` from a center of mass that has moved by `by_m`.
+    pub fn recenter(&mut self, body: usize, by_m: Vec3<Body>) {
+        for (own, end_m) in self.bodies.iter().zip(&mut self.ends_m) {
+            if *own == body {
+                *end_m -= by_m;
+            }
+        }
+    }
+
     /// True if the bodies touch at the joint for good.
     pub const fn is_tight(&self) -> bool {
         matches!(self.joint, Joint::Ball | Joint::Hinge { .. })

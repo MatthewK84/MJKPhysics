@@ -61,6 +61,18 @@ impl Mover {
         }
     }
 
+    /// Gives it other mass properties from the next step on.
+    pub fn reweigh(&mut self, props: &MassProperties) {
+        self.inverse_mass_1_kg = 1.0 / props.mass_kg();
+        self.inverse_inertia_b = props.inertia_inverse();
+    }
+
+    /// The velocity that a step without contacts would have given its point at `arm_m`, m/s.
+    pub fn free_velocity_at(&self, arm_m: Vec3<World>) -> Vec3<World> {
+        let omega = self.free.q_wb.rotate(self.free.omega_rad_s);
+        self.free.velocity_m_s + omega.cross(arm_m)
+    }
+
     /// Begins a step from `start`, which ends in `free` without contacts.
     pub fn begin(&mut self, start: &RigidBodyState, free: &RigidBodyState) {
         *self = Self {

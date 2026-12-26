@@ -79,6 +79,11 @@ impl ParasiteDrag {
         Ok(Self { area_m2, lever_m })
     }
 
+    /// Measures the center of pressure from a center of mass that has moved by `by_m`.
+    pub fn recenter(&mut self, by_m: Vec3<Body>) {
+        self.lever_m -= by_m;
+    }
+
     /// The drag areas along the body axes, m².
     #[must_use]
     pub const fn area_m2(&self) -> [f64; 3] {

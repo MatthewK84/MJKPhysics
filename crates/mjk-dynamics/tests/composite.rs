@@ -58,6 +58,31 @@ fn two_component_body_matches_the_hand_computed_tensor() {
     assert!(relative_error(props.inertia_kg_m2(), expected) < 1e-14);
 }
 
+/// A body without one of its parts is what is left, Eq. (RB-9); without something it does not
+/// have it is not a body.
+#[test]
+fn a_body_without_a_part_is_the_rest() {
+    let size_m = [0.2, 0.1, 0.05];
+    let frame = Component::new(1.2, Shape::Box { size_m }, v(0.05, 0.0, 0.0));
+    let turned = Rotation::<Body, Part>::from_unit_quat(UnitQuat::exp([0.2, -0.6, 0.4]));
+    let bar = Shape::Box {
+        size_m: [0.1, 0.04, 0.03],
+    };
+    let pack = Component {
+        orientation: turned,
+        ..Component::new(0.3, bar, v(-0.1, 0.04, 0.02))
+    };
+    let whole = built(&[frame, pack]).expect("physical");
+    let part = built(&[pack]).expect("physical");
+    let rest = built(&[frame]).expect("physical");
+    let left = whole.without(&part).expect("physical");
+    assert!((left.mass_kg() - 1.2).abs() < 1e-15);
+    assert!((left.cg_m() - rest.cg_m()).norm() < 1e-16);
+    assert!(relative_error(left.inertia_kg_m2(), rest.inertia_kg_m2()) < 1e-14);
+    assert!(rest.without(&whole).is_err());
+    assert!(whole.without(&whole).is_err());
+}
+
 #[test]
 fn box_and_cylinder_match_their_formulas() {
     // Box: m/12·(b² + c², a² + c², a² + b²). Cylinder along z: m(3r² + L²)/12 across, m·r²/2 along.

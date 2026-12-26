@@ -154,6 +154,10 @@ exclude_re = [
     # The line's part only makes the matrix one that has an inverse; of that inverse, the plane
     # keeps nothing along the line, whatever its sign.
     'mjk-contact/src/link\.rs:.*replace \+ with - in across$',
+    # What blades and a strap have taken is a sum from zero whose size alone is told: taking each
+    # impulse the other way round only turns the whole sum round.
+    'flight/breakage\.rs:.*replace \+= with -= in Blades::feel$',
+    'flight/breakage\.rs:.*replace \+ with - in Breakage::jolt$',
 ]
 
 # Tests are fast, so a mutant that makes one loop forever is cut off quickly.

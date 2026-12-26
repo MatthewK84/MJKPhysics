@@ -84,6 +84,24 @@ impl MassProperties {
         })
     }
 
+    /// What is left once `part` has come off, Eq. (RB-9). Both are measured from the same reference
+    /// point.
+    ///
+    /// # Errors
+    ///
+    /// A [`MassError`] if a rigid body cannot be what is left: the part is not one of its own.
+    pub fn without(&self, part: &Self) -> Result<Self, MassError> {
+        let mass_kg = self.mass_kg - part.mass_kg;
+        let moment_kg_m = self.cg_m * self.mass_kg - part.cg_m * part.mass_kg;
+        let cg_m = moment_kg_m / mass_kg;
+        let about = |own: &Self| {
+            let arm_m = own.cg_m - cg_m;
+            let squares = Mat3::from_diagonal([arm_m.norm_squared(); 3]);
+            own.inertia_kg_m2 + (squares - Mat3::outer(arm_m, arm_m)) * own.mass_kg
+        };
+        Self::new(mass_kg, cg_m, about(self) - about(part))
+    }
+
     /// Total mass.
     #[must_use]
     pub const fn mass_kg(&self) -> f64 {

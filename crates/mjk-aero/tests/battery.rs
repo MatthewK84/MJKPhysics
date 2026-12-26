@@ -437,6 +437,21 @@ fn the_cutoff_time_and_voltage_are_in_the_state_hash() {
     assert_ne!(state_hash(&early), state_hash(&late));
 }
 
+/// A pack that has fallen off gives nothing, though it was never empty.
+#[test]
+fn a_lost_pack_gives_nothing() {
+    let mut system = one_rotor(&thevenin(3).expect("usable"), 1.0, ACTIVE).expect("usable");
+    let y = spinning(500.0);
+    let before = state_hash(&system);
+    assert!(system.connected() && system.bus(&y).voltage_v > 9.0);
+    system.unplug();
+    assert!(!system.connected());
+    assert_eq!(system.cutoff(), None);
+    assert_ne!(state_hash(&system), before);
+    let bus = system.bus(&y);
+    assert!(bus.voltage_v.abs() < f64::EPSILON && bus.current_a.abs() < f64::EPSILON);
+}
+
 #[test]
 fn without_a_cutoff_voltage_there_is_no_cutoff() {
     let mut system = one_rotor(&thevenin(3).expect("usable"), 1.0, ACTIVE).expect("usable");

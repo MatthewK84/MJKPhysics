@@ -343,6 +343,7 @@ impl Model for WingFlight {
             }
         } else if let Some(contacts) = &mut self.contacts {
             contacts.finish(&mut y.body, clock.dt_s());
+            contacts.crash((clock.time_s(), clock.dt_s()), &mut y.body, &mut []);
         }
         *y = self.plant.settle(y);
         if let Some(event) = self.plant.check_cutoff(clock.time_s(), y) {

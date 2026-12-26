@@ -104,6 +104,20 @@ along $`z`$:
 \qquad\text{(RB-7)}
 ```
 
+### Without a part
+
+Once a part has come off, what is left has the mass $`m'`$, the center of mass $`\mathbf c'`$ and the inertia
+$`\mathbf J'`$ that give the whole again when the part is added by (RB-4) and (RB-5):
+
+```math
+m' = m - m_p, \qquad
+\mathbf c' = \frac{m\,\mathbf c - m_p\,\mathbf c_p}{m'}, \qquad
+\mathbf J' = \mathbf J + m\,\mathbf S(\mathbf c - \mathbf c')
+- \mathbf J_p - m_p\,\mathbf S(\mathbf c_p - \mathbf c'),
+\qquad \mathbf S(\mathbf d) = \lVert\mathbf d\rVert^2\,\mathbf I - \mathbf d\,\mathbf d^\top
+\qquad\text{(RB-9)}
+```
+
 ## Energy and momentum
 
 ```math

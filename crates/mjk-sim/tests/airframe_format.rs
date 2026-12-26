@@ -1290,7 +1290,7 @@ fn the_published_page_matches_the_example_airframe() {
 fn the_page_lists_every_parameter_with_its_source() {
     let loaded = load(EXAMPLE).expect("loads");
     let page = airframe_page(&loaded);
-    assert_eq!(loaded.parameters.len(), 104 + 3 * 18 + 1 + 24);
+    assert_eq!(loaded.parameters.len(), 104 + 3 * 18 + 1 + 24 + 9);
     for record in &loaded.parameters {
         let row = format!(
             "| `{}` | {} | `{}` | {} |",

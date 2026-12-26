@@ -153,6 +153,8 @@ pub struct PowerSystem<L: LoadTorque, const N: usize> {
     /// The rotors; their duty cycles are the inputs a model updates between steps.
     pub rotors: [BusRotor<L>; N],
     cutoff: Option<CutoffEvent>,
+    /// True once the pack is gone.
+    is_unplugged: bool,
 }
 
 impl<L: LoadTorque, const N: usize> PowerSystem<L, N> {
@@ -163,7 +165,13 @@ impl<L: LoadTorque, const N: usize> PowerSystem<L, N> {
             pack,
             rotors,
             cutoff: None,
+            is_unplugged: false,
         }
+    }
+
+    /// Takes the pack away for the rest of the run, as when it falls off.
+    pub const fn unplug(&mut self) {
+        self.is_unplugged = true;
     }
 
     /// The pack.
@@ -178,10 +186,10 @@ impl<L: LoadTorque, const N: usize> PowerSystem<L, N> {
         self.cutoff
     }
 
-    /// True until the cutoff.
+    /// True until the cutoff, or until the pack is taken away.
     #[must_use]
     pub const fn connected(&self) -> bool {
-        self.cutoff.is_none()
+        self.cutoff.is_none() && !self.is_unplugged
     }
 
     /// The current every rotor together draws from a bus at `bus_v`, A.
@@ -261,8 +269,7 @@ impl<L: LoadTorque, const N: usize> StateHash for PowerSystem<L, N> {
         for rotor in &self.rotors {
             rotor.duty.hash_state(hasher);
         }
-        let connected: u32 = self.cutoff.map_or(1, |_| 0);
-        connected.hash_state(hasher);
+        u32::from(self.connected()).hash_state(hasher);
         if let Some(event) = &self.cutoff {
             event.hash_state(hasher);
         }

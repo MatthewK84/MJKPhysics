@@ -35,6 +35,7 @@ pub fn run(options: &RunOptions) -> Result<Exit, Failure> {
         let log = record_reference(seed).map_err(Failure::simulation)?;
         ScenarioRecord {
             log,
+            crashes: Vec::new(),
             verdicts: Vec::new(),
         }
     } else {
@@ -129,7 +130,7 @@ fn csv(log: &RunLog) -> Result<String, Failure> {
     Ok(text)
 }
 
-/// The run's summary, then one line per assertion and a count, if it has any.
+/// The run's summary, one line per crash, then one line per assertion and a count, if it has any.
 fn report(record: &ScenarioRecord) -> String {
     let log = &record.log;
     let summary = format!(
@@ -142,6 +143,11 @@ fn report(record: &ScenarioRecord) -> String {
         log.checkpoints.len(),
         log.final_hash
     );
+    let crashes = record
+        .crashes
+        .iter()
+        .map(|crash| format!("crash: {crash}\n"));
+    let summary = summary + &crashes.collect::<String>();
     if record.verdicts.is_empty() {
         return summary;
     }

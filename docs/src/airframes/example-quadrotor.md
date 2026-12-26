@@ -227,6 +227,15 @@ The mass properties are built up from these parts: `mass.components[#]` below.
 | `collision.parts[5].radius` | 14 | `mm` | 0.014 m | — | `illustrative` |
 | `collision.parts[6].position` | [-159.1, 159.1, -22] | `mm` | [-0.1591, 0.1591, -0.022] m | — | `illustrative` |
 | `collision.parts[6].radius` | 14 | `mm` | 0.014 m | — | `illustrative` |
+| `crash.propellers.mass` | 12 | `g` | 0.012 kg | — | `illustrative` |
+| `crash.propellers.thickness` | 10 | `mm` | 0.01 m | — | `illustrative` |
+| `crash.propellers.stiffness` | 2 | `N/mm` | 2000 N/m | — | `illustrative` |
+| `crash.propellers.damping` | 5 | `N s/m` | 5 N·s/m | — | `illustrative` |
+| `crash.propellers.breaks_at` | 5 | `J` | 5 J | — | `illustrative` |
+| `crash.battery.mass` | 350 | `g` | 0.35 kg | ±5 | `illustrative` |
+| `crash.battery.position` | [0, 0, 35] | `mm` | [0, 0, 0.035] m | — | `illustrative` |
+| `crash.battery.size` | [140, 45, 35] | `mm` | [0.14, 0.045, 0.035] m | — | `illustrative` |
+| `crash.battery.holds` | 2 | `N s` | 2 N·s | — | `illustrative` |
 | `visual.arm_width` | 20 | `mm` | 0.02 m | — | `illustrative` |
 | `visual.motor_diameter` | 28 | `mm` | 0.028 m | — | `illustrative` |
 | `visual.motor_height` | 26 | `mm` | 0.026 m | — | `illustrative` |

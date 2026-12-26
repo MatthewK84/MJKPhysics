@@ -16,8 +16,9 @@ use mjk_math::{Body, Vec3, World};
 use serde::Deserialize;
 
 use super::document::{DocumentKind, parse_document};
-use super::ground::{Ground, GroundConfig};
+use super::ground::{Ground, GroundConfig, check_above};
 use super::inflow::InflowKind;
+use super::obstacle::{Obstacle, ObstacleConfig, obstacles};
 use super::payload::{Payload, PayloadConfig, check_clear};
 use super::rotor_model::needs_oblique;
 use super::wind::{Wind, WindConfig};
@@ -70,6 +71,12 @@ pub struct ScenarioConfig {
     pub ground: Option<GroundConfig>,
     /// The load on a rope under the vehicle; none if absent.
     pub payload: Option<PayloadConfig>,
+    /// What stands in the way.
+    #[serde(default)]
+    pub obstacles: Vec<ObstacleConfig>,
+    /// True if propellers strike and parts come off, as the airframe's `[crash]` says; as if true
+    /// if absent with obstacles, and as if false without.
+    pub breakable: Option<bool>,
     /// What happens to the vehicle on the way, in time order.
     #[serde(default)]
     pub events: Vec<EventConfig>,
@@ -274,6 +281,10 @@ pub struct Scenario {
     pub ground: Option<Ground>,
     /// The load on a rope under the vehicle, if there is one.
     pub payload: Option<Payload>,
+    /// What stands in the way.
+    pub obstacles: Vec<Obstacle>,
+    /// True if propellers strike and parts come off.
+    pub breakable: bool,
     /// The events, in time order.
     pub events: Vec<Event>,
     /// The assertions, in the order written.
@@ -443,7 +454,8 @@ impl ScenarioConfig {
         let ground = self.ground.as_ref();
         let ground = ground.map(|own| own.resolve(document)).transpose()?;
         check_standing(document, ground.as_ref(), start_m)?;
-        let rise = ground.map_or([0.0; 2], |own| own.rise);
+        check_above(document, ground.as_ref(), start_m)?;
+        let rise = ground.as_ref().map_or([0.0; 2], |own| own.rise);
         let trajectory = Trajectory::plan_over(rise, start_m, 0.0, &steps, self.cruise_m_s)
             .map_err(|error| plan_error(document, &error))?;
         check_long_enough(document, self.duration_s, trajectory.duration_s())?;
@@ -473,9 +485,19 @@ impl ScenarioConfig {
             wind,
             ground,
             payload,
+            obstacles: obstacles(document, &self.obstacles, start_m)?,
+            breakable: self.breakable.unwrap_or(!self.obstacles.is_empty()),
             events: events(document, &self.events, self.duration_s)?,
             assertions,
         })
+    }
+}
+
+impl Scenario {
+    /// True if the vehicle touches the ground or an obstacle, or carries a load.
+    #[must_use]
+    pub const fn touches_something(&self) -> bool {
+        self.ground.is_some() || self.payload.is_some() || !self.obstacles.is_empty()
     }
 }
 

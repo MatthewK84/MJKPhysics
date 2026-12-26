@@ -329,6 +329,44 @@ fn a_scenario_file_flies_its_airframe_reports_its_assertions_and_replays() {
     fs::remove_dir_all(dir).expect("cleaned up");
 }
 
+/// The crashes of a run follow its summary, one to a line, and its log holds them; a replay of that
+/// matches.
+#[test]
+fn a_run_prints_and_logs_its_crashes() {
+    let wall = "[[obstacles]]\nbuilding = { name = \"wall\", foot_m = [0.0, 1.0, 0.0], size_m = [9.0, 1.0, 9.0] }\n";
+    let hard = short_scenario(wall).replace("[0.0, 0.5, 0.0]", "[0.0, 4.0, 0.0]");
+    let dir = scenario_dir("crash", &hard).expect("a scratch directory");
+    let scenario = dir.join("scenario.toml");
+    let run = mjk(&["run", &scenario.to_string_lossy(), "--log", "-"]).expect("runs");
+    assert_eq!(run.status.code(), Some(0), "{}", text(&run.stderr));
+    let log: Value = serde_json::from_slice(&run.stdout).unwrap_or(Value::Null);
+    let logged = log["crashes"].as_array().expect("crashes");
+    let report = text(&run.stderr);
+    let lines: Vec<&str> = report
+        .lines()
+        .filter(|line| line.starts_with("crash: "))
+        .collect();
+    assert_eq!(lines.len(), logged.len());
+    let first = logged.first().expect("a crash");
+    assert_eq!(
+        (&first["kind"], &first["against"]),
+        (&"strike".into(), &"wall".into())
+    );
+    let part = first["part"].as_str().expect("a name");
+    assert!(
+        lines[0].contains(&format!("{part} struck wall: ")),
+        "{}",
+        lines[0]
+    );
+    assert!(
+        logged.iter().any(|own| own.get("against").is_none()),
+        "a loss"
+    );
+    let replay = mjk_reading(&["replay", "-"], &run.stdout).expect("runs");
+    assert_eq!(replay.status.code(), Some(0), "{}", text(&replay.stderr));
+    fs::remove_dir_all(dir).expect("cleaned up");
+}
+
 #[test]
 fn a_failed_assertion_exits_with_code_1_after_writing_the_log() {
     let assertion = "[[assertions]]\nposition = { at_m = [0.0, 0.0, -5.0], max_m = 0.05 }\n";

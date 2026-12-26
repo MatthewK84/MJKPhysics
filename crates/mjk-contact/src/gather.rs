@@ -1,5 +1,7 @@
 //! Finding the points where the bodies of a scene touch each other and the world.
 
+use mjk_math::{Body, Vec3};
+
 use crate::body::Mover;
 use crate::bounds::Bounds;
 use crate::distance::Placed;
@@ -24,6 +26,8 @@ pub struct Collider {
     pub body: usize,
     pub fixture: Fixture,
     pub material: Material,
+    /// False while nothing can touch it.
+    is_solid: bool,
     leaf: Leaf,
     /// How far it reaches from the body's center of mass, m.
     reach_m: f64,
@@ -172,7 +176,37 @@ impl Colliders {
             leaf: self.tree.insert(Bounds::default(), self.moving.len()),
             fixture,
             material,
+            is_solid: true,
         });
+    }
+
+    /// The number of the first shape of `body`: a body's shapes follow each other.
+    fn first(&self, body: usize) -> usize {
+        self.moving.partition_point(|own| own.body < body)
+    }
+
+    /// The number of a collider among the shapes of its body, or of the world.
+    pub fn shape(&self, collider: usize) -> usize {
+        let fixed = self.moving.len();
+        let first = self.moving.get(collider).map(|own| self.first(own.body));
+        collider - first.unwrap_or(fixed)
+    }
+
+    /// Lets everything pass through the shape of number `shape` of `body`, or makes it solid again.
+    pub fn set_solid(&mut self, body: usize, shape: usize, is_solid: bool) {
+        let number = self.first(body) + shape;
+        let found = self.moving.get_mut(number);
+        if let Some(own) = found.filter(|own| own.body == body) {
+            own.is_solid = is_solid;
+        }
+    }
+
+    /// Measures the shapes of `body` from a center of mass that has moved by `by_m`.
+    pub fn recenter(&mut self, body: usize, by_m: Vec3<Body>) {
+        for own in self.moving.iter_mut().filter(|own| own.body == body) {
+            own.fixture.position_m -= by_m;
+            own.reach_m = own.fixture.reach_m();
+        }
     }
 
     /// Adds something that does not move.
@@ -233,14 +267,14 @@ impl Colliders {
         };
         if let Some(mover) = movers.get(collider.body) {
             let bounds = collider.fixture.placed(&mover.start).bounds();
-            let grown = bounds.grown(mjk_math::Vec3::new(way_m, way_m, way_m));
+            let grown = bounds.grown(Vec3::new(way_m, way_m, way_m));
             self.tree.update(collider.leaf, &grown);
         }
     }
 
     /// The points between a moving collider and what does not move.
     fn meet_world(&self, number: usize, movers: &[Mover], points: &mut Points, dt_s: f64) {
-        let Some(collider) = self.moving.get(number) else {
+        let Some(collider) = self.moving.get(number).filter(|own| own.is_solid) else {
             return;
         };
         let Some(mover) = movers.get(collider.body) else {
@@ -248,9 +282,7 @@ impl Colliders {
         };
         let shape = collider.fixture.placed(&mover.start);
         let far_m = margin_m([self.way_m(number, movers, dt_s), 0.0]);
-        let near = shape
-            .bounds()
-            .grown(mjk_math::Vec3::new(far_m, far_m, far_m));
+        let near = shape.bounds().grown(Vec3::new(far_m, far_m, far_m));
         let mut touch = |other: usize| {
             let Some(fixed) = self.fixed.get(other) else {
                 return;
@@ -280,7 +312,8 @@ impl Colliders {
 
     /// The points between two moving colliders of different bodies.
     fn meet(&self, colliders: [usize; 2], movers: &[Mover], points: &mut Points, dt_s: f64) {
-        let [one, other] = colliders.map(|number| self.moving.get(number));
+        let [one, other] =
+            colliders.map(|number| self.moving.get(number).filter(|own| own.is_solid));
         let Some((one, other)) = one
             .zip(other)
             .filter(|(a, b)| self.may_meet(a.body, b.body))

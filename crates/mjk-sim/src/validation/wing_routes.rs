@@ -268,6 +268,7 @@ fn flown(
     let start_m = Vec3::new(0.0, 0.0, -HEIGHT_M);
     let airspeed_m_s = aircraft.airspeed_m_s();
     let scenario = RouteScenario {
+        obstacles: Vec::new(),
         name: aircraft.name().to_owned(),
         airframe: String::new(),
         seed: MASTER_SEED,

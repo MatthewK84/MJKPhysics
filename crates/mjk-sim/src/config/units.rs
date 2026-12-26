@@ -97,6 +97,7 @@ const ANGLE: Dimension = Dimension([0, 0, 0, 0, 1]);
 const FREQUENCY: Dimension = Dimension([0, 0, -1, 0, 0]);
 const FORCE: Dimension = Dimension([1, 1, -2, 0, 0]);
 const ENERGY: Dimension = Dimension([2, 1, -2, 0, 0]);
+const IMPULSE: Dimension = Dimension([1, 1, -1, 0, 0]);
 const POWER: Dimension = Dimension([2, 1, -3, 0, 0]);
 const VOLTAGE: Dimension = Dimension([2, 1, -3, -1, 0]);
 const RESISTANCE: Dimension = Dimension([2, 1, -3, -2, 0]);
@@ -316,8 +317,8 @@ const fn quantity(
 /// The quantities airframe parameters have.
 pub mod quantities {
     use super::{
-        ANGLE, ANGULAR_RATE, CAPACITANCE, CHARGE, CURRENT, Dimension, FORCE, FREQUENCY, LENGTH,
-        MASS, Quantity, RESISTANCE, TIME, VOLTAGE, quantity,
+        ANGLE, ANGULAR_RATE, CAPACITANCE, CHARGE, CURRENT, Dimension, ENERGY, FORCE, FREQUENCY,
+        IMPULSE, LENGTH, MASS, Quantity, RESISTANCE, TIME, VOLTAGE, quantity,
     };
 
     /// Mass, kg.
@@ -350,6 +351,10 @@ pub mod quantities {
         "N·s/m",
         "N s/m",
     );
+    /// Energies in joules.
+    pub const ENERGY_J: Quantity = quantity("an energy", ENERGY, "J", "J");
+    /// Impulses in newton-seconds.
+    pub const IMPULSE_N_S: Quantity = quantity("an impulse", IMPULSE, "N·s", "N s");
     /// Time, s.
     pub const TIME_S: Quantity = quantity("a time", TIME, "s", "s or ms");
     /// Rate, 1/s.

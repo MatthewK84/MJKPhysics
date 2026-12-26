@@ -12,7 +12,7 @@ use mjk_math::{EulerAngles, Rotation, Vec3};
 
 use crate::analysis::{TrimTarget, design, design_energy, guidance, trim};
 use crate::config::{Airframe, Check, ROUTE_LIMITS, RouteScenario, sea_level};
-use crate::flight::contacts::Contacts;
+use crate::flight::contacts::{Contacts, Surroundings};
 use crate::flight::fixed_wing::{
     FixedWingPlant, FixedWingState, PropulsorChoice, WingFlight, WingMode, motion, wing_state,
 };
@@ -141,15 +141,19 @@ fn check_airspeeds(plant: &FixedWingPlant, route: &Route) -> Result<(), FlyError
     Ok(())
 }
 
-/// Puts the ground of `scenario` under `flight`, if it has one.
+/// Puts the ground and the obstacles of `scenario` around `flight`, if it has any.
 fn floor(
     flight: &mut WingFlight,
     scenario: &RouteScenario,
     airframe: &Airframe,
 ) -> Result<(), FlyError> {
-    if scenario.ground.is_some() {
-        let ground = scenario.ground.as_ref();
-        flight.set_contacts(Contacts::new(airframe, ground).map_err(FlyError::Ground)?);
+    if scenario.ground.is_some() || !scenario.obstacles.is_empty() {
+        let around = Surroundings {
+            ground: scenario.ground.as_ref(),
+            obstacles: &scenario.obstacles,
+            breakable: false,
+        };
+        flight.set_contacts(Contacts::among(airframe, &around).map_err(FlyError::Ground)?);
     }
     Ok(())
 }
@@ -194,7 +198,7 @@ impl RouteSession {
             observer: Observer::new(
                 scenario.ticks,
                 &scenario.assertions,
-                scenario.ground.is_some(),
+                scenario.ground.is_some() || !scenario.obstacles.is_empty(),
                 false,
             )?,
             rotor_angles_rad: [0.0; ROTORS],
@@ -320,7 +324,9 @@ impl RouteSession {
     /// The flight so far, as recorded.
     #[must_use]
     pub fn flown(&self) -> Flown {
-        self.observer.flown(self.tick(), self.state_hash())
+        let contacts = self.world.model().contacts();
+        self.observer
+            .flown(self.tick(), self.state_hash(), contacts)
     }
 
     fn observe(&mut self) -> Result<(), FlyError> {

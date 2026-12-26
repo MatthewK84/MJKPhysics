@@ -144,6 +144,15 @@ pub struct RotorShare {
     pub inflow_held: bool,
 }
 
+impl RotorShare {
+    /// Leaves the share `left` of the loads.
+    fn scale(&mut self, left: f64) {
+        self.force_b = self.force_b * left;
+        self.moment_b = self.moment_b * left;
+        self.torque_n_m *= left;
+    }
+}
+
 /// A multirotor's aerodynamic loads at one state.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct VehicleLoads {
@@ -160,6 +169,8 @@ pub struct VehicleLoads {
 pub struct Multirotor {
     rotors: Vec<VehicleRotor>,
     drag: Option<ParasiteDrag>,
+    /// The share of its loads that each rotor still gives.
+    left: [f64; MAX_ROTORS],
 }
 
 /// How far from one a rotor axis's length may be: 2⁻⁴⁰, about 9·10⁻¹³.
@@ -200,7 +211,27 @@ impl Multirotor {
         if let Some(index) = unusable {
             return Err(VehicleError::Inflow { index });
         }
-        Ok(Self { rotors, drag })
+        Ok(Self {
+            rotors,
+            drag,
+            left: [1.0; MAX_ROTORS],
+        })
+    }
+
+    /// Leaves each rotor the share `left` of its loads, Eq. (CRA-4): 1 for a whole propeller, 0 for
+    /// none.
+    pub const fn set_left(&mut self, left: [f64; MAX_ROTORS]) {
+        self.left = left;
+    }
+
+    /// Measures the hubs and the drag from a center of mass that has moved by `by_m`.
+    pub fn recenter(&mut self, by_m: Vec3<Body>) {
+        for rotor in &mut self.rotors {
+            rotor.hub_b -= by_m;
+        }
+        if let Some(drag) = &mut self.drag {
+            drag.recenter(by_m);
+        }
     }
 
     /// The airframe's multirotor, every rotor with the tier and inflow of `choice`, or else those
@@ -317,13 +348,14 @@ impl Multirotor {
         };
         let mut force_b = Vec3::zero();
         let slots = total.rotors.iter_mut().zip(&self.rotors).zip(speeds_rad_s);
-        for (index, ((slot, rotor), &speed)) in slots.enumerate() {
+        for (index, (((slot, rotor), &speed), left)) in slots.zip(self.left).enumerate() {
             *slot = at
                 .share(rotor, speed, inflow.get(index))
                 .map_err(|error| match error {
                     ShareError::Rotor(error) => VehicleError::Rotor { index, error },
                     ShareError::Body(error) => VehicleError::Body(error),
                 })?;
+            slot.scale(left);
             force_b += slot.force_b;
             total.loads.moment_b += slot.moment_b;
         }

@@ -70,6 +70,9 @@ The file in the repository has three more position assertions.
 | `[[mission]]` | required | The mission's steps, in order; `mission = []` holds the start |
 | `[wind]` | optional | The [wind](#wind); still air without it |
 | `[ground]` | optional | The [ground](#ground) that the vehicle can touch; none without it |
+| `[payload]` | optional | The [load](#slung-loads) on a rope under the vehicle |
+| `[[obstacles]]` | optional | [What stands in the way](#obstacles) |
+| `breakable` | optional | True if propellers strike and parts come off, as [below](#what-comes-off); true if absent with obstacles, false without |
 | `[[events]]` | optional | What happens to the vehicle on the way, in time order |
 | `[[assertions]]` | optional | What the run must show |
 
@@ -177,6 +180,70 @@ friction = 0.6
 - **[Routes](#routes-for-fixed-wing-aircraft) take the same table.** The autopilot does not land; an
   aircraft flown by the sticks slides to a stop on its belly.
 
+### Uneven ground
+
+`[ground.terrain]` gives the ground heights on a square grid, in place of a slope:
+
+```toml
+[ground]
+friction = 0.8
+
+[ground.terrain]
+southwest_m = [-20.0, -10.0]
+spacing_m = 10.0
+heights_m = [
+  [0.0, 0.0, 0.0],
+  [0.5, 1.0, 0.5],
+  [1.0, 2.0, 1.0],
+]
+```
+
+| Field | | Meaning |
+|---|---|---|
+| `southwest_m` | required | The grid's southwest corner, `[north, east]`, m |
+| `spacing_m` | required | From one height to the next, to the north and to the east, m |
+| `heights_m` | required | The heights, m: rows from the south, each from west to east |
+
+Between four heights lie two triangles ([Collision detection](models/collision.md)). There is nothing beyond the grid, so a
+vehicle falls past its edge. The flight has to start above the grid. `land` and `takeoff` do not know the
+heights: they count from height 0. The [viewer](viewer.md) does not draw it yet
+([#62](https://github.com/MatthewK84/MJKPhysics/issues/62)).
+
+## Obstacles
+
+Each `[[obstacles]]` table holds exactly one key:
+
+```toml
+[[obstacles]]
+pole = { name = "lamp post", foot_m = [10.0, 0.25, 0.0], height_m = 6.0, radius_m = 0.08 }
+```
+
+| Obstacle | Fields | What it is |
+|---|---|---|
+| `building` | `name`, `foot_m`, `size_m`, `yaw_deg` | A box, `size_m` to the north, to the east and up before it is turned |
+| `pole` | `name`, `foot_m`, `height_m`, `radius_m` | An upright round bar with round ends |
+| `tree` | `name`, `foot_m`, `height_m`, `trunk_radius_m`, `crown_radius_m` | A trunk with a ball on it, as high as `height_m` together |
+| `net` | `name`, `foot_m`, `width_m`, `height_m`, `yaw_deg` | An upright sheet 4 cm thick, from west to east before it is turned |
+
+- **`foot_m`** is the middle of its base, `[north, east, down]`, m. `yaw_deg` turns it clockwise seen from above and
+  can be left out.
+- **At most 64.** One that the flight would start in is refused.
+- **They need no `[ground]`,** but the airframe needs a [`[collision]` table](configuration.md#collision-shapes).
+- **The mission does not avoid them.** A vehicle that is sent through a building flies into it.
+- **[Routes](#routes-for-fixed-wing-aircraft) take the same tables.**
+
+### What comes off
+
+Where there are obstacles, or `breakable = true` and something to touch, a multirotor whose airframe file has a
+[`[crash]` table](configuration.md#what-breaks) can lose its propellers and its battery ([Crashes](models/crash.md)).
+`mjk run` prints each blow and each loss, and the run log keeps them as [`crashes`](cli.md#run-logs):
+
+```text
+crash: 5.360 s: propeller 1 front right struck lamp post: 0.428 N·s, 16.394 J
+crash: 5.360 s: propeller 1 front right came off: 0.408 N·s, 16.261 J
+crash: 5.391 s: motor front right hit lamp post: 6.768 N·s, 8.726 J
+```
+
 ## Slung loads
 
 `[payload]` hangs a load on a [rope](models/joints.md) under the vehicle:
@@ -266,7 +333,7 @@ pass: position within 0.1 m of (0, 0, 0) m from 29 s to 30 s: worst 0.066 m at 2
 
 ## The examples
 
-The `scenarios/` directory holds nine examples, and five
+The `scenarios/` directory holds ten examples, and five
 [routes](#routes-for-fixed-wing-aircraft) in `fixed-wing/`. Four fly the example quadrotor with the
 coefficient rotor model and the cascaded PID controller its file names; the others fly the
 [Crazyflie 2.x](validation/crazyflie.md) with its firmware's gains and the
@@ -308,6 +375,7 @@ from the runs; the tests fly all of them and require every assertion to pass.
 | `x500-slung-load.toml` (20 s) | Carries a 0.5 kg box 10 m on a 1.5 m rope, damping its swing | swing, whole run | 12° | 10.7° |
 | | | swing, 14–20 s | 0.5° | 0.127° |
 | | | position, 14–20 s | 0.05 m | 0.013 m |
+| `x500-crash.toml` (12 s) | Flies at 4 m/s into a lamp post that is not on its map, tumbles to the ground and loses two propellers and its battery | none: the tests check what breaks | | |
 
 **Descents track worst.** For the example quadrotor, level flight tracks the plan within a few centimeters. The largest
 errors, about 0.53 m, come in each final descent as it slows from its peak of 2 m/s. After

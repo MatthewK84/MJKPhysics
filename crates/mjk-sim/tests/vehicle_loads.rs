@@ -534,3 +534,55 @@ fn an_axis_is_a_unit_vector_to_two_to_the_minus_forty() -> Result<(), Failure> {
     assert_eq!(refused, Err(VehicleError::Geometry { index: 0 }));
     Ok(())
 }
+
+/// A rotor with half its propeller left gives half its loads, and one without gives none, Eq. (CRA-4);
+/// the others give what they did.
+#[test]
+fn a_broken_propeller_gives_what_is_left_of_its_loads() -> Result<(), Failure> {
+    let whole = Multirotor::from_airframe(&example()?, None)?;
+    let mut broken = whole.clone();
+    let mut left = [1.0; MAX_ROTORS];
+    let [first, _, third, ..] = &mut left;
+    (*first, *third) = (0.5, 0.0);
+    broken.set_left(left);
+    let at = state(-10.0, Vec3::new(4.0, 1.0, 0.0), LEVEL);
+    let [before, after] = [&whole, &broken].map(|vehicle| loads_at(vehicle, &at, 500.0));
+    let (before, after) = (before?, after?);
+    let mut lost_f = Vec3::zero();
+    let mut lost_m = Vec3::zero();
+    for ((own, rest), share) in before.rotors.iter().zip(&after.rotors).zip(left).take(4) {
+        assert!((rest.force_b - own.force_b * share).norm() < 1e-15);
+        assert!((rest.moment_b - own.moment_b * share).norm() < 1e-15);
+        assert!((rest.torque_n_m - own.torque_n_m * share).abs() < 1e-15);
+        assert!(own.force_b.norm() > 1.0 && own.torque_n_m > 0.0);
+        lost_f += own.force_b - rest.force_b;
+        lost_m += own.moment_b - rest.moment_b;
+    }
+    let force = before.loads.force_w - after.loads.force_w;
+    assert!((Vec3::from_array(force.to_array()) - lost_f).norm() < 1e-12);
+    assert!((before.loads.moment_b - after.loads.moment_b - lost_m).norm() < 1e-12);
+    Ok(())
+}
+
+/// Loads about a center of mass that has moved by `r` are the same forces, and the moment is less
+/// `r × F`: the hubs and the drag stay where they are on the airframe.
+#[test]
+fn a_center_of_mass_that_moves_leaves_the_rotors_where_they_are() -> Result<(), Failure> {
+    let airframe = example()?;
+    let speed = hover_speed(&airframe)?;
+    let by_m = Vec3::<Body>::new(0.02, -0.03, 0.01);
+    let flying = state(-1000.0, Vec3::new(6.0, 2.0, 0.0), LEVEL);
+    let whole = Multirotor::from_airframe(&airframe, None)?;
+    let mut lighter = whole.clone();
+    lighter.recenter(by_m);
+    let [before, after] = [
+        loads_at(&whole, &flying, speed)?.loads,
+        loads_at(&lighter, &flying, speed)?.loads,
+    ];
+    assert!((after.force_w - before.force_w).norm() < 1e-12);
+    let force_b = flying.q_wb.inverse().rotate(before.force_w);
+    let wanted = before.moment_b - by_m.cross(force_b);
+    assert!((wanted - before.moment_b).norm() > 0.1);
+    assert!((after.moment_b - wanted).norm() < 1e-12, "{after:?}");
+    Ok(())
+}

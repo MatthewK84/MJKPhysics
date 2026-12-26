@@ -37,7 +37,8 @@ use mjk_math::{Rotation, StateHash, StateHasher};
 use crate::config::{
     Action, Airframe, Assertion, Check, Event, RotorChoice, Scenario, rotor_span_m, sea_level,
 };
-use crate::flight::contacts::{CONTACT_CHANNELS, Contacts, ContactsError, standing};
+use crate::flight::contacts::{CONTACT_CHANNELS, Contacts, ContactsError, Surroundings, standing};
+use crate::flight::crash::{Crash, CrashLog};
 use crate::flight::fixed_wing::AircraftError;
 use crate::flight::plant::{PlantState, VehiclePlant};
 use crate::flight::slung::{LOAD_CHANNELS, Slung};
@@ -266,6 +267,8 @@ pub struct Flown {
     pub contacts: Option<ColumnLog>,
     /// The load at [`SAMPLE_HZ`] in [`LOAD_CHANNELS`]; none without one.
     pub load: Option<ColumnLog>,
+    /// What the aircraft ran into and lost, in order; none if nothing stands in its way.
+    pub crashes: Vec<Crash>,
     /// One verdict per assertion, in the scenario's order.
     pub verdicts: Vec<Verdict>,
 }
@@ -297,13 +300,17 @@ pub struct Session {
     touchdown: Option<Touchdown>,
 }
 
-/// The scenario's ground and its load, if it has either.
+/// The scenario's ground, obstacles and load, if it has any.
 fn contacts(scenario: &Scenario, airframe: &Airframe) -> Result<Option<Contacts>, FlyError> {
-    if scenario.ground.is_none() && scenario.payload.is_none() {
+    if !scenario.touches_something() {
         return Ok(None);
     }
-    let mut contacts =
-        Contacts::new(airframe, scenario.ground.as_ref()).map_err(FlyError::Ground)?;
+    let around = Surroundings {
+        ground: scenario.ground.as_ref(),
+        obstacles: &scenario.obstacles,
+        breakable: scenario.breakable,
+    };
+    let mut contacts = Contacts::among(airframe, &around).map_err(FlyError::Ground)?;
     if let Some(payload) = &scenario.payload {
         let start = RigidBodyState::at_rest(scenario.start_m, Rotation::identity());
         contacts.hang(&start, payload).map_err(FlyError::Ground)?;
@@ -379,7 +386,7 @@ impl Session {
             observer: Observer::new(
                 scenario.ticks,
                 &scenario.assertions,
-                scenario.ground.is_some() || scenario.payload.is_some(),
+                scenario.touches_something(),
                 scenario.payload.is_some(),
             )?,
             rotor_angles_rad: [0.0; ROTORS],
@@ -434,7 +441,9 @@ impl Session {
     /// The flight so far, as recorded: whole ticks and samples up to now.
     #[must_use]
     pub fn flown(&self) -> Flown {
-        self.observer.flown(self.tick(), self.state_hash())
+        let contacts = self.world.model().flight.contacts();
+        self.observer
+            .flown(self.tick(), self.state_hash(), contacts)
     }
 
     /// Advances by `ticks`, or by as many as are left, and returns how many were flown. Allocates
@@ -645,8 +654,10 @@ impl Observer {
         &mut self.checkpoints
     }
 
-    /// What was recorded by `ticks`, where the fingerprint is `final_hash`.
-    pub(crate) fn flown(&self, ticks: u64, final_hash: u64) -> Flown {
+    /// What was recorded by `ticks`, where the fingerprint is `final_hash`, and the crashes in
+    /// `contacts`.
+    pub(crate) fn flown(&self, ticks: u64, final_hash: u64, contacts: Option<&Contacts>) -> Flown {
+        let crashes = contacts.and_then(Contacts::crash_log);
         Flown {
             ticks,
             checkpoints: self.checkpoints.records().to_vec(),
@@ -654,6 +665,7 @@ impl Observer {
             log: self.log.clone(),
             contacts: self.contacts.clone(),
             load: self.load.clone(),
+            crashes: crashes.map(CrashLog::crashes).unwrap_or_default(),
             verdicts: self.verdicts.clone(),
         }
     }

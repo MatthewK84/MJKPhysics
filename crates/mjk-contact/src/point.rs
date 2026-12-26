@@ -172,6 +172,16 @@ impl Point {
         })
     }
 
+    /// The energy that the impulse took from the two bodies, J, Eq. (CON-12): the velocity at which
+    /// they part here is `movers`' own once the step is solved.
+    pub fn taken_j(&self, movers: [&Mover; 2]) -> f64 {
+        let [one, other] = movers;
+        let [arm_one, arm_other] = self.arms_m;
+        let before = other.free_velocity_at(arm_other) - one.free_velocity_at(arm_one);
+        let after = self.parting(movers);
+        -0.5 * self.impulse_n_s().dot(before + after)
+    }
+
     /// The unit vector from the first body to the second.
     pub const fn normal(&self) -> Vec3<World> {
         self.normal.direction

@@ -5,7 +5,10 @@
 //! cascaded flight controller that closes the loop around it arrives with
 //! [#26](https://github.com/MatthewK84/MJKPhysics/issues/26).
 
+pub mod breakage;
 pub mod contacts;
+pub mod crash;
+pub mod falling;
 pub mod fixed_wing;
 pub mod launch;
 pub mod plant;

@@ -19,6 +19,7 @@
 mod airframe;
 mod body;
 mod collision;
+mod crash;
 mod document;
 mod drive;
 mod fixed_wing;
@@ -27,6 +28,7 @@ mod ground;
 mod inflow;
 mod launch;
 mod mass;
+mod obstacle;
 mod page;
 mod parameter;
 mod payload;
@@ -47,8 +49,13 @@ pub use body::{BodyDrag, CASCADED_PID, Controller, ControllerConfig, DragConfig,
 pub use collision::{
     Collision, CollisionConfig, CollisionKind, CollisionPart, CollisionPartConfig,
 };
+pub(crate) use crash::disks;
+pub use crash::{
+    Crash, CrashConfig, LooseBattery, LooseBatteryConfig, LoosePropellers, LoosePropellersConfig,
+};
 pub(crate) use document::is_kind;
 pub use document::{DocumentKind, OLDEST_SCHEMA_VERSION, field_at};
+pub(crate) use drive::turned_inertia;
 pub use drive::{DriveError, DriveTrain, battery_model, drive_train, steady_drive, turns_inertia};
 pub use fixed_wing::{
     AerodynamicsConfig, ControlSurface, ControlSurfaceConfig, DragTermsConfig, FixedWing,
@@ -58,10 +65,13 @@ pub use fixed_wing::{
 pub use fuselage::{
     CrossSection, CrossSectionConfig, Fuselage, FuselageConfig, MAX_CROSS_SECTIONS,
 };
-pub use ground::{Ground, GroundConfig};
+pub use ground::{Ground, GroundConfig, TerrainConfig};
 pub use inflow::{InflowKind, RotorChoice, inflow_profile};
 pub use launch::{Launch, LaunchConfig, PushConfig};
 pub use mass::{ComponentConfig, MassConfig, ShapeKind};
+pub use obstacle::{
+    MAX_OBSTACLES, NET_THICKNESS_M, Obstacle, ObstacleConfig, ObstacleKind, ObstaclePart,
+};
 pub use page::airframe_page;
 pub use parameter::{
     ConfigWarning, Format, MISSING_UNIT, Parameter, ParameterRecord, Resolver, Value, plain,
