@@ -1,0 +1,39 @@
+# A bungee cord throws the Skywalker X8 off a ramp on the ground; it climbs away and circles.
+#
+#   mjk run scenarios/fixed-wing/x8-bungee.toml
+#
+# The cord pulls less and less over its stroke. The motor stays off until the propeller is clear of the
+# cord. The format is described in the book's Scenario files page.
+schema_version = 1
+kind = "route"
+name = "x8-bungee"
+airframe = "../../airframes/skywalker-x8.toml"
+duration_s = 60.0
+start_m = [0.0, 0.0, -1.0]
+airspeed_m_s = 18.0
+
+[ground]
+friction = 0.5
+
+[launch]
+push = { bungee = { force_n = 130.0, end_force_n = 10.0, stroke_m = 6.0 } }
+climb_deg = 15.0
+motor_delay_s = 0.3
+
+[[route]]
+waypoint = { position_m = [400.0, 0.0, -40.0] }
+
+[[route]]
+loiter = { center_m = [400.0, 150.0, -40.0], radius_m = 80.0 }
+
+[[assertions]]
+height = { max_m = 2.5 }
+
+[[assertions]]
+height = { max_m = 1.0, from_s = 30.0 }
+
+[[assertions]]
+cross_track = { max_m = 3.0 }
+
+[[assertions]]
+airspeed = { max_m_s = 1.0, from_s = 10.0 }

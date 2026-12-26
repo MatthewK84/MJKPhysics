@@ -16,6 +16,7 @@ mod state;
 
 use std::fmt;
 
+use crate::flight::launch::LaunchPush;
 use mjk_aero::actuator::{ActuatorError, MAX_SURFACES, Mixer, Servo, ServoData, ServoState};
 use mjk_aero::fixed_wing::{AeroLoads, Deflections, FixedWingAero, FixedWingError, FlightPoint};
 use mjk_aero::propulsion::{BatteryError, Bus, CutoffEvent, EscState, PowerState};
@@ -132,6 +133,7 @@ pub struct FixedWingPlant {
     held_rad: [f64; MAX_SURFACES],
     air: Air,
     wind: Option<WindSample>,
+    launch: Option<LaunchPush>,
     gravity_m_s2: Vec3<World>,
 }
 
@@ -219,6 +221,7 @@ impl FixedWingPlant {
             held_rad: [0.0; MAX_SURFACES],
             air,
             wind: None,
+            launch: None,
             gravity_m_s2: Gravity::Standard.acceleration_w(0.0),
         })
     }
@@ -270,6 +273,11 @@ impl FixedWingPlant {
     /// Holds `wind` for the next step.
     pub const fn set_wind(&mut self, wind: WindSample) {
         self.wind = Some(wind);
+    }
+
+    /// Holds a launcher's push, or none, for the next step.
+    pub const fn set_launch(&mut self, push: Option<LaunchPush>) {
+        self.launch = push;
     }
 
     /// Gravity, world axes, m/s².
@@ -428,7 +436,10 @@ impl FixedWingPlant {
         let loads = self.loads_in(&state, y)?;
         let torque = loads.push.propeller.torque_n_m;
         let (power, inertial_b) = self.propulsor.turn(&y.power, torque, state.omega_rad_s);
-        let force_w = loads.total.force_w + self.gravity_m_s2 * self.props.mass_kg();
+        let pushed_w = self
+            .launch
+            .map_or(Vec3::zero(), |push| push.force_w(state.position_m));
+        let force_w = loads.total.force_w + self.gravity_m_s2 * self.props.mass_kg() + pushed_w;
         let moment_b = loads.total.moment_b + inertial_b;
         Some(Rates {
             body: derivative(&state, &self.props, force_w, moment_b),

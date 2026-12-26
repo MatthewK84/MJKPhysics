@@ -12,6 +12,7 @@ use serde::Deserialize;
 
 use super::document::{DocumentKind, parse_document};
 use super::ground::{Ground, GroundConfig};
+use super::launch::{Launch, LaunchConfig};
 use super::scenario::{Assertion, Check, check_named, checked, limit, run_ticks};
 use super::wind::{Wind, WindConfig};
 use crate::analysis::turn_limits;
@@ -46,6 +47,8 @@ pub struct RouteConfig {
     pub wind: Option<WindConfig>,
     /// The ground the aircraft can touch; none if absent.
     pub ground: Option<GroundConfig>,
+    /// How it gets into the air; it starts in trimmed flight if absent.
+    pub launch: Option<LaunchConfig>,
     /// What the run must show.
     #[serde(default)]
     pub assertions: Vec<RouteAssertionConfig>,
@@ -206,6 +209,8 @@ pub struct RouteScenario {
     pub wind: Option<Wind>,
     /// The ground the aircraft can touch, if there is any.
     pub ground: Option<Ground>,
+    /// How it gets into the air; it starts in trimmed flight if none.
+    pub launch: Option<Launch>,
     /// The assertions, in the order written.
     pub assertions: Vec<Assertion>,
 }
@@ -234,6 +239,7 @@ impl RouteConfig {
         check_named(document, "name", &self.name)?;
         check_named(document, "airframe", &self.airframe)?;
         let ticks = run_ticks(document, self.duration_s)?;
+        let launch = self.launch(document)?;
         let start_m = Vec3::from_array(self.start_m);
         let steps: Vec<RouteStep> = self.route.iter().map(|step| step.step(start_m)).collect();
         let route = Route::plan(start_m, &steps, self.airspeed_m_s, &ROUTE_LIMITS)
@@ -243,13 +249,7 @@ impl RouteConfig {
             .as_ref()
             .map(|wind| wind.resolve(document, self.duration_s))
             .transpose()?;
-        let ground = self.ground.as_ref();
-        let ground = ground.map(|own| own.resolve(document)).transpose()?;
-        if ground.is_some_and(|own| own.standing) {
-            let path = FieldPath::root().key("ground").key("standing");
-            let reason = "only a multirotor starts standing; a route starts in flight";
-            return Err(EngineError::config(document, path, reason));
-        }
+        let ground = self.ground(document)?;
         let checks = self.assertions.iter().enumerate();
         let assertions = checks.map(|(index, config)| {
             let path = FieldPath::root().key("assertions").index(index);
@@ -265,8 +265,38 @@ impl RouteConfig {
             route,
             wind,
             ground,
+            launch,
             assertions: assertions.collect::<Result<Vec<Assertion>, EngineError>>()?,
         })
+    }
+}
+
+impl RouteConfig {
+    /// The ground, checked.
+    fn ground(&self, document: &str) -> Result<Option<Ground>, EngineError> {
+        let own = self.ground.as_ref();
+        let ground = own.map(|own| own.resolve(document)).transpose()?;
+        if ground.is_some_and(|found| found.standing) {
+            let path = FieldPath::root().key("ground").key("standing");
+            let reason = "only a multirotor starts standing; an aircraft takes a `[launch]`";
+            return Err(EngineError::config(document, path, reason));
+        }
+        Ok(ground)
+    }
+
+    /// The launch, checked. An aircraft that starts at the ground cannot come home to its start.
+    fn launch(&self, document: &str) -> Result<Option<Launch>, EngineError> {
+        let own = self.launch.as_ref();
+        let launch = own.map(|own| own.resolve(document)).transpose()?;
+        let is_home =
+            |step: &RouteStepConfig| matches!(step, RouteStepConfig::ReturnToLaunch { .. });
+        if let Some(index) = launch.and_then(|_| self.route.iter().position(is_home)) {
+            let path = FieldPath::root().key("route").index(index);
+            let reason =
+                "it would circle at the launcher's height; use `loiter` with a height to fly at";
+            return Err(EngineError::config(document, path, reason));
+        }
+        Ok(launch)
     }
 }
 

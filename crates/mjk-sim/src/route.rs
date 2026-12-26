@@ -4,9 +4,9 @@
 //! first leg, and has the autopilot follow it. It takes the checkpoints and samples that
 //! [`fly`](crate::scenario::fly) takes, and checks each assertion on every tick of its window.
 
-use mjk_aero::propulsion::Bus;
+use mjk_aero::propulsion::{Bus, PowerState};
 use mjk_control::fixed_wing::{Autopilot, Leg, Route, RouteError, RouteStep};
-use mjk_dynamics::{Rkmk4, World};
+use mjk_dynamics::{RigidBodyState, Rkmk4, World};
 use mjk_env::G0_M_S2;
 use mjk_math::{EulerAngles, Rotation, Vec3};
 
@@ -16,6 +16,7 @@ use crate::flight::fixed_wing::{
     FixedWingPlant, FixedWingState, PropulsorChoice, WingFlight, WingMode, motion, wing_state,
 };
 use crate::flight::ground::GroundContact;
+use crate::flight::launch::Launcher;
 use crate::scenario::{Flown, FlyError, Observer, ROTORS, TICK_S};
 use crate::snapshot::{Moment, Snapshot, check_finite, snapshot, turn};
 use crate::telemetry::{Telemetry, wing_telemetry};
@@ -96,6 +97,37 @@ fn start(plant: &FixedWingPlant, scenario: &RouteScenario) -> Result<FixedWingSt
     Ok(state)
 }
 
+/// Puts the aircraft of `flight`, which `first` has in level flight, into the launcher of
+/// `scenario`, if it has one: at rest at the start, with its motor stopped and its nose as far above
+/// the line it leaves along as it is above its path in level flight.
+fn load(flight: &mut WingFlight, scenario: &RouteScenario, first: &mut FixedWingState) {
+    let Some((launch, flying)) = scenario.launch.zip(first.body.to_state()) else {
+        return;
+    };
+    let leg = scenario.route.legs().first();
+    let heading_rad = launch
+        .heading_rad
+        .unwrap_or_else(|| leg.map_or(0.0, Leg::start_course_rad));
+    let angles = flying.q_wb.to_euler();
+    let body = RigidBodyState::at_rest(
+        scenario.start_m,
+        Rotation::from_euler(EulerAngles {
+            yaw_rad: heading_rad,
+            pitch_rad: angles.pitch_rad + launch.climb_rad,
+            roll_rad: angles.roll_rad,
+        }),
+    );
+    let level = libm::cos(launch.climb_rad);
+    let along = Vec3::new(
+        level * libm::cos(heading_rad),
+        level * libm::sin(heading_rad),
+        -libm::sin(launch.climb_rad),
+    );
+    flight.set_launcher(Launcher::new(&launch, body, along));
+    first.body = body.into();
+    first.power = PowerState::default();
+}
+
 /// Refuses a route with an airspeed at which `plant` cannot fly level.
 fn check_airspeeds(plant: &FixedWingPlant, route: &Route) -> Result<(), FlyError> {
     for airspeed_m_s in route.legs().iter().map(Leg::airspeed_m_s) {
@@ -145,7 +177,7 @@ impl RouteSession {
         let plant = FixedWingPlant::from_airframe(airframe, choice, sea_level(), PHYSICS_HZ)
             .map_err(FlyError::Aircraft)?;
         check_airspeeds(&plant, &scenario.route)?;
-        let first = start(&plant, scenario)?;
+        let mut first = start(&plant, scenario)?;
         let gains = design(&plant, scenario.airspeed_m_s).map_err(FlyError::State)?;
         let energy = design_energy(&plant, scenario.airspeed_m_s).map_err(FlyError::State)?;
         let autopilot = Autopilot::new(scenario.route.clone(), guidance(G0_M_S2), energy);
@@ -153,6 +185,7 @@ impl RouteSession {
         let mut model = WingFlight::new(plant, gains, mode, PHYSICS_HZ)?;
         blow(&mut model, scenario)?;
         floor(&mut model, scenario, airframe)?;
+        load(&mut model, scenario, &mut first);
         let mut session = Self {
             world: World::new(model, Rkmk4, first, PHYSICS_HZ)?,
             ticks: scenario.ticks,

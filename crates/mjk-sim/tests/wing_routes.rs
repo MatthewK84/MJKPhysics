@@ -301,7 +301,10 @@ fn a_route_does_not_start_standing() {
     let found = refused(&file(60.0, 18.0, &format!("{OUT}{HOME}{ground}")));
     let (path, reason) = found.unwrap_or_default();
     assert_eq!(path, "ground.standing");
-    assert!(reason.contains("a route starts in flight"), "{reason}");
+    assert!(
+        reason.contains("an aircraft takes a `[launch]`"),
+        "{reason}"
+    );
 }
 
 #[test]
