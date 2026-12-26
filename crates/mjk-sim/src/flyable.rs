@@ -62,6 +62,17 @@ impl Flyable {
         }
     }
 
+    /// The same with `seed` as its master seed, or with its own if there is none.
+    #[must_use]
+    pub fn seeded(mut self, seed: Option<u64>) -> Self {
+        let own = match &mut self {
+            Self::Scenario(scenario) => &mut scenario.seed,
+            Self::Route(route) => &mut route.seed,
+        };
+        *own = seed.unwrap_or(*own);
+        self
+    }
+
     /// Physics steps in the run.
     #[must_use]
     pub const fn ticks(&self) -> u64 {

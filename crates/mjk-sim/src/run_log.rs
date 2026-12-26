@@ -344,15 +344,15 @@ pub fn record_scenario(
     source: &ScenarioSource,
     seed: Option<u64>,
 ) -> Result<ScenarioRecord, RecordScenarioError> {
-    let (flyable, airframe) = load_source(source, &source.scenario_file, &source.airframe_file)
+    let (own, airframe) = load_source(source, &source.scenario_file, &source.airframe_file)
         .map_err(RecordScenarioError::Config)?;
-    let seed = seed.unwrap_or_else(|| flyable.seed());
+    let flyable = own.seeded(seed);
     let nobody = InputLog::with_capacity(0);
     let flown = flyable
         .fly(&airframe, &nobody, flyable.ticks())
         .map_err(RecordScenarioError::Fly)?;
     Ok(ScenarioRecord {
-        log: scenario_log(source, (flyable.name(), seed), &flown, Vec::new()),
+        log: scenario_log(source, &flyable, &flown, Vec::new()),
         crashes: flown.crashes,
         verdicts: flown.verdicts,
     })
@@ -368,20 +368,19 @@ pub fn record_session(source: &ScenarioSource, flyable: &Flyable, session: &AnyS
             command: event.input.into(),
         })
         .collect();
-    let named = (flyable.name(), flyable.seed());
-    scenario_log(source, named, &session.flown(), inputs)
+    scenario_log(source, flyable, &session.flown(), inputs)
 }
 
 fn scenario_log(
     source: &ScenarioSource,
-    (name, seed): (&str, u64),
+    flyable: &Flyable,
     flown: &Flown,
     inputs: Vec<LoggedInput>,
 ) -> RunLog {
     RunLog {
         format_version: FORMAT_VERSION,
-        scenario: name.to_owned(),
-        seed,
+        scenario: flyable.name().to_owned(),
+        seed: flyable.seed(),
         physics_hz: PHYSICS_HZ,
         ticks: flown.ticks,
         sample_hz: SAMPLE_HZ,
@@ -639,7 +638,8 @@ fn replay_scenario(
 ) -> Result<Replayed, ReplayError> {
     let scenario_name = format!("{} in {document}", source.scenario_file);
     let airframe_name = format!("{} in {document}", source.airframe_file);
-    let (flyable, airframe) = load_source(source, &scenario_name, &airframe_name)?;
+    let (own, airframe) = load_source(source, &scenario_name, &airframe_name)?;
+    let flyable = own.seeded(Some(log.seed));
     if log.scenario != flyable.name() {
         let reason = format!(
             "the scenario in the log is named \"{}\"; found \"{}\"",
