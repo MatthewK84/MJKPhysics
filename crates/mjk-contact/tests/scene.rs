@@ -428,6 +428,25 @@ fn a_free_body_is_left_alone() -> Result<(), Failure> {
     Ok(())
 }
 
+/// A ball that will meet the ground in the next step, and not in this one, keeps its speed until then.
+#[test]
+fn a_body_is_stopped_only_when_it_arrives() -> Result<(), Failure> {
+    let mut scene = on_flat_ground(material(0.5, 0.0));
+    scene.gravity_m_s2 = Vec3::zero();
+    // It comes down by 10 mm a step, from 10.5 mm up.
+    let mut falling = resting([0.0, 0.0, -0.1105], Rotation::identity());
+    falling.velocity_m_s = Vec3::new(1.0, 0.0, 10.0);
+    add_ball(&mut scene, material(0.5, 0.0), falling)?;
+    let report = scene.step();
+    assert_eq!(report.points, 1);
+    assert_eq!(scene.state(0)?.velocity_m_s, falling.velocity_m_s);
+    scene.step();
+    let landed = scene.state(0)?;
+    assert!(landed.velocity_m_s.z.abs() < 1e-9, "{landed:?}");
+    assert!((landed.position_m.z + 0.1).abs() < 1e-9, "{landed:?}");
+    Ok(())
+}
+
 /// A box that sleeps wakes when it is pushed otherwise, and when something falls on it.
 #[test]
 fn a_sleeping_box_wakes_when_something_changes() -> Result<(), Failure> {
