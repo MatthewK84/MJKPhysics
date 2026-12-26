@@ -3,7 +3,8 @@
 - **Issue:** [#55](https://github.com/MatthewK84/MJKPhysics/issues/55)
 - **Code:** `mjk_contact::{Shape, ConvexHull, Placed, Separation, distance}`,
   `mjk_contact::{Manifold, manifold}`, `mjk_contact::{Fixture, Impact, impact}`,
-  `mjk_contact::{HeightField, TerrainError}`
+  `mjk_contact::{HeightField, TerrainError}`, `mjk_contact::{Bounds, MovingTree, FixedTree}`,
+  `mjk_contact::{Ray, ray_cast, shape_cast}`
 - **Equation prefix:** `COL`
 
 ## Summary
@@ -30,6 +31,9 @@ Around that distance:
 - `impact` gives the time at which two moving shapes first meet, so that a fast body does not jump
   through a thin wall between two steps.
 - A `Fixture` is one of the several shapes of a body.
+- `MovingTree` and `FixedTree` find what is near a body, or along a ray, without trying everything.
+- `ray_cast` and `shape_cast` give what a ray, or a shape that moves along one, meets first: for
+  rangefinders, and for cameras that must not pass through walls.
 
 Nothing in the flight loop uses this yet.
 
@@ -198,6 +202,49 @@ of each of the six edges from the corner,
 Else the shape is clipped to the triangle by Eq. (COL-9), along the triangle's own normal. A shape whose middle is above
 the ground is not pushed by a triangle that faces away from it, on the far side of a ridge.
 
+### What is near
+
+Every shape has a box along the world's axes. Boxes are the leaves of a binary tree whose branches have
+the box around both children, so a search skips all that lies below a box it misses. A stray line meets a
+box in proportion to the box's surface, so a good tree has little of it. Splitting $`n`$ boxes into $`n_1`$
+and $`n_2`$ costs a search
+
+```math
+C = n_1 S_1 + n_2 S_2, \qquad S = l_x l_y + l_y l_z + l_z l_x
+\qquad\text{(COL-14)}
+```
+
+with $`S`$ half the surface of the box around each group.
+
+- **A fixed tree,** for obstacles, is built once from the top down. Each group is sorted along each axis in turn, and
+  split where $`C`$ is least.
+- **A moving tree,** for bodies, gives each a box a little larger than it needs, and changes only when the body leaves
+  that. A new leaf goes down to where it adds little surface. A branch with one side two levels
+  taller than the other is turned, so the height stays below $`1.45\log_2 n + 1`$.
+
+### Rays
+
+A point $`\mathbf o + s\,\mathbf u`$ of a ray lies in a box or a hull while it is behind each of the planes
+$`\mathbf n_k\cdot\mathbf x\le d_k`$. It passes plane $`k`$ at
+
+```math
+s_k = \frac{d_k-\mathbf n_k\cdot\mathbf o}{\mathbf n_k\cdot\mathbf u}
+\qquad\text{(COL-15)}
+```
+
+inward where the denominator is negative. The ray enters with the last plane passed inward, if it has
+passed none outward by then. It enters a sphere of radius $`r`$ about $`\mathbf c`$ at
+
+```math
+s = -\mathbf w\cdot\mathbf u - \sqrt{r^2-\lVert\mathbf w-(\mathbf w\cdot\mathbf u)\,\mathbf u\rVert^2},
+\qquad \mathbf w=\mathbf o-\mathbf c
+\qquad\text{(COL-16)}
+```
+
+and a capsule through its cylinder, which is the same in the plane across its axis, or through one of its
+ends. A ray that starts inside a solid meets it at once, with a normal against the ray. A moving shape
+is advanced by Eq. (COL-12).
+
 ## Validity range
 
 - **Sizes from a millimeter to 100 m,** together in one pair if need be. The error is about
@@ -260,8 +307,23 @@ And of the rest:
 - **A turning blade** meets a wall beside it at the angle geometry gives, to 0.1 mrad.
 - **Seams.** On 500 even slopes given as grids, a box lying across the seams is as deep as in the plane, and
   every normal is the plane's.
+- **The first criterion of #56.** After random moves and removals, on 500 scenes, the moving tree finds the pairs, and what
+  is near a box or along a ray, that trying every box finds. So does the fixed tree.
+- **The second.** With 64 times the boxes, a search tries 1.7 times as many in a fixed tree and 7.5 times as many in a
+  moving one. The times below are from one machine (`cargo run --release -p mjk-contact --example tree_scaling`).
+- **Rays.** On 2,000 random shapes each, a ray's hit lies on the surface to 0.1 µm, with nothing before it, and the normal points out
+  of it; a moving ball stops where it touches. On 2,000 rough grounds a ray stops at the map's height.
 - **Rough ground.** On 500 random grids, a ball is as far from the ground as from the nearest of its triangles, to
   $`10^{-9}`$ m.
+
+| Bodies | Moving tree, ns | Fixed tree, ns | Trying all, ns |
+|---|---|---|---|
+| 250 | 881 | 245 | 906 |
+| 1,000 | 850 | 317 | 3,511 |
+| 4,000 | 1,472 | 454 | 11,681 |
+| 16,000 | 3,859 | 574 | 41,095 |
+
+The moving tree is made for the few bodies of a flight: it is worth little below some 200 of them.
 
 Known limitation: a pair that overlaps deeply has several ways out of nearly the same length, and a small motion
 can change which is shortest. The solver sees such pairs only if bodies were let through each other.
@@ -271,6 +333,8 @@ can change which is shortest. The solver sees such pairs only if bodies were let
 - E. G. Gilbert, D. W. Johnson and S. S. Keerthi, "A fast procedure for computing the distance between complex
   objects in three-dimensional space," *IEEE Journal of Robotics and Automation*, vol. 4, no. 2, 1988.
 - G. van den Bergen, *Collision Detection in Interactive 3D Environments*, Morgan Kaufmann, 2003.
+- J. Goldsmith and J. Salmon, "Automatic creation of object hierarchies for ray tracing," *IEEE Computer Graphics
+  and Applications*, vol. 7, no. 5, 1987.
 - B. Mirtich, *Impulse-based Dynamic Simulation of Rigid Body Systems*, Ph.D. thesis, University of California,
   Berkeley, 1996.
 - I. E. Sutherland and G. W. Hodgman, "Reentrant polygon clipping," *Communications of the ACM*, vol. 17, no. 1,

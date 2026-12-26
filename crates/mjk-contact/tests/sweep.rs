@@ -39,7 +39,8 @@ fn a_fixture_follows_its_body() -> Result<(), Failure> {
     state.q_wb = Rotation::from_euler(angles(quarter, 0.0, 0.0));
     let placed = arm.placed(&state);
     assert!((placed.position_m - Vec3::new(10.0, 21.0, -4.5)).norm() < 1e-12);
-    let [low, high] = placed.bounds_m();
+    let bounds = placed.bounds();
+    let (low, high) = (bounds.low_m, bounds.high_m);
     assert!((low - Vec3::new(9.9, 20.9, -4.8)).norm() < 1e-12, "{low:?}");
     assert!(
         (high - Vec3::new(10.1, 21.1, -4.2)).norm() < 1e-12,
@@ -93,9 +94,10 @@ fn a_fixture_reaches_to_its_farthest_point() -> Result<(), Failure> {
     assert!(
         ground
             .placed(&still(10.0, 20.0, -5.0))
-            .bounds_m()
-            .iter()
-            .all(|corner| corner.x.is_infinite())
+            .bounds()
+            .size_m()
+            .x
+            .is_infinite()
     );
     Ok(())
 }
