@@ -40,7 +40,7 @@ planned pages so IDs never collide.
 | Collision detection | `COL` | [#55](https://github.com/MatthewK84/MJKPhysics/issues/55), [page](collision.md) |
 | Contact solver | `CON` | [#57](https://github.com/MatthewK84/MJKPhysics/issues/57), [page](contact.md) |
 | Fixed-wing launches | `LCH` | [#58](https://github.com/MatthewK84/MJKPhysics/issues/58), [page](launch.md) |
-| Joints and slung payloads | `JNT` | [#59](https://github.com/MatthewK84/MJKPhysics/issues/59) |
+| Joints and slung payloads | `JNT` | [#59](https://github.com/MatthewK84/MJKPhysics/issues/59), [page](joints.md) |
 | Inertial sensors | `IMU` | [#72](https://github.com/MatthewK84/MJKPhysics/issues/72) |
 | Other sensors | `SNS` | [#73](https://github.com/MatthewK84/MJKPhysics/issues/73) |
 

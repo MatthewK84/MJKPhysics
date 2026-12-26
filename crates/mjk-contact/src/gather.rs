@@ -54,6 +54,8 @@ pub struct Colliders {
     obstacles: FixedTree<usize>,
     /// The fixed surfaces without one: half-spaces and uneven ground.
     grounds: Vec<usize>,
+    /// Bodies that a joint holds together, which do not push each other.
+    joined: Vec<[usize; 2]>,
     /// Pairs whose boxes touch: two moving colliders.
     pairs: Vec<[usize; 2]>,
 }
@@ -146,8 +148,20 @@ impl Colliders {
             fixed: Vec::new(),
             obstacles: FixedTree::new(Vec::new()),
             grounds: Vec::new(),
+            joined: Vec::new(),
             pairs: Vec::with_capacity(MAX_POINTS),
         }
+    }
+
+    /// Lets two bodies pass through each other: a joint holds them together.
+    pub fn join(&mut self, bodies: [usize; 2]) {
+        self.joined.push(bodies);
+    }
+
+    /// True if two shapes of these bodies can push each other.
+    fn may_meet(&self, one: usize, other: usize) -> bool {
+        let is_joined = |own: &[usize; 2]| own.contains(&one) && own.contains(&other);
+        one != other && !self.joined.iter().any(is_joined)
     }
 
     /// Fixes a shape to a body.
@@ -267,7 +281,10 @@ impl Colliders {
     /// The points between two moving colliders of different bodies.
     fn meet(&self, colliders: [usize; 2], movers: &[Mover], points: &mut Points, dt_s: f64) {
         let [one, other] = colliders.map(|number| self.moving.get(number));
-        let Some((one, other)) = one.zip(other).filter(|(a, b)| a.body != b.body) else {
+        let Some((one, other)) = one
+            .zip(other)
+            .filter(|(a, b)| self.may_meet(a.body, b.body))
+        else {
             return;
         };
         let bodies = [one.body, other.body];

@@ -4,7 +4,7 @@ use core::f64::consts::TAU;
 
 use mjk_math::{Vec3, World};
 
-use crate::body::Mover;
+use crate::body::{Mover, Pair, pair};
 use crate::manifold::{Contact, Feature};
 use crate::scene::{Material, Spring};
 
@@ -102,14 +102,6 @@ pub struct Point {
     tangents: [Row; 2],
     /// The speed at which they part before the impulses act, m/s: negative if they approach.
     pub parting_m_s: f64,
-}
-
-/// The two bodies of a point, to be read and written.
-type Pair<'a> = [&'a mut Mover; 2];
-
-/// Bodies `one` and `other` of `movers`.
-fn pair(movers: &mut [Mover], [one, other]: [usize; 2]) -> Option<Pair<'_>> {
-    movers.get_disjoint_mut([one, other]).ok()
 }
 
 /// Two unit vectors across `normal` and each other.

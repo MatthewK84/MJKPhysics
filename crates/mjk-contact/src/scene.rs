@@ -15,6 +15,8 @@ use mjk_math::{Part, Rotation, StateHash, StateHasher, Vec3, World};
 use crate::body::Mover;
 use crate::fixture::Fixture;
 use crate::gather::{Colliders, Points, Surface};
+use crate::joint::{Joint, JointEnd, JointId, MAX_JOINTS};
+use crate::link::{Link, Phase};
 use crate::point::{Key, Point, Softness};
 use crate::rest::Rests;
 use crate::shape::Shape;
@@ -83,16 +85,38 @@ impl Material {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct BodyId(usize);
 
-/// Why a body could not join a scene.
+/// Why a body or a joint could not join a scene.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SceneError {
     /// There are [`MAX_BODIES`] already.
     Full,
+    /// There are [`MAX_JOINTS`] already.
+    JointsFull,
+    /// A joint's end is on a body that is not in the scene.
+    NoSuchBody,
+    /// Both ends of a joint are on the same body.
+    SameBody,
+    /// A rope's length is not positive.
+    RopeLength,
+    /// A hinge's axis is not a unit vector.
+    HingeAxis,
+    /// A hinge's limits are not in order within half a turn of zero.
+    HingeLimits,
 }
 
 impl fmt::Display for SceneError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "a scene holds no more than {MAX_BODIES} bodies")
+        match self {
+            Self::Full => write!(f, "a scene holds no more than {MAX_BODIES} bodies"),
+            Self::JointsFull => write!(f, "a scene holds no more than {MAX_JOINTS} joints"),
+            Self::NoSuchBody => f.write_str("a joint needs bodies that are in the scene"),
+            Self::SameBody => f.write_str("a joint needs two bodies, or one and the world"),
+            Self::RopeLength => f.write_str("a rope's length must be positive"),
+            Self::HingeAxis => f.write_str("a hinge's axis must be a unit vector"),
+            Self::HingeLimits => {
+                f.write_str("a hinge's limits must be in order and within half a turn of zero")
+            }
+        }
     }
 }
 
@@ -152,14 +176,16 @@ pub struct ContactWorld {
     colliders: Colliders,
     points: Points,
     memory: Vec<Memory>,
+    links: Vec<Link>,
     rests: Rests,
 }
 
 impl StateHash for ContactWorld {
-    /// What the scene keeps from step to step: the last impulses, in the order of their points, and
-    /// how long each body has been at rest. The bodies' states are the caller's.
+    /// What the scene keeps from step to step: the last impulses, in the order of their points
+    /// and of the joints, and how long each body has been at rest. The bodies' states are the caller's.
     fn hash_state(&self, hasher: &mut StateHasher) {
         self.memory.hash_state(hasher);
+        self.links.hash_state(hasher);
         self.rests.hash_state(hasher);
     }
 }
@@ -187,6 +213,7 @@ impl ContactWorld {
             colliders: Colliders::new(),
             points: Points::new(),
             memory: Vec::with_capacity(crate::gather::MAX_POINTS),
+            links: Vec::new(),
             rests,
         }
     }
@@ -235,6 +262,41 @@ impl ContactWorld {
         self.colliders.add_fixed(Surface::Ground(ground), material);
     }
 
+    /// Joins two bodies, or a body and the world. A ball joint or a hinge also lets its two bodies
+    /// pass through each other. The ends should be where the joint has them: a joint that starts out
+    /// of place jumps there in one step.
+    ///
+    /// # Errors
+    ///
+    /// A [`SceneError`] if there are [`MAX_JOINTS`] already, or if the joint makes no sense.
+    pub fn add_joint(&mut self, ends: [JointEnd; 2], joint: Joint) -> Result<JointId, SceneError> {
+        joint.check()?;
+        let [one, other] = ends.map(|end| end.body.map_or(0, |body| body.0));
+        if one == other {
+            return Err(SceneError::SameBody);
+        }
+        if one.max(other) >= self.movers.len() {
+            return Err(SceneError::NoSuchBody);
+        }
+        let number = self.links.len();
+        if number >= MAX_JOINTS {
+            return Err(SceneError::JointsFull);
+        }
+        let link = Link::new([one, other], ends.map(|end| end.at_m), joint);
+        if link.is_tight() {
+            self.colliders.join(link.bodies);
+        }
+        self.links.push(link);
+        Ok(JointId(number))
+    }
+
+    /// What a joint did to its second body in the last step: the impulse, N·s, and the turning
+    /// impulse, N·m·s.
+    #[must_use]
+    pub fn joint_impulses(&self, joint: JointId) -> Option<[Vec3<World>; 2]> {
+        self.links.get(joint.0).map(Link::impulses)
+    }
+
     /// Gives a body's next step: where it starts, and where it would end without contacts.
     pub fn place(&mut self, body: BodyId, start: &RigidBodyState, free: &RigidBodyState) {
         if let Some(mover) = self.movers.get_mut(body.0) {
@@ -267,8 +329,14 @@ impl ContactWorld {
     /// Finds the impulses of a step of `dt_s`, for all bodies placed before.
     pub fn solve(&mut self, dt_s: f64) -> SolveReport {
         self.colliders.gather(&self.movers, &mut self.points, dt_s);
-        let near = &self.points.found;
-        self.rests.wake(&self.movers, &self.reaches_m, near, dt_s);
+        let near = self.points.found.iter().map(|point| point.bodies);
+        let holding = self
+            .links
+            .iter()
+            .filter(|link| link.is_holding(&self.movers));
+        let touching = near.chain(holding.map(|link| link.bodies));
+        self.rests
+            .wake(&self.movers, &self.reaches_m, &touching, dt_s);
         self.recall();
         let (iterations, residual_m_s) = self.stop(dt_s);
         self.hold();
@@ -307,21 +375,30 @@ impl ContactWorld {
         self.memory.extend(kept);
     }
 
-    /// Goes over the points until a pass changes nothing. Gives the passes made and what the last
-    /// one changed, m/s.
-    fn repeat(&mut self, mut change: impl FnMut(&mut Point, &mut [Mover]) -> f64) -> (u32, f64) {
+    /// Goes over the points and the joints until a pass changes nothing. Gives the passes made and
+    /// what the last one changed, m/s.
+    fn repeat(
+        &mut self,
+        phase: Phase,
+        mut change: impl FnMut(&mut Point, &mut [Mover]) -> f64,
+    ) -> (u32, f64) {
         let rests = &self.rests;
         // Between bodies that sleep nothing changes.
-        let is_busy = |point: &&mut Point| {
-            let moves = |body: &usize| *body > 0 && !rests.is_asleep(*body);
-            point.bodies.iter().any(moves)
+        let is_busy = |bodies: [usize; 2]| {
+            let moves = |body: usize| body > 0 && !rests.is_asleep(body);
+            bodies.into_iter().any(moves)
         };
         let mut left_m_s = 0.0;
         for pass in 1..=MAX_ITERATIONS {
-            let points = self.points.found.iter_mut().filter(is_busy);
-            left_m_s = points
-                .map(|point| change(point, &mut self.movers))
+            let links = self.links.iter_mut().filter(|link| is_busy(link.bodies));
+            let joined_m_s = links
+                .map(|link| link.solve(&mut self.movers, phase))
                 .fold(0.0, f64::max);
+            let points = self.points.found.iter_mut();
+            left_m_s = points
+                .filter(|point| is_busy(point.bodies))
+                .map(|point| change(point, &mut self.movers))
+                .fold(joined_m_s, f64::max);
             if left_m_s.total_cmp(&FOUND_M_S).is_lt() {
                 return (pass, left_m_s);
             }
@@ -329,20 +406,38 @@ impl ContactWorld {
         (MAX_ITERATIONS, left_m_s)
     }
 
-    /// Stops the bodies that would run into each other, moves them, and lets them bounce.
-    fn stop(&mut self, dt_s: f64) -> (u32, f64) {
-        if self.points.found.is_empty() {
-            return (0, 0.0);
+    /// Starts each joint's `phase` from its impulses in the last step.
+    fn begin(&mut self, phase: Phase) {
+        for link in &mut self.links {
+            link.begin(&mut self.movers, phase);
         }
-        let soft = Softness::new(dt_s);
-        let found = self.repeat(|point, movers| point.solve(movers, Some(soft), dt_s));
+    }
+
+    /// Moves the bodies for `dt_s`, and marks those that something pushed.
+    fn travel(&mut self, dt_s: f64) {
         for mover in &mut self.movers {
             mover.travel(dt_s);
         }
         self.mark();
+    }
+
+    /// Stops the bodies that would run into each other or leave their joints, moves them, and lets
+    /// them bounce.
+    fn stop(&mut self, dt_s: f64) -> (u32, f64) {
+        if self.points.found.is_empty() && self.links.is_empty() {
+            return (0, 0.0);
+        }
+        let soft = Softness::new(dt_s);
+        let reach = Phase::Reach(dt_s);
+        self.begin(reach);
+        let found = self.repeat(reach, |point, movers| point.solve(movers, Some(soft), dt_s));
+        self.travel(dt_s);
         // The speed that removed the overlap is not the bodies' own.
-        let relaxed = self.repeat(|point, movers| point.solve(movers, None, dt_s));
-        let bounced = self.repeat(|point, movers| {
+        self.begin(Phase::Settle);
+        let relaxed = self.repeat(Phase::Settle, |point, movers| {
+            point.solve(movers, None, dt_s)
+        });
+        let bounced = self.repeat(Phase::Settle, |point, movers| {
             if point.bounces() {
                 point.bounce(movers)
             } else {
@@ -356,10 +451,12 @@ impl ContactWorld {
         (iterations, residuals.fold(0.0, f64::max))
     }
 
-    /// Marks the bodies that something pushes.
+    /// Marks the bodies that something pushes or holds.
     fn mark(&mut self) {
         let points = self.points.found.iter().filter(|point| point.is_pushing());
-        for body in points.flat_map(|point| point.bodies) {
+        let links = self.links.iter().filter(|link| link.is_acting());
+        let pushed = points.map(|point| point.bodies);
+        for body in pushed.chain(links.map(|link| link.bodies)).flatten() {
             if let Some(mover) = self.movers.get_mut(body) {
                 mover.is_pushed = true;
             }

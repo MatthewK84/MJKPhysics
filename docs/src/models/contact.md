@@ -7,7 +7,8 @@
 
 ## Summary
 
-The impulses that keep bodies out of each other and out of the ground, by the method of
+The impulses that keep bodies out of each other and out of the ground, and
+[joined](joints.md) where they are joined, by the method of
 [ADR 0003](../adr/0003-contact-solver.md): sequential impulses. Each point where two bodies touch
 ([collision detection](collision.md)) corrects their velocities in turn, over and over, until no point
 changes anything.

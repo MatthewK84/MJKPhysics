@@ -151,6 +151,9 @@ exclude_re = [
     'mjk-contact/src/distance\.rs:.*replace \+ with - in between_rounds$',
     # For the same reason, exchanging the ends of a round shape finds the same two lowest points.
     'mjk-contact/src/manifold\.rs:.*replace \+ with - in ends$',
+    # The line's part only makes the matrix one that has an inverse; of that inverse, the plane
+    # keeps nothing along the line, whatever its sign.
+    'mjk-contact/src/link\.rs:.*replace \+ with - in across$',
 ]
 
 # Tests are fast, so a mutant that makes one loop forever is cut off quickly.
