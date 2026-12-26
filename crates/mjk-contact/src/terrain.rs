@@ -20,9 +20,6 @@ pub const MAX_CELLS: usize = 16_384;
 /// How far the prisms reach below the lowest point, m.
 const DEPTH_M: f64 = 10.0;
 
-/// The least cosine between a contact's normal and the triangle's for it to be on the flat.
-const ALIGNED: f64 = 1.0 - 1e-9;
-
 /// The slope of the ground against a contact that rounding can cause.
 const RISE: f64 = 1e-6;
 
@@ -172,9 +169,9 @@ impl Triangle {
     fn on_edges(&self, at_m: Vec3<World>) -> [bool; 3] {
         let [a, b, c] = self.corners_m;
         [(a, b), (b, c), (c, a)].map(|(from, to)| {
-            let along = to - from;
-            let inside_m = self.normal.dot(along.cross(at_m - from)) / along.norm();
-            inside_m.total_cmp(&ON_EDGE_M).is_lt()
+            let along = (to - from).normalized();
+            let inside_m = along.map(|way| self.normal.dot(way.cross(at_m - from)));
+            inside_m.is_some_and(|inside_m| inside_m.total_cmp(&ON_EDGE_M).is_lt())
         })
     }
 }
@@ -247,14 +244,15 @@ impl HeightField {
         let triangle = self.triangles.get(self.number(place, half))?;
         let [first, second, third] = triangle.corners_m;
         let at_m = found.on_a_m;
-        if (at_m - first).dot(triangle.normal) < -ON_EDGE_M {
+        let above_m = (at_m - first).dot(triangle.normal);
+        if above_m.total_cmp(&-ON_EDGE_M).is_lt() {
             return Some(false);
         }
         let falls = |to: Option<Place>, from: Vec3<World>| {
             let way = to
                 .and_then(|there| self.point_m(there))
-                .map(|far| far - from);
-            way.is_some_and(|way| way.dot(found.normal) <= RISE * way.norm())
+                .and_then(|far| (far - from).normalized());
+            way.is_some_and(|way| way.dot(found.normal) <= RISE)
         };
         let beyond = |edge: usize, from: Vec3<World>| {
             let steps = BEYOND.get(half).and_then(|edges| edges.get(edge..=edge));
@@ -290,8 +288,7 @@ impl HeightField {
         let triangle = self.triangles.get(self.number(place, half))?;
         let prism = triangle.placed();
         let found = distance(&prism, shape);
-        let is_flat = found.normal.dot(triangle.normal) >= ALIGNED;
-        if is_flat || self.stands_out(place, half, &found)? {
+        if self.stands_out(place, half, &found)? {
             return touching(&prism, shape, &found, margin_m);
         }
         let height_m = |at: Vec3<World>| (at - prism.position_m).dot(triangle.normal);
@@ -310,7 +307,7 @@ impl HeightField {
         };
         let first = (1..points).find(|index| line(index) >= from_m);
         let last = (0..points).find(|index| line(index) > to_m);
-        first.map_or(points, |index| index - 1)..last.unwrap_or(points - 1).min(points - 1)
+        first.map_or(points, |index| index - 1)..last.unwrap_or(points - 1)
     }
 
     /// Where `shape` touches the ground or is no farther than `margin_m` from it: for each triangle
@@ -323,7 +320,7 @@ impl HeightField {
         let [low, high] = shape.bounds_m();
         let middle = (low + high) * 0.5;
         let ground_m = self.height_m(middle.x, middle.y);
-        let above = ground_m.is_some_and(|height_m| -middle.z > height_m);
+        let above = ground_m.is_some_and(|height_m| height_m.total_cmp(&-middle.z).is_lt());
         let middle = above.then_some(middle);
         let margin = Vec3::new(margin_m, margin_m, 0.0);
         let (low, high) = (low - margin - self.origin_m, high + margin - self.origin_m);
@@ -349,10 +346,11 @@ impl HeightField {
         let column = self.cells(y, y, self.east).next()?;
         // Both triangles start at the southwest corner, and part along the way northeast.
         let [corner, ..] = self.corners_m([row, column], 0)?;
-        let is_western = north_m - corner.x > east_m - corner.y;
+        let (north, east) = (north_m - corner.x, east_m - corner.y);
+        let is_western = north.total_cmp(&east).is_gt();
         let number = self.number([row, column], usize::from(is_western));
         let up = self.triangles.get(number)?.normal;
-        let offset = up.x * (north_m - corner.x) + up.y * (east_m - corner.y);
+        let offset = up.x * north + up.y * east;
         Some(offset / up.z - corner.z)
     }
 }

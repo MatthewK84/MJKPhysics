@@ -149,6 +149,8 @@ exclude_re = [
     # A segment about its middle is its own mirror image: exchanging the ends of the second one
     # splits the parallelogram of the difference along its other diagonal, into the same whole.
     'mjk-contact/src/distance\.rs:.*replace \+ with - in between_rounds$',
+    # For the same reason, exchanging the ends of a round shape finds the same two lowest points.
+    'mjk-contact/src/manifold\.rs:.*replace \+ with - in ends$',
 ]
 
 # Tests are fast, so a mutant that makes one loop forever is cut off quickly.
