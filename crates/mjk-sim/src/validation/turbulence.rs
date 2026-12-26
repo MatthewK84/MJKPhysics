@@ -238,7 +238,7 @@ fn row(spectrum: Spectrum, scales: &Scales, index: usize, signal: &[f64]) -> Stu
             standard_error,
             allowance: allowed(KARMAN_VARIANCE),
             // The rates' variance is mostly beyond the filters' range.
-            judged: !approximate || index < 3,
+            judged: !approximate || matches!(index, 0..=2),
         },
     }
 }
