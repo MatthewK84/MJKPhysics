@@ -64,7 +64,7 @@ impl Softness {
 }
 
 /// One direction in which the two bodies push each other.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct Row {
     direction: Vec3<World>,
     /// The change of each body's angular velocity by an impulse of 1 N·s.
@@ -75,7 +75,7 @@ struct Row {
 }
 
 /// A point where two bodies touch.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Point {
     pub key: Key,
     /// The numbers of the two bodies; the normal points from the first to the second.

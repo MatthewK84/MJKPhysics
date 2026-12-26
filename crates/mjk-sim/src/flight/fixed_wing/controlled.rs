@@ -20,6 +20,7 @@ use mjk_env::wind::{WindField, WindSample};
 use mjk_math::{StateHash, StateHasher};
 
 use super::{FixedWingPlant, FixedWingState, HeldInputs};
+use crate::flight::ground::GroundContact;
 
 /// The inner loops' rate, Hz.
 pub const WING_HZ: u32 = 500;
@@ -46,6 +47,7 @@ pub enum WingMode {
 pub struct WingFlight {
     plant: FixedWingPlant,
     wind: Option<WindField>,
+    ground: Option<GroundContact>,
     esc: EscState,
     loops: InnerLoops,
     mode: WingMode,
@@ -107,6 +109,7 @@ impl WingFlight {
         Ok(Self {
             plant,
             wind: None,
+            ground: None,
             esc,
             loops: InnerLoops::new(gains),
             mode,
@@ -125,6 +128,17 @@ impl WingFlight {
         self.plant
             .set_wind(WindSample::steady(*wind.steady(), height_m));
         self.wind = Some(wind);
+    }
+
+    /// Puts `ground` under the aircraft.
+    pub fn set_ground(&mut self, ground: GroundContact) {
+        self.ground = Some(ground);
+    }
+
+    /// The ground, if there is any.
+    #[must_use]
+    pub const fn ground(&self) -> Option<&GroundContact> {
+        self.ground.as_ref()
     }
 
     /// The aircraft.
@@ -260,6 +274,9 @@ impl Model for WingFlight {
     }
 
     fn update(&mut self, clock: &Clock, y: &FixedWingState) {
+        if let Some(ground) = &mut self.ground {
+            ground.begin(&y.body);
+        }
         if let Some(wind) = &mut self.wind {
             let height_m = -y.body.position.z;
             let sample = wind.step(clock.time_s(), height_m, y.body.velocity);
@@ -281,6 +298,9 @@ impl Model for WingFlight {
     }
 
     fn after_step(&mut self, clock: &Clock, y: &mut FixedWingState) {
+        if let Some(ground) = &mut self.ground {
+            ground.finish(&mut y.body, clock.dt_s());
+        }
         *y = self.plant.settle(y);
         if let Some(event) = self.plant.check_cutoff(clock.time_s(), y) {
             self.cutoff = Some(event);
@@ -295,6 +315,9 @@ impl StateHash for WingFlight {
         self.controls.throttle.hash_state(hasher);
         if let Some(wind) = &self.wind {
             wind.hash_state(hasher);
+        }
+        if let Some(ground) = &self.ground {
+            ground.hash_state(hasher);
         }
     }
 }

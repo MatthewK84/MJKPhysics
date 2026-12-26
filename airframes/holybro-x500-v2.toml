@@ -6,7 +6,7 @@
 # model, and derives the fitted and converted values: the blades' twist, the motor's resistance
 # and the gains.
 # `mjk airframe airframes/holybro-x500-v2.toml` prints the page the book shows.
-schema_version = 1
+schema_version = 2
 kind = "airframe"
 name = "Holybro X500 V2"
 
@@ -332,6 +332,57 @@ gains.max_tilt = { value = 45, unit = "deg", source = "px4-gains" }
 gains.max_speed = { value = 12, unit = "m/s", source = "px4-gains" }
 gains.max_climb = { value = 3, unit = "m/s", source = "px4-gains" }
 gains.max_descent = { value = 1.5, unit = "m/s", source = "px4-gains" }
+
+# What touches the ground: the landing gear as it is drawn, at its height of 215 mm.
+[collision]
+friction = { value = 0.5, unit = "1", source = "estimates" }
+restitution = { value = 0.1, unit = "1", source = "estimates" }
+
+[[collision.parts]]
+name = "body"
+shape = "box"
+position = { value = [0, 0, 22.75], unit = "mm", source = "estimates" }
+size = { value = [145, 144, 77.5], unit = "mm", source = "estimates" }
+
+[[collision.parts]]
+name = "left skid"
+shape = "capsule"
+position = { value = [0, -166.4, 225.9], unit = "mm", source = "estimates" }
+orientation = { value = [0, 90, 0], unit = "deg", source = "estimates" }
+radius = { value = 5.1, unit = "mm", source = "estimates" }
+length = { value = 235, unit = "mm", source = "estimates" }
+
+[[collision.parts]]
+name = "right skid"
+shape = "capsule"
+position = { value = [0, 166.4, 225.9], unit = "mm", source = "estimates" }
+orientation = { value = [0, 90, 0], unit = "deg", source = "estimates" }
+radius = { value = 5.1, unit = "mm", source = "estimates" }
+length = { value = 235, unit = "mm", source = "estimates" }
+
+[[collision.parts]]
+name = "motor front right"
+shape = "sphere"
+position = { value = [176.777, 176.777, -46], unit = "mm", source = "estimates" }
+radius = { value = 14, unit = "mm", source = "estimates" }
+
+[[collision.parts]]
+name = "motor rear left"
+shape = "sphere"
+position = { value = [-176.777, -176.777, -46], unit = "mm", source = "estimates" }
+radius = { value = 14, unit = "mm", source = "estimates" }
+
+[[collision.parts]]
+name = "motor front left"
+shape = "sphere"
+position = { value = [176.777, -176.777, -46], unit = "mm", source = "estimates" }
+radius = { value = 14, unit = "mm", source = "estimates" }
+
+[[collision.parts]]
+name = "motor rear right"
+shape = "sphere"
+position = { value = [-176.777, 176.777, -46], unit = "mm", source = "estimates" }
+radius = { value = 14, unit = "mm", source = "estimates" }
 
 # For drawing only: nothing here changes a flight.
 [visual]

@@ -19,8 +19,8 @@ A step has two parts, one after the other (operator splitting):
    integrator's step to the last bit.
 
 `ContactWorld::solve` reports, for each step, the points, the passes over them and what the last pass still
-changed. No flight uses the solver yet: the ground arrives under both kinds of aircraft with the next
-part of [#57](https://github.com/MatthewK84/MJKPhysics/issues/57).
+changed. A scenario's [`[ground]`](../scenarios.md#ground) puts the solver under an aircraft of either kind: the
+integrator flies the step, and the solver corrects its end.
 
 ## Assumptions
 
@@ -177,6 +177,13 @@ and the same for the turning at the body's farthest point.
 - **Thin walls.** A box at 20 m/s, 20 mm a step, stops at a wall of 1 mm.
 - **Overlaps** of 10 cm are undone without leaving any speed.
 - **Uneven ground and obstacles** hold a box at their slope.
+
+`crates/mjk-sim/tests/ground_contact.rs`, with whole aircraft:
+
+- **Landing gear.** The example quadrotor, the X500 and the Crazyflie fall 0.5 m and stand on their gear, at the
+  height it is drawn, to 0.1 mm, then fly off again. One on its back rests on its motors.
+- **Bellies.** The Aerosonde and the X8 come down at trim speed with the throttle closed, slide and stop, the right way up.
+- **Free flight** is the same to the last bit with ground below as without.
 
 ## Implementation notes
 

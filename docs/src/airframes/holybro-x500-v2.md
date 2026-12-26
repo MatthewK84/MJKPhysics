@@ -180,6 +180,26 @@ The mass properties are built up from these parts: `mass.components[#]` below.
 | `controller.gains.yaw_rate_d` | 0 | `1` | 0 | — | `px4-gains` |
 | `controller.gains.yaw_rate_i` | 2.213 | `1/s^2` | 2.213 1/s² | — | `px4-gains` |
 | `controller.gains.yaw_rate_p` | 4.425 | `1/s` | 4.425 1/s | — | `px4-gains` |
+| `collision.friction` | 0.5 | `1` | 0.5 | — | `estimates` |
+| `collision.restitution` | 0.1 | `1` | 0.1 | — | `estimates` |
+| `collision.parts[0].position` | [0, 0, 22.75] | `mm` | [0, 0, 0.02275] m | — | `estimates` |
+| `collision.parts[0].size` | [145, 144, 77.5] | `mm` | [0.145, 0.144, 0.0775] m | — | `estimates` |
+| `collision.parts[1].position` | [0, -166.4, 225.9] | `mm` | [0, -0.1664, 0.2259] m | — | `estimates` |
+| `collision.parts[1].orientation` | [0, 90, 0] | `deg` | [0, 1.5708, 0] rad | — | `estimates` |
+| `collision.parts[1].radius` | 5.1 | `mm` | 0.0051 m | — | `estimates` |
+| `collision.parts[1].length` | 235 | `mm` | 0.235 m | — | `estimates` |
+| `collision.parts[2].position` | [0, 166.4, 225.9] | `mm` | [0, 0.1664, 0.2259] m | — | `estimates` |
+| `collision.parts[2].orientation` | [0, 90, 0] | `deg` | [0, 1.5708, 0] rad | — | `estimates` |
+| `collision.parts[2].radius` | 5.1 | `mm` | 0.0051 m | — | `estimates` |
+| `collision.parts[2].length` | 235 | `mm` | 0.235 m | — | `estimates` |
+| `collision.parts[3].position` | [176.777, 176.777, -46] | `mm` | [0.176777, 0.176777, -0.046] m | — | `estimates` |
+| `collision.parts[3].radius` | 14 | `mm` | 0.014 m | — | `estimates` |
+| `collision.parts[4].position` | [-176.777, -176.777, -46] | `mm` | [-0.176777, -0.176777, -0.046] m | — | `estimates` |
+| `collision.parts[4].radius` | 14 | `mm` | 0.014 m | — | `estimates` |
+| `collision.parts[5].position` | [176.777, -176.777, -46] | `mm` | [0.176777, -0.176777, -0.046] m | — | `estimates` |
+| `collision.parts[5].radius` | 14 | `mm` | 0.014 m | — | `estimates` |
+| `collision.parts[6].position` | [-176.777, 176.777, -46] | `mm` | [-0.176777, 0.176777, -0.046] m | — | `estimates` |
+| `collision.parts[6].radius` | 14 | `mm` | 0.014 m | — | `estimates` |
 | `visual.arm_width` | 16 | `mm` | 0.016 m | — | `holybro-kit` |
 | `visual.motor_diameter` | 28 | `mm` | 0.028 m | — | `estimates` |
 | `visual.motor_height` | 30 | `mm` | 0.03 m | — | `estimates` |

@@ -10,7 +10,7 @@ use core::fmt;
 
 use mjk_dynamics::RigidBodyState;
 use mjk_dynamics::mass::MassProperties;
-use mjk_math::{Part, Rotation, Vec3, World};
+use mjk_math::{Part, Rotation, StateHash, StateHasher, Vec3, World};
 
 use crate::body::Mover;
 use crate::fixture::Fixture;
@@ -102,14 +102,20 @@ pub struct Touch {
 }
 
 /// An impulse kept for the next step.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 struct Memory {
     key: Key,
     impulse_n_s: Vec3<World>,
 }
 
+impl StateHash for Memory {
+    fn hash_state(&self, hasher: &mut StateHasher) {
+        self.impulse_n_s.hash_state(hasher);
+    }
+}
+
 /// A scene of bodies, obstacles and ground.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ContactWorld {
     /// The world itself, and then the bodies.
     movers: Vec<Mover>,
@@ -118,6 +124,15 @@ pub struct ContactWorld {
     points: Points,
     memory: Vec<Memory>,
     rests: Rests,
+}
+
+impl StateHash for ContactWorld {
+    /// What the scene keeps from step to step: the last impulses, in the order of their points, and
+    /// how long each body has been at rest. The bodies' states are the caller's.
+    fn hash_state(&self, hasher: &mut StateHasher) {
+        self.memory.hash_state(hasher);
+        self.rests.hash_state(hasher);
+    }
 }
 
 impl Default for ContactWorld {

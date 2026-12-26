@@ -11,6 +11,7 @@ use mjk_math::{Vec3, World};
 use serde::Deserialize;
 
 use super::document::{DocumentKind, parse_document};
+use super::ground::{Ground, GroundConfig};
 use super::scenario::{Assertion, Check, check_named, checked, limit, run_ticks};
 use super::wind::{Wind, WindConfig};
 use crate::analysis::turn_limits;
@@ -43,6 +44,8 @@ pub struct RouteConfig {
     pub route: Vec<RouteStepConfig>,
     /// The wind; still air if absent.
     pub wind: Option<WindConfig>,
+    /// The ground the aircraft can touch; none if absent.
+    pub ground: Option<GroundConfig>,
     /// What the run must show.
     #[serde(default)]
     pub assertions: Vec<RouteAssertionConfig>,
@@ -201,6 +204,8 @@ pub struct RouteScenario {
     pub route: Route,
     /// The wind; still air if none.
     pub wind: Option<Wind>,
+    /// The ground the aircraft can touch, if there is any.
+    pub ground: Option<Ground>,
     /// The assertions, in the order written.
     pub assertions: Vec<Assertion>,
 }
@@ -238,6 +243,8 @@ impl RouteConfig {
             .as_ref()
             .map(|wind| wind.resolve(document, self.duration_s))
             .transpose()?;
+        let ground = self.ground.as_ref();
+        let ground = ground.map(|own| own.resolve(document)).transpose()?;
         let checks = self.assertions.iter().enumerate();
         let assertions = checks.map(|(index, config)| {
             let path = FieldPath::root().key("assertions").index(index);
@@ -252,6 +259,7 @@ impl RouteConfig {
             airspeed_m_s: self.airspeed_m_s,
             route,
             wind,
+            ground,
             assertions: assertions.collect::<Result<Vec<Assertion>, EngineError>>()?,
         })
     }

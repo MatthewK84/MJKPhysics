@@ -4,7 +4,7 @@
 use mjk_contact::{BodyId, ContactWorld, Fixture, HeightField, Material, Shape, SolveReport};
 use mjk_dynamics::RigidBodyState;
 use mjk_dynamics::mass::MassProperties;
-use mjk_math::{Body, EulerAngles, Mat3, Part, Rotation, Vec3, World};
+use mjk_math::{Body, EulerAngles, Mat3, Part, Rotation, StateHash, StateHasher, Vec3, World};
 
 type Failure = Box<dyn std::error::Error>;
 
@@ -597,4 +597,36 @@ fn materials_mix_by_their_mean_friction_and_greater_bounce() {
     let mixed = material(0.9, 0.1).with(material(0.4, 0.3));
     assert!((mixed.friction - 0.6).abs() < 1e-15);
     assert!((mixed.restitution - 0.3).abs() < 1e-15);
+}
+
+/// The fingerprint of `scene`'s memory after `ticks` more steps.
+fn fingerprint(scene: &mut Drop, ticks: u32) -> u64 {
+    for _ in 0..ticks {
+        scene.step();
+    }
+    let mut hasher = StateHasher::new();
+    scene.world.hash_state(&mut hasher);
+    hasher.finish()
+}
+
+/// What a scene remembers from step to step has a fingerprint: the impulses, and how long its
+/// bodies have been still.
+#[test]
+fn a_scene_has_the_fingerprint_of_its_memory() -> Result<(), Failure> {
+    let rough = material(0.6, 0.0);
+    let resting_box = |mass_kg: f64| -> Result<Drop, Failure> {
+        let mut scene = on_flat_ground(rough);
+        let state = resting([0.0, 0.0, -0.1], Rotation::identity());
+        scene.add_box((mass_kg, [0.1; 3]), rough, state)?;
+        Ok(scene)
+    };
+    let (mut one, mut same, mut heavy) = (resting_box(1.0)?, resting_box(1.0)?, resting_box(2.0)?);
+    let before = fingerprint(&mut one, 0);
+    assert_eq!(before, fingerprint(&mut heavy, 0));
+    let after = fingerprint(&mut one, 1);
+    assert_ne!(before, after);
+    assert_eq!(after, fingerprint(&mut same, 1));
+    // The heavy box has been still for as long, on greater impulses.
+    assert_ne!(after, fingerprint(&mut heavy, 1));
+    Ok(())
 }

@@ -174,6 +174,33 @@ servo = "elevon"
 natural_frequency = { value = 100, unit = "rad/s", source = "low-hansen" }
 damping = { value = 0.707, unit = "1", source = "low-hansen" }
 
+# What touches the ground, as simple shapes around the parts drawn below.
+[collision]
+friction = { value = 0.5, unit = "1", source = "estimate" }
+restitution = { value = 0.1, unit = "1", source = "estimate" }
+
+[[collision.parts]]
+name = "body"
+shape = "capsule"
+position = { value = [82, 0, 0], unit = "mm", source = "estimate" }
+orientation = { value = [0, 90, 0], unit = "deg", source = "estimate" }
+radius = { value = 60, unit = "mm", source = "estimate" }
+length = { value = 545, unit = "mm", source = "estimate" }
+
+[[collision.parts]]
+name = "left wing"
+shape = "box"
+position = { value = [-176, -580, 0], unit = "mm", source = "estimate" }
+orientation = { value = [0, 0, -22.3], unit = "deg", source = "estimate" }
+size = { value = [330, 930, 35], unit = "mm", source = "estimate" }
+
+[[collision.parts]]
+name = "right wing"
+shape = "box"
+position = { value = [-176, 580, 0], unit = "mm", source = "estimate" }
+orientation = { value = [0, 0, 22.3], unit = "deg", source = "estimate" }
+size = { value = [330, 930, 35], unit = "mm", source = "estimate" }
+
 # For drawing only: nothing here changes a flight.
 [visual]
 frame_material = "foam"

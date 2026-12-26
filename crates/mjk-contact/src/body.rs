@@ -5,7 +5,7 @@ use mjk_dynamics::mass::MassProperties;
 use mjk_math::{Body, Mat3, Rotation, Vec3, World};
 
 /// A body, or the world itself, which no impulse moves.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Mover {
     inverse_mass_1_kg: f64,
     inverse_inertia_b: Mat3<Body>,

@@ -389,6 +389,25 @@ vehicle with `[visual]` ([Airframe shapes](airframe-shapes.md)); nothing in it c
 | | **`width`**, **`height`** | length | Of the cross-section. Positive. |
 | `[visual]` | `model` | text | The name of a `.glb` file in `airframes/models/`, [drawn instead](airframe-shapes.md#a-model-instead) of all of the above. |
 
+### Collision shapes
+
+`[collision]` says what of the vehicle touches the [ground](scenarios.md#ground)
+([#57](https://github.com/MatthewK84/MJKPhysics/issues/57)). It needs `schema_version = 2`. The shapes are
+simple ones around the parts, and need not match what is drawn; nothing in them adds mass or drag. An
+airframe without the table flies as before and cannot be used over a ground.
+
+| Table | Field | Quantity | Rule |
+|---|---|---|---|
+| `[collision]` | **`friction`** | pure number, `1` | The coefficient of friction. From 0 to 5. |
+| | **`restitution`** | pure number, `1` | The share of the speed at which it is hit that it gives back. From 0 to 1. |
+| `[[collision.parts]]` | **`name`** | text | Not empty. |
+| | **`shape`** | text | `sphere`, `capsule`, a round bar with half a ball on each end, or `box`. |
+| | **`position`** | length, vector | Its center from the reference point, body axes. |
+| | `orientation` | angle, vector | Roll, pitch and yaw of its axes from the body's. Left out, aligned. |
+| | `radius` | length | Of a sphere or capsule, which need it. Positive. |
+| | `length` | length | Of a capsule along its z axis, between the centers of its ends. Positive. |
+| | `size` | length, vector | Edge lengths of a box. Positive. |
+
 ## Warnings
 
 A file with warnings still loads. `mjk airframe` prints each warning to standard error, and the
@@ -442,7 +461,8 @@ Airframes are at version 2, scenarios and routes at version 1. Until v0.1.0
 ([#85](https://github.com/MatthewK84/MJKPhysics/issues/85)), the formats may change as they grow,
 and files that no longer fit fail with a clear error.
 - **Airframe version 2** ([#43](https://github.com/MatthewK84/MJKPhysics/issues/43)) added
-  `[fixed_wing]`, `[supply]`, a propeller's `polynomials` and a motor's `back_emf`. Version 1 files
+  `[fixed_wing]`, `[supply]`, a propeller's `polynomials` and a motor's `back_emf`;
+  [#57](https://github.com/MatthewK84/MJKPhysics/issues/57) added `[collision]`. Version 1 files
   load as before and mean the same; one that uses any of these is asked for `schema_version = 2`.
   To move a file to version 2, change the number.
 - **#18 used that latitude:** it replaced the first slice's bare SI fields, such as `mass_kg`,

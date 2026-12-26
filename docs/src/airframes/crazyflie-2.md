@@ -120,6 +120,26 @@ The rotor model's tier, as the file names it; a run may choose another.
 | `controller.gains.yaw_rate_d` | 0 | `1` | 0 | — | `bitcraze-gains` |
 | `controller.gains.yaw_rate_i` | 1.429 | `1/s^2` | 1.429 1/s² | — | `bitcraze-gains` |
 | `controller.gains.yaw_rate_p` | 10.26 | `1/s` | 10.26 1/s | — | `bitcraze-gains` |
+| `collision.friction` | 0.5 | `1` | 0.5 | — | `estimates` |
+| `collision.restitution` | 0.1 | `1` | 0.1 | — | `estimates` |
+| `collision.parts[0].position` | [0, 0, 6.5] | `mm` | [0, 0, 0.0065] m | — | `estimates` |
+| `collision.parts[0].size` | [34, 34, 8.6] | `mm` | [0.034, 0.034, 0.0086] m | — | `estimates` |
+| `collision.parts[1].position` | [32.527, 32.527, 26.1] | `mm` | [0.032527, 0.032527, 0.0261] m | — | `estimates` |
+| `collision.parts[1].radius` | 1.4 | `mm` | 0.0014 m | — | `estimates` |
+| `collision.parts[2].position` | [-32.527, 32.527, 26.1] | `mm` | [-0.032527, 0.032527, 0.0261] m | — | `estimates` |
+| `collision.parts[2].radius` | 1.4 | `mm` | 0.0014 m | — | `estimates` |
+| `collision.parts[3].position` | [-32.527, -32.527, 26.1] | `mm` | [-0.032527, -0.032527, 0.0261] m | — | `estimates` |
+| `collision.parts[3].radius` | 1.4 | `mm` | 0.0014 m | — | `estimates` |
+| `collision.parts[4].position` | [32.527, -32.527, 26.1] | `mm` | [0.032527, -0.032527, 0.0261] m | — | `estimates` |
+| `collision.parts[4].radius` | 1.4 | `mm` | 0.0014 m | — | `estimates` |
+| `collision.parts[5].position` | [32.527, 32.527, 3.5] | `mm` | [0.032527, 0.032527, 0.0035] m | — | `estimates` |
+| `collision.parts[5].radius` | 3.5 | `mm` | 0.0035 m | — | `estimates` |
+| `collision.parts[6].position` | [-32.527, -32.527, 3.5] | `mm` | [-0.032527, -0.032527, 0.0035] m | — | `estimates` |
+| `collision.parts[6].radius` | 3.5 | `mm` | 0.0035 m | — | `estimates` |
+| `collision.parts[7].position` | [32.527, -32.527, 3.5] | `mm` | [0.032527, -0.032527, 0.0035] m | — | `estimates` |
+| `collision.parts[7].radius` | 3.5 | `mm` | 0.0035 m | — | `estimates` |
+| `collision.parts[8].position` | [-32.527, 32.527, 3.5] | `mm` | [-0.032527, 0.032527, 0.0035] m | — | `estimates` |
+| `collision.parts[8].radius` | 3.5 | `mm` | 0.0035 m | — | `estimates` |
 | `visual.arm_width` | 8 | `mm` | 0.008 m | — | `estimates` |
 | `visual.motor_diameter` | 7 | `mm` | 0.007 m | — | `bitcraze-size` |
 | `visual.motor_height` | 16 | `mm` | 0.016 m | — | `estimates` |

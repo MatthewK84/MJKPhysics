@@ -70,9 +70,8 @@ The modes are `acro`, `angle`, `altitude` and `position`;
   A command takes effect at the next reading, and of several before it the last one counts.
 - **The same flight for any size of step,** as long as each command comes before the same reading.
 - **The end.** A piloted flight ends at the scenario's end, or where it comes down to height 0 after
-  having been 5 cm clear of it. There is no ground to land on until
-  [#55](https://github.com/MatthewK84/MJKPhysics/issues/55). A scenario's events, such as a push, still
-  happen.
+  having been 5 cm clear of it. In a scenario with a [`[ground]`](scenarios.md#ground) it lands there
+  and goes on. A scenario's events, such as a push, still happen.
 - **The record.** `flight.runLog()` returns the flight so far, commands included. `mjk replay` flies it
   again and checks it to the bit. It can be asked for in mid-flight, and the flight then goes on.
 
@@ -177,7 +176,7 @@ otherwise turn −1 into the largest count and fly to the end.
 | Pausing, slowing or turning back changes nothing | `viewer/tests/time.test.ts` ([Time controls](viewer.md#time-controls)) |
 | The state survives memory growing | `viewer/tests/engine.test.ts` makes memory grow in mid-flight |
 | The type definitions are current | they are generated again and compared with the committed file, which the viewer's type check covers |
-| The download is small | the module and its JavaScript must stay under 500 KB gzipped |
+| The download is small | the module and its JavaScript must stay under 600 KB gzipped |
 
 A new file in `scenarios/` is covered without a change to CI. The native side of each comparison is
 a [trace](cli.md#traces). If the two differ, the job names the scenario, the first tick and the

@@ -306,3 +306,22 @@ fn a_number_that_is_not_finite_is_named_with_its_time() {
         "{message}"
     );
 }
+
+/// A route's ground is under the aircraft: it needs shapes that touch it, and its memory counts in
+/// the fingerprint of a flight it does not change.
+#[test]
+fn a_route_can_have_ground() -> Result<(), Failure> {
+    let over = format!("{RECTANGLE}\n[ground]\nfriction = 0.5\n");
+    let (_, mut alone) = start(&source(RECTANGLE, X8))?;
+    let (_, mut above) = start(&source(&over, X8))?;
+    for session in [&mut alone, &mut above] {
+        session.step(100).map_err(|error| error.to_string())?;
+    }
+    let (alone, above) = (alone.flown(), above.flown());
+    assert_eq!(alone.log, above.log);
+    assert_ne!(alone.final_hash, above.final_hash);
+    let bare = X8.split("[collision]").next().unwrap_or_default();
+    let refused = start(&source(&over, bare)).err().ok_or("a refusal")?;
+    assert!(refused.to_string().contains("[collision]"), "{refused}");
+    Ok(())
+}

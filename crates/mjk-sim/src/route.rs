@@ -15,6 +15,7 @@ use crate::config::{Airframe, Check, ROUTE_LIMITS, RouteScenario, sea_level};
 use crate::flight::fixed_wing::{
     FixedWingPlant, FixedWingState, PropulsorChoice, WingFlight, WingMode, motion, wing_state,
 };
+use crate::flight::ground::GroundContact;
 use crate::scenario::{Flown, FlyError, Observer, ROTORS, TICK_S};
 use crate::snapshot::{Moment, Snapshot, check_finite, snapshot, turn};
 use crate::telemetry::{Telemetry, wing_telemetry};
@@ -108,6 +109,18 @@ fn check_airspeeds(plant: &FixedWingPlant, route: &Route) -> Result<(), FlyError
     Ok(())
 }
 
+/// Puts the ground of `scenario` under `flight`, if it has one.
+fn floor(
+    flight: &mut WingFlight,
+    scenario: &RouteScenario,
+    airframe: &Airframe,
+) -> Result<(), FlyError> {
+    if let Some(ground) = &scenario.ground {
+        flight.set_ground(GroundContact::new(airframe, ground).map_err(FlyError::Ground)?);
+    }
+    Ok(())
+}
+
 /// Gives `flight` the wind of `scenario`, if it has one.
 fn blow(flight: &mut WingFlight, scenario: &RouteScenario) -> Result<(), FlyError> {
     let Some(wind) = &scenario.wind else {
@@ -139,11 +152,16 @@ impl RouteSession {
         let mode = WingMode::Route(Box::new(autopilot));
         let mut model = WingFlight::new(plant, gains, mode, PHYSICS_HZ)?;
         blow(&mut model, scenario)?;
+        floor(&mut model, scenario, airframe)?;
         let mut session = Self {
             world: World::new(model, Rkmk4, first, PHYSICS_HZ)?,
             ticks: scenario.ticks,
             airspeed_m_s: scenario.airspeed_m_s,
-            observer: Observer::new(scenario.ticks, &scenario.assertions)?,
+            observer: Observer::new(
+                scenario.ticks,
+                &scenario.assertions,
+                scenario.ground.is_some(),
+            )?,
             rotor_angles_rad: [0.0; ROTORS],
         };
         session.observe()?;
@@ -274,6 +292,8 @@ impl RouteSession {
         self.world.checkpoint(self.observer.checkpoints_mut())?;
         let clock = self.world.clock();
         let (flight, state) = (self.world.model(), self.world.current());
+        self.observer
+            .note_contact(clock.time_s(), flight.ground())?;
         self.observer
             .observe(clock.tick(), clock.time_s(), &state.body, |check| {
                 measure(check, flight, state).unwrap_or(f64::INFINITY)

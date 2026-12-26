@@ -69,6 +69,7 @@ The file in the repository has three more position assertions.
 | `cruise_m_s` | required | The speed the planner sizes each leg for, m/s |
 | `[[mission]]` | required | The mission's steps, in order; `mission = []` holds the start |
 | `[wind]` | optional | The [wind](#wind); still air without it |
+| `[ground]` | optional | The [ground](#ground) that the vehicle can touch; none without it |
 | `[[events]]` | optional | What happens to the vehicle on the way, in time order |
 | `[[assertions]]` | optional | What the run must show |
 
@@ -138,6 +139,36 @@ A gust has a `time_s` when the vehicle meets it, its peak `velocity_m_s`, `[nort
 - **[Routes](#routes-for-fixed-wing-aircraft) take the same table.** A fixed-wing aircraft starts already
   carried by the steady wind, its nose turned into it. The steady wind there must be slower than the aircraft.
 
+## Ground
+
+`[ground]` puts level ground at height 0 that the vehicle can touch, land on and stand on
+([Contact](models/contact.md)):
+
+```toml
+[ground]
+friction = 0.6
+```
+
+| Field | | Meaning |
+|---|---|---|
+| `friction` | required | The coefficient of friction, from 0 to 5 |
+| `restitution` | optional | The share of the speed at which it is hit that it gives back, from 0 to 1; 0 if absent |
+
+- **What touches it** are the shapes in the airframe's
+  [`[collision]` table](configuration.md#collision-shapes). An airframe without one is refused.
+- **Two materials meet.** The friction is the geometric mean of the ground's and the vehicle's, and the
+  restitution is the larger of the two.
+- **Start in the air.** `start_m` is the airframe's reference point, which stands above the ground: 0.231 m for the
+  X500.
+- **Landing.** `land` still aims at down = 0, which the vehicle cannot reach: it stands on its landing
+  gear while the controller closes the throttle. The motors keep turning at idle, as nothing disarms them.
+- **Above the ground nothing changes:** a flight that never touches it is the same to the last bit as
+  without it. Its fingerprint is not, since that counts what the ground remembers.
+- **The log.** Each step in which the ground was near, and the vehicle not at rest, has a row in the
+  run log's [`contacts`](cli.md#run-logs).
+- **[Routes](#routes-for-fixed-wing-aircraft) take the same table.** The autopilot does not land; an
+  aircraft flown by the sticks slides to a stop on its belly.
+
 ## Events
 
 Each `[[events]]` table holds exactly one key:
@@ -205,7 +236,7 @@ The `scenarios/` directory holds six examples, and three
 coefficient rotor model and the cascaded PID controller its file names; the others fly the
 [Crazyflie 2.x](validation/crazyflie.md) with its firmware's gains and the
 [Holybro X500 V2](validation/x500.md) with PX4's. The worst values below are
-from the runs; the acceptance tests fly all six and require every assertion to pass.
+from the runs; the acceptance tests fly all seven and require every assertion to pass.
 
 | Scenario | Flies | Assertion | Limit | Worst |
 |---|---|---|---:|---:|
@@ -234,6 +265,8 @@ from the runs; the acceptance tests fly all six and require every assertion to p
 | | | position after the knock, 23–24 s | 0.05 m | 0.024 m |
 | | | tilt, whole run | 25° | 20.0°, the knock |
 | | | landing point, last second | 0.1 m | 0.049 m |
+| `x500-landing.toml` (16 s) | Starts 0.6 m up, climbs to 1.5 m, holds 3 s, lands on the ground and stands there | standing on its skids, 13–16 s | 0.01 m | 0.002 m |
+| | | tilt, whole run | 2° | 0.000° |
 
 **Descents track worst.** For the example quadrotor, level flight tracks the plan within a few centimeters. The largest
 errors, about 0.53 m, come in each final descent as it slows from its peak of 2 m/s. After
@@ -269,8 +302,8 @@ return_to_launch = { radius_m = 80.0 }
 cross_track = { max_m = 3.0 }
 ```
 
-`name`, `airframe`, `seed`, `duration_s`, `start_m` and `[wind]` are as above. The aircraft starts in trimmed flight along
-its first leg. `airspeed_m_s` is required: the airspeed its controller is designed for, which holds until a step
+`name`, `airframe`, `seed`, `duration_s`, `start_m`, `[wind]` and `[ground]` are as above. The aircraft starts in trimmed
+flight along its first leg. `airspeed_m_s` is required: the airspeed its controller is designed for, which holds until a step
 gives another.
 
 | Step | Fields | What it does |
@@ -316,12 +349,9 @@ counts as on a tick if it is within a millionth of a tick of it, so the rounding
 
 - **Quadrotors only.** A scenario flies four-rotor vehicles; any other airframe is refused with
   its rotor count. Fixed-wing aircraft fly [routes](#routes-for-fixed-wing-aircraft).
-- **No ground, wind, sensors or faults.** Landing descends to down = 0 and hovers there:
-  touchdown, arming and disarming wait for contact
-  ([#55](https://github.com/MatthewK84/MJKPhysics/issues/55)–[#61](https://github.com/MatthewK84/MJKPhysics/issues/61)).
-  Wind ([#54](https://github.com/MatthewK84/MJKPhysics/issues/54); the
-  [models](models/wind.md) exist), sensor noise and fault injection
-  will add events and, with them, uses for the seed, which nothing draws from yet.
+- **No touchdown logic, sensors or faults.** Nothing notices a landing, arms or disarms. Without `[ground]`,
+  landing descends to down = 0 and hovers there.
+  Sensor noise and fault injection will add events and uses for the seed.
 - **No feasibility check.** Leg durations come from a rule, not from the airframe's limits. A
   mission too aggressive for the vehicle loads and flies, and fails its assertions.
 - **Runs live in memory.** A run's log is held until the run ends: about 24 KB per second of

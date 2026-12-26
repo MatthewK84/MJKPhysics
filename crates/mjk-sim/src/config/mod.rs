@@ -18,10 +18,12 @@
 
 mod airframe;
 mod body;
+mod collision;
 mod document;
 mod drive;
 mod fixed_wing;
 mod fuselage;
+mod ground;
 mod inflow;
 mod mass;
 mod page;
@@ -40,6 +42,9 @@ mod wind;
 
 pub use airframe::{Airframe, AirframeConfig, LoadedAirframe, load_airframe};
 pub use body::{BodyDrag, CASCADED_PID, Controller, ControllerConfig, DragConfig, GEOMETRIC_SE3};
+pub use collision::{
+    Collision, CollisionConfig, CollisionKind, CollisionPart, CollisionPartConfig,
+};
 pub(crate) use document::is_kind;
 pub use document::{DocumentKind, OLDEST_SCHEMA_VERSION, field_at};
 pub use drive::{DriveError, DriveTrain, battery_model, drive_train, steady_drive, turns_inertia};
@@ -51,6 +56,7 @@ pub use fixed_wing::{
 pub use fuselage::{
     CrossSection, CrossSectionConfig, Fuselage, FuselageConfig, MAX_CROSS_SECTIONS,
 };
+pub use ground::{Ground, GroundConfig};
 pub use inflow::{InflowKind, RotorChoice, inflow_profile};
 pub use mass::{ComponentConfig, MassConfig, ShapeKind};
 pub use page::airframe_page;
