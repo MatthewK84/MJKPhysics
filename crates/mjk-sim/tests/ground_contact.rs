@@ -9,8 +9,8 @@ use mjk_env::G0_M_S2;
 use mjk_math::{Body, Vec3};
 use mjk_sim::analysis::{TrimTarget, design, trim};
 use mjk_sim::config::{Airframe, Ground, load_airframe, load_scenario, sea_level};
+use mjk_sim::flight::contacts::{CONTACT_CHANNELS, Contacts, standing};
 use mjk_sim::flight::fixed_wing::{FixedWingPlant, PropulsorChoice, WingFlight, WingMode};
-use mjk_sim::flight::ground::{CONTACT_CHANNELS, GroundContact, standing};
 use mjk_sim::log::ColumnLog;
 use mjk_sim::scenario::{Flown, Session, fly};
 
@@ -177,7 +177,7 @@ fn gliding(text: &str, airspeed_m_s: f64, ground: &Ground) -> Result<Gliding, Fa
     });
     let mode = WingMode::Pilot(WingPilot::new(closed));
     let mut flight = WingFlight::new(plant, gains, mode, HZ).map_err(|e| format!("{e:?}"))?;
-    flight.set_ground(GroundContact::new(&airframe, ground)?);
+    flight.set_contacts(Contacts::new(&airframe, Some(ground))?);
     Ok(Simulation::new(flight, Rkmk4, state, HZ).map_err(|e| format!("{e:?}"))?)
 }
 
@@ -197,7 +197,7 @@ fn wings_slide_to_a_stop_on_their_bellies() -> Result<(), Failure> {
         assert!((-0.2..0.0).contains(&body.position_m.z), "{body:?}");
         let up = body.q_wb.rotate(Vec3::new(0.0, 0.0, 1.0));
         assert!(up.z > 0.95, "{up:?}");
-        let on = own.model().ground().ok_or("a ground")?;
+        let on = own.model().contacts().ok_or("a ground")?;
         assert!(on.touches().count() > 0);
     }
     Ok(())
@@ -309,7 +309,7 @@ fn a_slope_rises_uphill_and_nowhere_else() -> Result<(), Failure> {
 /// is after each.
 fn stood(text: &str, ground: &Ground, ticks: u32) -> Result<Vec<RigidBodyState>, Failure> {
     let airframe = airframe(text)?;
-    let mut contact = GroundContact::new(&airframe, ground)?;
+    let mut contact = Contacts::new(&airframe, Some(ground))?;
     let mut state = standing(&airframe, ground, Vec3::zero())?;
     let mut states = vec![state];
     for _ in 0..ticks {

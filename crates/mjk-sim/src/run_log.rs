@@ -68,6 +68,10 @@ pub struct RunLog {
     /// none without a ground. A replay does not compare it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub contacts: Vec<ChannelLog>,
+    /// The load under the vehicle, one entry per channel, as often as the state; none without one. A
+    /// replay does not compare it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub load: Vec<ChannelLog>,
 }
 
 /// The files a scenario run was flown from: the names they were read under, for messages, and
@@ -248,6 +252,7 @@ pub fn record_reference(seed: u64) -> Result<RunLog, ScenarioError> {
         final_hash: hex(run.final_hash),
         channels: log.channel_logs(),
         contacts: Vec::new(),
+        load: Vec::new(),
     })
 }
 
@@ -346,6 +351,11 @@ fn scenario_log(
         channels: flown.log.channel_logs(),
         contacts: flown
             .contacts
+            .iter()
+            .flat_map(ColumnLog::channel_logs)
+            .collect(),
+        load: flown
+            .load
             .iter()
             .flat_map(ColumnLog::channel_logs)
             .collect(),

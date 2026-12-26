@@ -12,10 +12,10 @@ use mjk_math::{EulerAngles, Rotation, Vec3};
 
 use crate::analysis::{TrimTarget, design, design_energy, guidance, trim};
 use crate::config::{Airframe, Check, ROUTE_LIMITS, RouteScenario, sea_level};
+use crate::flight::contacts::Contacts;
 use crate::flight::fixed_wing::{
     FixedWingPlant, FixedWingState, PropulsorChoice, WingFlight, WingMode, motion, wing_state,
 };
-use crate::flight::ground::GroundContact;
 use crate::flight::launch::Launcher;
 use crate::scenario::{Flown, FlyError, Observer, ROTORS, TICK_S};
 use crate::snapshot::{Moment, Snapshot, check_finite, snapshot, turn};
@@ -147,8 +147,9 @@ fn floor(
     scenario: &RouteScenario,
     airframe: &Airframe,
 ) -> Result<(), FlyError> {
-    if let Some(ground) = &scenario.ground {
-        flight.set_ground(GroundContact::new(airframe, ground).map_err(FlyError::Ground)?);
+    if scenario.ground.is_some() {
+        let ground = scenario.ground.as_ref();
+        flight.set_contacts(Contacts::new(airframe, ground).map_err(FlyError::Ground)?);
     }
     Ok(())
 }
@@ -194,6 +195,7 @@ impl RouteSession {
                 scenario.ticks,
                 &scenario.assertions,
                 scenario.ground.is_some(),
+                false,
             )?,
             rotor_angles_rad: [0.0; ROTORS],
         };
@@ -326,7 +328,7 @@ impl RouteSession {
         let clock = self.world.clock();
         let (flight, state) = (self.world.model(), self.world.current());
         self.observer
-            .note_contact(clock.time_s(), flight.ground())?;
+            .note_contact(clock.time_s(), flight.contacts())?;
         self.observer
             .observe(clock.tick(), clock.time_s(), &state.body, |check| {
                 measure(check, flight, state).unwrap_or(f64::INFINITY)
@@ -346,7 +348,10 @@ fn measure(check: Check, flight: &WingFlight, state: &FixedWingState) -> Option<
             let now = wing_state(flight.plant(), state)?.airspeed_m_s;
             now - autopilot.follower().leg()?.airspeed_m_s()
         }
-        Check::Tracking { .. } | Check::Tilt { .. } | Check::Position { .. } => return None,
+        Check::Tracking { .. }
+        | Check::Tilt { .. }
+        | Check::Swing { .. }
+        | Check::Position { .. } => return None,
     };
     value.is_finite().then_some(value.abs())
 }

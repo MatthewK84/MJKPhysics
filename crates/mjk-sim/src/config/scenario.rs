@@ -18,6 +18,7 @@ use serde::Deserialize;
 use super::document::{DocumentKind, parse_document};
 use super::ground::{Ground, GroundConfig};
 use super::inflow::InflowKind;
+use super::payload::{Payload, PayloadConfig, check_clear};
 use super::rotor_model::needs_oblique;
 use super::wind::{Wind, WindConfig};
 use crate::validation::determinism::{MASTER_SEED, PHYSICS_HZ};
@@ -67,6 +68,8 @@ pub struct ScenarioConfig {
     pub wind: Option<WindConfig>,
     /// The ground the vehicle can touch; none if absent.
     pub ground: Option<GroundConfig>,
+    /// The load on a rope under the vehicle; none if absent.
+    pub payload: Option<PayloadConfig>,
     /// What happens to the vehicle on the way, in time order.
     #[serde(default)]
     pub events: Vec<EventConfig>,
@@ -200,6 +203,15 @@ pub enum AssertionConfig {
         /// The window's end, s; the run's end if absent.
         to_s: Option<f64>,
     },
+    /// The rope of the load hangs near the vertical.
+    Swing {
+        /// The largest angle allowed, degrees.
+        max_deg: f64,
+        /// The window's start, s; the run's start if absent.
+        from_s: Option<f64>,
+        /// The window's end, s; the run's end if absent.
+        to_s: Option<f64>,
+    },
     /// The vehicle stays near a point.
     Position {
         /// The point: north, east, down, m.
@@ -218,6 +230,7 @@ impl AssertionConfig {
         match self {
             Self::Tracking { .. } => "tracking",
             Self::Tilt { .. } => "tilt",
+            Self::Swing { .. } => "swing",
             Self::Position { .. } => "position",
         }
     }
@@ -226,6 +239,7 @@ impl AssertionConfig {
         match *self {
             Self::Tracking { from_s, to_s, .. }
             | Self::Tilt { from_s, to_s, .. }
+            | Self::Swing { from_s, to_s, .. }
             | Self::Position { from_s, to_s, .. } => (from_s, to_s),
         }
     }
@@ -258,6 +272,8 @@ pub struct Scenario {
     pub wind: Option<Wind>,
     /// The ground the vehicle can touch, if there is any.
     pub ground: Option<Ground>,
+    /// The load on a rope under the vehicle, if there is one.
+    pub payload: Option<Payload>,
     /// The events, in time order.
     pub events: Vec<Event>,
     /// The assertions, in the order written.
@@ -318,6 +334,11 @@ pub enum Check {
         /// The limit, degrees.
         max_deg: f64,
     },
+    /// Angle of the load's rope from the vertical, at most `max_deg`.
+    Swing {
+        /// The limit, degrees.
+        max_deg: f64,
+    },
     /// Distance from a point, at most `max_m`.
     Position {
         /// The point, world axes, m.
@@ -351,7 +372,7 @@ impl Check {
             | Self::Position { max_m, .. }
             | Self::CrossTrack { max_m }
             | Self::Height { max_m } => max_m,
-            Self::Tilt { max_deg } => max_deg,
+            Self::Tilt { max_deg } | Self::Swing { max_deg } => max_deg,
             Self::Airspeed { max_m_s } => max_m_s,
         }
     }
@@ -364,7 +385,7 @@ impl Check {
             | Self::Position { .. }
             | Self::CrossTrack { .. }
             | Self::Height { .. } => "m",
-            Self::Tilt { .. } => "°",
+            Self::Tilt { .. } | Self::Swing { .. } => "°",
             Self::Airspeed { .. } => "m/s",
         }
     }
@@ -375,6 +396,7 @@ impl fmt::Display for Check {
         match *self {
             Self::Tracking { max_m } => write!(f, "tracking within {max_m} m"),
             Self::Tilt { max_deg } => write!(f, "tilt within {max_deg}°"),
+            Self::Swing { max_deg } => write!(f, "swing within {max_deg}°"),
             Self::CrossTrack { max_m } => write!(f, "cross-track within {max_m} m"),
             Self::Height { max_m } => write!(f, "height within {max_m} m"),
             Self::Airspeed { max_m_s } => write!(f, "airspeed within {max_m_s} m/s"),
@@ -430,6 +452,13 @@ impl ScenarioConfig {
             .as_ref()
             .map(|wind| wind.resolve(document, self.duration_s))
             .transpose()?;
+        let payload = self.payload.as_ref();
+        let payload = payload.map(|own| own.resolve(document)).transpose()?;
+        if let Some(own) = &payload {
+            check_clear(document, own, ground.as_ref(), start_m)?;
+        }
+        let assertions = assertions(document, &self.assertions, self.duration_s)?;
+        check_swinging(document, payload.is_some(), &assertions)?;
         Ok(Scenario {
             name: self.name.clone(),
             airframe: self.airframe.clone(),
@@ -443,10 +472,28 @@ impl ScenarioConfig {
             lands: matches!(steps.last(), Some(Primitive::Land)),
             wind,
             ground,
+            payload,
             events: events(document, &self.events, self.duration_s)?,
-            assertions: assertions(document, &self.assertions, self.duration_s)?,
+            assertions,
         })
     }
+}
+
+/// Only a load can swing.
+fn check_swinging(
+    document: &str,
+    has_load: bool,
+    assertions: &[Assertion],
+) -> Result<(), EngineError> {
+    let swings = |own: &Assertion| matches!(own.check, Check::Swing { .. });
+    let Some(index) = assertions.iter().position(swings).filter(|_| !has_load) else {
+        return Ok(());
+    };
+    let path = FieldPath::root()
+        .key("assertions")
+        .index(index)
+        .key("swing");
+    Err(EngineError::config(document, path, "needs a [payload]"))
 }
 
 /// A vehicle that starts standing has to start on the ground.
@@ -685,6 +732,9 @@ fn check(document: &str, path: &FieldPath, config: &AssertionConfig) -> Result<C
             max_m: positive("max_m", max_m, f64::MAX)?,
         }),
         AssertionConfig::Tilt { max_deg, .. } => Ok(Check::Tilt {
+            max_deg: positive("max_deg", max_deg, 180.0)?,
+        }),
+        AssertionConfig::Swing { max_deg, .. } => Ok(Check::Swing {
             max_deg: positive("max_deg", max_deg, 180.0)?,
         }),
         AssertionConfig::Position { at_m, max_m, .. } => {

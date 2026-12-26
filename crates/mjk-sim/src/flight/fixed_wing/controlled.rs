@@ -20,7 +20,7 @@ use mjk_env::wind::{WindField, WindSample};
 use mjk_math::{StateHash, StateHasher};
 
 use super::{FixedWingPlant, FixedWingState, HeldInputs};
-use crate::flight::ground::GroundContact;
+use crate::flight::contacts::Contacts;
 use crate::flight::launch::Launcher;
 
 /// The inner loops' rate, Hz.
@@ -48,7 +48,7 @@ pub enum WingMode {
 pub struct WingFlight {
     plant: FixedWingPlant,
     wind: Option<WindField>,
-    ground: Option<GroundContact>,
+    contacts: Option<Contacts>,
     launcher: Option<Launcher>,
     esc: EscState,
     loops: InnerLoops,
@@ -111,7 +111,7 @@ impl WingFlight {
         Ok(Self {
             plant,
             wind: None,
-            ground: None,
+            contacts: None,
             launcher: None,
             esc,
             loops: InnerLoops::new(gains),
@@ -163,15 +163,15 @@ impl WingFlight {
         if is_free { self.controls.throttle } else { 0.0 }
     }
 
-    /// Puts `ground` under the aircraft.
-    pub fn set_ground(&mut self, ground: GroundContact) {
-        self.ground = Some(ground);
+    /// Gives what can touch the aircraft.
+    pub fn set_contacts(&mut self, contacts: Contacts) {
+        self.contacts = Some(contacts);
     }
 
-    /// The ground, if there is any.
+    /// What it touches, if it can touch anything.
     #[must_use]
-    pub const fn ground(&self) -> Option<&GroundContact> {
-        self.ground.as_ref()
+    pub const fn contacts(&self) -> Option<&Contacts> {
+        self.contacts.as_ref()
     }
 
     /// The aircraft.
@@ -307,8 +307,8 @@ impl Model for WingFlight {
     }
 
     fn update(&mut self, clock: &Clock, y: &FixedWingState) {
-        if let Some(ground) = &mut self.ground {
-            ground.begin(&y.body);
+        if let Some(contacts) = &mut self.contacts {
+            contacts.begin(&y.body);
         }
         if let Some(wind) = &mut self.wind {
             let height_m = -y.body.position.z;
@@ -341,8 +341,8 @@ impl Model for WingFlight {
             if let Some(launcher) = &mut self.launcher {
                 launcher.guide(clock.time_s(), &mut y.body);
             }
-        } else if let Some(ground) = &mut self.ground {
-            ground.finish(&mut y.body, clock.dt_s());
+        } else if let Some(contacts) = &mut self.contacts {
+            contacts.finish(&mut y.body, clock.dt_s());
         }
         *y = self.plant.settle(y);
         if let Some(event) = self.plant.check_cutoff(clock.time_s(), y) {
@@ -360,8 +360,8 @@ impl StateHash for WingFlight {
         if let Some(wind) = &self.wind {
             wind.hash_state(hasher);
         }
-        if let Some(ground) = &self.ground {
-            ground.hash_state(hasher);
+        if let Some(contacts) = &self.contacts {
+            contacts.hash_state(hasher);
         }
         if let Some(launcher) = &self.launcher {
             launcher.hash_state(hasher);

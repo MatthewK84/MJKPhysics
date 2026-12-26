@@ -16,6 +16,9 @@
 //! In wind ([#54](https://github.com/MatthewK84/MJKPhysics/issues/54)) the air at the vehicle is also
 //! found on each tick and held for the step. The controllers are not told of it.
 //!
+//! A load on a rope ([#59](https://github.com/MatthewK84/MJKPhysics/issues/59)) moves with the vehicle in
+//! [`Contacts`]. The controllers know its mass while it pulls, and damp its swing if asked to.
+//!
 //! The battery's cutoff is checked after each step.
 
 use std::fmt;
@@ -24,15 +27,16 @@ use mjk_aero::propulsion::{CutoffEvent, EscState, MotorSpeed};
 use mjk_control::allocation::Wrench;
 use mjk_control::multirotor::{
     Cascade, Feedback, FlatOutput, GainError, Gains, Geometric, GeometricGains, Mode, Pilot,
-    PilotCommand, VehicleLimits, reference_for, tracks,
+    PilotCommand, VehicleLimits, damp_swing, reference_for, tracks,
 };
 use mjk_dynamics::{Clock, Model, Rate, RateError, RigidBodyCoordinates, RigidBodyState};
 use mjk_env::wind::{WindField, WindSample};
 use mjk_env::{Air, G0_M_S2};
 use mjk_math::{Body, Rotation, StateHash, StateHasher, Vec3, World};
 
-use super::ground::GroundContact;
+use super::contacts::Contacts;
 use super::plant::{PlantError, PlantState, VehiclePlant};
+use super::slung::Slung;
 use crate::allocator::{Allocator, AllocatorError};
 use crate::config::{Airframe, CASCADED_PID, GEOMETRIC_SE3, RotorChoice};
 use crate::rotor_inflow::VehicleInflow;
@@ -268,7 +272,7 @@ impl Landing {
 pub struct Flight<const N: usize> {
     plant: VehiclePlant<N>,
     wind: Option<WindField>,
-    ground: Option<GroundContact>,
+    contacts: Option<Contacts>,
     landing: Option<Landing>,
     allocator: Allocator,
     controller: FlightController,
@@ -344,7 +348,7 @@ impl<const N: usize> Flight<N> {
         Ok(Self {
             plant,
             wind: None,
-            ground: None,
+            contacts: None,
             landing: None,
             allocator,
             controller,
@@ -382,7 +386,7 @@ impl<const N: usize> Flight<N> {
             inflow: VehicleInflow::default(),
         };
         let weight = Wrench {
-            thrust_n: self.limits.mass_kg * self.limits.gravity_m_s2,
+            thrust_n: self.lifted().mass_kg * self.limits.gravity_m_s2,
             moment_b: Vec3::zero(),
         };
         let rc_ohm = self
@@ -457,15 +461,15 @@ impl<const N: usize> Flight<N> {
         self.wind = Some(wind);
     }
 
-    /// Puts `ground` under the vehicle.
-    pub fn set_ground(&mut self, ground: GroundContact) {
-        self.ground = Some(ground);
+    /// Gives what can touch the vehicle.
+    pub fn set_contacts(&mut self, contacts: Contacts) {
+        self.contacts = Some(contacts);
     }
 
-    /// The ground, if there is any.
+    /// What it touches, if it can touch anything.
     #[must_use]
-    pub const fn ground(&self) -> Option<&GroundContact> {
-        self.ground.as_ref()
+    pub const fn contacts(&self) -> Option<&Contacts> {
+        self.contacts.as_ref()
     }
 
     /// The plant.
@@ -566,35 +570,57 @@ impl<const N: usize> Flight<N> {
         self.cutoff
     }
 
+    /// The load that hangs from the vehicle, if one does.
+    fn load(&self) -> Option<&Slung> {
+        self.contacts.as_ref().and_then(Contacts::load)
+    }
+
+    /// The vehicle's limits, with the mass on its rope added to its own.
+    fn lifted(&self) -> VehicleLimits {
+        let carried_kg = self.load().map_or(0.0, Slung::carried_kg);
+        VehicleLimits {
+            mass_kg: self.limits.mass_kg + carried_kg,
+            ..self.limits
+        }
+    }
+
     /// The loops due on `tick`, at `time_s`, for a vehicle in `state` on a bus at `bus_v`.
     fn control(&mut self, tick: u64, time_s: f64, state: &RigidBodyState, bus_v: f64) {
         let ceilings = self.allocator.max_thrust_n(bus_v);
         self.limits.max_thrust_n = ceilings.iter().take(N).sum();
+        let limits = self.lifted();
+        let swinging = self.load().and_then(|load| load.swinging(state));
+        let damped = |setpoint| match &swinging {
+            Some((ratio, load)) => damp_swing(setpoint, *ratio, load, limits.gravity_m_s2),
+            None => setpoint,
+        };
         let rate_due = self.schedule.rate.is_due(tick);
         let wrench = match &mut self.controller {
             FlightController::Cascade(cascade) => {
                 if self.schedule.outer.is_due(tick) {
                     let setpoint = match &mut self.pilot {
-                        Some(pilot) => pilot.setpoint(state, &self.limits, cascade.gains()),
+                        Some(pilot) => pilot.setpoint(state, &limits, cascade.gains()),
                         None => self.mode.setpoint(state.position_m, time_s),
                     };
                     self.position_setpoint = setpoint.position_m();
                     let dt_s = 1.0 / f64::from(OUTER_HZ);
-                    cascade.outer(&setpoint, state, &self.limits, dt_s, self.feedback);
+                    let setpoint = damped(setpoint);
+                    cascade.outer(&setpoint, state, &limits, dt_s, self.feedback);
                 }
                 if self.schedule.attitude.is_due(tick) {
                     cascade.attitude(state);
                 }
                 let dt_s = 1.0 / f64::from(RATE_HZ);
-                rate_due.then(|| cascade.rate(state, &self.limits, dt_s, self.feedback))
+                rate_due.then(|| cascade.rate(state, &limits, dt_s, self.feedback))
             }
             FlightController::Geometric(geometric) => rate_due.then(|| {
                 let setpoint = self.mode.setpoint(state.position_m, time_s);
                 self.position_setpoint = setpoint.position_m();
                 let heading = state.q_wb.to_euler().yaw_rad;
+                let setpoint = damped(setpoint);
                 let reference = reference_for(&setpoint, state)
                     .unwrap_or_else(|| FlatOutput::hold(state.position_m, heading));
-                geometric.update(&reference, state, &self.limits)
+                geometric.update(&reference, state, &limits)
             }),
         };
         if let Some(wrench) = wrench {
@@ -638,8 +664,8 @@ impl<const N: usize> Model for Flight<N> {
     }
 
     fn update(&mut self, clock: &Clock, y: &PlantState<N>) {
-        if let Some(ground) = &mut self.ground {
-            ground.begin(&y.body);
+        if let Some(contacts) = &mut self.contacts {
+            contacts.begin(&y.body);
         }
         if let Some(state) = y.body.to_state() {
             if let Some(wind) = &mut self.wind {
@@ -661,9 +687,9 @@ impl<const N: usize> Model for Flight<N> {
     }
 
     fn after_step(&mut self, clock: &Clock, y: &mut PlantState<N>) {
-        if let Some(ground) = &mut self.ground {
-            ground.finish(&mut y.body, clock.dt_s());
-            let is_touching = ground.touches().next().is_some();
+        if let Some(contacts) = &mut self.contacts {
+            contacts.finish(&mut y.body, clock.dt_s());
+            let is_touching = contacts.is_grounded();
             if let Some(landing) = &mut self.landing {
                 landing.count(clock.time_s(), clock.dt_s(), is_touching);
             }
@@ -685,8 +711,8 @@ impl<const N: usize> StateHash for Flight<N> {
         if let Some(wind) = &self.wind {
             wind.hash_state(hasher);
         }
-        if let Some(ground) = &self.ground {
-            ground.hash_state(hasher);
+        if let Some(contacts) = &self.contacts {
+            contacts.hash_state(hasher);
         }
         if let Some(landing) = &self.landing {
             landing.touching_s.hash_state(hasher);

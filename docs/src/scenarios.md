@@ -177,6 +177,32 @@ friction = 0.6
 - **[Routes](#routes-for-fixed-wing-aircraft) take the same table.** The autopilot does not land; an
   aircraft flown by the sticks slides to a stop on its belly.
 
+## Slung loads
+
+`[payload]` hangs a load on a [rope](models/joints.md) under the vehicle:
+
+```toml
+[payload]
+mass_kg = 0.5
+rope_m = 1.5
+size_m = [0.15, 0.15, 0.1]
+swing_damping = 0.5
+```
+
+| Field | | Meaning |
+|---|---|---|
+| `mass_kg` | required | Its mass, kg |
+| `rope_m` | required | The rope's length, m |
+| `size_m` | optional | The sides of a solid box, forward, right and down, m, tied at the middle of its top. Without it the load is a point, which touches nothing |
+| `hook_m` | optional | Where the rope is tied to the vehicle, in the airframe file's axes, m; its center of mass if absent |
+| `swing_damping` | optional | The [damping ratio](models/flight-control.md#slung-loads) the controller aims at, from 0 to 1; 0 if absent |
+
+- **The start.** The vehicle hovers with the load hanging still below it. With a [`[ground]`](#ground) the load has to be a
+  box and hang clear of it, and the vehicle cannot start `standing`.
+- **It can be set down.** The rope goes slack, and the vehicle flies on without the weight until it pulls again.
+- **The log.** The run log's [`load`](cli.md#run-logs) says where the load is, how it swings and how hard the rope pulls.
+- **Quadrotors only.** [Routes](#routes-for-fixed-wing-aircraft) have no loads.
+
 ## Events
 
 Each `[[events]]` table holds exactly one key:
@@ -204,6 +230,7 @@ Each `[[assertions]]` table holds exactly one key:
 | `tracking` | `max_m` | Distance from where the planned trajectory is at the same time, m |
 | `tilt` | `max_deg` | Angle between the thrust axis and the vertical, degrees, at most 180 |
 | `position` | `at_m`, `max_m` | Distance from a point, m |
+| `swing` | `max_deg` | Angle between the rope of a [slung load](#slung-loads) and the vertical, degrees, at most 180 |
 
 Each also takes optional `from_s` and `to_s`, which default to the start and end of the run.
 - **Checked on every tick.** Every physics tick in the window is checked, with both ends
@@ -239,12 +266,12 @@ pass: position within 0.1 m of (0, 0, 0) m from 29 s to 30 s: worst 0.066 m at 2
 
 ## The examples
 
-The `scenarios/` directory holds six examples, and three
+The `scenarios/` directory holds nine examples, and five
 [routes](#routes-for-fixed-wing-aircraft) in `fixed-wing/`. Four fly the example quadrotor with the
 coefficient rotor model and the cascaded PID controller its file names; the others fly the
 [Crazyflie 2.x](validation/crazyflie.md) with its firmware's gains and the
 [Holybro X500 V2](validation/x500.md) with PX4's. The worst values below are
-from the runs; the acceptance tests fly all seven and require every assertion to pass.
+from the runs; the tests fly all of them and require every assertion to pass.
 
 | Scenario | Flies | Assertion | Limit | Worst |
 |---|---|---|---:|---:|
@@ -275,6 +302,12 @@ from the runs; the acceptance tests fly all seven and require every assertion to
 | | | landing point, last second | 0.1 m | 0.049 m |
 | `x500-landing.toml` (16 s) | Starts 0.6 m up, climbs to 1.5 m, holds 3 s, lands on the ground and stands there | standing on its skids, 13–16 s | 0.01 m | 0.002 m |
 | | | tilt, whole run | 2° | 0.000° |
+| `x500-slope.toml` (30 s) | Takes off standing on a slope of 10°, flies up it, lands on it and stands there | standing on the slope, 20–30 s | 0.05 m | 0.002 m |
+| | | tilt while it stands, 20–30 s | 10.1° | 10.076° |
+| | | tilt, whole run | 17° | 15.8° |
+| `x500-slung-load.toml` (20 s) | Carries a 0.5 kg box 10 m on a 1.5 m rope, damping its swing | swing, whole run | 12° | 10.7° |
+| | | swing, 14–20 s | 0.5° | 0.127° |
+| | | position, 14–20 s | 0.05 m | 0.013 m |
 
 **Descents track worst.** For the example quadrotor, level flight tracks the plan within a few centimeters. The largest
 errors, about 0.53 m, come in each final descent as it slows from its peak of 2 m/s. After

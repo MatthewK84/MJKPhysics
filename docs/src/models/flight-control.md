@@ -561,6 +561,47 @@ code, and CI requires the WebAssembly build to print the same bytes.*
 - **The figure-eight is closed-form.** Missions flown as polynomial trajectories are on the
   [trajectories](trajectory.md) page.
 
+## Slung loads
+
+- **Issue:** [#59](https://github.com/MatthewK84/MJKPhysics/issues/59)
+- **Code:** `mjk_control::multirotor::damp_swing`
+
+Under either controller the swing of a [load on a rope](joints.md#a-slung-load) can be damped. The setpoint drifts after
+the load, and the controller flies the drifting setpoint as it would any other.
+
+A load on a rope of the length $`L`$ below a vehicle at $`\mathbf p`$ is off by $`\mathbf r`$, whose horizontal part
+$`\mathbf r_h`$ obeys, for small angles:
+
+```math
+\ddot{\mathbf r}_h = -\frac{g}{L}\,\mathbf r_h - \ddot{\mathbf p}_h
+\qquad\text{(MRC-18)}
+```
+
+A vehicle whose acceleration gains $`2\zeta\omega\,\dot{\mathbf r}_h`$, with $`\omega = \sqrt{g/L}`$, thus gives the
+swing the damping ratio $`\zeta`$. An acceleration alone does not get far: the position and velocity loops work against
+it. So the position and velocity that belong to it are added too. They follow from the load's own motion, since
+$`\dot{\mathbf v}_{l,h} = -\omega^2\,\mathbf r_h`$ for its velocity $`\mathbf v_l`$. Counted from a load that follows the
+setpoint without swinging, all three are:
+
+```math
+\Delta\mathbf p_d = \frac{2\zeta}{\omega}\left(\mathbf v_d - \mathbf v_l\right)_h,\quad
+\Delta\mathbf v_d = 2\zeta\omega\left(\mathbf r + \frac{\mathbf a_d}{\omega^2}\right)_h,\quad
+\Delta\mathbf a_d = 2\zeta\omega\left(\dot{\mathbf r} + \frac{\mathbf j_d}{\omega^2}\right)_h
+\qquad\text{(MRC-19)}
+```
+
+A velocity setpoint takes $`2\zeta\omega\,\mathbf r_h`$ alone. While the rope pulls, the controllers also count the load's
+mass as the vehicle's.
+
+- **The ratio is an upper bound.** It is what a vehicle gives that follows its setpoint exactly. In a linear model of the
+  X500 with the 0.5 kg load of the example scenario, whose tilt lags by a quarter of a second, a ratio of 0.3 raises the
+  swing's damping ratio from 0.08 to 0.20. The position loop alone damps it a little, as the load drags the vehicle along.
+- **The load's motion is known exactly,** as the vehicle's is. A real vehicle has to estimate it.
+- **A pilot's angles and rates are flown as given,** and leave the load to swing.
+
+`crates/mjk-control/tests/swing.rs`: a vehicle that follows its setpoint exactly gives the swing the ratio asked for, to a
+thousandth, and a load that follows a track without swinging changes nothing.
+
 ## References
 
 - D. Brescianini, M. Hehn, R. D'Andrea, "Nonlinear quadrocopter attitude control," Technical
