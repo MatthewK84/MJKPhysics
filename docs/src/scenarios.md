@@ -275,8 +275,8 @@ counts as on a tick if it is within a millionth of a tick of it, so the rounding
 - **No ground, wind, sensors or faults.** Landing descends to down = 0 and hovers there:
   touchdown, arming and disarming wait for contact
   ([#55](https://github.com/MatthewK84/MJKPhysics/issues/55)–[#61](https://github.com/MatthewK84/MJKPhysics/issues/61)).
-  Wind ([#53](https://github.com/MatthewK84/MJKPhysics/issues/53),
-  [#54](https://github.com/MatthewK84/MJKPhysics/issues/54)), sensor noise and fault injection
+  Wind ([#54](https://github.com/MatthewK84/MJKPhysics/issues/54); the
+  [models](models/wind.md) exist), sensor noise and fault injection
   will add events and, with them, uses for the seed, which nothing draws from yet.
 - **No feasibility check.** Leg durations come from a rule, not from the airframe's limits. A
   mission too aggressive for the vehicle loads and flies, and fails its assertions.
