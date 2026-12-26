@@ -13,6 +13,7 @@ use mjk_sim::validation::analytic::{self, analytic_study};
 use mjk_sim::validation::atmosphere::{self, atmosphere_study};
 use mjk_sim::validation::battery::{self, battery_study};
 use mjk_sim::validation::body_aero::{self, body_aero_study};
+use mjk_sim::validation::contact::{self, contact_study};
 use mjk_sim::validation::determinism::{self, determinism_study};
 use mjk_sim::validation::dynamic_inflow::{self, dynamic_inflow_study};
 use mjk_sim::validation::flight_control::{self, flight_control_study};
@@ -116,6 +117,11 @@ fn turbulence_table() -> Result<Table, String> {
     )
 }
 
+/// Textbook scenes of bodies in contact and on joints.
+fn contact_table() -> Result<Table, String> {
+    tabulate(contact_study(), contact::markdown, contact::passed)
+}
+
 /// A rotor whose induced flow is a state, beside the quasi-steady solve.
 fn dynamic_inflow_table() -> Result<Table, String> {
     tabulate(
@@ -173,6 +179,7 @@ fn tabulated(study: Study) -> Result<Table, String> {
         Study::SkywalkerX8 => skywalker_table(),
         Study::Aerosonde => tabulate(aerosonde_study(), aerosonde::markdown, aerosonde::passed),
         Study::Turbulence => turbulence_table(),
+        Study::Contact => contact_table(),
         Study::TierMission => tier_mission_table(),
         Study::Multirotor => tabulate(multirotor_study(), multirotor::markdown, multirotor::passed),
     }

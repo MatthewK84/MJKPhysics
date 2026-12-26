@@ -57,6 +57,7 @@
   - [Multirotor report](validation/multirotor-report.md)
   - [Aerosonde report](validation/aerosonde-report.md)
   - [Skywalker X8 report](validation/skywalker-x8-report.md)
+  - [Contact report](validation/contact-report.md)
 - [Airframes](airframes/README.md)
   - [Bitcraze Crazyflie 2.x](airframes/crazyflie-2.md)
   - [Holybro X500 V2](airframes/holybro-x500-v2.md)

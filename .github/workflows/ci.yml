@@ -310,7 +310,7 @@ jobs:
             rotor-tiers:rotor-tiers body-aero:body-aero flight-control:flight-control \
             geometric-control:geometric-control wing-routes:wing-routes \
             skywalker-x8:skywalker-x8 aerosonde:aerosonde \
-            turbulence:turbulence multirotor:multirotor; do
+            turbulence:turbulence contact:contact multirotor:multirotor; do
             study=${pair%%:*}
             name=("$study")
             if [ "$study" = multirotor ]; then name=(--suite multirotor); fi
