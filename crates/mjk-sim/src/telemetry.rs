@@ -238,7 +238,7 @@ pub fn wing_telemetry(flight: &WingFlight, y: &FixedWingState, started: bool) ->
         rate_setpoint,
         thrusts_n: first(thrust),
         currents_a: first(current),
-        speeds: speeds(y.body.velocity, None),
+        speeds: speeds(y.body.velocity, plant.wind()),
         rotor_forces_n,
         sums: [
             [f64::NAN; 3],

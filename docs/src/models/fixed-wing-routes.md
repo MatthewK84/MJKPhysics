@@ -1,6 +1,7 @@
 # Fixed-wing routes
 
-- **Issue:** [#49](https://github.com/MatthewK84/MJKPhysics/issues/49)
+- **Issues:** [#49](https://github.com/MatthewK84/MJKPhysics/issues/49),
+  [#54](https://github.com/MatthewK84/MJKPhysics/issues/54)
 - **Code:** `mjk_control::fixed_wing::{EnergyLoops, Route, Follower, Autopilot}`,
   `mjk_sim::analysis::{design_energy, guidance, turn_limits}`, `mjk_sim::route::RouteSession`
 - **Equation prefix:** `FWC`, continued from the [control loops](fixed-wing-control.md)
@@ -14,9 +15,9 @@ the bank and the pitch from there. Routes are written as [files](../scenarios.md
 
 ## Assumptions
 
-1. **The air is calm.** The guidance follows the course over the ground, so a steady wind does not mislead
-   it, but the arcs are planned for the airspeed. Flights in wind come with
-   [#54](https://github.com/MatthewK84/MJKPhysics/issues/54).
+1. **The arcs are planned for calm air.** The guidance follows the course over the ground, so a steady
+   [wind](wind.md) does not mislead it. But the arcs are planned for the airspeed, and with the wind behind
+   it the aircraft needs more bank to fly them.
 2. **Banks and pitches are reached quickly** beside the outer loops, which are several times slower than the
    inner ones.
 3. **The climb is shallow,** so its angle and its slope are the same number.
@@ -117,6 +118,19 @@ If the point lies behind the aircraft, $`\sin\eta`$ is taken as ±1, the sharpes
 circle flown exactly, this is the bank of the circle itself, so a turn needs no correction. Each leg gives
 way to the next $`T_s`$ before its end, about the time a bank takes to build.
 
+### Starting in wind
+
+In a steady wind $`\mathbf w`$, slower than the airspeed, the aircraft starts with its nose turned into the
+wind so that it moves along the first leg's course $`\chi`$ over the ground:
+
+```math
+\psi_a = \chi - \sin^{-1}\frac{w_e\cos\chi - w_n\sin\chi}{V}
+\qquad\text{(FWC-22)}
+```
+
+where $`\psi_a`$ is the direction of its velocity through the air, and that velocity plus the wind is the one
+over the ground.
+
 ### Gains
 
 The throttle for a slope comes from two trimmed flights at the design airspeed, level and descending at
@@ -133,6 +147,8 @@ k_t = \frac{\delta_t(0) - \delta_t(-0.02)}{0.02}
   around.
 - **Circles banked by at most 40°** at their airspeed; tighter ones are refused.
 - **Airspeeds between 0.8 and 1.25 times the design's,** the envelope the energy loops keep.
+
+- **A steady wind at the start slower than the airspeed;** a stronger one is refused.
 
 ## Parameters
 
@@ -177,11 +193,16 @@ that the WebAssembly build prints the same bytes.*
 - **In closed form,** each of (FWC-12) to (FWC-20).
 - **On a point mass** that banks at once, a route of every kind of leg is followed without a lasting offset.
 - **A leg too steep to climb** is climbed at the steepest slope, late, without a loss of airspeed.
+- **Across a wind.** In a steady 8 m/s from the side, the X8 at 18 m/s keeps to its line within 2 cm of where
+  it flies in calm air. Its nose turns 26.4° into the wind, the $`\sin^{-1}(8/18)`$ of FWC-22, without more
+  slip. On a circle of 150 m the wind comes from every side in turn, and it stays within 8 m.
+- **In turbulence** the X8 flies `scenarios/fixed-wing/x8-crosswind.toml`: 9 m/s across its first leg, which it
+  keeps to within a meter. It passes 11 m outside a corner turned with the wind behind it.
 - **Return to launch** from the middle of a leg ends on the circle asked for.
 
 ## Limitations
 
-- **Calm air only,** as above.
+- **Corners in wind are flown wide,** as they are planned for calm air.
 - **No takeoff and no landing.** A flight begins in trimmed flight along its first leg.
 - **A lasting offset is not taken out,** as the X8 shows.
 - **The corners are cut.** The aircraft passes a point at a distance, by the arc of (FWC-18), rather than over it.

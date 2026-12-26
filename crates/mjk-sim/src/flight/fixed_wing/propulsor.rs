@@ -12,6 +12,7 @@ use mjk_aero::propulsion::{
 use mjk_aero::rotor::{AdvancePropeller, MAX_CUBIC_ADVANCE_RATIO, PropellerLoads, RotorTier, Spin};
 use mjk_dynamics::RigidBodyState;
 use mjk_env::Air;
+use mjk_env::wind::WindSample;
 use mjk_math::{Body, Vec3};
 
 use super::AircraftError;
@@ -272,15 +273,16 @@ impl Propulsor {
         }
     }
 
-    /// The push on the airframe in `state` with the propeller at `speed_rad_s`, Eq. (FWP-5)
-    /// without the terms of the propeller's inertia; none if its model refuses the state.
+    /// The push on the airframe in `state` with the propeller at `speed_rad_s` and the aircraft at
+    /// `airspeed_m_s` in `wind`, still air if none, Eq. (FWP-5) without the terms of the
+    /// propeller's inertia; none if its model refuses the state.
     #[must_use]
     pub fn push(
         &self,
         state: &RigidBodyState,
-        speed_rad_s: f64,
-        airspeed_m_s: f64,
+        (speed_rad_s, airspeed_m_s): (f64, f64),
         air: &Air,
+        wind: Option<&WindSample>,
     ) -> Option<Push> {
         match &self.blades {
             Blades::Polynomials(propeller) => {
@@ -295,7 +297,7 @@ impl Propulsor {
                 })
             }
             Blades::Tier(vehicle) => {
-                self.tier_push(vehicle, state, (speed_rad_s, airspeed_m_s), air)
+                self.tier_push(vehicle, state, (speed_rad_s, airspeed_m_s), air, wind)
             }
         }
     }
@@ -307,12 +309,15 @@ impl Propulsor {
         state: &RigidBodyState,
         (speed_rad_s, airspeed_m_s): (f64, f64),
         air: &Air,
+        wind: Option<&WindSample>,
     ) -> Option<Push> {
         let aloft = RigidBodyState {
             position_m: Vec3::new(0.0, 0.0, -OUT_OF_GROUND_EFFECT_M),
             ..*state
         };
-        let loads = vehicle.loads(&aloft, &[speed_rad_s], air).ok()?;
+        let loads = vehicle
+            .loads_in(&aloft, &[speed_rad_s], &[], air, wind)
+            .ok()?;
         let share = loads.rotors.first()?;
         let thrust_n = share.force_b.dot(self.axis_b);
         // C_T for the airframe's drag, no further than the advance ratio of Eq. (FWP-1).

@@ -14,7 +14,7 @@
   <a href="https://github.com/MatthewK84/MJKPhysics/actions/workflows/ci.yml?query=branch%3Amain"><img alt="CI" src="https://github.com/MatthewK84/MJKPhysics/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="https://matthewk84.github.io/MJKPhysics/"><img alt="Docs" src="https://github.com/MatthewK84/MJKPhysics/actions/workflows/docs.yml/badge.svg?branch=main"></a>
   <a href="https://matthewk84.github.io/MJKPhysics/engineering-standards.html"><img alt="Standards: Power of Ten, mutation-tested" src="https://img.shields.io/badge/standards-Power%20of%20Ten%20%C2%B7%20mutation--tested-b79bff"></a>
-  <a href="https://github.com/MatthewK84/MJKPhysics/issues/1"><img alt="Roadmap: 34 open issues" src="https://img.shields.io/badge/roadmap-34%20open%20issues-5ee1ff"></a>
+  <a href="https://github.com/MatthewK84/MJKPhysics/issues/1"><img alt="Roadmap: 33 open issues" src="https://img.shields.io/badge/roadmap-33%20open%20issues-5ee1ff"></a>
   <img alt="Status: pre-alpha" src="https://img.shields.io/badge/status-pre--alpha-ffb547">
   <img alt="Rust 1.97" src="https://img.shields.io/badge/rust-1.97-cfe0ff">
   <a href="#license"><img alt="License: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-7cf29c"></a>
@@ -131,7 +131,7 @@ to a source. MJKPhysics sits between the two:
 | Rotors | Blade element momentum theory with Prandtl losses; oblique-flow inflow, H-force and first-harmonic flapping; optional Pitt–Peters dynamic inflow; ground effect | `k·ω²` → `C_T(J)` tables → axial BEMT → BEMT + forward flight | [#21](https://github.com/MatthewK84/MJKPhysics/issues/21)–[#24](https://github.com/MatthewK84/MJKPhysics/issues/24) |
 | Electric propulsion | BLDC electrical model, ESC latency and slew, Thevenin battery with voltage sag | first-order lag or full electrical | [#19](https://github.com/MatthewK84/MJKPhysics/issues/19), [#20](https://github.com/MatthewK84/MJKPhysics/issues/20) |
 | Fixed-wing aerodynamics | Stability-axis coefficient model with nonlinear lift through stall; trim, linearization and modal analysis (short period, phugoid, Dutch roll, roll, spiral) | linear derivatives or nonlinear stall blend | [#44](https://github.com/MatthewK84/MJKPhysics/issues/44), [#47](https://github.com/MatthewK84/MJKPhysics/issues/47), [#48](https://github.com/MatthewK84/MJKPhysics/issues/48) |
-| Wind | Shear profiles, Dryden (MIL-F-8785C) and von Kármán (MIL-HDBK-1797) turbulence, 1 − cos gusts, evaluated per rotor and per surface | steady, turbulent, gust | [#53](https://github.com/MatthewK84/MJKPhysics/issues/53), [#54](https://github.com/MatthewK84/MJKPhysics/issues/54) |
+| Wind | Shear profiles, Dryden (MIL-F-8785C) and von Kármán (MIL-HDBK-1797) turbulence, 1 − cos gusts, evaluated at each rotor and as rotation rates on wings | steady, turbulent, gust | [#53](https://github.com/MatthewK84/MJKPhysics/issues/53), [#54](https://github.com/MatthewK84/MJKPhysics/issues/54) |
 | Contact and collision | GJK/EPA narrowphase, dynamic AABB tree, sequential-impulse solver with warm starting and Coulomb friction, joints, cable-suspended payloads, crashes | — | [#55](https://github.com/MatthewK84/MJKPhysics/issues/55)–[#61](https://github.com/MatthewK84/MJKPhysics/issues/61) |
 | Control | Control allocation with priority desaturation; PX4-style cascaded controller; geometric SE(3) controller with differential-flatness feedforward; TECS and L1 guidance for fixed-wing | cascaded PID or geometric | [#25](https://github.com/MatthewK84/MJKPhysics/issues/25)–[#28](https://github.com/MatthewK84/MJKPhysics/issues/28), [#49](https://github.com/MatthewK84/MJKPhysics/issues/49) |
 | Sensors | IMU with Allan-variance noise terms, GNSS, barometer, magnetometer (WMM), rangefinder, pitot | ideal or noisy | [#72](https://github.com/MatthewK84/MJKPhysics/issues/72), [#73](https://github.com/MatthewK84/MJKPhysics/issues/73) |
@@ -247,8 +247,8 @@ The viewer aims for the look of a modern game engine while staying honest to the
 
 ## Roadmap
 
-34 issues remain open, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1): the
-33 of milestones M2 to M8, and the roadmap issue itself. Each issue lists its scope, acceptance
+33 issues remain open, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1): the
+32 of milestones M2 to M8, and the roadmap issue itself. Each issue lists its scope, acceptance
 criteria, references and dependencies.
 
 | Milestone | Delivers | Issues in total |

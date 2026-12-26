@@ -1,0 +1,46 @@
+# The Skywalker X8 out and back across a turbulent wind, then home to a circle.
+#
+#   mjk run scenarios/fixed-wing/x8-crosswind.toml
+#
+# It flies each leg with its nose turned into the wind. The format is described in the book's
+# Scenario files page.
+schema_version = 1
+kind = "route"
+name = "x8-crosswind"
+airframe = "../../airframes/skywalker-x8.toml"
+duration_s = 120.0
+start_m = [0.0, 0.0, -100.0]
+airspeed_m_s = 18.0
+
+# From the west; 6 m/s at 10 m is 9 m/s at 100 m over open grassland.
+[wind]
+speed_m_s = 6.0
+from_deg = 270.0
+profile = { log = { roughness_m = 0.03 } }
+turbulence = { spectrum = "dryden" }
+
+[[route]]
+waypoint = { position_m = [600.0, 0.0, -100.0] }
+
+[[route]]
+waypoint = { position_m = [600.0, 300.0, -100.0] }
+
+[[route]]
+waypoint = { position_m = [0.0, 300.0, -100.0] }
+
+[[route]]
+return_to_launch = { radius_m = 100.0 }
+
+# On the first leg, straight across the wind.
+[[assertions]]
+cross_track = { max_m = 3.0, to_s = 30.0 }
+
+# The turns, which are planned for still air, take it farther out.
+[[assertions]]
+cross_track = { max_m = 15.0 }
+
+[[assertions]]
+height = { max_m = 2.0 }
+
+[[assertions]]
+airspeed = { max_m_s = 1.5 }

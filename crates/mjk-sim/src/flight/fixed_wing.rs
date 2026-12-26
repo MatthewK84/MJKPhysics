@@ -6,6 +6,9 @@
 //! (ACT-7), the propeller's loads are found at the stage's speed and airspeed (FWP-2), and the
 //! airframe feels the air (FWA-8), the propeller (FWP-5) and gravity. The duty cycle and the
 //! surfaces' commands are inputs held for the step. A step allocates nothing.
+//!
+//! In wind ([#54](https://github.com/MatthewK84/MJKPhysics/issues/54)) the air's motion is held for
+//! the step too, Eqs. (FWP-9) and (FWP-10).
 
 mod controlled;
 mod propulsor;
@@ -22,9 +25,10 @@ use mjk_dynamics::{
     Clock, LieSystem, Loads, Model, RigidBodyCoordinates, RigidBodyState, RigidBodyTangent,
     StateDerivative, System, derivative,
 };
+use mjk_env::wind::WindSample;
 use mjk_env::{Air, Gravity};
 use mjk_math::so3::right_jacobian_inverse;
-use mjk_math::{Quat, StateHash, StateHasher, UnitQuat, Vec3, World};
+use mjk_math::{Body, Quat, StateHash, StateHasher, UnitQuat, Vec3, World};
 
 pub use controlled::{AUTOPILOT_HZ, WING_HZ, WingFlight, WingMode, motion, wing_state};
 pub use propulsor::{Propulsor, PropulsorChoice, Push, SpeedTier};
@@ -127,6 +131,7 @@ pub struct FixedWingPlant {
     mixer: Mixer,
     held_rad: [f64; MAX_SURFACES],
     air: Air,
+    wind: Option<WindSample>,
     gravity_m_s2: Vec3<World>,
 }
 
@@ -185,8 +190,8 @@ struct Rates {
 
 impl FixedWingPlant {
     /// The airframe's aircraft with the propulsion models of `choice`, in `air` that is still
-    /// relative to the ground, under standard gravity, with its ESC at `physics_hz`. The duty
-    /// cycle and the surfaces' commands start at zero.
+    /// until [`FixedWingPlant::set_wind`], under standard gravity, with its ESC at `physics_hz`.
+    /// The duty cycle and the surfaces' commands start at zero.
     ///
     /// # Errors
     ///
@@ -213,6 +218,7 @@ impl FixedWingPlant {
             mixer,
             held_rad: [0.0; MAX_SURFACES],
             air,
+            wind: None,
             gravity_m_s2: Gravity::Standard.acceleration_w(0.0),
         })
     }
@@ -253,6 +259,17 @@ impl FixedWingPlant {
     #[must_use]
     pub const fn air(&self) -> &Air {
         &self.air
+    }
+
+    /// The wind held for the step, if the air is not still.
+    #[must_use]
+    pub const fn wind(&self) -> Option<&WindSample> {
+        self.wind.as_ref()
+    }
+
+    /// Holds `wind` for the next step.
+    pub const fn set_wind(&mut self, wind: WindSample) {
+        self.wind = Some(wind);
     }
 
     /// Gravity, world axes, m/s².
@@ -310,18 +327,35 @@ impl FixedWingPlant {
         servos
     }
 
+    /// The velocity through the air, Eq. (FWP-9), of an aircraft whose center of mass moves at
+    /// `velocity_m_s` over the ground, world axes.
+    fn through_air_w(&self, velocity_m_s: Vec3<World>) -> Vec3<World> {
+        self.wind
+            .map_or(velocity_m_s, |wind| velocity_m_s - wind.at(Vec3::zero()))
+    }
+
+    /// The turning through the air of an aircraft in `state`, body axes, Eq. (FWP-10).
+    fn turning_b(&self, state: &RigidBodyState) -> Vec3<Body> {
+        self.wind.map_or(state.omega_rad_s, |wind| {
+            state.omega_rad_s - state.q_wb.inverse().rotate(wind.rotation_rad_s)
+        })
+    }
+
     /// The aircraft's loads in `state`, whose other parts are those of `y`, without gravity, the
     /// sum of Eqs. (FWA-8) and (FWP-5); none if a model refuses it.
     #[must_use]
     pub fn loads_in(&self, state: &RigidBodyState, y: &FixedWingState) -> Option<AircraftLoads> {
-        let velocity_b = state.q_wb.inverse().rotate(state.velocity_m_s);
+        let through_w = self.through_air_w(state.velocity_m_s);
+        let velocity_b = state.q_wb.inverse().rotate(through_w);
         let airspeed = velocity_b.norm();
         let deflections = self.mixer.controls(&self.surfaces_rad(y));
         let speed = self.propulsor.speed_rad_s(&y.power, airspeed, &self.air);
-        let push = self.propulsor.push(state, speed, airspeed, &self.air)?;
+        let push = self
+            .propulsor
+            .push(state, (speed, airspeed), &self.air, self.wind.as_ref())?;
         let aero = self.aero.loads(&FlightPoint {
             air_velocity_b: velocity_b,
-            rates_b: state.omega_rad_s,
+            rates_b: self.turning_b(state),
             deflections,
             thrust_coefficient: push.propeller.thrust_coefficient,
             density_kg_m3: self.air.density_kg_m3,
@@ -346,7 +380,7 @@ impl FixedWingPlant {
     /// The propeller's speed in state `y`, rad/s.
     #[must_use]
     pub fn propeller_speed_rad_s(&self, y: &FixedWingState) -> f64 {
-        let airspeed_m_s = y.body.velocity.norm();
+        let airspeed_m_s = self.through_air_w(y.body.velocity).norm();
         self.propulsor
             .speed_rad_s(&y.power, airspeed_m_s, &self.air)
     }

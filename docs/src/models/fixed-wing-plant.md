@@ -1,6 +1,7 @@
 # Fixed-wing propulsion and plant
 
-- **Issue:** [#46](https://github.com/MatthewK84/MJKPhysics/issues/46)
+- **Issues:** [#46](https://github.com/MatthewK84/MJKPhysics/issues/46),
+  [#54](https://github.com/MatthewK84/MJKPhysics/issues/54)
 - **Code:** `mjk_aero::rotor::AdvancePropeller`, `mjk_aero::propulsion::SteadyMotor`,
   `mjk_sim::flight::fixed_wing::{FixedWingPlant, Propulsor, OpenLoopWing}`
 - **Equation prefix:** `FWP`
@@ -24,7 +25,8 @@ propeller inertia can have.
 2. **Thrust along the shaft and torque about it only,** with polynomials. There is no in-plane force
    and no wash over the wing or tail.
 3. **One propeller.**
-4. **The air is still** and its density is fixed for the flight.
+4. **The air's density is fixed** for the flight. The air is still unless the flight is given
+   [wind](wind.md), which is held over each step of 1 ms.
 5. **The steady tier's motor has no inertia,** current limit or one-way current, and its supply has
    a fixed voltage.
 
@@ -119,6 +121,26 @@ m\,\dot{\mathbf v}_w = \mathbf R_{wb}\left(\mathbf F_{\text{air}} + \mathbf F_{\
 \qquad\text{(FWP-8)}
 ```
 
+### Wind
+
+The coefficients describe the whole aircraft, so it meets one wind, that at its center of mass. The
+gusts' variation over it counts as a rotation of the air, $`\boldsymbol\Omega_w`$ of Eq. (WIND-21), as the
+military specification has it. The [air's loads](fixed-wing-aero.md) are found with the velocity and the
+rates through the air:
+
+```math
+\mathbf v_a = \mathbf R_{wb}^T\left(\mathbf v_w - \mathbf w_w(\mathbf 0)\right)
+\qquad\text{(FWP-9)}
+```
+
+```math
+\boldsymbol\omega_a = \boldsymbol\omega_b - \mathbf R_{wb}^T\,\boldsymbol\Omega_w
+\qquad\text{(FWP-10)}
+```
+
+A propeller given by polynomials takes the airspeed $`\lVert\mathbf v_a\rVert`$. One of another tier meets
+the wind at its own hub, as a [multirotor's](vehicle.md#wind) do.
+
 The surfaces' angles become elevator, aileron and rudder by (ACT-7), and the propeller's thrust
 coefficient goes to the drag of (FWA-6) for an aircraft whose source has that term.
 
@@ -151,6 +173,8 @@ coefficient goes to the drag of (FWA-6) for an aircraft whose source has that te
 - **The duty cycle and surface commands are held for the step.** `OpenLoopWing` passes the throttle
   through the ESC and the controls through the mix each tick, and settles the servos and the battery's
   cutoff after it.
+- **The wind is found once a tick**, before the controllers run, so what they read is what the aircraft
+  meets. Without a wind the path is the same as before, bit for bit.
 - **A step allocates nothing.**
 
 ## Validation
@@ -168,6 +192,10 @@ coefficient goes to the drag of (FWA-6) for an aircraft whose source has that te
   between the quaternion's chart and the Lie group's; and at rest without power the aircraft falls at
   $`g`$.
 
+- **Wind.** In a wind that is the same everywhere, five seconds of an unsteady, open-loop flight are still
+  air's flight carried along, to $`10^{-8}`$ m. Air that turns has the loads of the aircraft turning that
+  much slower.
+
 Full throttle, from the reference program:
 
 | Aerosonde, $`V_a`$ (m/s) | 0 | 10 | 20 | 25 | 30 | 40 |
@@ -183,8 +211,8 @@ Full throttle, from the reference program:
 - **No throttle lag beyond the motor's.** The X8's paper adds 0.05 s of delay and a time constant of
   0.2 s, which its airframe file does not have yet.
 - **No takeoff or landing:** there is no ground contact.
-- **No wind.** The aircraft flies in air that is still relative to the ground
-  ([#54](https://github.com/MatthewK84/MJKPhysics/issues/54)).
+- **Shear does not roll the aircraft.** The steady wind's growth with height is not part of
+  $`\boldsymbol\Omega_w`$: a banked wing's upper tip meets the same wind as its lower one.
 
 ## References
 

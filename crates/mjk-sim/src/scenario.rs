@@ -137,6 +137,13 @@ pub enum FlyError {
     Flight(FlightError),
     /// The vehicle cannot fly in the scenario's wind.
     Wind(WindError),
+    /// The wind at the start is not slower than the aircraft, which could not fly its route.
+    Outblown {
+        /// The wind's speed, m/s.
+        wind_m_s: f64,
+        /// The aircraft's airspeed, m/s.
+        airspeed_m_s: f64,
+    },
     /// A rate does not divide the physics rate, which the built-in rates rule out.
     Rate(RateError),
     /// A checkpoint could not be recorded, which the sizing rules out.
@@ -163,6 +170,14 @@ impl fmt::Display for FlyError {
             Self::Flight(error) => write!(f, "the airframe cannot be flown: {error}"),
             Self::Aircraft(error) => write!(f, "the airframe cannot fly a route: {error}"),
             Self::Wind(error) => write!(f, "the airframe cannot fly in this wind: {error}"),
+            Self::Outblown {
+                wind_m_s,
+                airspeed_m_s,
+            } => write!(
+                f,
+                "a wind of {wind_m_s:.1} m/s at the start is not slower than the aircraft's \
+                 {airspeed_m_s:.1} m/s"
+            ),
             Self::Rate(error) => write!(f, "{error}"),
             Self::Record(error) => write!(f, "{error}"),
             Self::Log(error) => write!(f, "{error}"),

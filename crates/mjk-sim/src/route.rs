@@ -8,7 +8,7 @@ use mjk_aero::propulsion::Bus;
 use mjk_control::fixed_wing::{Autopilot, Leg, Route, RouteError, RouteStep};
 use mjk_dynamics::{Rkmk4, World};
 use mjk_env::G0_M_S2;
-use mjk_math::{EulerAngles, Rotation};
+use mjk_math::{EulerAngles, Rotation, Vec3};
 
 use crate::analysis::{TrimTarget, design, design_energy, guidance, trim};
 use crate::config::{Airframe, Check, ROUTE_LIMITS, RouteScenario, sea_level};
@@ -38,25 +38,57 @@ const fn propeller(value: f64) -> [f64; ROTORS] {
     [value, 0.0, 0.0, 0.0]
 }
 
-/// The aircraft of `plant` in level flight at the start of `scenario`, moving along its first leg.
+/// The steady wind at the start of `scenario`.
+///
+/// # Errors
+///
+/// [`FlyError::Outblown`] if it is not slower than the aircraft.
+fn wind_at_start(scenario: &RouteScenario) -> Result<Vec3<mjk_math::World>, FlyError> {
+    let steady = scenario.wind.as_ref().map(|wind| wind.steady);
+    let wind = steady.map_or(Vec3::zero(), |steady| {
+        steady.velocity_m_s(-scenario.start_m.z)
+    });
+    let airspeed_m_s = scenario.airspeed_m_s;
+    if wind.norm() < airspeed_m_s {
+        return Ok(wind);
+    }
+    Err(FlyError::Outblown {
+        wind_m_s: wind.norm(),
+        airspeed_m_s,
+    })
+}
+
+/// The heading through the air, rad, that moves an aircraft at `airspeed_m_s` along `course_rad`
+/// over the ground in `wind`, Eq. (FWC-22): it points into the wind by as much as the wind would
+/// carry it aside.
+fn heading_rad(course_rad: f64, airspeed_m_s: f64, wind: Vec3<mjk_math::World>) -> f64 {
+    let aside = wind.y * libm::cos(course_rad) - wind.x * libm::sin(course_rad);
+    course_rad - libm::asin(aside / airspeed_m_s)
+}
+
+/// The aircraft of `plant` in level flight through the air at the start of `scenario`, moving over
+/// the ground along its first leg.
 fn start(plant: &FixedWingPlant, scenario: &RouteScenario) -> Result<FixedWingState, FlyError> {
     let level = TrimTarget {
         airspeed_m_s: scenario.airspeed_m_s,
         climb_rad: 0.0,
         turn_radius_m: None,
     };
+    let wind = wind_at_start(scenario)?;
     let mut state = trim(plant, level).map_err(FlyError::State)?.state;
-    let course = scenario.route.legs().first().map(Leg::start_course_rad);
+    let first = scenario.route.legs().first();
+    let course = first.map_or(0.0, Leg::start_course_rad);
+    let heading = heading_rad(course, scenario.airspeed_m_s, wind);
     if let Some(mut body) = state.body.to_state() {
         // An aircraft that slips does not move where its nose points.
         let moving = libm::atan2(body.velocity_m_s.y, body.velocity_m_s.x);
         let turn = Turn::from_euler(EulerAngles {
-            yaw_rad: course.unwrap_or(0.0) - moving,
+            yaw_rad: heading - moving,
             pitch_rad: 0.0,
             roll_rad: 0.0,
         });
         body.position_m = scenario.start_m;
-        body.velocity_m_s = turn.rotate(body.velocity_m_s);
+        body.velocity_m_s = turn.rotate(body.velocity_m_s) + wind;
         body.q_wb = turn * body.q_wb;
         state.body = body.into();
     }
@@ -76,13 +108,25 @@ fn check_airspeeds(plant: &FixedWingPlant, route: &Route) -> Result<(), FlyError
     Ok(())
 }
 
+/// Gives `flight` the wind of `scenario`, if it has one.
+fn blow(flight: &mut WingFlight, scenario: &RouteScenario) -> Result<(), FlyError> {
+    let Some(wind) = &scenario.wind else {
+        return Ok(());
+    };
+    let span_m = flight.plant().aero().reference().span_m;
+    let field = wind.field(span_m, scenario.seed).map_err(FlyError::Wind)?;
+    flight.set_wind(field, -scenario.start_m.z);
+    Ok(())
+}
+
 impl RouteSession {
-    /// `scenario` with `airframe` at tick 0, in still sea-level air.
+    /// `scenario` with `airframe` at tick 0, in sea-level air and the scenario's wind.
     ///
     /// # Errors
     ///
-    /// [`FlyError::Aircraft`] if the airframe is not a fixed-wing aircraft that can be built, and
-    /// [`FlyError::State`] if it cannot fly level at one of the route's airspeeds.
+    /// [`FlyError::Aircraft`] if the airframe is not a fixed-wing aircraft that can be built,
+    /// [`FlyError::State`] if it cannot fly level at one of the route's airspeeds, and
+    /// [`FlyError::Outblown`] if the wind at the start is not slower than it.
     pub fn new(scenario: &RouteScenario, airframe: &Airframe) -> Result<Self, FlyError> {
         let choice = PropulsorChoice::default();
         let plant = FixedWingPlant::from_airframe(airframe, choice, sea_level(), PHYSICS_HZ)
@@ -93,7 +137,8 @@ impl RouteSession {
         let energy = design_energy(&plant, scenario.airspeed_m_s).map_err(FlyError::State)?;
         let autopilot = Autopilot::new(scenario.route.clone(), guidance(G0_M_S2), energy);
         let mode = WingMode::Route(Box::new(autopilot));
-        let model = WingFlight::new(plant, gains, mode, PHYSICS_HZ)?;
+        let mut model = WingFlight::new(plant, gains, mode, PHYSICS_HZ)?;
+        blow(&mut model, scenario)?;
         let mut session = Self {
             world: World::new(model, Rkmk4, first, PHYSICS_HZ)?,
             ticks: scenario.ticks,
