@@ -1,9 +1,11 @@
 # Vehicle plant
 
 - **Issues:** [#114](https://github.com/MatthewK84/MJKPhysics/issues/114),
-  [#109](https://github.com/MatthewK84/MJKPhysics/issues/109)
+  [#109](https://github.com/MatthewK84/MJKPhysics/issues/109),
+  [#54](https://github.com/MatthewK84/MJKPhysics/issues/54)
 - **Code:** `mjk_sim::flight::plant::{VehiclePlant, PlantState, PlantTangent, OpenLoop}`,
-  `mjk_sim::rotor_inflow::{RotorInflow, VehicleInflow}`, `mjk_sim::config::{InflowKind, RotorChoice}`
+  `mjk_sim::rotor_inflow::{RotorInflow, VehicleInflow}`,
+  `mjk_sim::config::{InflowKind, RotorChoice, Wind}`
 - **Equation prefix:** `VEH`
 
 ## Summary
@@ -36,8 +38,9 @@ simplest such model: it holds fixed commands. The flight controller
 
 1. **Rotors turn about fixed axes in the body.** A rotor's inertia about its own spin axis is
    carried separately. Its inertia across that axis is part of the airframe's mass properties.
-2. **Still air of fixed properties.** The plant is built with one `Air`, sea level by default.
-   It does not change with altitude, and there is no wind.
+2. **Air of fixed properties.** The plant is built with one `Air`, sea level by default, that does
+   not change with altitude. It is still unless the plant is given [wind](wind.md), which is held
+   over each step of 1 ms.
 3. **Standard gravity** acts at the center of mass.
 4. **The ESCs are lossless** ([Eq. (MOT-10)](motor.md)). A lag-tier motor has no electrical
    model, so it draws no current, and no inertia, so it gives no spin-up reaction.
@@ -156,6 +159,30 @@ same loads. The rates $`\dot v_{0,i}`$, $`\dot v_{s,i}`$ and $`\dot v_{c,i}`$ co
 
 A stopped rotor carries no loads, and its flow dies away.
 
+### Wind
+
+The loads depend on the motion through the air, not over the ground. A point $`\mathbf r`$ from the
+center of mass, body axes, that moves at $`\mathbf v^B`$ over the ground meets the
+[wind at its own place](wind.md), $`\mathbf w^W(\mathbf r)`$, Eq. (WIND-22):
+
+```math
+\mathbf v_a^B = \mathbf v^B - \mathbf{R}_{WB}^T\,\mathbf w^W(\mathbf{R}_{WB}\,\mathbf r)
+\qquad\text{(VEH-9)}
+```
+
+Every hub takes this in place of its velocity in [Eq. (BODY-6)](body-aero.md#rotor-loads-on-the-body), and
+the body's drag takes it at its center of pressure.
+
+A vehicle that holds its place in a steady wind of speed $`W`$ tilts until its thrust balances its
+weight and its drag. If its rotors push along their axes only, the forces across the thrust are the
+drag along that body axis, $`\tfrac12\rho (C_D A) W^2 \cos\theta`$, and the weight's part,
+$`m g \sin\theta`$:
+
+```math
+\tan\theta = \frac{\rho\,(C_D A)\,W^2}{2\,m\,g}
+\qquad\text{(VEH-10)}
+```
+
 ## Validity range
 
 The plant inherits the validity range of each part:
@@ -175,7 +202,7 @@ Everything comes from the airframe file:
 - motors, ESCs and the battery;
 - body drag.
 
-A [scenario](../scenarios.md) may choose the tier and the inflow instead.
+A [scenario](../scenarios.md) may choose the tier and the inflow instead, and gives the wind.
 
 The rotor count is a compile-time constant of the plant, so its arrays need no heap. An airframe
 with a different count is refused, as is one without a battery or with a rotor that has no motor.
@@ -200,6 +227,15 @@ with a different count is refused, as is one without a battery or with a rotor t
   transient.
 - **The fingerprint** of a run includes the induced flow only when it is a state, so runs without it
   keep theirs.
+- **The wind is found once a tick**, at the vehicle's height and speed, and every rotor asks the same
+  sample for the wind at its hub. The controllers are not told of it: they see its effect, as a real
+  flight controller does.
+- **Turbulence is averaged over the vehicle**, taken as twice as wide as its farthest blade tip is from
+  its center of mass.
+- **A flight in wind starts in still air's hover**: level, at rest and with the wind there from the first
+  tick, so it drifts a little until the controller leans it into the wind.
+- **Still air costs nothing.** Without a wind the plant takes the same path as before, bit for bit, and
+  its fingerprint is unchanged. The states of the turbulence's filters join the fingerprint.
 - **The power system's own load torque is unused.** Its bus solve is reused. Each motor's load is
   its rotor's torque at the stage's inflow.
 
@@ -250,6 +286,18 @@ battery:
 - **Memory.** 100 steps of the controlled example allocate nothing.
 - **Refusals.** Another tier, missing blades and a rate below 1000 Hz are each refused by name.
 
+`crates/mjk-sim/tests/wind_flight.rs` covers wind:
+
+- **Only the motion through the air counts.** At every tier, a tilted and turning vehicle in a wind of
+  7 m/s has the loads of one flying against still air at that speed, to $`10^{-12}`$ N.
+- **Each rotor's own place.** In air that turns with the vehicle, every rotor's force is that of a vehicle
+  that does not turn.
+- **Drag balance.** The example quadrotor holds its position at tier 0 in steady winds of 5, 10 and 15 m/s.
+  After 40 s it stands within 1 cm of its place at the tilt of VEH-10, to 0.1%: 1.0°, 3.9° and 8.7°.
+- **Still air.** A wind of zero gives still air's flight and fingerprint. Turbulence of zero strength
+  gives the same flight with another fingerprint.
+- **Refusal.** A vehicle narrower than the turbulence model's 0.1 m is refused by name.
+
 The Holybro X500 V2 also passes its [hover scenario](https://github.com/MatthewK84/MJKPhysics/blob/main/scenarios/x500-hover.toml) with
 `rotor_inflow = "dynamic"`, and the WebAssembly build replays the native run bit for bit; this was
 done once by hand, not in CI.
@@ -266,8 +314,12 @@ braking included.
   solve, not with a flight test or a measured rotor of this size.
 - **Rotor inertia across its axis** is lumped into the body's mass properties; only the inertia
   about the spin axis is carried apart.
-- **The air does not change with altitude**, and it is still: the [wind](wind.md) reaches the
-  vehicle with [#54](https://github.com/MatthewK84/MJKPhysics/issues/54).
+- **The air does not change with altitude**, though the wind does.
+- **A hovering vehicle is outside the turbulence model's range.** It assumes flight well above the gusts'
+  own speed, so what a multirotor holding its place meets is plausible, not validated
+  ([Wind and turbulence](wind.md#validity-range)).
+- **The tilt in wind is checked against theory, not a flight test.** With tier 3's rotors the tilt is
+  larger than VEH-10's, as they are pushed back too.
 - **No ground contact** before [#55](https://github.com/MatthewK84/MJKPhysics/issues/55).
 - **Lag-tier motors** give no spin-up reaction.
 

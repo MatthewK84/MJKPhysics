@@ -10,6 +10,7 @@
 //! Some flights lack some of these: a rate-controlled vehicle has no attitude asked for, a motor of
 //! the lag tier no current, an airframe without drag data no drag. Such a number is NaN, never 0.
 
+use mjk_env::wind::WindSample;
 use mjk_math::{Body, EulerAngles, Frame, Rotation, Vec3, World};
 
 use crate::flight::fixed_wing::{FixedWingState, WingFlight};
@@ -166,11 +167,12 @@ impl Readings {
     }
 }
 
-/// The speed through the air and over the ground of a vehicle at `velocity`. The air does not move
-/// yet, so the first is the vehicle's own.
-fn speeds(velocity: Vec3<World>) -> [f64; 2] {
+/// The speed through the air and over the ground of a vehicle at `velocity` in `wind`, still air if
+/// none.
+fn speeds(velocity: Vec3<World>, wind: Option<&WindSample>) -> [f64; 2] {
     let level = Vec3::<World>::new(velocity.x, velocity.y, 0.0);
-    [velocity.norm(), level.norm()]
+    let through = wind.map_or(velocity, |wind| velocity - wind.at(Vec3::zero()));
+    [through.norm(), level.norm()]
 }
 
 /// The telemetry of `flight` in state `y`.
@@ -186,7 +188,7 @@ pub fn telemetry(flight: &Flight<ROTORS>, y: &PlantState<ROTORS>) -> Telemetry {
         rate_setpoint: coordinates(controller.rate_setpoint()),
         thrusts_n: thrusts_n(plant, loads.as_ref()),
         currents_a: currents.map(|current| current.unwrap_or(f64::NAN)),
-        speeds: speeds(y.body.velocity),
+        speeds: speeds(y.body.velocity, plant.wind()),
         rotor_forces_n: rotor_forces_n(loads.as_ref()),
         sums: sums(plant, loads.as_ref()),
         position_setpoint: coordinates(flight.position_setpoint()),
@@ -236,7 +238,7 @@ pub fn wing_telemetry(flight: &WingFlight, y: &FixedWingState, started: bool) ->
         rate_setpoint,
         thrusts_n: first(thrust),
         currents_a: first(current),
-        speeds: speeds(y.body.velocity),
+        speeds: speeds(y.body.velocity, None),
         rotor_forces_n,
         sums: [
             [f64::NAN; 3],

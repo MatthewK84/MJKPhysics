@@ -6,6 +6,7 @@ A scenario file says what to fly and what the run must show
 - **Where it starts:** in trimmed hover at a point.
 - **The mission:** steps the planner turns into one minimum-snap trajectory.
 - **Events:** pushes and knocks at set times.
+- **The wind:** steady, turbulent or gusty; still air if left out.
 - **Assertions:** limits the run must stay within.
 
 `mjk run <file>` flies it, reports each assertion, and exits with code 1 if any fails
@@ -67,6 +68,7 @@ The file in the repository has three more position assertions.
 | `start_m` | required | Where the vehicle starts, `[north, east, down]`, m: in trimmed hover, level and facing north |
 | `cruise_m_s` | required | The speed the planner sizes each leg for, m/s |
 | `[[mission]]` | required | The mission's steps, in order; `mission = []` holds the start |
+| `[wind]` | optional | The [wind](#wind); still air without it |
 | `[[events]]` | optional | What happens to the vehicle on the way, in time order |
 | `[[assertions]]` | optional | What the run must show |
 
@@ -99,6 +101,42 @@ and the whole mission is solved as one minimum-snap trajectory through the point
 cannot be planned is refused naming it, for example `mission[3]`. The vehicle follows the
 trajectory with `Mode::Follow`, under whichever controller the airframe's `[controller]` table
 names. After the mission ends, it holds the last point.
+
+## Wind
+
+`[wind]` gives the air's motion ([Wind and turbulence](models/wind.md)) for the whole run:
+
+```toml
+[wind]
+speed_m_s = 8.0
+from_deg = 270.0
+profile = { log = { roughness_m = 0.03 } }
+turbulence = { spectrum = "dryden" }
+
+[[wind.gusts]]
+pulse = { time_s = 15.0, velocity_m_s = [0.0, 5.0, 0.0], length_m = 20.0 }
+```
+
+| Field | | Meaning |
+|---|---|---|
+| `speed_m_s` | required | The steady wind's speed at the reference height, m/s; 0 for turbulence or gusts alone |
+| `from_deg` | required | The direction it comes *from*, clockwise from north: 270 is a west wind, which blows east |
+| `reference_height_m` | optional | The height that speed is given at, m; 10, as in weather reports, if absent |
+| `profile` | optional | How the speed grows with height: `{ log = { roughness_m = … } }` or `{ power = { exponent = … } }`. Without it the speed is the same at every height. |
+| `turbulence` | optional | Turbulence with the `spectrum` `"dryden"` or `"von-karman"`. Its strength comes from the steady wind 20 ft (6.1 m) above the ground, or from `w20_m_s` if given. |
+| `[[wind.gusts]]` | optional | Discrete gusts, each a `step`, which rises and stays, or a `pulse`, which rises and falls |
+
+A gust has a `time_s` when the vehicle meets it, its peak `velocity_m_s`, `[north, east, down]`, and
+`length_m`, the length of air the vehicle crosses until the peak.
+
+- **The start.** The vehicle starts in still air's trimmed hover, and the wind is there from the first
+  tick.
+- **The controllers are not told.** They see the vehicle drift and lean it into the wind.
+- **The seed sets the turbulence**, so a run repeats to the bit.
+- **Hovering is outside the turbulence model's range**, which assumes fast forward flight
+  ([Validity range](models/wind.md#validity-range)).
+- **Routes for fixed-wing aircraft take no wind yet**
+  ([#54](https://github.com/MatthewK84/MJKPhysics/issues/54)).
 
 ## Events
 
@@ -162,12 +200,12 @@ pass: position within 0.1 m of (0, 0, 0) m from 29 s to 30 s: worst 0.066 m at 2
 
 ## The examples
 
-The `scenarios/` directory holds five examples, and two
-[routes](#routes-for-fixed-wing-aircraft) in `fixed-wing/`. Three fly the example quadrotor with the
+The `scenarios/` directory holds six examples, and two
+[routes](#routes-for-fixed-wing-aircraft) in `fixed-wing/`. Four fly the example quadrotor with the
 coefficient rotor model and the cascaded PID controller its file names; the others fly the
 [Crazyflie 2.x](validation/crazyflie.md) with its firmware's gains and the
 [Holybro X500 V2](validation/x500.md) with PX4's. The worst values below are
-from the runs; the acceptance tests fly all five and require every assertion to pass.
+from the runs; the acceptance tests fly all six and require every assertion to pass.
 
 | Scenario | Flies | Assertion | Limit | Worst |
 |---|---|---|---:|---:|
@@ -184,6 +222,8 @@ from the runs; the acceptance tests fly all five and require every assertion to 
 | | | tracking, whole run | 0.75 m | 0.528 m, landing |
 | | | tilt, whole run | 20° | 14.2° |
 | | | landing point, last second | 0.1 m | 0.038 m |
+| `windy-hover.toml` (30 s) | Holds a point 10 m up in a turbulent west wind of 8 m/s, with a gust of 5 m/s more at 15 s | position, whole run | 0.25 m | 0.108 m |
+| | | tilt, whole run | 12° | 6.7° |
 | `crazyflie-hover.toml` (20 s) | Takes off to 1 m, holds 10 s, lands; pushed east at 0.3 m/s at 6 s, knocked 15° in roll at 10 s | position before the push, 4–6 s | 0.02 m | 0.008 m |
 | | | position after the push, 9–10 s | 0.02 m | 0.002 m |
 | | | position after the knock, 13–14 s | 0.02 m | 0.005 m |

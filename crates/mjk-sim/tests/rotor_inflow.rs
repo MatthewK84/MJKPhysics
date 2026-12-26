@@ -54,7 +54,7 @@ fn share(
         velocity_m_s: Vec3::from_array(velocity_m_s),
         ..RigidBodyState::at_rest(Vec3::new(0.0, 0.0, -50.0), Rotation::identity())
     };
-    let loads = vehicle.loads_in(&state, &[speed_rad_s], &[*inflow], &sea_level())?;
+    let loads = vehicle.loads_in(&state, &[speed_rad_s], &[*inflow], &sea_level(), None)?;
     Ok(loads.rotors[0])
 }
 

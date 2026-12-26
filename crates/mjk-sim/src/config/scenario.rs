@@ -18,6 +18,7 @@ use serde::Deserialize;
 use super::document::{DocumentKind, parse_document};
 use super::inflow::InflowKind;
 use super::rotor_model::needs_oblique;
+use super::wind::{Wind, WindConfig};
 use crate::validation::determinism::{MASTER_SEED, PHYSICS_HZ};
 
 /// The longest run a scenario may ask for, s.
@@ -58,6 +59,8 @@ pub struct ScenarioConfig {
     pub cruise_m_s: f64,
     /// The mission's steps, in order.
     pub mission: Vec<StepConfig>,
+    /// The wind; still air if absent.
+    pub wind: Option<WindConfig>,
     /// What happens to the vehicle on the way, in time order.
     #[serde(default)]
     pub events: Vec<EventConfig>,
@@ -243,6 +246,8 @@ pub struct Scenario {
     pub start_m: Vec3<World>,
     /// The mission, planned.
     pub trajectory: Trajectory,
+    /// The wind; still air if none.
+    pub wind: Option<Wind>,
     /// The events, in time order.
     pub events: Vec<Event>,
     /// The assertions, in the order written.
@@ -384,7 +389,7 @@ impl fmt::Display for Check {
 /// missing header, a missing, unknown or mistyped field, a step with no kind or two, an empty
 /// name, a duration that is not positive or exceeds [`MAX_DURATION_S`], a mission that cannot
 /// be planned or takes longer than the run, events out of time order or outside the run, an
-/// unusable event, or an assertion with an unusable limit or window.
+/// unusable event, a wind the models refuse, or an assertion with an unusable limit or window.
 pub fn load_scenario(document: &str, text: &str) -> Result<Scenario, EngineError> {
     let config: ScenarioConfig = parse_document(document, text, DocumentKind::Scenario)?;
     config.resolve(document)
@@ -406,6 +411,11 @@ impl ScenarioConfig {
         let trajectory = Trajectory::plan(start_m, 0.0, &steps, self.cruise_m_s)
             .map_err(|error| plan_error(document, &error))?;
         check_long_enough(document, self.duration_s, trajectory.duration_s())?;
+        let wind = self
+            .wind
+            .as_ref()
+            .map(|wind| wind.resolve(document, self.duration_s))
+            .transpose()?;
         Ok(Scenario {
             name: self.name.clone(),
             airframe: self.airframe.clone(),
@@ -416,6 +426,7 @@ impl ScenarioConfig {
             ticks,
             start_m,
             trajectory,
+            wind,
             events: events(document, &self.events, self.duration_s)?,
             assertions: assertions(document, &self.assertions, self.duration_s)?,
         })
@@ -673,7 +684,7 @@ pub(super) fn limit(
 }
 
 /// The tick of `time_s`, which must fall within the run.
-fn tick_within(
+pub(super) fn tick_within(
     document: &str,
     path: &FieldPath,
     time_s: f64,

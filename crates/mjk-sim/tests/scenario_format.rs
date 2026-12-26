@@ -7,9 +7,11 @@ use core::f64::consts::FRAC_PI_2;
 use mjk_aero::rotor::RotorTier;
 use mjk_control::multirotor::{Primitive, Trajectory};
 use mjk_core::EngineError;
+use mjk_env::wind::{Profile, Spectrum, SteadyWind};
 use mjk_math::{Body, Vec3, World};
 use mjk_sim::config::{
-    Action, Check, InflowKind, MAX_DURATION_S, Scenario, load_scenario, tick_at_or_after,
+    Action, Check, InflowKind, MAX_DURATION_S, REPORTED_M, Scenario, load_scenario,
+    tick_at_or_after,
 };
 use mjk_sim::validation::determinism::MASTER_SEED;
 
@@ -162,9 +164,15 @@ fn the_header_and_the_shape_are_checked_with_the_field_at_fault() {
     assert!(refused(&airframe, "kind", "expected \"scenario\""));
     let windy = format!("wind = 3.0\n{}", holding(""));
     assert!(
-        refused(&windy, "wind", "unknown field `wind`"),
+        refused(&windy, "wind", "expected struct WindConfig"),
         "{:?}",
         refusal(&windy)
+    );
+    let breezy = format!("breeze = 3.0\n{}", holding(""));
+    assert!(
+        refused(&breezy, "breeze", "unknown field `breeze`"),
+        "{:?}",
+        refusal(&breezy)
     );
     let stray = holding("wind = 3.0\n");
     assert_eq!(
@@ -405,6 +413,114 @@ fn assertion_windows_default_to_the_whole_run() {
         .map(|assertion| (assertion.from_s, assertion.to_s))
         .collect();
     assert_eq!(bounds, [(0.0, 30.0), (2.5, 30.0), (4.0, 4.0)]);
+}
+
+/// A `[wind]` table of 5 m/s from the east, then `rest`.
+fn breeze(rest: &str) -> String {
+    holding(&format!("[wind]\nspeed_m_s = 5.0\nfrom_deg = 90.0\n{rest}"))
+}
+
+#[test]
+fn a_wind_is_the_same_at_every_height_unless_told_otherwise() {
+    assert_eq!(load(&holding("")).expect("loads").wind, None);
+    let plain = load(&breeze("")).expect("loads").wind.expect("wind");
+    let steady = |height_m: f64, profile: Profile| {
+        SteadyWind::new(5.0, FRAC_PI_2, height_m, profile).expect("valid")
+    };
+    assert_eq!(plain.steady, steady(REPORTED_M, Profile::Uniform));
+    assert_eq!(plain.turbulence, None);
+    assert!(plain.gusts.is_empty());
+    let shaped = "reference_height_m = 6.0\nprofile = { power = { exponent = 0.2 } }\n";
+    let shaped = load(&breeze(shaped)).expect("loads").wind.expect("wind");
+    let power = Profile::Power { exponent: 0.2 };
+    assert_eq!(shaped.steady, steady(6.0, power));
+}
+
+/// The intensity follows the steady wind 20 ft up, unless the file gives another.
+#[test]
+fn turbulence_takes_its_strength_from_the_wind_at_twenty_feet() {
+    let loaded = |rest: &str| {
+        let wind = load(&breeze(rest)).expect("loads").wind;
+        wind.expect("wind").turbulence.expect("turbulence")
+    };
+    let sheared = "profile = { power = { exponent = 1.0 } }\n\
+                   turbulence = { spectrum = \"von-karman\" }\n";
+    let (spectrum, w20_m_s) = loaded(sheared);
+    assert_eq!(spectrum, Spectrum::VonKarman);
+    assert!((w20_m_s - 5.0 * 0.6096).abs() < 1e-12, "{w20_m_s}");
+    let given = "turbulence = { spectrum = \"dryden\", w20_m_s = 0.0 }\n";
+    assert_eq!(loaded(given), (Spectrum::Dryden, 0.0));
+}
+
+/// Each `rest` of a breeze is refused at `field` of its table with a reason containing `part`.
+fn breezes_refused(cases: &[(&str, &str, &str)]) {
+    for (rest, field, part) in cases {
+        let text = breeze(rest);
+        let path = format!("wind.{field}");
+        assert!(refused(&text, &path, part), "{rest}: {:?}", refusal(&text));
+    }
+}
+
+#[test]
+fn a_wind_the_models_refuse_is_refused_at_its_field() {
+    breezes_refused(&[
+        ("reference_height_m = 0.0", "reference_height_m", "found 0"),
+        (
+            "profile = { log = { roughness_m = -1.0 } }",
+            "profile.log.roughness_m",
+            "found -1",
+        ),
+        (
+            "profile = { power = { exponent = 1.5 } }",
+            "profile.power.exponent",
+            "found 1.5",
+        ),
+        (
+            "profile = { cubic = {} }",
+            "profile",
+            "unknown variant `cubic`",
+        ),
+    ]);
+    let slow = breeze("").replace("speed_m_s = 5.0", "speed_m_s = -5.0");
+    assert!(refused(&slow, "wind.speed_m_s", "found -5"));
+    let lost = breeze("").replace("from_deg = 90.0", "from_deg = inf");
+    assert!(refused(&lost, "wind.from_deg", "must be"));
+}
+
+#[test]
+fn turbulence_and_gusts_the_models_refuse_are_refused_at_their_field() {
+    breezes_refused(&[
+        (
+            "turbulence = { spectrum = \"kaimal\" }",
+            "turbulence.spectrum",
+            "unknown spectrum `kaimal`; expected dryden, von-karman",
+        ),
+        (
+            "turbulence = { spectrum = \"dryden\", w20_m_s = -1.0 }",
+            "turbulence.w20_m_s",
+            "must be zero or more; found -1",
+        ),
+        (
+            "turbulence = { spectrum = \"dryden\", w20_m_s = inf }",
+            "turbulence.w20_m_s",
+            "found inf",
+        ),
+        (
+            "gusts = [{ step = { time_s = 31.0, velocity_m_s = [1.0, 0.0, 0.0], length_m = 5.0 } }]",
+            "gusts[0].step.time_s",
+            "found 31",
+        ),
+        (
+            "gusts = [{ pulse = { time_s = 1.0, velocity_m_s = [nan, 0.0, 0.0], length_m = 5.0 } }]",
+            "gusts[0].pulse.velocity_m_s",
+            "must be",
+        ),
+        (
+            "gusts = [{ step = { time_s = 1.0, velocity_m_s = [1.0, 0.0, 0.0], length_m = 0.0 } }]",
+            "gusts[0].step.length_m",
+            "found 0",
+        ),
+    ]);
 }
 
 /// Each `entry` of a `table`, added to the hold, is refused at `field` with a reason containing

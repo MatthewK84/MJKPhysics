@@ -15,7 +15,7 @@ Every number is the engine's own, from its [state](bindings.md#the-state) or its
 | Attitude indicator | the horizon as it looks from the vehicle: banked right, it turns left; with the nose up, it sinks. A line every 10° of pitch, a number every 30° |
 | Height | above the start's ground, in m |
 | Mode | the mission, a replay, or the pilot's mode |
-| Airspeed | speed through the air, in m/s. There is no wind yet, so it is the vehicle's speed, climb included |
+| Airspeed | speed through the air at the center of mass, in m/s, climb included. In [wind](scenarios.md#wind) it differs from the ground speed |
 | Ground speed | speed over the ground, in m/s |
 | Battery | the voltage at its terminals, and the current it gives |
 

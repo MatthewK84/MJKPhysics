@@ -26,9 +26,15 @@ impl WindSample {
     /// Still air.
     #[must_use]
     pub const fn calm() -> Self {
+        Self::steady(SteadyWind::calm(), 0.0)
+    }
+
+    /// The wind `steady` alone, at an aircraft `height_m` above the ground.
+    #[must_use]
+    pub const fn steady(steady: SteadyWind, height_m: f64) -> Self {
         Self {
-            steady: SteadyWind::calm(),
-            height_m: 0.0,
+            steady,
+            height_m,
             gust_m_s: Vec3::zero(),
             rotation_rad_s: Vec3::zero(),
             in_range: true,
@@ -98,13 +104,8 @@ impl WindField {
         for gust in &mut self.gusts {
             gust_m_s += gust.step(time_s, self.dt_s, airspeed_m_s);
         }
-        let mut sample = WindSample {
-            steady: self.steady,
-            height_m,
-            gust_m_s,
-            rotation_rad_s: Vec3::zero(),
-            in_range: true,
-        };
+        let mut sample = WindSample::steady(self.steady, height_m);
+        sample.gust_m_s = gust_m_s;
         if let Some(turbulence) = &mut self.turbulence {
             let gusts = turbulence.step(height_m, airspeed_m_s);
             sample.gust_m_s += self.in_world(gusts.velocity_m_s);

@@ -1,0 +1,34 @@
+# Hold a point in a turbulent wind while a gust passes.
+#
+#   mjk run scenarios/windy-hover.toml
+#
+# The scenario format is described in the book's Scenario files page, and the wind in Wind and
+# turbulence.
+schema_version = 1
+kind = "scenario"
+name = "windy-hover"
+airframe = "../airframes/example-quadrotor.toml"
+rotor_model = "coefficients"
+duration_s = 30.0
+start_m = [0.0, 0.0, -10.0]
+cruise_m_s = 2.0
+
+# A fresh breeze from the west over open grassland, given at 10 m.
+[wind]
+speed_m_s = 8.0
+from_deg = 270.0
+profile = { log = { roughness_m = 0.03 } }
+turbulence = { spectrum = "dryden" }
+
+# From 15 s on, 5 m/s more from the west for as long as 40 m of air takes to pass.
+[[wind.gusts]]
+pulse = { time_s = 15.0, velocity_m_s = [0.0, 5.0, 0.0], length_m = 20.0 }
+
+[[mission]]
+hold = { duration_s = 30.0 }
+
+[[assertions]]
+position = { at_m = [0.0, 0.0, -10.0], max_m = 0.25 }
+
+[[assertions]]
+tilt = { max_deg = 12.0 }

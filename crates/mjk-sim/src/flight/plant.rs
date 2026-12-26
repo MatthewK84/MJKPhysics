@@ -24,6 +24,7 @@ use mjk_dynamics::{
     Clock, Coordinates, LieSystem, Model, RigidBodyCoordinates, RigidBodyState, RigidBodyTangent,
     StateDerivative, System, derivative,
 };
+use mjk_env::wind::WindSample;
 use mjk_env::{Air, Gravity};
 use mjk_math::so3::right_jacobian_inverse;
 use mjk_math::{Quat, StateHash, StateHasher, UnitQuat, Vec3, World};
@@ -221,6 +222,7 @@ pub struct VehiclePlant<const N: usize> {
     power: PowerSystem<ConstantLoad, N>,
     escs: [Esc; N],
     air: Air,
+    wind: Option<WindSample>,
     gravity_m_s2: Vec3<World>,
 }
 
@@ -249,8 +251,8 @@ struct Rates<const N: usize> {
 
 impl<const N: usize> VehiclePlant<N> {
     /// The airframe's vehicle, every rotor with the tier and inflow of `choice`, or else those its
-    /// propeller names, in `air` that is still relative to the ground, under standard gravity,
-    /// with its ESCs at `physics_hz`. The duty cycles start at zero.
+    /// propeller names, in `air` that is still until [`VehiclePlant::set_wind`], under standard
+    /// gravity, with its ESCs at `physics_hz`. The duty cycles start at zero.
     ///
     /// # Errors
     ///
@@ -300,6 +302,7 @@ impl<const N: usize> VehiclePlant<N> {
             power: PowerSystem::new(pack, rotors),
             escs,
             air,
+            wind: None,
             gravity_m_s2: Gravity::Standard.acceleration_w(0.0),
         })
     }
@@ -333,6 +336,17 @@ impl<const N: usize> VehiclePlant<N> {
     #[must_use]
     pub const fn air(&self) -> &Air {
         &self.air
+    }
+
+    /// The wind held for the step, if the air is not still.
+    #[must_use]
+    pub const fn wind(&self) -> Option<&WindSample> {
+        self.wind.as_ref()
+    }
+
+    /// Holds `wind` for the next step.
+    pub const fn set_wind(&mut self, wind: WindSample) {
+        self.wind = Some(wind);
     }
 
     /// The duty cycles held for the step.
@@ -408,8 +422,9 @@ impl<const N: usize> VehiclePlant<N> {
         y: &PlantState<N>,
     ) -> Result<VehicleLoads, VehicleError> {
         let speeds = y.power.speeds.map(|speed| speed.speed_rad_s);
+        let (inflow, wind) = (y.inflow.rotors(), self.wind.as_ref());
         self.vehicle
-            .loads_in(state, &speeds, &y.inflow.rotors(), &self.air)
+            .loads_in(state, &speeds, &inflow, &self.air, wind)
     }
 
     /// The rates in state `y`, Eqs. (VEH-2) to (VEH-4) and (VEH-8); `None` when the state or a
