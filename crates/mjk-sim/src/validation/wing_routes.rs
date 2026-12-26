@@ -276,6 +276,7 @@ fn flown(
         airspeed_m_s,
         route: Route::plan(start_m, steps, airspeed_m_s, &ROUTE_LIMITS)
             .map_err(WingRoutesError::Route)?,
+        wind: None,
         assertions: Vec::new(),
     };
     let airframe = aircraft.airframe().map_err(WingRoutesError::Config)?;

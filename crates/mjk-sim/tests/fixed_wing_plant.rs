@@ -9,6 +9,7 @@ use mjk_aero::rotor::RotorTier;
 use mjk_dynamics::{
     Coordinates, LieSystem, RigidBodyCoordinates, RigidBodyState, Rk4, Rkmk4, System, World,
 };
+use mjk_env::wind::{Profile, SteadyWind, WindSample};
 use mjk_env::{Air, G0_M_S2};
 use mjk_math::{Body, Rotation, Vec3, state_hash};
 use mjk_sim::config::{Airframe, load_airframe, sea_level};
@@ -206,6 +207,37 @@ fn tabulated() -> Result<String, Failure> {
     let before = X8.get(..start).ok_or("before")?;
     let after = X8.get(end..).ok_or("after")?;
     Ok(format!("{before}{table}\n{after}"))
+}
+
+/// Another tier's propeller meets the wind at its own hub (#54): the same loads when the wind only
+/// carries the aircraft along, and others in air that turns.
+#[test]
+fn another_rotor_tier_meets_the_wind_at_its_hub() -> Result<(), Failure> {
+    let choice = PropulsorChoice {
+        tier: Some(RotorTier::Table),
+        ..PropulsorChoice::default()
+    };
+    // Above the center of mass, where air that pitches moves forward or back.
+    let raised = swap(&tabulated()?, "[-0.30, 0.0, 0.0]", "[-0.30, 0.0, -0.1]")?;
+    let still = plant(&raised, choice, 1.2)?;
+    let state = flying([18.0, 0.0, 0.0], [0.0; 3], 500.0);
+    let thrust = |own: &FixedWingPlant, y: &FixedWingState| {
+        let loads = own.loads(y);
+        loads.map_or(f64::NAN, |loads| loads.push.propeller.thrust_n)
+    };
+    let steady = SteadyWind::new(9.0, 4.0, 10.0, Profile::Uniform)?;
+    let mut wind = WindSample::steady(steady, 100.0);
+    let mut carried = state;
+    carried.body.velocity += wind.at(Vec3::zero());
+    let mut blown = still.clone();
+    blown.set_wind(wind);
+    let wanted = thrust(&still, &state);
+    assert!((thrust(&blown, &carried) - wanted).abs() < 1e-9);
+    wind.rotation_rad_s = Vec3::new(0.0, 5.0, 0.0);
+    blown.set_wind(wind);
+    let turned = thrust(&blown, &carried);
+    assert!((turned - wanted).abs() > 1e-3, "{turned} N for {wanted} N");
+    Ok(())
 }
 
 #[test]

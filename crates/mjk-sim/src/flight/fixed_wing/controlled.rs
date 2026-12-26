@@ -3,7 +3,9 @@
 //!
 //! On each tick, before the step, reading the true state at its start, the inner loops run if
 //! due, at [`WING_HZ`], and hold their controls until they next run. The surfaces take what they
-//! can give of them, and a control that was cut keeps its loop's integral still.
+//! can give of them, and a control that was cut keeps its loop's integral still. In wind
+//! ([#54](https://github.com/MatthewK84/MJKPhysics/issues/54)) the air at the aircraft is found
+//! first and held for the step.
 
 use mjk_aero::actuator::MAX_SURFACES;
 use mjk_aero::fixed_wing::Deflections;
@@ -14,6 +16,7 @@ use mjk_control::fixed_wing::{
 };
 use mjk_control::multirotor::PilotError;
 use mjk_dynamics::{Clock, Model, Rate, RateError};
+use mjk_env::wind::{WindField, WindSample};
 use mjk_math::{StateHash, StateHasher};
 
 use super::{FixedWingPlant, FixedWingState, HeldInputs};
@@ -42,6 +45,7 @@ pub enum WingMode {
 #[derive(Clone, Debug, PartialEq)]
 pub struct WingFlight {
     plant: FixedWingPlant,
+    wind: Option<WindField>,
     esc: EscState,
     loops: InnerLoops,
     mode: WingMode,
@@ -102,6 +106,7 @@ impl WingFlight {
         });
         Ok(Self {
             plant,
+            wind: None,
             esc,
             loops: InnerLoops::new(gains),
             mode,
@@ -113,6 +118,13 @@ impl WingFlight {
             feedback: WingFeedback::default(),
             cutoff: None,
         })
+    }
+
+    /// Flies in `wind` from the next tick on, starting `height_m` above the ground.
+    pub fn set_wind(&mut self, wind: WindField, height_m: f64) {
+        self.plant
+            .set_wind(WindSample::steady(*wind.steady(), height_m));
+        self.wind = Some(wind);
     }
 
     /// The aircraft.
@@ -248,6 +260,11 @@ impl Model for WingFlight {
     }
 
     fn update(&mut self, clock: &Clock, y: &FixedWingState) {
+        if let Some(wind) = &mut self.wind {
+            let height_m = -y.body.position.z;
+            let sample = wind.step(clock.time_s(), height_m, y.body.velocity);
+            self.plant.set_wind(sample);
+        }
         if self.due.is_due(clock.tick())
             && let Some(now) = wing_state(&self.plant, y)
         {
@@ -272,9 +289,12 @@ impl Model for WingFlight {
 }
 
 impl StateHash for WingFlight {
-    /// The plant's held inputs and cutoff latch, and the throttle.
+    /// The plant's held inputs and cutoff latch, the throttle, and the wind if there is any.
     fn hash_state(&self, hasher: &mut StateHasher) {
         self.plant.hash_state(hasher);
         self.controls.throttle.hash_state(hasher);
+        if let Some(wind) = &self.wind {
+            wind.hash_state(hasher);
+        }
     }
 }

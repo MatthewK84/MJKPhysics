@@ -19,9 +19,9 @@ The motion of the air around one aircraft, in three parts that add up:
 `WindField::step` gives a `WindSample` for each physics step. The sample answers for any point of
 the aircraft, so rotors a meter apart meet different air.
 
-Multirotors fly in it ([Vehicle plant](vehicle.md#wind)) when a
-[scenario](../scenarios.md#wind) asks for it. Fixed-wing aircraft follow with
-[#54](https://github.com/MatthewK84/MJKPhysics/issues/54).
+Multirotors ([Vehicle plant](vehicle.md#wind)) and fixed-wing aircraft
+([Fixed-wing plant](fixed-wing-plant.md#wind)) fly in it when a
+[scenario or route](../scenarios.md#wind) asks for it.
 
 ## Assumptions
 

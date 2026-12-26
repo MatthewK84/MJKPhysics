@@ -135,8 +135,8 @@ A gust has a `time_s` when the vehicle meets it, its peak `velocity_m_s`, `[nort
 - **The seed sets the turbulence**, so a run repeats to the bit.
 - **Hovering is outside the turbulence model's range**, which assumes fast forward flight
   ([Validity range](models/wind.md#validity-range)).
-- **Routes for fixed-wing aircraft take no wind yet**
-  ([#54](https://github.com/MatthewK84/MJKPhysics/issues/54)).
+- **[Routes](#routes-for-fixed-wing-aircraft) take the same table.** A fixed-wing aircraft starts already
+  carried by the steady wind, its nose turned into it. The steady wind there must be slower than the aircraft.
 
 ## Events
 
@@ -200,7 +200,7 @@ pass: position within 0.1 m of (0, 0, 0) m from 29 s to 30 s: worst 0.066 m at 2
 
 ## The examples
 
-The `scenarios/` directory holds six examples, and two
+The `scenarios/` directory holds six examples, and three
 [routes](#routes-for-fixed-wing-aircraft) in `fixed-wing/`. Four fly the example quadrotor with the
 coefficient rotor model and the cascaded PID controller its file names; the others fly the
 [Crazyflie 2.x](validation/crazyflie.md) with its firmware's gains and the
@@ -269,7 +269,7 @@ return_to_launch = { radius_m = 80.0 }
 cross_track = { max_m = 3.0 }
 ```
 
-`name`, `airframe`, `seed`, `duration_s` and `start_m` are as above. The aircraft starts in trimmed flight along
+`name`, `airframe`, `seed`, `duration_s`, `start_m` and `[wind]` are as above. The aircraft starts in trimmed flight along
 its first leg. `airspeed_m_s` is required: the airspeed its controller is designed for, which holds until a step
 gives another.
 
@@ -288,7 +288,7 @@ refused naming it, for example `route[3]`.
 | `height` | `max_m` | Height above or below it, m |
 | `airspeed` | `max_m_s` | Difference from the airspeed asked for, m/s |
 
-Each takes `from_s` and `to_s` as above. The two examples are in `scenarios/fixed-wing/`. The
+Each takes `from_s` and `to_s` as above. The three examples are in `scenarios/fixed-wing/`. The
 [viewer](viewer.md) flies them as `?scenario=fixed-wing/x8-rectangle` and `?scenario=fixed-wing/aerosonde-speeds`.
 
 | Route | Flies | Assertion | Limit | Worst |
@@ -300,6 +300,10 @@ Each takes `from_s` and `to_s` as above. The two examples are in `scenarios/fixe
 | | | cross-track | 1 m | 0.076 m |
 | | | airspeed, 38–42 s | 0.2 m/s | 0.012 m/s |
 | | | airspeed, 75–100 s | 0.2 m/s | 0.016 m/s |
+| `x8-crosswind.toml` (120 s) | The X8 out and back across a turbulent west wind of 9 m/s, and home | cross-track, to 30 s | 3 m | 0.817 m |
+| | | cross-track | 15 m | 11.141 m |
+| | | height | 2 m | 1.038 m |
+| | | airspeed | 1.5 m/s | 0.562 m/s |
 
 ## Times and ticks
 

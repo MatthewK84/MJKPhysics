@@ -20,8 +20,9 @@ and the propeller's own thrust are left to the caller.
 
 1. **Quasi-steady.** The loads depend on the present motion alone. There is no term in the rate of
    change of the angle of attack, and the flow does not remember a stall.
-2. **A uniform wind over the aircraft.** The velocity is that of the center of mass; the rates enter
-   only through the rate derivatives.
+2. **One wind for the whole aircraft.** The velocity is that of the center of mass through the air; the
+   rates enter only through the rate derivatives, and gusts that vary over the aircraft as
+   [rates of the air](fixed-wing-plant.md#wind).
 3. **Moments are about the center of mass.** The sources give their moment coefficients there.
 4. **Small sideslip and small deflections.** Side force and lateral moments are linear in both, and
    every control derivative is constant.

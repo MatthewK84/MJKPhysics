@@ -12,6 +12,7 @@ use serde::Deserialize;
 
 use super::document::{DocumentKind, parse_document};
 use super::scenario::{Assertion, Check, check_named, checked, limit, run_ticks};
+use super::wind::{Wind, WindConfig};
 use crate::analysis::turn_limits;
 use crate::validation::determinism::MASTER_SEED;
 
@@ -40,6 +41,8 @@ pub struct RouteConfig {
     pub airspeed_m_s: f64,
     /// The steps, in order.
     pub route: Vec<RouteStepConfig>,
+    /// The wind; still air if absent.
+    pub wind: Option<WindConfig>,
     /// What the run must show.
     #[serde(default)]
     pub assertions: Vec<RouteAssertionConfig>,
@@ -196,6 +199,8 @@ pub struct RouteScenario {
     pub airspeed_m_s: f64,
     /// The route, planned.
     pub route: Route,
+    /// The wind; still air if none.
+    pub wind: Option<Wind>,
     /// The assertions, in the order written.
     pub assertions: Vec<Assertion>,
 }
@@ -207,7 +212,7 @@ pub struct RouteScenario {
 ///
 /// Returns [`EngineError::Config`] naming the exact field for invalid TOML, an unsupported or
 /// missing header, a missing, unknown or mistyped field, an empty name, a duration that is not
-/// positive or too long, a route that cannot be planned, or an assertion with an unusable limit
+/// positive or too long, a route that cannot be planned, a wind the models refuse, or an assertion with an unusable limit
 /// or window.
 pub fn load_route(document: &str, text: &str) -> Result<RouteScenario, EngineError> {
     let config: RouteConfig = parse_document(document, text, DocumentKind::Route)?;
@@ -228,6 +233,11 @@ impl RouteConfig {
         let steps: Vec<RouteStep> = self.route.iter().map(|step| step.step(start_m)).collect();
         let route = Route::plan(start_m, &steps, self.airspeed_m_s, &ROUTE_LIMITS)
             .map_err(|error| plan_error(document, error))?;
+        let wind = self
+            .wind
+            .as_ref()
+            .map(|wind| wind.resolve(document, self.duration_s))
+            .transpose()?;
         let checks = self.assertions.iter().enumerate();
         let assertions = checks.map(|(index, config)| {
             let path = FieldPath::root().key("assertions").index(index);
@@ -241,6 +251,7 @@ impl RouteConfig {
             start_m,
             airspeed_m_s: self.airspeed_m_s,
             route,
+            wind,
             assertions: assertions.collect::<Result<Vec<Assertion>, EngineError>>()?,
         })
     }

@@ -84,6 +84,7 @@ impl From<FlyError> for Failure {
             FlyError::Rotors { .. }
             | FlyError::Aircraft(_)
             | FlyError::Wind(_)
+            | FlyError::Outblown { .. }
             | FlyError::Command(_) => FailureKind::Config,
             FlyError::Flight(_)
             | FlyError::Rate(_)
