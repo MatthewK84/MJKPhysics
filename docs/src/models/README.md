@@ -24,7 +24,7 @@ planned pages so IDs never collide.
 | Multirotor body aerodynamics and ground effect | `BODY` | [#24](https://github.com/MatthewK84/MJKPhysics/issues/24), [page](body-aero.md) |
 | Vehicle plant | `VEH` | [#114](https://github.com/MatthewK84/MJKPhysics/issues/114), [page](vehicle.md) |
 | Control allocation | `ALLOC` | [#25](https://github.com/MatthewK84/MJKPhysics/issues/25), [page](allocation.md) |
-| Multirotor controllers | `MRC` | [#26](https://github.com/MatthewK84/MJKPhysics/issues/26), [#27](https://github.com/MatthewK84/MJKPhysics/issues/27), [page](flight-control.md) |
+| Multirotor controllers | `MRC` | [#26](https://github.com/MatthewK84/MJKPhysics/issues/26), [#27](https://github.com/MatthewK84/MJKPhysics/issues/27), [#59](https://github.com/MatthewK84/MJKPhysics/issues/59), [page](flight-control.md) |
 | Crazyflie 2.x identification | `CF` | [#29](https://github.com/MatthewK84/MJKPhysics/issues/29), [page](../validation/crazyflie.md) |
 | Holybro X500 V2 | `XV` | [#30](https://github.com/MatthewK84/MJKPhysics/issues/30), [page](../validation/x500.md) |
 | Multirotor validation report | `MR` | [#31](https://github.com/MatthewK84/MJKPhysics/issues/31), [page](../validation/multirotor-report.md) |

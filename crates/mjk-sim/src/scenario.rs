@@ -19,7 +19,8 @@
 //! Without a ground in the scenario, a piloted flight ends when it comes down to height 0.
 //!
 //! A scenario with a `[ground]` ([#57](https://github.com/MatthewK84/MJKPhysics/issues/57)) lets the vehicle
-//! land and stand on it: see [`GroundContact`].
+//! land and stand on it, and one with a `[payload]`
+//! ([#59](https://github.com/MatthewK84/MJKPhysics/issues/59)) carry a load on a rope: see [`Contacts`].
 
 use std::fmt;
 
@@ -28,17 +29,18 @@ use mjk_control::multirotor::{Mode, PilotCommand, PilotError, Trajectory};
 use mjk_core::EngineError;
 use mjk_dynamics::{
     Checkpoint, Checkpoints, Clock, InputLog, Model, Rate, RateError, RecordError, Replay,
-    RigidBodyCoordinates, Rkmk4, World,
+    RigidBodyCoordinates, RigidBodyState, Rkmk4, World,
 };
 use mjk_env::wind::WindError;
-use mjk_math::{StateHash, StateHasher};
+use mjk_math::{Rotation, StateHash, StateHasher};
 
 use crate::config::{
     Action, Airframe, Assertion, Check, Event, RotorChoice, Scenario, rotor_span_m, sea_level,
 };
+use crate::flight::contacts::{CONTACT_CHANNELS, Contacts, ContactsError, standing};
 use crate::flight::fixed_wing::AircraftError;
-use crate::flight::ground::{CONTACT_CHANNELS, GroundContact, GroundError, standing};
 use crate::flight::plant::{PlantState, VehiclePlant};
+use crate::flight::slung::{LOAD_CHANNELS, Slung};
 use crate::flight::vehicle::{Flight, FlightError, OUTER_HZ};
 use crate::log::{ColumnLog, LogError};
 use crate::snapshot::{Moment, Snapshot, check_finite, snapshot, turn};
@@ -142,7 +144,7 @@ pub enum FlyError {
     /// The vehicle cannot fly in the scenario's wind.
     Wind(WindError),
     /// The airframe cannot touch the scenario's ground.
-    Ground(GroundError),
+    Ground(ContactsError),
     /// The wind at the start is not slower than the aircraft, which could not fly its route.
     Outblown {
         /// The wind's speed, m/s.
@@ -262,6 +264,8 @@ pub struct Flown {
     /// Each step that the ground took part in, in
     /// [`CONTACT_CHANNELS`]; none without a ground.
     pub contacts: Option<ColumnLog>,
+    /// The load at [`SAMPLE_HZ`] in [`LOAD_CHANNELS`]; none without one.
+    pub load: Option<ColumnLog>,
     /// One verdict per assertion, in the scenario's order.
     pub verdicts: Vec<Verdict>,
 }
@@ -293,19 +297,32 @@ pub struct Session {
     touchdown: Option<Touchdown>,
 }
 
-/// Puts the scenario's ground under `flight`, and gives the state it starts in: standing on the
+/// The scenario's ground and its load, if it has either.
+fn contacts(scenario: &Scenario, airframe: &Airframe) -> Result<Option<Contacts>, FlyError> {
+    if scenario.ground.is_none() && scenario.payload.is_none() {
+        return Ok(None);
+    }
+    let mut contacts =
+        Contacts::new(airframe, scenario.ground.as_ref()).map_err(FlyError::Ground)?;
+    if let Some(payload) = &scenario.payload {
+        let start = RigidBodyState::at_rest(scenario.start_m, Rotation::identity());
+        contacts.hang(&start, payload).map_err(FlyError::Ground)?;
+    }
+    Ok(Some(contacts))
+}
+
+/// Puts the scenario's ground and load under `flight`, and gives the state it starts in: standing on the
 /// ground with its motors stopped if the scenario says so, and else in trimmed hover.
 fn start(
     flight: &mut Flight<ROTORS>,
     scenario: &Scenario,
     airframe: &Airframe,
 ) -> Result<PlantState<ROTORS>, FlyError> {
-    if let Some(ground) = &scenario.ground {
-        let contact = GroundContact::new(airframe, ground).map_err(FlyError::Ground)?;
-        flight.set_ground(contact);
-        if scenario.lands {
-            flight.stop_when_landed(scenario.trajectory.last_leg_s());
-        }
+    if let Some(contacts) = contacts(scenario, airframe)? {
+        flight.set_contacts(contacts);
+    }
+    if scenario.ground.is_some() && scenario.lands {
+        flight.stop_when_landed(scenario.trajectory.last_leg_s());
     }
     match scenario.ground.as_ref().filter(|ground| ground.standing) {
         None => flight.hover_at(scenario.start_m).map_err(FlyError::Flight),
@@ -362,7 +379,8 @@ impl Session {
             observer: Observer::new(
                 scenario.ticks,
                 &scenario.assertions,
-                scenario.ground.is_some(),
+                scenario.ground.is_some() || scenario.payload.is_some(),
+                scenario.payload.is_some(),
             )?,
             rotor_angles_rad: [0.0; ROTORS],
             commands: InputLog::with_capacity(0),
@@ -460,17 +478,20 @@ impl Session {
         self.world.checkpoint(&mut self.observer.checkpoints)?;
         let clock = self.world.clock();
         let (time_s, body) = (clock.time_s(), &self.world.current().body);
-        let contact = self.world.model().flight.ground();
-        self.observer.note_contact(time_s, contact)?;
+        let contacts = self.world.model().flight.contacts();
+        self.observer.note_contact(time_s, contacts)?;
+        let load = contacts.and_then(Contacts::load);
+        self.observer
+            .note_load(clock.tick(), time_s, load.zip(body.to_state()))?;
         self.observer.observe(clock.tick(), time_s, body, |check| {
-            measure(check, body, &self.trajectory, time_s)
+            measure(check, (body, load), &self.trajectory, time_s)
         })
     }
 
     /// Ends a piloted flight that has come down to height 0, if there is no ground to stand on.
     fn watch_ground(&mut self) {
         let flight = &self.world.model().flight;
-        if flight.pilot().is_none() || flight.ground().is_some() {
+        if flight.pilot().is_none() || flight.contacts().is_some_and(Contacts::has_ground) {
             return;
         }
         let body = &self.world.current().body;
@@ -585,15 +606,17 @@ pub(crate) struct Observer {
     sampler: Rate,
     log: ColumnLog,
     contacts: Option<ColumnLog>,
+    load: Option<ColumnLog>,
     verdicts: Vec<Verdict>,
 }
 
 impl Observer {
-    /// Ready for a run of `ticks` that must show `assertions`, with or without a ground.
+    /// Ready for a run of `ticks` that must show `assertions`, with or without contacts and a load.
     pub(crate) fn new(
         ticks: u64,
         assertions: &[Assertion],
-        has_ground: bool,
+        has_contacts: bool,
+        has_load: bool,
     ) -> Result<Self, FlyError> {
         let checkpoint_rate = Rate::new(PHYSICS_HZ, CHECKPOINT_HZ)?;
         let sampler = Rate::new(PHYSICS_HZ, SAMPLE_HZ)?;
@@ -610,8 +633,9 @@ impl Observer {
             checkpoints: Checkpoints::new(checkpoint_rate, due_on(ticks, checkpoint_rate)),
             sampler,
             log: ColumnLog::new(&CHANNELS, due_on(ticks, sampler)),
-            contacts: has_ground
+            contacts: has_contacts
                 .then(|| ColumnLog::new(&CONTACT_CHANNELS, due_on(ticks, every_tick))),
+            load: has_load.then(|| ColumnLog::new(&LOAD_CHANNELS, due_on(ticks, sampler))),
             verdicts,
         })
     }
@@ -629,6 +653,7 @@ impl Observer {
             final_hash,
             log: self.log.clone(),
             contacts: self.contacts.clone(),
+            load: self.load.clone(),
             verdicts: self.verdicts.clone(),
         }
     }
@@ -637,11 +662,25 @@ impl Observer {
     pub(crate) fn note_contact(
         &mut self,
         time_s: f64,
-        contact: Option<&GroundContact>,
+        contact: Option<&Contacts>,
     ) -> Result<(), FlyError> {
         let row = contact.and_then(|ground| ground.row(time_s));
         if let Some((log, row)) = self.contacts.as_mut().zip(row) {
             log.push(&row)?;
+        }
+        Ok(())
+    }
+
+    /// Logs the load under a vehicle in the state beside it if a sample is due.
+    fn note_load(
+        &mut self,
+        tick: u64,
+        time_s: f64,
+        load: Option<(&Slung, RigidBodyState)>,
+    ) -> Result<(), FlyError> {
+        let due = load.filter(|_| self.sampler.is_due(tick));
+        if let Some((log, (own, vehicle))) = self.load.as_mut().zip(due) {
+            log.push(&own.row(time_s, &vehicle))?;
         }
         Ok(())
     }
@@ -674,15 +713,21 @@ fn due_on(ticks: u64, rate: Rate) -> usize {
     usize::try_from(ticks / every + 1).unwrap_or(usize::MAX)
 }
 
-/// The value `check` limits, in its unit, for the state `body` at `time_s`; infinite if the
+/// The value `check` limits, in its unit, for the state `body` and what hangs from it at `time_s`; infinite if the
 /// state is not finite, and for a route's checks, which a scenario file cannot ask for.
-fn measure(check: Check, body: &RigidBodyCoordinates, trajectory: &Trajectory, time_s: f64) -> f64 {
+fn measure(
+    check: Check,
+    (body, load): (&RigidBodyCoordinates, Option<&Slung>),
+    trajectory: &Trajectory,
+    time_s: f64,
+) -> f64 {
     let Some(state) = body.to_state() else {
         return f64::INFINITY;
     };
     let value = match check {
         Check::Tracking { .. } => (state.position_m - trajectory.sample(time_s).position_m).norm(),
         Check::Tilt { .. } => tilt_deg(&state),
+        Check::Swing { .. } => load.map_or(f64::INFINITY, |own| own.swing_deg(&state)),
         Check::Position { at_m, .. } => (state.position_m - at_m).norm(),
         Check::CrossTrack { .. } | Check::Height { .. } | Check::Airspeed { .. } => f64::INFINITY,
     };

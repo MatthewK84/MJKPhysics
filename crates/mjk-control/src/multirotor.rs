@@ -4,7 +4,9 @@
 //! attitude → tilt-prioritized attitude P → body-rate PID → moment. The geometric controller
 //! ([#27](https://github.com/MatthewK84/MJKPhysics/issues/27)), Eqs. (MRC-9) to (MRC-17), tracks
 //! a trajectory on SE(3) in one loop, with the attitude, body rates and angular acceleration of
-//! its flat outputs fed forward.
+//! its flat outputs fed forward. Under either a slung load's swing can be damped, Eqs.
+//! (MRC-18) and (MRC-19)
+//! ([#59](https://github.com/MatthewK84/MJKPhysics/issues/59)).
 //!
 //! Every loop works in acceleration units, so its gains are bandwidths that carry over between
 //! airframes; the vehicle's mass and inertia turn the result into thrust and moment for the
@@ -21,6 +23,7 @@ mod pid;
 mod pilot;
 mod position;
 mod rate;
+mod swing;
 mod trajectory;
 mod velocity;
 
@@ -37,6 +40,7 @@ pub use pid::{Pid, PidGains};
 pub use pilot::{MAX_ACRO_RATE_RAD_S, Pilot, PilotCommand, PilotError, STOPPED_M_S, Sticks};
 pub use position::{PositionGains, velocity_for_position};
 pub use rate::RateLoop;
+pub use swing::{SlungLoad, damp_swing};
 pub use trajectory::{
     AxisRun, FigureEight, HERMITE, MAX_POINTS, MAX_TURNS, MIN_SEGMENT_S, ORBIT_STEP_RAD,
     Polynomial7, Primitive, SNAP_COST, STOP_FACTOR, SnapError, Trajectory, TrajectoryError,

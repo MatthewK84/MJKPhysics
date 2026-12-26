@@ -29,6 +29,7 @@ mod launch;
 mod mass;
 mod page;
 mod parameter;
+mod payload;
 mod plausibility;
 mod propulsion;
 mod reader;
@@ -66,6 +67,7 @@ pub use parameter::{
     ConfigWarning, Format, MISSING_UNIT, Parameter, ParameterRecord, Resolver, Value, plain,
     significant,
 };
+pub use payload::{Payload, PayloadConfig};
 pub use plausibility::{COPLANAR_M, check_rotors, thrust_to_weight};
 pub use propulsion::{
     Battery, BatteryConfig, Braking, Esc, EscConfig, Motor, MotorConfig, OcvPointConfig, Supply,

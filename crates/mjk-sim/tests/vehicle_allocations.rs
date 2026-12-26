@@ -36,6 +36,7 @@ const EXAMPLE: &str = include_str!("../../../airframes/example-quadrotor.toml");
 
 const SQUARE: &str = include_str!("../../../scenarios/square.toml");
 
+const SLUNG: &str = include_str!("../../../scenarios/x500-slung-load.toml");
 const LANDING: &str = include_str!("../../../scenarios/x500-landing.toml");
 
 const X500: &str = include_str!("../../../airframes/holybro-x500-v2.toml");
@@ -89,6 +90,7 @@ fn main() {
     session_steps(&airframe);
     wing_steps();
     landing_steps();
+    slung_steps();
     controlled_wing_steps();
 }
 
@@ -204,6 +206,28 @@ fn landing_steps() {
     let rows = flown.contacts.map_or(0, |contacts| contacts.rows());
     assert!(rows > 500, "{rows} steps on the ground");
     println!("vehicle_allocations: 3000 ticks of landing with no allocation");
+}
+
+/// 3000 ticks of the X500 as it carries a load on a rope (#59).
+fn slung_steps() {
+    let scenario = load_scenario("slung.toml", SLUNG);
+    let airframe = load_airframe("holybro-x500-v2.toml", X500);
+    assert!(scenario.is_ok() && airframe.is_ok(), "the files load");
+    let (Ok(scenario), Ok(loaded)) = (scenario, airframe) else {
+        return;
+    };
+    let session = Session::new(&scenario, &loaded.airframe);
+    assert!(session.is_ok(), "the load can be flown");
+    let Ok(mut session) = session else { return };
+    let before = allocations();
+    for _ in 0..3000 {
+        assert!(session.step(1).is_ok(), "the load flies");
+    }
+    let during = allocations() - before;
+    assert_eq!(during, 0, "3000 ticks with a load allocated {during} times");
+    let flown = session.flown();
+    assert_eq!(flown.load.map_or(0, |load| load.rows()), 301);
+    println!("vehicle_allocations: 3000 ticks with a load with no allocation");
 }
 
 /// 100 steps of the controlled vehicle with its rotors' induced flow as a state (#109).

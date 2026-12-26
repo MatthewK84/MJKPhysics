@@ -1,7 +1,7 @@
 # Ropes and joints
 
 - **Issue:** [#59](https://github.com/MatthewK84/MJKPhysics/issues/59)
-- **Code:** `mjk_contact::{ContactWorld::add_joint, Joint, JointEnd}`
+- **Code:** `mjk_contact::{ContactWorld::add_joint, Joint, JointEnd}`, `mjk_sim::flight::slung::Slung`
 - **Equation prefix:** `JNT`
 
 ## Summary
@@ -15,6 +15,9 @@ that a load on a rope can land, or a hinged leg can stand. A joint acts twice in
 method does. The first impulse is sought so that the ends are together *where the step ends*. The second, once
 the bodies have moved, takes away the speed at which the ends would part *there*. Joints therefore do not drift
 and need no spring to pull them back, and a pendulum keeps its energy.
+
+A scenario's [`[payload]`](../scenarios.md#slung-loads) hangs a load on a rope under a multirotor. The controller can
+[damp its swing](flight-control.md#slung-loads).
 
 ## Assumptions
 
@@ -110,6 +113,17 @@ free. At one it is stopped by a turning impulse $`\mu`$ about the axis, as the r
 \qquad\text{(JNT-8)}
 ```
 
+### A slung load
+
+The load is a body of its own, on a rope from the vehicle. Until the rope pulls it falls freely. Its center of mass
+hangs a length $`L`$ below the vehicle's end: the rope, and for a box, whose rope is tied to the middle of its top, half
+its height. The box is solid. With its sides $`a`$ forward, $`b`$ right and $`c`$ down:
+
+```math
+\mathbf J = \frac{m}{12}\,\operatorname{diag}\!\left(b^2 + c^2,\ a^2 + c^2,\ a^2 + b^2\right)
+\qquad\text{(JNT-9)}
+```
+
 ## Parameters
 
 | Joint | Parameter | Unit |
@@ -123,6 +137,7 @@ A scene has room for 32 joints.
 
 ## Limits
 
+- **A slung load feels no air:** neither its own drag, nor the wind, nor the rotors' wash.
 - **Long chains with a heavy end** converge slowly: with eight links and a weight 20 times theirs, the joints open by up
   to 0.2 mm while it swings.
 - **A snatch takes one step,** so its force depends on the step: only its impulse means anything.
@@ -142,6 +157,10 @@ A scene has room for 32 joints.
 - **Two weights on two ropes** swing at both natural frequencies, $`\omega^2 = (2\mp\sqrt 2)\,g/L`$.
 - **Hinges** keep their axis to $`10^{-9}`$ when pushed aside, stop at their limits, and carry there exactly the moment
   that presses them on.
+
+`crates/mjk-sim/tests/slung_load.rs`: a load hangs still under a hovering vehicle and the rope carries its weight, a box
+can be set down on the ground and the vehicle stays where it is, and seven seconds after a push the swing is
+less than a fifth, with a damping ratio of 0.3, of what it is without, under either controller.
 
 ## References
 
