@@ -29,6 +29,28 @@ pub const MAX_ITERATIONS: u32 = 50;
 /// The change of speed below which the impulses count as found, m/s.
 const FOUND_M_S: f64 = 1e-7;
 
+/// How a surface gives way, such as a landing leg's: a spring and a damper at each point where it is
+/// touched, Eq. (CON-11).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Spring {
+    /// Force for each meter that it is pressed in, N/m.
+    pub stiffness_n_m: f64,
+    /// Force for each meter per second at which it is pressed in, N·s/m.
+    pub damping_n_s_m: f64,
+}
+
+impl Spring {
+    /// Two springs that press on each other: their shares of the way add up.
+    #[must_use]
+    pub fn with(self, other: Self) -> Self {
+        let both = |one: f64, second: f64| one * second / (one + second);
+        Self {
+            stiffness_n_m: both(self.stiffness_n_m, other.stiffness_n_m),
+            damping_n_s_m: both(self.damping_n_s_m, other.damping_n_s_m),
+        }
+    }
+}
+
 /// What a surface is made of.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Material {
@@ -36,16 +58,23 @@ pub struct Material {
     pub friction: f64,
     /// The share of the speed at which it is hit that it gives back, from 0 to 1.
     pub restitution: f64,
+    /// How it gives way; none if it is hard. What a spring gives back depends on its damping alone,
+    /// and not on the restitution.
+    pub spring: Option<Spring>,
 }
 
 impl Material {
-    /// Two materials against each other: the geometric mean of the frictions, and the greater
-    /// restitution.
+    /// Two materials against each other: the geometric mean of the frictions, the greater
+    /// restitution, and the springs of both.
     #[must_use]
     pub fn with(self, other: Self) -> Self {
         Self {
             friction: (self.friction * other.friction).sqrt(),
             restitution: self.restitution.max(other.restitution),
+            spring: match (self.spring, other.spring) {
+                (Some(one), Some(second)) => Some(one.with(second)),
+                (one, second) => one.or(second),
+            },
         }
     }
 }

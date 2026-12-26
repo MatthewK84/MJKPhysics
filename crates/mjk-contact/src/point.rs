@@ -6,7 +6,7 @@ use mjk_math::{Vec3, World};
 
 use crate::body::Mover;
 use crate::manifold::{Contact, Feature};
-use crate::scene::Material;
+use crate::scene::{Material, Spring};
 
 /// The fastest that a contact pushes overlapping bodies apart, m/s.
 const PUSH_OUT_M_S: f64 = 3.0;
@@ -57,6 +57,17 @@ impl Softness {
         let stiffness = turn * resistance;
         Self {
             rate_1_s: turn / (resistance * dt_s),
+            share: stiffness / (1.0 + stiffness),
+            release: 1.0 / (1.0 + stiffness),
+        }
+    }
+
+    /// `spring` pressed by a mass of `mass_kg` for a step of `dt_s`, Eq. (CON-11).
+    fn of(spring: Spring, mass_kg: f64, dt_s: f64) -> Self {
+        let resistance = spring.damping_n_s_m + dt_s * spring.stiffness_n_m;
+        let stiffness = dt_s * resistance / mass_kg;
+        Self {
+            rate_1_s: spring.stiffness_n_m / resistance,
             share: stiffness / (1.0 + stiffness),
             release: 1.0 / (1.0 + stiffness),
         }
@@ -248,23 +259,31 @@ impl Point {
             return 0.0;
         };
         let gap_m = self.gap_now_m([one, other]);
-        // What this step did not bring together is for the next one to stop.
-        if soft.is_none() && gap_m > 0.0 && !self.is_pushing() {
-            return 0.0;
-        }
-        let (wanted_m_s, softness) = match soft {
-            _ if gap_m > 0.0 => (-gap_m / dt_s, RIGID),
-            Some(softness) => ((-gap_m * softness.rate_1_s).min(PUSH_OUT_M_S), softness),
-            None => (0.0, RIGID),
+        let is_apart = gap_m > 0.0;
+        let (wanted_m_s, softness) = match (soft, self.material.spring) {
+            // The speed that a spring gives is the bodies' own.
+            (None, Some(_)) => return 0.0,
+            // What this step did not bring together is for the next one to stop.
+            (None, None) if is_apart && !self.is_pushing() => return 0.0,
+            // It pushes once it is pressed in: until then any speed will do.
+            (Some(_), Some(_)) if is_apart => (f64::NEG_INFINITY, RIGID),
+            (Some(_), Some(spring)) => {
+                let give = Softness::of(spring, self.normal.mass_kg, dt_s);
+                (-gap_m * give.rate_1_s, give)
+            }
+            _ if is_apart => (-gap_m / dt_s, RIGID),
+            (Some(hard), None) => ((-gap_m * hard.rate_1_s).min(PUSH_OUT_M_S), hard),
+            (None, None) => (0.0, RIGID),
         };
         let slid = self.rub([&mut *one, &mut *other]);
         slid.max(self.press([one, other], wanted_m_s, softness))
     }
 
-    /// True if the bodies bounce here: they met fast enough, and touched.
+    /// True if the bodies bounce here: they are hard, met fast enough, and touched.
     pub fn bounces(&self) -> bool {
         let is_fast = self.parting_m_s.total_cmp(&-BOUNCE_M_S).is_lt();
-        self.is_pushing() && is_fast && self.material.restitution.total_cmp(&0.0).is_gt()
+        let is_hard = self.material.spring.is_none();
+        self.is_pushing() && is_hard && is_fast && self.material.restitution.total_cmp(&0.0).is_gt()
     }
 
     /// Makes the bodies part at the share of the speed they met at that the material gives back,
@@ -278,7 +297,7 @@ impl Point {
 
 #[cfg(test)]
 pub mod tests {
-    use super::{Key, Material, Point, RIGID, Softness, across};
+    use super::{Key, Material, Point, RIGID, Softness, Spring, across};
     use crate::body::Mover;
     use crate::manifold::{Contact, Feature};
     use mjk_dynamics::RigidBodyState;
@@ -310,6 +329,7 @@ pub mod tests {
         let material = Material {
             friction: 0.5,
             restitution: 0.0,
+            spring: None,
         };
         let up = Vec3::new(0.0, 0.0, -1.0);
         Point::new(
@@ -369,5 +389,18 @@ pub mod tests {
         assert!((slowed_m_s - 0.7).abs() < 1e-14, "{slowed_m_s}");
         let [_, moving] = movers;
         assert!((moving.velocity_m_s.x - 0.5).abs() < 1e-14, "{moving:?}");
+    }
+
+    #[test]
+    fn a_spring_gives_way_less_to_a_lighter_body() {
+        let spring = Spring {
+            stiffness_n_m: 1000.0,
+            damping_n_s_m: 20.0,
+        };
+        // c + hk = 21 N·s/m, and h·21/m = 0.0105 for 2 kg.
+        let soft = Softness::of(spring, 2.0, 1e-3);
+        assert!((soft.rate_1_s - 1000.0 / 21.0).abs() < 1e-12);
+        assert!((soft.share - 0.0105 / 1.0105).abs() < 1e-15);
+        assert!((soft.release - 1.0 / 1.0105).abs() < 1e-15);
     }
 }

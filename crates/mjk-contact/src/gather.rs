@@ -300,6 +300,7 @@ mod tests {
     const PLAIN: Material = Material {
         friction: 0.5,
         restitution: 0.0,
+        spring: None,
     };
 
     fn sphere(radius_m: f64, at_m: [f64; 3]) -> Fixture {

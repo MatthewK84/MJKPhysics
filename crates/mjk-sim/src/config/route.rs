@@ -245,6 +245,11 @@ impl RouteConfig {
             .transpose()?;
         let ground = self.ground.as_ref();
         let ground = ground.map(|own| own.resolve(document)).transpose()?;
+        if ground.is_some_and(|own| own.standing) {
+            let path = FieldPath::root().key("ground").key("standing");
+            let reason = "only a multirotor starts standing; a route starts in flight";
+            return Err(EngineError::config(document, path, reason));
+        }
         let checks = self.assertions.iter().enumerate();
         let assertions = checks.map(|(index, config)| {
             let path = FieldPath::root().key("assertions").index(index);

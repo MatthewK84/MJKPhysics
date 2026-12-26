@@ -1,7 +1,8 @@
 # Contact solver
 
-- **Issue:** [#57](https://github.com/MatthewK84/MJKPhysics/issues/57)
-- **Code:** `mjk_contact::{ContactWorld, Material, SolveReport, Touch}`
+- **Issues:** [#57](https://github.com/MatthewK84/MJKPhysics/issues/57),
+  [#58](https://github.com/MatthewK84/MJKPhysics/issues/58)
+- **Code:** `mjk_contact::{ContactWorld, Material, SolveReport, Spring, Touch}`
 - **Equation prefix:** `CON`
 
 ## Summary
@@ -30,7 +31,10 @@ integrator flies the step, and the solver corrects its end.
 3. **Restitution is Newton's:** the bodies part at a fixed share of the speed at which they met.
 4. **A contact force acts through a whole step,** from its start. The error is one step of the
    motion: half a millimeter at 1 m/s and 1 kHz.
-5. **The contact's softness is numerical,** and not that of tires, foam or turf.
+5. **A hard contact's softness is numerical,** and not that of foam or turf. Landing legs have
+   [springs](#springy-surfaces) of their own.
+6. **A leg's spring is linear,** straight, and without mass. Each point where the leg is touched has a whole
+   one, so a skid that lies on the ground at both ends is twice as stiff as one that touches at one end.
 
 ## Equations
 
@@ -87,6 +91,22 @@ $`\omega_c`$ and damping ratio $`\zeta`$:
 This is Catto's soft step. After the bodies have moved, the passes are made again with $`w=0`$ for overlaps:
 the speed that pushed them out is not their own, and is taken away. Where the first passes found nothing to push
 and a gap is left, the next step finds the impulse.
+
+### Springy surfaces
+
+A surface can have a stiffness $`k`$ and a damping $`c`$, as landing legs do. It pushes only once it is pressed
+in, and never pulls. The force at the end of the step acts through the whole step,
+
+```math
+\lambda = \max\!\left(0,\ -h\left[k\,(g + h\,v_n) + c\,v_n\right]\right)
+\quad\Longleftrightarrow\quad
+\beta=\frac{k}{c+hk},\qquad s=\frac{h\,(c+hk)}{m_e}
+\qquad\text{(CON-11)}
+```
+
+in CON-4 and CON-5, without the limit on $`w`$. This is stable for any stiffness, and adds the damping of a
+damper of $`hk/2`$. The speed a spring gives is the body's own and is kept, and the restitution does not
+count. Two springs that meet share the way: $`1/k=1/k_1+1/k_2`$, and the same for $`c`$.
 
 ### Friction
 
@@ -148,6 +168,8 @@ and the same for the turning at the body's farthest point.
   and the report counts them.
 - **Masses that are not too unlike.** A heavy body on a light one converges slowly, a known weakness of the
   method: the report's residual shows it.
+- **Slopes that tip the vehicle.** The controller holds the vehicle level until its motors stop, and it then drops
+  onto its downhill legs. With its estimated springs the X500 tips over there on 15°, across the short side of its skids.
 - **Several impacts at once** are resolved one after the other. Newton's cradle does not come out right.
 
 ## Parameters
@@ -172,6 +194,8 @@ and the same for the turning at the body's farthest point.
 - **Coulomb's law.** On a slope of 0.4 rad a box holds at a coefficient just above $`\tan 0.4`$, and slides at
   $`g(\sin 0.4-\mu\cos 0.4)`$ below it, to 0.1 mm/s after a second, in three directions.
 - **Restitution.** A ball dropped from 1 m rises to $`e^2`$ m, to 0.5 %, for $`e`$ from 0.3 to 1.
+- **Springs.** A ball of 1 kg on 1 kN/m sinks in by $`mg/k`$, to 1 µm. Let go, it swings in half the period
+  $`\pi\sqrt{m/k}`$ and to twice that depth, to 3 %. A better damped spring throws it back less.
 - **Rolling.** A ball that starts by sliding ends up rolling at 5/7 of its speed, to 0.1 mm/s.
 - **Momentum** is kept to $`10^{-9}`$ when balls collide off center, and they leave at a right angle.
 - **Thin walls.** A box at 20 m/s, 20 mm a step, stops at a wall of 1 mm.
@@ -181,7 +205,11 @@ and the same for the turning at the body's farthest point.
 `crates/mjk-sim/tests/ground_contact.rs`, with whole aircraft:
 
 - **Landing gear.** The example quadrotor, the X500 and the Crazyflie fall 0.5 m and stand on their gear, at the
-  height it is drawn, to 0.1 mm, then fly off again. One on its back rests on its motors.
+  height it is drawn, less the millimeter or less by which it gives way, then fly off again. One on its back rests on its motors.
+- **The criterion of #58.** On a slope 5 % less steep than their friction angle all three rest, whichever side is
+  uphill. On one 5 % steeper they slide, at Coulomb's $`g(\sin\theta-\mu\cos\theta)`$ to 2 %.
+- **Slopes.** `scenarios/x500-slope.toml` starts the X500 on a slope of 10° with its motors stopped, flies it up the
+  slope, and lands it there. It ends standing square to the slope.
 - **Bellies.** The Aerosonde and the X8 come down at trim speed with the throttle closed, slide and stop, the right way up.
 - **Free flight** is the same to the last bit with ground below as without.
 

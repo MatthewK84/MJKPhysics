@@ -1,7 +1,9 @@
 //! Bodies at rest stay at rest, sliding ones stop where Coulomb says, and falling ones bounce as
 //! high as their material allows ([#57](https://github.com/MatthewK84/MJKPhysics/issues/57)).
 
-use mjk_contact::{BodyId, ContactWorld, Fixture, HeightField, Material, Shape, SolveReport};
+use mjk_contact::{
+    BodyId, ContactWorld, Fixture, HeightField, Material, Shape, SolveReport, Spring,
+};
 use mjk_dynamics::RigidBodyState;
 use mjk_dynamics::mass::MassProperties;
 use mjk_math::{Body, EulerAngles, Mat3, Part, Rotation, StateHash, StateHasher, Vec3, World};
@@ -23,6 +25,7 @@ const fn material(friction: f64, restitution: f64) -> Material {
     Material {
         friction,
         restitution,
+        spring: None,
     }
 }
 
@@ -590,6 +593,107 @@ fn a_scene_has_its_limits() -> Result<(), Failure> {
     assert_eq!(report.points, 256);
     assert!(report.dropped > 0, "{report:?}");
     Ok(())
+}
+
+/// A ball of 1 kg on a spring of 1 kN/m sinks in as far as Hooke's law says, swings at the period
+/// of a mass on a spring, and does not leave the ground's friction behind.
+#[test]
+fn a_ball_on_a_spring_sinks_and_swings() -> Result<(), Failure> {
+    let springy = |damping_n_s_m: f64| Material {
+        spring: Some(Spring {
+            stiffness_n_m: 1000.0,
+            damping_n_s_m,
+        }),
+        ..material(0.5, 0.9)
+    };
+    let mut damped = on_flat_ground(material(0.5, 0.0));
+    let above = resting([0.0, 0.0, -0.1], Rotation::identity());
+    add_ball(&mut damped, springy(20.0), above)?;
+    for _ in 0..2000 {
+        damped.step();
+    }
+    let sag_m = damped.state(0)?.position_m.z + 0.1;
+    assert!((sag_m - 1e-3 * GRAVITY_M_S2).abs() < 1e-6, "{sag_m}");
+
+    // Let go where the spring first touches, a ball sinks to twice that and comes back. One step
+    // of 1 ms takes little from so slow a swing.
+    let mut swinging = on_flat_ground(material(0.5, 0.0));
+    add_ball(&mut swinging, springy(0.0), above)?;
+    let mut lowest = (0_u32, 0.0_f64);
+    for tick in 1..=200 {
+        swinging.step();
+        let depth_m = swinging.state(0)?.position_m.z + 0.1;
+        lowest = if depth_m > lowest.1 {
+            (tick, depth_m)
+        } else {
+            lowest
+        };
+    }
+    let half_period_s = core::f64::consts::PI / 1000.0_f64.sqrt();
+    assert!(
+        (f64::from(lowest.0) * DT_S - half_period_s).abs() < 3e-3,
+        "{lowest:?}"
+    );
+    assert!(
+        (lowest.1 / (2e-3 * GRAVITY_M_S2) - 1.0).abs() < 0.03,
+        "{lowest:?}"
+    );
+    Ok(())
+}
+
+/// A leg that is damped less throws a body back higher; its restitution does not count.
+#[test]
+fn a_spring_gives_back_what_its_damper_leaves() -> Result<(), Failure> {
+    let rise_m = |damping_n_s_m: f64| -> Result<f64, Failure> {
+        let mut scene = on_flat_ground(material(0.5, 0.0));
+        let spring = Spring {
+            stiffness_n_m: 10_000.0,
+            damping_n_s_m,
+        };
+        let leg = Material {
+            spring: Some(spring),
+            ..material(0.5, 1.0)
+        };
+        add_ball(
+            &mut scene,
+            leg,
+            resting([0.0, 0.0, -0.2], Rotation::identity()),
+        )?;
+        let mut top_m = 0.0_f64;
+        for tick in 0..400 {
+            scene.step();
+            let height_m = -scene.state(0)?.position_m.z - 0.1;
+            top_m = if tick > 160 {
+                top_m.max(height_m)
+            } else {
+                top_m
+            };
+        }
+        Ok(top_m)
+    };
+    // Damping ratios of 0.1 and 0.5. The exact motion rises to 51.4 mm and 3.4 mm; the step of 1 ms
+    // adds 0.05 to both ratios.
+    let (loose_m, tight_m) = (rise_m(20.0)?, rise_m(100.0)?);
+    assert!((0.036..0.0514).contains(&loose_m), "{loose_m}");
+    assert!((0.002..0.0034).contains(&tight_m), "{tight_m}");
+    Ok(())
+}
+
+#[test]
+fn springs_add_up_the_way_they_give() {
+    let spring = |stiffness_n_m: f64, damping_n_s_m: f64| Material {
+        spring: Some(Spring {
+            stiffness_n_m,
+            damping_n_s_m,
+        }),
+        ..Material::default()
+    };
+    let hard = Material::default();
+    let (one, other) = (spring(300.0, 20.0), spring(600.0, 5.0));
+    assert_eq!(one.with(other), spring(200.0, 4.0));
+    assert_eq!(one.with(hard), one);
+    assert_eq!(hard.with(one), one);
+    assert_eq!(hard.with(hard), hard);
 }
 
 #[test]

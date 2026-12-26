@@ -29,6 +29,9 @@ pub const MAX_DURATION_S: f64 = 600.0;
 /// rounding error of a time times the rate, and far below a tick.
 const TICK_TOLERANCE: f64 = 1e-6;
 
+/// How far from the ground the start of a standing vehicle may be written, m.
+const ON_GROUND_M: f64 = 0.01;
+
 /// The largest whole number of ticks a time may become.
 const MAX_TICKS: f64 = 1e12;
 
@@ -249,6 +252,8 @@ pub struct Scenario {
     pub start_m: Vec3<World>,
     /// The mission, planned.
     pub trajectory: Trajectory,
+    /// True if the mission ends with a landing.
+    pub lands: bool,
     /// The wind; still air if none.
     pub wind: Option<Wind>,
     /// The ground the vehicle can touch, if there is any.
@@ -413,7 +418,11 @@ impl ScenarioConfig {
         let rotor_tier = rotor_tier(document, self.rotor_model.as_deref())?;
         let start_m = Vec3::from_array(self.start_m);
         let steps: Vec<Primitive> = self.mission.iter().map(StepConfig::primitive).collect();
-        let trajectory = Trajectory::plan(start_m, 0.0, &steps, self.cruise_m_s)
+        let ground = self.ground.as_ref();
+        let ground = ground.map(|own| own.resolve(document)).transpose()?;
+        check_standing(document, ground.as_ref(), start_m)?;
+        let rise = ground.map_or([0.0; 2], |own| own.rise);
+        let trajectory = Trajectory::plan_over(rise, start_m, 0.0, &steps, self.cruise_m_s)
             .map_err(|error| plan_error(document, &error))?;
         check_long_enough(document, self.duration_s, trajectory.duration_s())?;
         let wind = self
@@ -421,8 +430,6 @@ impl ScenarioConfig {
             .as_ref()
             .map(|wind| wind.resolve(document, self.duration_s))
             .transpose()?;
-        let ground = self.ground.as_ref();
-        let ground = ground.map(|own| own.resolve(document)).transpose()?;
         Ok(Scenario {
             name: self.name.clone(),
             airframe: self.airframe.clone(),
@@ -433,12 +440,32 @@ impl ScenarioConfig {
             ticks,
             start_m,
             trajectory,
+            lands: matches!(steps.last(), Some(Primitive::Land)),
             wind,
             ground,
             events: events(document, &self.events, self.duration_s)?,
             assertions: assertions(document, &self.assertions, self.duration_s)?,
         })
     }
+}
+
+/// A vehicle that starts standing has to start on the ground.
+fn check_standing(
+    document: &str,
+    ground: Option<&Ground>,
+    start_m: Vec3<World>,
+) -> Result<(), EngineError> {
+    let Some(own) = ground.filter(|own| own.standing) else {
+        return Ok(());
+    };
+    let down_m = -own.height_m(start_m);
+    if (start_m.z - down_m).abs() <= ON_GROUND_M {
+        return Ok(());
+    }
+    let path = FieldPath::root().key("start_m").index(2);
+    let reason =
+        format!("a vehicle that starts standing starts on the ground, here at {down_m:.3}");
+    Err(EngineError::config(document, path, reason))
 }
 
 pub(super) fn check_named(document: &str, field: &str, value: &str) -> Result<(), EngineError> {

@@ -46,10 +46,11 @@ const UNKNOWN: FlatOutput = FlatOutput {
     yaw_acceleration_rad_s2: f64::NAN,
 };
 
-/// One step of a mission. World axes are north, east, down, and the ground is `z = 0`.
+/// One step of a mission. World axes are north, east, down, and the ground is `z = 0` or, for
+/// [`Trajectory::plan_over`], a slope.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Primitive {
-    /// Climb, or descend, straight to `altitude_m` above the ground, and stop there.
+    /// Climb, or descend, straight to `altitude_m` above the ground there, and stop.
     Takeoff {
         /// Height above the ground, m.
         altitude_m: f64,
@@ -223,13 +224,29 @@ impl Trajectory {
         mission: &[Primitive],
         cruise_m_s: f64,
     ) -> Result<Self, TrajectoryError> {
+        Self::plan_over([0.0; 2], start_m, start_yaw_rad, mission, cruise_m_s)
+    }
+
+    /// As [`Trajectory::plan`] over a slope through the world's origin that rises by
+    /// `rise[0]` for each meter north and `rise[1]` for each meter east.
+    ///
+    /// # Errors
+    ///
+    /// As [`Trajectory::plan`].
+    pub fn plan_over(
+        rise: [f64; 2],
+        start_m: Vec3<World>,
+        start_yaw_rad: f64,
+        mission: &[Primitive],
+        cruise_m_s: f64,
+    ) -> Result<Self, TrajectoryError> {
         if !start_m.is_finite() || !start_yaw_rad.is_finite() {
             return Err(TrajectoryError::Start);
         }
         if !cruise_m_s.is_finite() || cruise_m_s <= 0.0 {
             return Err(TrajectoryError::Cruise { value: cruise_m_s });
         }
-        let knots = lay_out(start_m, start_yaw_rad, mission)?;
+        let knots = lay_out(rise, start_m, start_yaw_rad, mission)?;
         let timing = segment_durations(&knots, cruise_m_s);
         let pieces = assemble(&knots, &timing)?;
         let (end_m, end_yaw_rad) = knots.last().map_or((start_m, start_yaw_rad), |knot| {
@@ -276,6 +293,12 @@ impl Trajectory {
         self.duration_s
     }
 
+    /// When its last leg starts, s: the descent, for a mission that ends with a landing.
+    #[must_use]
+    pub fn last_leg_s(&self) -> f64 {
+        self.pieces.last().map_or(0.0, Piece::start_s)
+    }
+
     /// Where it ends, at rest.
     #[must_use]
     pub const fn end(&self) -> FlatOutput {
@@ -302,6 +325,7 @@ fn unwrapped(from: f64, target: f64) -> f64 {
 /// The points a mission passes through or stops at, from the start, which is a stop,
 /// Eq. (TRAJ-9).
 fn lay_out(
+    rise: [f64; 2],
     start_m: Vec3<World>,
     start_yaw_rad: f64,
     mission: &[Primitive],
@@ -313,7 +337,7 @@ fn lay_out(
         dwell_s: 0.0,
     }];
     for (index, primitive) in mission.iter().enumerate() {
-        add_primitive(&mut knots, *primitive)
+        add_primitive(&mut knots, rise, *primitive)
             .map_err(|reason| TrajectoryError::Primitive { index, reason })?;
         if knots.len() > MAX_POINTS {
             return Err(TrajectoryError::TooManyPoints);
@@ -326,11 +350,16 @@ fn lay_out(
 }
 
 /// Adds one primitive's points to `knots`, which is never empty.
-fn add_primitive(knots: &mut Vec<Knot>, primitive: Primitive) -> Result<(), &'static str> {
+fn add_primitive(
+    knots: &mut Vec<Knot>,
+    [north, east]: [f64; 2],
+    primitive: Primitive,
+) -> Result<(), &'static str> {
     let Some(last) = knots.last_mut() else {
         return Ok(());
     };
     let from = *last;
+    let ground_m = north * from.position_m.x + east * from.position_m.y;
     let stop_at = |position_m: Vec3<World>| Knot {
         position_m,
         stop: true,
@@ -342,7 +371,7 @@ fn add_primitive(knots: &mut Vec<Knot>, primitive: Primitive) -> Result<(), &'st
             if !altitude_m.is_finite() {
                 return Err("the takeoff altitude must be finite");
             }
-            let above = Vec3::new(from.position_m.x, from.position_m.y, -altitude_m);
+            let above = Vec3::new(from.position_m.x, from.position_m.y, -altitude_m - ground_m);
             knots.push(stop_at(above));
         }
         Primitive::Waypoint {
@@ -363,7 +392,7 @@ fn add_primitive(knots: &mut Vec<Knot>, primitive: Primitive) -> Result<(), &'st
             turns,
         } => orbit(knots, &from, center_m, radius_m, turns)?,
         Primitive::Land => {
-            let ground = Vec3::new(from.position_m.x, from.position_m.y, 0.0);
+            let ground = Vec3::new(from.position_m.x, from.position_m.y, 0.0 - ground_m);
             knots.push(stop_at(ground));
         }
     }

@@ -4,13 +4,13 @@
 
 use mjk_control::fixed_wing::{WingPilot, WingPilotCommand};
 use mjk_control::multirotor::{PilotCommand, Sticks};
-use mjk_dynamics::{Rkmk4, World as Simulation};
+use mjk_dynamics::{RigidBodyCoordinates, RigidBodyState, Rkmk4, World as Simulation};
 use mjk_env::G0_M_S2;
-use mjk_math::Vec3;
+use mjk_math::{Body, Vec3};
 use mjk_sim::analysis::{TrimTarget, design, trim};
 use mjk_sim::config::{Airframe, Ground, load_airframe, load_scenario, sea_level};
 use mjk_sim::flight::fixed_wing::{FixedWingPlant, PropulsorChoice, WingFlight, WingMode};
-use mjk_sim::flight::ground::{CONTACT_CHANNELS, GroundContact};
+use mjk_sim::flight::ground::{CONTACT_CHANNELS, GroundContact, standing};
 use mjk_sim::log::ColumnLog;
 use mjk_sim::scenario::{Flown, Session, fly};
 
@@ -20,7 +20,9 @@ const CRAZYFLIE: &str = include_str!("../../../airframes/crazyflie-2.toml");
 
 const AEROSONDE: &str = include_str!("../../../airframes/aerosonde.toml");
 const X8: &str = include_str!("../../../airframes/skywalker-x8.toml");
+const SLOPE: &str = include_str!("../../../scenarios/x500-slope.toml");
 const HZ: u32 = 1000;
+const DT_S: f64 = 1e-3;
 
 const GROUND: &str = "[ground]\nfriction = 0.6\n";
 
@@ -83,7 +85,11 @@ fn quads_stand_on_their_landing_gear_and_fly_off_again() -> Result<(), Failure> 
         own.command(acro(-1.0))?;
         own.step(1500)?;
         let ([north, east, down], fastest) = motion(&own);
-        assert!((down + stands_m).abs() < 1e-4, "{stands_m}: {down}");
+        // The legs give way a little under the weight.
+        assert!(
+            (0.0..1e-3).contains(&(down + stands_m)),
+            "{stands_m}: {down}"
+        );
         assert!(north.abs() + east.abs() < 1e-3, "{north} {east}");
         assert!(fastest < 1e-4, "{fastest}");
         assert_eq!(own.touchdown(), None);
@@ -216,11 +222,215 @@ fn a_ground_that_cannot_be_used_is_refused() -> Result<(), Failure> {
             "[ground]\nfriction = 0.5\nrestitution = 1.1\n",
             "ground.restitution",
         ),
+        (
+            "[ground]\nfriction = 0.5\nslope_deg = 60.1\n",
+            "ground.slope_deg",
+        ),
+        (
+            "[ground]\nfriction = 0.5\nslope_deg = -1.0\n",
+            "ground.slope_deg",
+        ),
+        (
+            "[ground]\nfriction = 0.5\nuphill_deg = inf\n",
+            "ground.uphill_deg",
+        ),
+        ("[ground]\nfriction = 0.5\nstanding = true\n", "start_m[2]"),
     ] {
         let error = load_scenario("hold.toml", &holding(1.0, 1.0, table)).err();
         let reason = error.ok_or("a refusal")?.to_string();
         assert!(reason.contains(field), "{reason}");
     }
+    Ok(())
+}
+
+/// A vehicle that starts standing 1 m up a slope of 45° starts 1 m higher.
+#[test]
+fn a_standing_start_is_on_the_slope() -> Result<(), Failure> {
+    let table = "[ground]\nfriction = 0.5\nslope_deg = 45.0\nstanding = true\n";
+    let level = holding(1.0, 1.0, table);
+    assert!(load_scenario("hold.toml", &level).is_err());
+    let uphill = level.replace("start_m = [0.0,", "start_m = [1.0,");
+    assert!(load_scenario("hold.toml", &uphill)?.start_m.x > 0.0);
+    Ok(())
+}
+
+/// Ground with the friction `friction` that rises by `slope_deg` toward the heading `uphill_deg`.
+fn slope(friction: f64, slope_deg: f64, uphill_deg: f64) -> Result<Ground, Failure> {
+    let table = format!(
+        "[ground]\nfriction = {friction:?}\nslope_deg = {slope_deg:?}\nuphill_deg = {uphill_deg:?}\n"
+    );
+    let ground = load_scenario("g.toml", &holding(1.0, 1.0, &table))?.ground;
+    Ok(ground.ok_or("a ground")?)
+}
+
+#[test]
+fn a_slope_rises_uphill_and_nowhere_else() -> Result<(), Failure> {
+    let ground = slope(0.5, 30.0, 60.0)?;
+    let rise = 1.0 / 3.0_f64.sqrt();
+    for (north, east, height_m) in [
+        (0.5, 0.75_f64.sqrt(), rise),
+        (-0.75_f64.sqrt(), 0.5, 0.0),
+        (-1.0, -3.0_f64.sqrt(), -2.0 * rise),
+    ] {
+        let found_m = ground.height_m(Vec3::new(north, east, 7.0));
+        assert!((found_m - height_m).abs() < 1e-12, "{found_m}");
+    }
+    // What stands on it keeps its heading, with its z axis into the ground.
+    let into = ground.attitude::<Body>().rotate(Vec3::new(0.0, 0.0, 1.0));
+    let normal = Vec3::new(rise * 0.5, rise * 0.75_f64.sqrt(), 1.0);
+    assert!((into - normal / normal.norm()).norm() < 1e-12, "{into:?}");
+    let ahead = ground.attitude::<Body>().rotate(Vec3::new(1.0, 0.0, 0.0));
+    assert!(ahead.y.abs() < 1e-12 && ahead.x > 0.0, "{ahead:?}");
+    Ok(())
+}
+
+/// Lets `text`'s airframe stand on `ground` with its rotors stopped for `ticks`, and gives where it
+/// is after each.
+fn stood(text: &str, ground: &Ground, ticks: u32) -> Result<Vec<RigidBodyState>, Failure> {
+    let airframe = airframe(text)?;
+    let mut contact = GroundContact::new(&airframe, ground)?;
+    let mut state = standing(&airframe, ground, Vec3::zero())?;
+    let mut states = vec![state];
+    for _ in 0..ticks {
+        contact.begin(&RigidBodyCoordinates::from(state));
+        let velocity_m_s = state.velocity_m_s + Vec3::new(0.0, 0.0, G0_M_S2 * DT_S);
+        let free = RigidBodyState {
+            position_m: state.position_m + velocity_m_s * DT_S,
+            velocity_m_s,
+            q_wb: state.q_wb.plus(state.omega_rad_s * DT_S),
+            ..state
+        };
+        let mut end = RigidBodyCoordinates::from(free);
+        contact.finish(&mut end, DT_S);
+        state = end.to_state().ok_or("a state")?;
+        states.push(state);
+    }
+    Ok(states)
+}
+
+/// On a slope less steep than its friction angle a landed vehicle rests, and on a steeper one it
+/// slides, as fast as Coulomb's law says.
+#[test]
+fn landed_vehicles_rest_below_the_friction_angle_and_slide_above_it() -> Result<(), Failure> {
+    for text in [EXAMPLE, X500, CRAZYFLIE] {
+        let own = airframe(text)?.collision.ok_or("a [collision] table")?;
+        let friction = (own.material.friction * 0.2).sqrt();
+        let angle_deg = libm::atan(friction).to_degrees();
+        for uphill_deg in [0.0, 90.0, 215.0] {
+            let gentle = stood(text, &slope(0.2, 0.95 * angle_deg, uphill_deg)?, 3000)?;
+            let [first, .., last] = gentle.as_slice() else {
+                return Err("no states".into());
+            };
+            let moved_m = (last.position_m - first.position_m).norm();
+            assert!(
+                moved_m < 3e-3 && last.velocity_m_s.norm() < 1e-9,
+                "{moved_m}"
+            );
+
+            let steep_deg: f64 = 1.05 * angle_deg;
+            let steep = stood(text, &slope(0.2, steep_deg, uphill_deg)?, 2000)?;
+            let speeds =
+                [1000, 2000].map(|tick| steep.get(tick).map(|state| state.velocity_m_s.norm()));
+            let [Some(before_m_s), Some(after_m_s)] = speeds else {
+                return Err("no states".into());
+            };
+            let (sine, cosine) = libm::sincos(steep_deg.to_radians());
+            let coulomb_m_s2 = G0_M_S2 * (sine - friction * cosine);
+            let found_m_s2 = after_m_s - before_m_s;
+            assert!(
+                (found_m_s2 / coulomb_m_s2 - 1.0).abs() < 0.02,
+                "{found_m_s2} {coulomb_m_s2}"
+            );
+        }
+    }
+    Ok(())
+}
+
+/// The X500 sinks onto the springs of its legs until they carry its weight.
+#[test]
+fn a_standing_vehicle_sits_on_its_springs() -> Result<(), Failure> {
+    let own = airframe(X500)?;
+    let collision = own.collision.as_ref().ok_or("a [collision] table")?;
+    let springs = collision.parts.iter().filter_map(|part| part.spring);
+    // Each skid touches the ground at both of its ends.
+    let stiffness_n_m: f64 = springs.map(|spring| 2.0 * spring.stiffness_n_m).sum();
+    let states = stood(X500, &slope(0.2, 0.0, 0.0)?, 3000)?;
+    let [first, .., last] = states.as_slice() else {
+        return Err("no states".into());
+    };
+    let sunk_m = last.position_m.z - first.position_m.z;
+    let expected_m = own.mass.mass_kg() * G0_M_S2 / stiffness_n_m;
+    assert!(
+        (sunk_m / expected_m - 1.0).abs() < 0.05,
+        "{sunk_m} {expected_m}"
+    );
+    Ok(())
+}
+
+/// A vehicle that stands touches the ground with its lowest part, and with nothing below it.
+#[test]
+fn a_standing_vehicle_just_touches_the_slope() -> Result<(), Failure> {
+    let ground = slope(0.5, 20.0, 130.0)?;
+    let at_m = Vec3::new(3.0, -2.0, -ground.height_m(Vec3::new(3.0, -2.0, 0.0)));
+    let normal_z = libm::cos(20.0_f64.to_radians());
+    for (text, gear_m) in [(EXAMPLE, 0.14), (X500, 0.231), (CRAZYFLIE, 0.0275)] {
+        let own = airframe(text)?;
+        let body = standing(&own, &ground, at_m)?;
+        let up_m = (gear_m - own.mass.cg_m().z) / normal_z;
+        let expected_m = at_m - Vec3::new(0.0, 0.0, up_m);
+        assert!(
+            (body.position_m - expected_m).norm() < 1e-9,
+            "{body:?} {expected_m:?}"
+        );
+    }
+    Ok(())
+}
+
+/// The X500's flight from a standing start on a slope to a landing on it.
+fn there_and_back() -> Result<Session, Failure> {
+    let scenario = load_scenario("slope.toml", SLOPE)?;
+    Ok(Session::new(&scenario, &airframe(X500)?)?)
+}
+
+/// The rotors' speeds, rad/s.
+fn rotor_speeds(session: &Session) -> Result<Vec<f64>, Failure> {
+    let state = session.snapshot();
+    Ok(state.get(14..18).ok_or("four rotors")?.to_vec())
+}
+
+#[test]
+fn motors_start_from_rest_and_stop_after_the_landing() -> Result<(), Failure> {
+    let mut own = there_and_back()?;
+    assert!(rotor_speeds(&own)?.iter().all(|speed| speed.abs() < 1e-12));
+    own.step(12_000)?;
+    let ([_, _, down], _) = motion(&own);
+    assert!(down < -1.5, "{down}");
+    assert!(rotor_speeds(&own)?.iter().all(|speed| *speed > 100.0));
+    own.step(18_000)?;
+    let (_, fastest) = motion(&own);
+    assert!(fastest < 1e-9, "{fastest}");
+    assert!(rotor_speeds(&own)?.iter().all(|speed| speed.abs() < 1e-12));
+    Ok(())
+}
+
+#[test]
+fn a_pilot_keeps_the_motors_after_a_landing() -> Result<(), Failure> {
+    let mut own = there_and_back()?;
+    own.step(20_000)?;
+    assert!(rotor_speeds(&own)?.iter().all(|speed| speed.abs() < 1e-12));
+    own.command(acro(-0.5))?;
+    own.step(1000)?;
+    assert!(rotor_speeds(&own)?.iter().all(|speed| *speed > 10.0));
+    Ok(())
+}
+
+/// Without a landing at its end a mission keeps the motors turning on the ground.
+#[test]
+fn motors_keep_turning_when_the_mission_does_not_land() -> Result<(), Failure> {
+    let table = format!("{GROUND}standing = true\n");
+    let mut own = session(X500, 0.0, &table)?;
+    own.step(3000)?;
+    assert!(rotor_speeds(&own)?.iter().all(|speed| *speed > 10.0));
     Ok(())
 }
 

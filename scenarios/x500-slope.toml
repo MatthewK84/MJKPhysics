@@ -1,0 +1,35 @@
+# The Holybro X500 V2 on a slope of 10° (#58): it starts standing with its motors stopped, takes off,
+# flies up the slope, lands there on its springy legs and stands with its motors stopped again.
+schema_version = 1
+kind = "scenario"
+name = "x500-slope"
+airframe = "../airframes/holybro-x500-v2.toml"
+rotor_model = "coefficients"
+duration_s = 30.0
+start_m = [0.0, 0.0, 0.0]
+cruise_m_s = 0.75
+
+[ground]
+friction = 0.6
+slope_deg = 10.0
+uphill_deg = 30.0
+standing = true
+
+[[mission]]
+takeoff = { altitude_m = 1.5 }
+
+[[mission]]
+waypoint = { position_m = [3.0, 1.0, -2.0], stop = true }
+
+[[mission]]
+land = {}
+
+[[assertions]]
+tilt = { max_deg = 17.0 }
+
+# At rest on the slope, where it came down.
+[[assertions]]
+tilt = { max_deg = 10.1, from_s = 20.0 }
+
+[[assertions]]
+position = { at_m = [2.9, 0.88, -0.756], max_m = 0.05, from_s = 20.0 }

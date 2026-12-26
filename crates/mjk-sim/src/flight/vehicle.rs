@@ -47,6 +47,9 @@ pub const OUTER_HZ: u32 = 50;
 /// Fixed-point passes that settle the hover's duty cycle against the bus voltage it draws.
 const HOVER_PASSES: u32 = 60;
 
+/// How long a vehicle that lands has to touch the ground until its motors stop, s.
+const LANDED_S: f64 = 0.2;
+
 /// How far below its most a thrust the allocator rounds to full may fall, as a fraction.
 const FULL_ROUNDING: f64 = 1e-12;
 
@@ -233,12 +236,40 @@ struct Schedule {
     outer: Rate,
 }
 
+/// Notices when a mission's landing is over, and stops the motors.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Landing {
+    /// When its descent starts, s.
+    from_s: f64,
+    /// How long it has touched the ground on end since, s.
+    touching_s: f64,
+}
+
+impl Landing {
+    fn is_over(&self) -> bool {
+        self.touching_s >= LANDED_S
+    }
+
+    /// Counts a step of `dt_s` that ended at `time_s`. The motors do not start again.
+    fn count(&mut self, time_s: f64, dt_s: f64, is_touching: bool) {
+        if self.is_over() {
+            return;
+        }
+        self.touching_s = if is_touching && time_s >= self.from_s {
+            self.touching_s + dt_s
+        } else {
+            0.0
+        };
+    }
+}
+
 /// A multirotor with `N` rotors under the cascaded controller.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Flight<const N: usize> {
     plant: VehiclePlant<N>,
     wind: Option<WindField>,
     ground: Option<GroundContact>,
+    landing: Option<Landing>,
     allocator: Allocator,
     controller: FlightController,
     mode: Mode,
@@ -314,6 +345,7 @@ impl<const N: usize> Flight<N> {
             plant,
             wind: None,
             ground: None,
+            landing: None,
             allocator,
             controller,
             mode,
@@ -390,6 +422,32 @@ impl<const N: usize> Flight<N> {
             .map(|(esc, duty)| esc.start(*duty))
             .collect();
         Ok(start)
+    }
+
+    /// The vehicle at rest at `body` with its rotors stopped and its battery rested. Returns the
+    /// state to start the world in.
+    #[must_use]
+    pub fn stopped_at(&self, body: RigidBodyState) -> PlantState<N> {
+        PlantState {
+            body: RigidBodyCoordinates::from(body),
+            power: mjk_aero::propulsion::PowerState::default(),
+            inflow: VehicleInflow::default(),
+        }
+    }
+
+    /// Stops the motors for good once the vehicle has touched the ground for 0.2 s on
+    /// end, counted from `from_s`, when its descent starts. A pilot who has taken over keeps them.
+    pub fn stop_when_landed(&mut self, from_s: f64) {
+        self.landing = Some(Landing {
+            from_s,
+            touching_s: 0.0,
+        });
+    }
+
+    /// True once the motors have stopped after a landing.
+    #[must_use]
+    pub fn has_landed(&self) -> bool {
+        self.pilot.is_none() && self.landing.as_ref().is_some_and(Landing::is_over)
     }
 
     /// Flies in `wind` from the next tick on, starting `height_m` above the ground.
@@ -592,6 +650,9 @@ impl<const N: usize> Model for Flight<N> {
             let bus_v = self.plant.bus(y).voltage_v;
             self.control(clock.tick(), clock.time_s(), &state, bus_v);
         }
+        if self.has_landed() {
+            self.commands = [0.0; N];
+        }
         let mut duties = self.commands;
         for ((duty, esc), command) in duties.iter_mut().zip(&mut self.escs).zip(self.commands) {
             *duty = esc.update(command);
@@ -602,6 +663,10 @@ impl<const N: usize> Model for Flight<N> {
     fn after_step(&mut self, clock: &Clock, y: &mut PlantState<N>) {
         if let Some(ground) = &mut self.ground {
             ground.finish(&mut y.body, clock.dt_s());
+            let is_touching = ground.touches().next().is_some();
+            if let Some(landing) = &mut self.landing {
+                landing.count(clock.time_s(), clock.dt_s(), is_touching);
+            }
         }
         if let Some(event) = self.plant.check_cutoff(clock.time_s(), y) {
             self.cutoff = Some(event);
@@ -622,6 +687,9 @@ impl<const N: usize> StateHash for Flight<N> {
         }
         if let Some(ground) = &self.ground {
             ground.hash_state(hasher);
+        }
+        if let Some(landing) = &self.landing {
+            landing.touching_s.hash_state(hasher);
         }
     }
 }
