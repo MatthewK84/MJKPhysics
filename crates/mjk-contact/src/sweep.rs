@@ -67,7 +67,7 @@ pub fn impact(
             return None;
         }
         time_s += (separation.distance_m - 0.5 * TOUCHING_M) / closing_m_s;
-        if time_s > dt_s {
+        if time_s.total_cmp(&dt_s).is_gt() {
             return None;
         }
     }

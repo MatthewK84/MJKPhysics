@@ -193,6 +193,60 @@ fn a_box_balances_on_a_ridge() -> Result<(), Failure> {
     Ok(())
 }
 
+/// A ball over a ridge near its end is pushed by the ridge, and by the slopes past the end along
+/// their own normals, but not back along the ridge by the hidden sides of those slopes.
+#[test]
+fn a_ball_does_not_catch_on_the_end_of_a_ridge() -> Result<(), Failure> {
+    let ball = Shape::sphere(0.31)?;
+    for (north, east) in [(0, 1), (1, 1), (1, 0), (0, -1), (-1, -1), (-1, 0)] {
+        let way = Vec3::<World>::new(f64::from(north), f64::from(east), 0.0);
+        let peaks: Vec<Vec3<World>> = (0..5).map(|step| way * (0.5 * f64::from(step))).collect();
+        let ridge = ground(|x, y| {
+            let at = Vec3::new(x, y, 0.0);
+            let is_peak = peaks.iter().any(|peak| (*peak - at).norm() < 1e-9);
+            if is_peak { 0.0 } else { -1.0 }
+        })?;
+        let center = way * (0.05 / way.norm()) - Vec3::new(0.0, 0.0, 0.3);
+        let found = manifolds(&ridge, &placed(&ball, center, Rotation::identity()), 0.0);
+        assert!((deepest_m(&found) + 0.01).abs() < 1e-9, "{found:?}");
+        for manifold in &found {
+            assert!(manifold.normal.dot(way) < 1e-9, "{way:?}: {manifold:?}");
+        }
+    }
+    Ok(())
+}
+
+/// A ball beside a ridge far from the world's origin is pushed by the slope below it alone, and not by
+/// the one that faces away on the other side.
+#[test]
+fn the_far_side_of_a_ridge_does_not_push() -> Result<(), Failure> {
+    let along = (0..5).flat_map(|n| [f64::from(n); 5]);
+    let heights: Vec<f64> = along.map(|n| -(n - 2.0).abs()).collect();
+    let ridge = HeightField::new(Vec3::new(100.0, 50.0, 0.0), 0.5, [5, 5], &heights)?;
+    let up = Vec3::new(-2.0, 0.0, -1.0) / 5.0_f64.sqrt();
+    // 0.2 m from the southern slope, and 0.22 m from the ridge.
+    let foot = Vec3::new(100.96, 51.1, 0.08);
+    let ball = Shape::sphere(0.1)?;
+    let beside = placed(&ball, foot + up * 0.2, Rotation::identity());
+    let found = manifolds(&ridge, &beside, 0.2);
+    assert!((deepest_m(&found) - 0.1).abs() < 1e-9, "{found:?}");
+    for manifold in &found {
+        assert!((manifold.normal - up).norm() < 1e-9, "{manifold:?}");
+    }
+    Ok(())
+}
+
+/// Something wider than the grid touches each of its triangles once.
+#[test]
+fn a_wide_slab_touches_every_triangle_once() -> Result<(), Failure> {
+    let flat = HeightField::new(Vec3::zero(), 1.0, [3, 4], &[0.0; 12])?;
+    let slab = Shape::cuboid([5.0, 5.0, 0.1])?;
+    let above = placed(&slab, Vec3::new(1.0, 1.5, -0.09), Rotation::identity());
+    let numbers = flat.manifolds(&above, 0.0).map(|(number, _)| number);
+    assert_eq!(numbers.collect::<Vec<_>>(), (0..12).collect::<Vec<_>>());
+    Ok(())
+}
+
 /// Nothing is there beyond the grid or far above it.
 #[test]
 fn a_shape_away_from_the_ground_touches_nothing() -> Result<(), Failure> {

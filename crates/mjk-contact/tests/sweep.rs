@@ -52,12 +52,29 @@ fn a_fixture_follows_its_body() -> Result<(), Failure> {
         "{} m",
         arm.reach_m()
     );
+    Ok(())
+}
+
+/// A fixture reaches from its body's origin to its farthest point.
+#[test]
+fn a_fixture_reaches_to_its_farthest_point() -> Result<(), Failure> {
+    let arm = Fixture {
+        shape: Shape::sphere(0.1)?,
+        position_m: Vec3::<Body>::new(1.0, 0.0, 0.5),
+        q_bp: Rotation::from_euler(angles(0.0, std::f64::consts::FRAC_PI_2, 0.0)),
+    };
     let rod = Fixture {
         shape: Shape::capsule(0.3, 0.1)?,
         ..arm
     };
     let end = (1.3_f64 * 1.3 + 0.5 * 0.5).sqrt() + 0.1;
     assert!((rod.reach_m() - end).abs() < 1e-12, "{} m", rod.reach_m());
+    // Its other end is the farther one from behind.
+    let behind = Fixture {
+        position_m: Vec3::new(-1.0, 0.0, 0.5),
+        ..rod
+    };
+    assert!((behind.reach_m() - end).abs() < 1e-12);
     // A shape that lies to one side of its own origin.
     let corners = [
         [3.0, 0.0, 0.0],
@@ -75,7 +92,7 @@ fn a_fixture_follows_its_body() -> Result<(), Failure> {
     assert!(ground.reach_m().is_infinite());
     assert!(
         ground
-            .placed(&state)
+            .placed(&still(10.0, 20.0, -5.0))
             .bounds_m()
             .iter()
             .all(|corner| corner.x.is_infinite())
