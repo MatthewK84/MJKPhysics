@@ -4,7 +4,7 @@
 //! the step ends, then so that they do not move apart there. That leaves no drift to correct, and
 //! hardly changes the energy.
 
-use mjk_math::{Body, Mat3, Rotation, StateHash, StateHasher, Vec3, World};
+use mjk_math::{Body, Mat3, Rotation, StateHash, StateHasher, Vec3, World, larger, smaller};
 
 use crate::body::{Mover, Pair, pair};
 use crate::joint::Joint;
@@ -250,7 +250,7 @@ impl Link {
     fn warm(&self, last: Load, is_second: bool) -> Load {
         let along = self.lever.along;
         if !self.is_tight() {
-            let pull = last.push.dot(along).min(0.0);
+            let pull = smaller(last.push.dot(along), 0.0);
             let is_slack = is_second && !self.is_acting();
             return Load {
                 push: if is_slack { Vec3::zero() } else { along * pull },
@@ -297,7 +297,7 @@ impl Link {
                 let turned = self.align([&mut *one, &mut *other], on, phase);
                 let limits = limits_rad.unwrap_or([f64::NEG_INFINITY, f64::INFINITY]);
                 let stopped = self.stop([one, other], on, (limits, phase));
-                joined.max(turned).max(stopped)
+                larger(larger(joined, turned), stopped)
             }
         }
     }
@@ -328,7 +328,7 @@ impl Link {
         };
         let load = self.load(phase);
         let before = load.push.dot(along);
-        let now = (before - too_fast_m_s * mass_kg).min(0.0);
+        let now = smaller(before - too_fast_m_s * mass_kg, 0.0);
         load.push = along * now;
         self.push([one, other], along * (now - before), Vec3::zero());
         (now - before).abs() / mass_kg
@@ -401,11 +401,11 @@ impl Link {
             let Some(stop) = self.load(phase).stops.get_mut(side) else {
                 continue;
             };
-            let now = (*stop + closing_rad_s * inertia_kg_m2).max(0.0);
+            let now = larger(*stop + closing_rad_s * inertia_kg_m2, 0.0);
             let change = now - *stop;
             *stop = now;
             self.twist([&mut *one, &mut *other], toward * change, phase);
-            changed = changed.max(change.abs() / inertia_kg_m2);
+            changed = larger(changed, change.abs() / inertia_kg_m2);
         }
         changed
     }

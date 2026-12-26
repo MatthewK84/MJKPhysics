@@ -27,6 +27,7 @@ change ([#14](https://github.com/MatthewK84/MJKPhysics/issues/14)).
 |---|---|---|
 | Transcendental functions (`sin`, `atan2`, `exp`, `powi` and the rest) | Only through `libm`. The standard library leaves their accuracy unspecified, so results could differ between targets | Clippy `disallowed-methods` (`clippy.toml`), for `f64` and `f32` |
 | Fused multiply-add | Never implicit: Rust does not contract `a * b + c`. Explicit fused multiply-adds go through `libm::fma`, since without a hardware instruction `mul_add` calls the platform's C library | The same Clippy list includes `mul_add` |
+| The larger or smaller of two numbers | `mjk_math::larger` and `smaller` where the sign of a zero can decide something, as everywhere in the contact solver. The standard library leaves open which of 0 and −0 its `max` and `min` return, and the answer changes with the optimization | The comparison of every scenario at every tick, natively and in WebAssembly |
 | `+`, `−`, `×`, `÷`, `sqrt` | Correctly rounded by IEEE 754 on every target, so they need no rule | — |
 | Time | An integer tick count; seconds are derived, never summed ([Architecture](architecture.md#time-and-rates)) | Tests |
 | Random numbers | Seeded streams only; nothing reads the clock or the operating system's entropy | Tests, review |

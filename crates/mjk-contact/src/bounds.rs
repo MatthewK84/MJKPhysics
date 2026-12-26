@@ -1,6 +1,6 @@
 //! Boxes along the world's axes that hold a shape, and the ways through them.
 
-use mjk_math::{Vec3, World};
+use mjk_math::{Vec3, World, larger, smaller};
 
 /// A box along the world's axes.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -21,8 +21,8 @@ impl Bounds {
     #[must_use]
     pub fn union(&self, other: &Self) -> Self {
         Self {
-            low_m: each(self.low_m, other.low_m, f64::min),
-            high_m: each(self.high_m, other.high_m, f64::max),
+            low_m: each(self.low_m, other.low_m, smaller),
+            high_m: each(self.high_m, other.high_m, larger),
         }
     }
 
@@ -31,7 +31,7 @@ impl Bounds {
     pub fn overlaps(&self, other: &Self) -> bool {
         let gap = each(self.high_m, other.low_m, |high, low| high - low);
         let other_gap = each(other.high_m, self.low_m, |high, low| high - low);
-        let least = each(gap, other_gap, f64::min).to_array();
+        let least = each(gap, other_gap, smaller).to_array();
         least.iter().all(|gap_m| *gap_m >= 0.0)
     }
 
@@ -88,9 +88,9 @@ fn clip(stay: (f64, f64), limits: [(f64, f64); 2]) -> (f64, f64) {
     limits.into_iter().fold(stay, |(from, to), (rise, most)| {
         let at = most / rise;
         if rise > 0.0 {
-            (from, to.min(at))
+            (from, smaller(to, at))
         } else if rise < 0.0 {
-            (from.max(at), to)
+            (larger(from, at), to)
         } else if most < 0.0 {
             (f64::INFINITY, to)
         } else {
