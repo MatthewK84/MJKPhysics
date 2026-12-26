@@ -1,34 +1,46 @@
 # Collision detection
 
 - **Issue:** [#55](https://github.com/MatthewK84/MJKPhysics/issues/55)
-- **Code:** `mjk_contact::{Shape, ConvexHull, Placed, Separation, distance}`
+- **Code:** `mjk_contact::{Shape, ConvexHull, Placed, Separation, distance}`,
+  `mjk_contact::{Manifold, manifold}`, `mjk_contact::{Fixture, Impact, impact}`,
+  `mjk_contact::{HeightField, TerrainError}`
 - **Equation prefix:** `COL`
 
 ## Summary
 
-How far apart two shapes are, or how deep one is in the other, and along which line. The contact solver
-([#57](https://github.com/MatthewK84/MJKPhysics/issues/57)) pushes along that line.
+How far apart two shapes are, or how deep one is in the other, along which line, and at which points
+they touch. The contact solver ([#57](https://github.com/MatthewK84/MJKPhysics/issues/57)) pushes along that
+line at those points.
 
 | Shape | What it is |
 |---|---|
 | Sphere, capsule | everything within a radius of a point or a segment |
 | Box, convex hull | the hull of up to 64 points |
 | Half-space | everything below a plane: flat ground |
+| Height field | uneven ground through a grid of heights |
 
 Pairs of round shapes, and any shape with a half-space, have closed forms. Every other pair goes through the
 algorithm of Gilbert, Johnson and Keerthi (GJK) while it is apart, and the expanding polytope algorithm
 (EPA) of van den Bergen once it overlaps.
 
-Nothing in the flight loop uses this yet. Manifolds of several points, uneven ground, bodies of
-several shapes and fast bodies follow with the rest of
-[#55](https://github.com/MatthewK84/MJKPhysics/issues/55).
+Around that distance:
+
+- `manifold` gives up to four points where two shapes touch, and names what touches at each, so that the
+  solver can go on from its last step.
+- `impact` gives the time at which two moving shapes first meet, so that a fast body does not jump
+  through a thin wall between two steps.
+- A `Fixture` is one of the several shapes of a body.
+
+Nothing in the flight loop uses this yet.
 
 ## Assumptions
 
 1. **Shapes are rigid and convex.** A part with a hollow is given as several shapes.
 2. **The flat and the round are apart.** Only a radius around a point or a segment is curved, so the
    distance is exact to rounding, with no tolerance for a curve approached in steps.
-3. **A half-space has no other side.** A body wholly below the ground is as deep as its lowest point.
+3. **The ground has no other side.** A body wholly below it is as deep as its lowest point, and is pushed
+   up. A height field cannot have overhangs, and nothing is there beyond its edge.
+4. **Between two steps a body keeps its velocity and its body rates.** That is what `impact` assumes.
 
 ## Equations
 
@@ -113,6 +125,79 @@ shape's lowest point:
 \qquad\text{(COL-7)}
 ```
 
+### Manifolds
+
+Two shapes touch if they are no farther apart than a margin $`m`$, which lets the solver see a contact a step
+before it happens:
+
+```math
+\delta\le m
+\qquad\text{(COL-8)}
+```
+
+If the line between them is the normal $`\mathbf n`$ of a face of one, they touch along that face. The other's
+face at its lowest corner, or a capsule's axis, is clipped to the first by each of its sides, with
+corners $`\mathbf p_k`$ and outward normals $`\mathbf m_k`$ in its plane (Sutherland and Hodgman). Of what is left,
+the corners near the face are contacts:
+
+```math
+\left\{\mathbf x\in F_B:\ (\mathbf x-\mathbf p_k)\cdot\mathbf m_k\le 0\ \text{for every } k,\quad
+\delta(\mathbf x) = (\mathbf x-\mathbf p_0)\cdot\mathbf n\le m\right\}
+\qquad\text{(COL-9)}
+```
+
+Of more than four, four stand for all: the deepest, $`\mathbf a`$; the one farthest from it, $`\mathbf b`$; the one
+farthest from the line of both, $`\mathbf c`$; and the one farthest outside the triangle of the three:
+
+```math
+\mathbf b = \arg\max_{\mathbf x}\lVert\mathbf x-\mathbf a\rVert,\quad
+\mathbf c = \arg\max_{\mathbf x}\left|\mathbf n\cdot(\mathbf b-\mathbf a)\times(\mathbf x-\mathbf a)\right|
+\qquad\text{(COL-10)}
+```
+
+At a corner, across two edges, and between two round shapes there is one point.
+
+Each contact keeps the two lines that meet there, each an edge of the clipped outline or a side of the
+face. They are the same from step to step while the shapes touch in the same way.
+
+### Bodies of several shapes
+
+A fixture at $`\mathbf r`$ from the center of mass, with the axes $`\mathbf q_{bp}`$, is in the world at
+
+```math
+\mathbf x_p = \mathbf x + \mathbf R_{wb}\,\mathbf r,\qquad \mathbf q_{wp} = \mathbf q_{wb}\,\mathbf q_{bp}
+\qquad\text{(COL-11)}
+```
+
+### Moving shapes
+
+No point of a body turning at $`\omega`$ moves faster about its center of mass than $`\omega R`$, with $`R`$ the
+reach of the shape from there. So two shapes $`\delta`$ apart along $`\mathbf n`$ need at least
+
+```math
+\Delta t = \frac{\delta}{(\mathbf v_A-\mathbf v_B)\cdot\mathbf n + \omega_A R_A + \omega_B R_B}
+\qquad\text{(COL-12)}
+```
+
+to meet. They are moved on by that time, over and over, until they touch, the step is over, or the
+denominator shows that they part (conservative advancement).
+
+### Uneven ground
+
+Each cell of the grid is split along its diagonal toward the northeast into two triangles, each the top of a prism
+that reaches 10 m below the lowest point. Next to a seam, the nearest point of a prism may be on its
+hidden side. A contact at a point $`\mathbf p`$ of an edge or a corner is with the ground only if the ground falls
+away on every side: for each neighbor's far corner $`\mathbf q`$ beyond the edge, or at the other end
+of each of the six edges from the corner,
+
+```math
+\mathbf n\cdot(\mathbf q-\mathbf p)\le 0
+\qquad\text{(COL-13)}
+```
+
+Else the shape is clipped to the triangle by Eq. (COL-9), along the triangle's own normal. A shape whose middle is above
+the ground is not pushed by a triangle that faces away from it, on the far side of a ridge.
+
 ## Validity range
 
 - **Sizes from a millimeter to 100 m,** together in one pair if need be. The error is about
@@ -122,6 +207,9 @@ shape's lowest point:
 - **Touching cores have no single normal.** If two capsules' axes cross, the line across both is taken; for two
   spheres about one point, a horizontal one. The depth is right in every case.
 
+- **Grids of up to 16,384 cells,** finite heights, a positive spacing. Others are refused.
+- **A capsule on a capsule** has one contact even if they lie alongside, so a stack of rods may roll.
+
 ## Parameters
 
 | Quantity | Value |
@@ -130,6 +218,9 @@ shape's lowest point:
 | EPA corners, at most | 64; random pairs need up to 20 |
 | Least growth of EPA's polyhedron | $`10^{-10}`$ m |
 | Hull points that count as one, and as in one plane | $`10^{-9}`$ m |
+| A face and a contact's normal that count as one direction | within 1.4 mrad |
+| Points beyond a face's side that still count as over it | $`10^{-6}`$ m |
+| Moving shapes that count as touching | $`10^{-5}`$ m |
 
 ## Implementation notes
 
@@ -160,6 +251,18 @@ Each statement is tested on 2,000 random pairs of turned shapes, and was tried o
 - **Arrangements that chance does not find** have tests of their own: faces in one plane, centers in one
   place, surfaces that touch, crossed and parallel capsules, and a 1 cm ball near the rim of a 100 m wall.
 
+And of the rest:
+
+- **Manifolds** of 2,000 random stacks of turned prisms lie in both outlines, as deep as the prisms, and do not depend on
+  the order. The points of a stack keep their names as rounding shifts it.
+- **The second criterion of #55.** A spinning Crazyflie at 20 m/s meets a wall 0.1 m thick at 1 kHz, wherever its
+  steps of 20 mm fall, at the right time to a microsecond. It also meets one of 1 mm, which a step would jump.
+- **A turning blade** meets a wall beside it at the angle geometry gives, to 0.1 mrad.
+- **Seams.** On 500 even slopes given as grids, a box lying across the seams is as deep as in the plane, and
+  every normal is the plane's.
+- **Rough ground.** On 500 random grids, a ball is as far from the ground as from the nearest of its triangles, to
+  $`10^{-9}`$ m.
+
 Known limitation: a pair that overlaps deeply has several ways out of nearly the same length, and a small motion
 can change which is shortest. The solver sees such pairs only if bodies were let through each other.
 
@@ -168,4 +271,8 @@ can change which is shortest. The solver sees such pairs only if bodies were let
 - E. G. Gilbert, D. W. Johnson and S. S. Keerthi, "A fast procedure for computing the distance between complex
   objects in three-dimensional space," *IEEE Journal of Robotics and Automation*, vol. 4, no. 2, 1988.
 - G. van den Bergen, *Collision Detection in Interactive 3D Environments*, Morgan Kaufmann, 2003.
+- B. Mirtich, *Impulse-based Dynamic Simulation of Rigid Body Systems*, Ph.D. thesis, University of California,
+  Berkeley, 1996.
+- I. E. Sutherland and G. W. Hodgman, "Reentrant polygon clipping," *Communications of the ACM*, vol. 17, no. 1,
+  1974.
 - C. Ericson, *Real-Time Collision Detection*, Morgan Kaufmann, 2004.

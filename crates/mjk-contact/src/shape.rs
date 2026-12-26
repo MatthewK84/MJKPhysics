@@ -169,4 +169,23 @@ impl Shape {
             Self::HalfSpace => Vec3::zero(),
         }
     }
+
+    /// How far the shape reaches from `from`, m.
+    #[must_use]
+    pub fn reach_m(&self, from: Vec3<Part>) -> f64 {
+        let far = |corner: Vec3<Part>| (corner - from).norm();
+        match self {
+            Self::Round(round) => {
+                let [one, other] = [-round.half_m, round.half_m].map(|z| Vec3::new(0.0, 0.0, z));
+                far(one).max(far(other)) + round.radius_m
+            }
+            Self::Hull(hull) => hull
+                .corners_m()
+                .iter()
+                .copied()
+                .map(far)
+                .fold(0.0, f64::max),
+            Self::HalfSpace => f64::INFINITY,
+        }
+    }
 }
