@@ -138,7 +138,8 @@ impl Launcher {
 }
 
 impl StateHash for Launcher {
+    /// When it let go, or never so far.
     fn hash_state(&self, hasher: &mut StateHasher) {
-        self.released_s.unwrap_or(-1.0).hash_state(hasher);
+        self.released_s.unwrap_or(f64::INFINITY).hash_state(hasher);
     }
 }
