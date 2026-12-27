@@ -1,3 +1,4 @@
+import { SEED_RULE, seedOf } from './address.ts';
 import { cameraCalled } from './cameras/names.ts';
 import type { Lens, Mounted } from './cameras/fpv.ts';
 import type { CameraName } from './cameras/names.ts';
@@ -7,6 +8,8 @@ import type { OverlayName } from './overlays/names.ts';
 /** What the page's address asks for, such as `?scenario=hover&graphics=webgl2`. */
 export interface Options {
   readonly scenario: string;
+  /** The seed to fly with, if not the scenario's own. */
+  readonly seed: bigint | undefined;
   /** Draw with WebGL2 even where the browser has WebGPU, to compare the two. */
   readonly forceWebGl2: boolean;
   /** The time of day, by name. */
@@ -37,6 +40,18 @@ function seconds(text: string): number {
   const value = Number(text);
   if (text.trim() === '' || !Number.isFinite(value) || value < 0) {
     throw new Error(`"at" must be a number of seconds from 0, not "${text}"`);
+  }
+  return value;
+}
+
+/** The seed of the flight's turbulence, if the address has one. */
+function seed(text: string | undefined): bigint | undefined {
+  if (text === undefined) {
+    return undefined;
+  }
+  const value = seedOf(text);
+  if (value === undefined) {
+    throw new Error(`"seed" must be ${SEED_RULE}, not "${text}"`);
   }
   return value;
 }
@@ -88,11 +103,12 @@ function isOn(name: string, text: string): boolean {
 /** Reads the options from the address's query. Throws if a number makes no sense. */
 export function readOptions(query: string): Options {
   const values = new URLSearchParams(query);
-  const [at, open, read, up] = ['at', 'shutter', 'readout', 'tilt'].map(
+  const [at, open, read, up, own] = ['at', 'shutter', 'readout', 'tilt', 'seed'].map(
     (name) => values.get(name) ?? undefined,
   );
   return {
     scenario: values.get('scenario') ?? DEFAULT_SCENARIO,
+    seed: seed(own),
     forceWebGl2: values.get('graphics') === 'webgl2',
     light: values.get('light') ?? DEFAULT_LIGHT,
     pauseAtS: at === undefined ? undefined : seconds(at),

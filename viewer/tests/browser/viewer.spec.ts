@@ -15,12 +15,11 @@ import { watch } from '../watch.ts';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 
-/** The fingerprint `mjk run` prints at the end of the scenario called `name`. */
-function nativeFingerprint(name: string): string {
+/** The fingerprint `mjk run` prints at the end of the scenario called `name`, flown with `options`. */
+function nativeFingerprint(name: string, ...options: readonly string[]): string {
   const command = path.join(ROOT, 'target/release/mjk');
-  const output = execFileSync(command, ['run', path.join(ROOT, 'scenarios', `${name}.toml`)], {
-    encoding: 'utf8',
-  });
+  const file = path.join(ROOT, 'scenarios', `${name}.toml`);
+  const output = execFileSync(command, ['run', file, ...options], { encoding: 'utf8' });
   const found = /final fingerprint ([0-9a-f]{16})/.exec(output)?.[1];
   if (found === undefined) {
     throw new Error(`mjk run printed no fingerprint:\n${output}`);
@@ -45,11 +44,54 @@ test('a flight watched in the browser is the flight mjk run flies', async ({ pag
   expect(problems).toEqual([]);
 });
 
+test('a link shares the scenario and the seed, which is the flight mjk run flies', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('?scenario=hover&at=1&light=noon');
+  const scenarios = page.locator('#scenario');
+  await expect(scenarios.locator('optgroup[label="Skywalker X8"] option')).toHaveCount(4);
+  await scenarios.selectOption('windy-hover');
+  await expect(page).toHaveURL(/\?scenario=windy-hover&light=noon$/);
+  const seed = page.locator('#seed');
+  await expect(seed).toHaveValue('14');
+  await seed.fill('7');
+  await seed.press('Enter');
+  await expect(page).toHaveURL(/&seed=7$/);
+  await expect(page.locator('#link')).toBeEnabled();
+  await page.locator('#link').click();
+  await expect(page.locator('#link')).toHaveText('Copied');
+
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  const other = await context.newPage();
+  await other.goto(link);
+  await expect(other.locator('#seed')).toHaveValue('7');
+  await other.locator('#speed').selectOption('4');
+  await expect(other.locator('#status')).toHaveText('Ended', { timeout: 90_000 });
+  const native = nativeFingerprint('windy-hover', '--seed', '7');
+  await expect(other.locator('#fingerprint')).toHaveText(native);
+  expect(native).not.toBe(nativeFingerprint('windy-hover'));
+});
+
+test('a seed that is none is refused where it is typed', async ({ page }) => {
+  await page.goto('?scenario=hover&at=1');
+  const seed = page.locator('#seed');
+  await expect(seed).toBeEnabled();
+  await seed.fill('seven');
+  await seed.press('Enter');
+  const said = await seed.evaluate((field: HTMLInputElement) => field.validationMessage);
+  expect(said).toContain('a whole number from 0');
+  expect(page.url()).not.toContain('seed=');
+});
+
 test('a scenario that is not there is refused, with the names that are', async ({ page }) => {
   await page.goto('?scenario=hovr');
   await expect(page.locator('#status')).toHaveText('Failed');
   await expect(page.getByRole('alert')).toContainText('There is no scenario called "hovr"');
   await expect(page.getByRole('alert')).toContainText('square');
+  await page.locator('#scenario').selectOption('hover');
+  await expect(page.locator('#status')).toHaveText('Flying');
 });
 
 test('a short, rolling shutter is taken from the address, and an odd one is refused', async ({
@@ -112,6 +154,7 @@ test('a camera chosen from the menu ends up where the address would put it', asy
 
 test('dragging turns the orbit', async ({ page }) => {
   await page.goto('?scenario=hover&at=12&camera=orbit&instruments=off');
+  await expect(page.locator('#status')).toHaveText('Paused');
   await expect(page.locator('#rate')).toHaveText(/^\d+ fps$/);
   const before = await picture(page);
   await page.mouse.move(300, 200);

@@ -17,7 +17,7 @@ const X8: &str = include_str!("../../../airframes/skywalker-x8.toml");
 const AIRFRAME: &str = include_str!("../../../airframes/example-quadrotor.toml");
 
 fn main() {
-    let sim = Sim::new(SCENARIO, AIRFRAME);
+    let sim = Sim::new(SCENARIO, AIRFRAME, None);
     assert!(sim.is_ok(), "the hover scenario loads");
     let Ok(mut sim) = sim else { return };
     let address = sim.snapshot_ptr();
@@ -40,7 +40,7 @@ fn main() {
 
 /// 60 s of a fixed-wing aircraft's route, a turn included.
 fn route_steps() {
-    let sim = Sim::new(ROUTE, X8);
+    let sim = Sim::new(ROUTE, X8, None);
     assert!(sim.is_ok(), "the route loads");
     let Ok(mut sim) = sim else { return };
     let before = allocations();
@@ -54,7 +54,7 @@ fn route_steps() {
 
 /// 6 s with a new command before every step, once the first has made room for them all.
 fn piloted_steps() {
-    let sim = Sim::new(SCENARIO, AIRFRAME);
+    let sim = Sim::new(SCENARIO, AIRFRAME, None);
     assert!(sim.is_ok(), "the hover scenario loads");
     let Ok(mut sim) = sim else { return };
     assert!(sim.command("position", 0.0, 0.0, 0.0, 1.0).is_ok());

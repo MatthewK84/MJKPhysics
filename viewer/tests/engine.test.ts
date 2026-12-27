@@ -90,6 +90,29 @@ void test('a state that is not finite is a NumericalError, and the flight stays 
   flight.dispose();
 });
 
+void test('a seed takes the place of the own one of the scenario', () => {
+  const windy = read('../../scenarios/windy-hover.toml');
+  const seeds = [undefined, 14n, 2n ** 64n - 1n];
+  const flights = seeds.map((seed) => engine.start(windy, airframe, seed));
+  assert.deepEqual(
+    flights.map((flight) => flight.seed()),
+    [14n, 14n, 2n ** 64n - 1n],
+  );
+  const [own, same, other] = flights.map((flight) => {
+    flight.step(1000);
+    const hash = flight.stateHash();
+    flight.dispose();
+    return hash;
+  });
+  assert.equal(own, same);
+  assert.notEqual(own, other);
+});
+
+void test('an airframe file says what the aircraft is called', () => {
+  assert.equal(engine.airframeName(airframe), 'Example quadrotor');
+  assert.throws(() => engine.airframeName('kind = 3'), EngineError);
+});
+
 void test('a tick count that is not a whole number in range is refused before the engine sees it', () => {
   const flight = engine.start(scenario, airframe);
   for (const ticks of [-1, 0.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 32]) {

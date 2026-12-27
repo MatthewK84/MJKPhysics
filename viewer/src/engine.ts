@@ -13,6 +13,7 @@ import init, {
   Sim,
   airframe_drawing,
   airframe_file,
+  airframe_name,
   scenery,
   snapshot_fields,
   telemetry_fields,
@@ -134,6 +135,11 @@ export class Flight {
     return this.#telemetry;
   }
 
+  /** The seed it flies with. */
+  seed(): bigint {
+    return this.#sim.seed();
+  }
+
   /** The milliseconds from the scenario's start to its end. */
   length(): number {
     return this.#sim.length();
@@ -220,6 +226,15 @@ export class Engine {
     }
   }
 
+  /** What the aircraft in an airframe file is called. */
+  airframeName(airframeToml: string): string {
+    try {
+      return airframe_name(airframeToml);
+    } catch (error) {
+      throw converted(error);
+    }
+  }
+
   /** The shape of the airframe a scenario names, from the text of both files. */
   airframeShape(scenarioToml: string, airframeToml: string): AirframeShape {
     try {
@@ -238,11 +253,14 @@ export class Engine {
     }
   }
 
-  /** Starts a scenario from the text of its file and of the airframe file it names. */
-  start(scenarioToml: string, airframeToml: string): Flight {
+  /**
+   * Starts a scenario from the text of its file and of the airframe file it names, with `seed` in
+   * place of its own if given.
+   */
+  start(scenarioToml: string, airframeToml: string, seed?: bigint): Flight {
     try {
       const sizes = { state: this.fields.length, telemetry: this.telemetryFields.length };
-      return new Flight(new Sim(scenarioToml, airframeToml), this.#memory, sizes);
+      return new Flight(new Sim(scenarioToml, airframeToml, seed), this.#memory, sizes);
     } catch (error) {
       throw converted(error);
     }

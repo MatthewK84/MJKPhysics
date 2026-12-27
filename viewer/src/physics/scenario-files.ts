@@ -26,6 +26,36 @@ export function scenarioText(files: Files, name: string): string {
   return text;
 }
 
+/** What the files say of themselves, which the engine reads. */
+export interface FileReader {
+  /** The airframe file a scenario names, relative to the scenario's own file. */
+  airframeFile(scenarioToml: string): string;
+  /** What the aircraft in an airframe file is called. */
+  airframeName(airframeToml: string): string;
+}
+
+/** One aircraft and the scenarios that fly it. */
+export interface AircraftScenarios {
+  readonly aircraft: string;
+  readonly scenarios: readonly string[];
+}
+
+/** Every scenario in `files`, by the aircraft it flies, both in alphabetical order. */
+export function scenariosByAircraft(
+  files: Files,
+  reader: FileReader,
+): readonly AircraftScenarios[] {
+  const groups = new Map<string, readonly string[]>();
+  for (const name of scenarioNames(files)) {
+    const relative = reader.airframeFile(scenarioText(files, name));
+    const aircraft = reader.airframeName(airframeText(files, name, relative));
+    groups.set(aircraft, [...(groups.get(aircraft) ?? []), name]);
+  }
+  return [...groups]
+    .map(([aircraft, scenarios]) => ({ aircraft, scenarios }))
+    .sort((a, b) => a.aircraft.localeCompare(b.aircraft, 'en'));
+}
+
 /** The text of the airframe file at `relative`, the path that `scenario` gives from its own folder. */
 export function airframeText(files: Files, scenario: string, relative: string): string {
   const { pathname } = new URL(relative, `file://${FOLDER}${scenario}`);

@@ -210,7 +210,7 @@ export class Sim {
     length(): number;
     /**
      * Starts a scenario or a route from the text of its file and of the airframe file it names
-     * (`airframe_file` says which).
+     * (`airframe_file` says which). `seed` replaces the scenario's own, as `mjk run --seed` does.
      *
      * # Errors
      *
@@ -218,7 +218,7 @@ export class Sim {
      * route not a fixed-wing aircraft, and
      * a `SimulationError` if the vehicle cannot be built or trimmed in hover.
      */
-    constructor(scenario_toml: string, airframe_toml: string);
+    constructor(scenario_toml: string, airframe_toml: string, seed?: bigint | null);
     /**
      * The flight so far as a run log, which `mjk replay` flies again and checks.
      *
@@ -227,6 +227,10 @@ export class Sim {
      * Throws a `SimulationError` if the log cannot be written as JSON, which its types rule out.
      */
     run_log(): string;
+    /**
+     * The master seed it flies with.
+     */
+    seed(): bigint;
     /**
      * The address of the snapshot in WebAssembly memory: 64-bit floats, one for each of
      * `snapshot_fields`, in that order. It holds until `free`.
@@ -345,6 +349,15 @@ export function airframe_drawing(scenario_toml: string, airframe_toml: string): 
 export function airframe_file(scenario_toml: string): string;
 
 /**
+ * The name of the aircraft in an airframe file.
+ *
+ * # Errors
+ *
+ * Throws a `ConfigError` if the file is malformed.
+ */
+export function airframe_name(airframe_toml: string): string;
+
+/**
  * What is around a flight, from the text of its file and of the airframe file it names.
  *
  * # Errors
@@ -378,6 +391,7 @@ export interface InitOutput {
     readonly __wbg_wingdrawing_free: (a: number, b: number) => void;
     readonly airframe_drawing: (a: number, b: number, c: number, d: number) => [number, number, number];
     readonly airframe_file: (a: number, b: number) => [number, number, number, number];
+    readonly airframe_name: (a: number, b: number) => [number, number, number, number];
     readonly airframedrawing_arm_width: (a: number) => number;
     readonly airframedrawing_battery: (a: number) => [number, number];
     readonly airframedrawing_body: (a: number) => [number, number];
@@ -415,8 +429,9 @@ export interface InitOutput {
     readonly sim_command: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly sim_finished: (a: number) => number;
     readonly sim_length: (a: number) => number;
-    readonly sim_new: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly sim_new: (a: number, b: number, c: number, d: number, e: number, f: bigint) => [number, number, number];
     readonly sim_run_log: (a: number) => [number, number, number, number];
+    readonly sim_seed: (a: number) => bigint;
     readonly sim_snapshot_ptr: (a: number) => number;
     readonly sim_state_hash: (a: number) => [number, number];
     readonly sim_step: (a: number, b: number) => [number, number, number];

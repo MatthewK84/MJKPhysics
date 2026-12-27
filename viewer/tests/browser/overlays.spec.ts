@@ -125,6 +125,7 @@ test('all overlays take less than 1 ms of a picture at 1080p', async ({ page }) 
 
 test('the list turns overlays on and off, and says what the engine has', async ({ page }) => {
   await page.goto('?scenario=hover&at=8&graphics=webgl2&overlays=thrust&instruments=off');
+  await expect(page.locator('#status')).toHaveText('Paused');
   await expect(page.locator('#rate')).toHaveText(/^\d+ fps$/);
   const picture = async (): Promise<string> =>
     (await page.locator('#scene').screenshot()).toString('base64');

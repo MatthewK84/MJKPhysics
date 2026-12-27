@@ -7,7 +7,11 @@ part of the renderer ([ADR 0004](adr/0004-renderer-stack.md)): a sunlit helipad 
 [by hand](pilot-input.md), [instruments and plots](instruments.md) show its numbers, and [overlays](overlays.md) draw the forces on
 it. Yellow bands mark the arms in front.
 
-It needs Node 22 or newer and the engine's [WebAssembly build](bindings.md):
+**[Open the live demo](demo/)**: this page, built from the newest version of the engine. It needs nothing
+but a browser, and flies on your own computer. A phone can show it, but it is laid out for a screen at
+least 1280 pixels wide.
+
+To run it yourself, you need Node 22 or newer and the engine's [WebAssembly build](bindings.md):
 
 ```bash
 cd viewer && npm ci && npm run build:wasm && npm run build && npm run preview
@@ -19,6 +23,7 @@ Then open the address it prints. The address chooses what to fly and how to draw
 |---|---|
 | nothing | flies `scenarios/square.toml` |
 | `?scenario=hover` | flies `scenarios/hover.toml`; any file in `scenarios/` works, and `fixed-wing/x8-rectangle` for one in a folder there |
+| `?seed=7` | flies with another [seed](scenarios.md) than the scenario's own: another turbulence, if it has any |
 | `?light=noon` | sets the time of day: `noon`, `afternoon` or `evening` |
 | `?at=12` | shows the flight standing still, 12 s after its start |
 | `?camera=orbit` | begins with another [camera](cameras.md): `chase`, `orbit`, `fpv`, `observer` or `free` |
@@ -33,7 +38,22 @@ Then open the address it prints. The address chooses what to fly and how to draw
 Join two with `&`. The scenario and airframe files are built into the page, so a changed file needs
 `npm run build` again. `npm run dev` serves the page without that step.
 
-The strip above the scene shows the frame rate and the longest wait between two frames, both over
+## Choosing and sharing a flight
+
+The strip above the scene has the menu of scenarios, by the aircraft that flies them, and the seed. Either
+opens the page at another address, so the browser's Back button returns to the flight before.
+
+**Copy link** copies the address of the scenario and its seed. Whoever opens it sees the same flight, to the
+last bit: it ends with the same fingerprint, which is also the one of `mjk run <scenario> --seed <seed>`. What else
+the address asks for, such as a camera, goes along. What a pilot did does not: save that flight as a
+[run log](pilot-input.md).
+
+A link names the scenario's file. If a later version of the engine changes the file or a model, the link shows the
+flight as that version has it.
+
+## The strip
+
+The strip shows the frame rate and the longest wait between two frames, both over
 the last second, and which graphics interface is in use. When the flight ends, it shows the
 fingerprint, which must be the one `mjk run` prints for the same file.
 
@@ -136,6 +156,8 @@ does not arrive, the page uses the reader's own.
 | Nothing is loaded from another site | the same test fails on any request that leaves the page's own address |
 | A failure is shown, and can be retried | the engine's download is blocked, then allowed |
 | Old news is called stale | the same file keeps the worker too busy to answer for a while; `viewer/tests/unit/silence.test.ts` has the limits |
+| A shared link flies the same flight | the same file opens `?scenario=windy-hover&seed=7`, which must end with the fingerprint of `mjk run windy-hover.toml --seed 7`, and copies the link again |
+| The live demo flies from its folder and downloads in under 2 s at 25 Mbit/s | `viewer/tests/demo/demo.spec.ts`, on the page that is published |
 | A chosen moment stands still, and a wrong address is refused | `?at=` and `?light=` in the same file |
 | Light and shadows | `viewer/tests/browser/light.spec.ts` measures them in the picture ([Daylight](daylight.md#what-was-measured)) |
 | Propellers look as their speed and the shutter have it | see [Rotor appearance](rotor-appearance.md#what-ci-checks) |

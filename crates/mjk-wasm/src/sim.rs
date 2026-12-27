@@ -29,7 +29,7 @@ pub struct Sim {
 #[wasm_bindgen]
 impl Sim {
     /// Starts a scenario or a route from the text of its file and of the airframe file it names
-    /// (`airframe_file` says which).
+    /// (`airframe_file` says which). `seed` replaces the scenario's own, as `mjk run --seed` does.
     ///
     /// # Errors
     ///
@@ -37,8 +37,12 @@ impl Sim {
     /// route not a fixed-wing aircraft, and
     /// a `SimulationError` if the vehicle cannot be built or trimmed in hover.
     #[wasm_bindgen(constructor)]
-    pub fn new(scenario_toml: &str, airframe_toml: &str) -> Result<Self, Failure> {
-        let flyable = Flyable::load(SCENARIO_NAME, scenario_toml)?;
+    pub fn new(
+        scenario_toml: &str,
+        airframe_toml: &str,
+        seed: Option<u64>,
+    ) -> Result<Self, Failure> {
+        let flyable = Flyable::load(SCENARIO_NAME, scenario_toml)?.seeded(seed);
         let airframe = load_airframe(flyable.airframe(), airframe_toml)?.airframe;
         let session = AnySession::new(&flyable, &airframe)?;
         let snapshot = Box::new(session.snapshot());
@@ -150,6 +154,12 @@ impl Sim {
         self.telemetry.as_ptr()
     }
 
+    /// The master seed it flies with.
+    #[must_use]
+    pub fn seed(&self) -> u64 {
+        self.flyable.seed()
+    }
+
     /// The ticks from the scenario's start to its end.
     #[must_use]
     pub fn length(&self) -> u32 {
@@ -179,6 +189,16 @@ pub fn airframe_file(scenario_toml: &str) -> Result<String, Failure> {
     Ok(Flyable::load(SCENARIO_NAME, scenario_toml)?
         .airframe()
         .to_owned())
+}
+
+/// The name of the aircraft in an airframe file.
+///
+/// # Errors
+///
+/// Throws a `ConfigError` if the file is malformed.
+#[wasm_bindgen]
+pub fn airframe_name(airframe_toml: &str) -> Result<String, Failure> {
+    Ok(load_airframe("airframe", airframe_toml)?.airframe.name)
 }
 
 /// The names of the snapshot's fields, in order.
