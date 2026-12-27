@@ -8,6 +8,7 @@ import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/shell.css';
 
+import { addressWithQuality } from './address.ts';
 import { loadAirframe } from './airframe/load.ts';
 import { hasWings } from './airframe/shape.ts';
 import type { AirframeShape } from './airframe/shape.ts';
@@ -34,6 +35,8 @@ import type {
 } from './physics/messages.ts';
 import { Cockpit } from './pilot/cockpit.ts';
 import { Playback } from './playback.ts';
+import { DrawingTimes } from './quality/drawing-times.ts';
+import { qualityOf } from './quality/tiers.ts';
 import { FlightScene } from './scene.ts';
 import type { SceneryShape } from './scenery/shape.ts';
 import { SilenceMeter } from './silence.ts';
@@ -48,6 +51,8 @@ interface Parts {
   readonly chooser: Chooser;
   readonly instruments: Instruments;
   readonly overlays: Overlays;
+  /** None unless the address asks for them. */
+  readonly times: DrawingTimes | undefined;
 }
 
 /** One flight at a time, from the worker to the screen. */
@@ -60,6 +65,7 @@ class Viewer {
   readonly #time: TimeControls;
   readonly #instruments: Instruments;
   readonly #overlays: Overlays;
+  readonly #times: DrawingTimes | undefined;
   readonly #rate = new FrameRateMeter();
   readonly #silence = new SilenceMeter();
   #worker: Worker | undefined;
@@ -68,13 +74,15 @@ class Viewer {
   /** One page flies one airframe, so a flight flown again has its vehicle already. */
   #hasVehicle = false;
 
-  constructor(flight: FlyMessage, { scene, strip, chooser, instruments, overlays }: Parts) {
+  constructor(flight: FlyMessage, parts: Parts) {
+    const { scene, strip, chooser, instruments, overlays, times } = parts;
     this.#flight = flight;
     this.#scene = scene;
     this.#strip = strip;
     this.#chooser = chooser;
     this.#instruments = instruments;
     this.#overlays = overlays;
+    this.#times = times;
     scene.annotate(overlays.group);
     this.#cockpit = new Cockpit(flight.scenario, {
       command: (command): void => {
@@ -113,12 +121,14 @@ class Viewer {
 
   /** Draws the flight as it is at `timeMs` on the page's clock. */
   draw(timeMs: number): void {
+    const started = performance.now();
     if (this.#playback !== undefined) {
       this.#show(this.#playback, timeMs);
     }
     this.#cockpit.frame(timeMs);
     this.#scene.draw();
     const rate = this.#rate.frame(timeMs);
+    this.#times?.frame(performance.now() - started, rate);
     if (rate !== undefined) {
       this.#strip.showRate(rate);
     }
@@ -307,14 +317,19 @@ function offerCameras(scene: FlightScene, strip: Strip, first: CameraName): void
 /** Reads what the address asks for, starts the graphics, then the flight. */
 async function start(strip: Strip): Promise<void> {
   const options = readOptions(location.search);
-  const { scenario, seed, readoutS, forceWebGl2, pauseAtS, camera, mounted } = options;
+  const { scenario, seed, readoutS, pauseAtS, camera, mounted, tier, size, timing } = options;
   const chooser = new Chooser();
   chooser.begin(scenario);
   const daylight = daylightFor(options);
-  const look = { daylight, readoutS, camera, mounted };
-  const scene = await FlightScene.create(sceneCanvas(), look, forceWebGl2);
+  const look = { daylight, readoutS, camera, mounted, size };
+  const graphics = { forceWebGl2: options.forceWebGl2, quality: qualityOf(tier), timing };
+  const scene = await FlightScene.create(sceneCanvas(), look, graphics);
   strip.showGraphics(scene.graphics);
   offerCameras(scene, strip, camera);
+  // Some of a level can only be chosen as the graphics start, so another one opens the page again.
+  strip.offerQuality(tier, (chosen) => {
+    location.assign(addressWithQuality(location.href, chosen));
+  });
   const flight: FlyMessage = {
     kind: 'fly',
     scenario,
@@ -324,7 +339,8 @@ async function start(strip: Strip): Promise<void> {
   await fontsLoaded();
   const instruments = new Instruments(options.instruments);
   const overlays = new Overlays(exposure(daylight.camera), options.overlays);
-  const viewer = new Viewer(flight, { scene, strip, chooser, instruments, overlays });
+  const times = timing ? new DrawingTimes(scene) : undefined;
+  const viewer = new Viewer(flight, { scene, strip, chooser, instruments, overlays, times });
   strip.onAgain(() => {
     viewer.fly();
   });

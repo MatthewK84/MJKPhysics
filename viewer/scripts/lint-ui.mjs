@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SCANNED = ['viewer/src', 'docs/theme'];
 /** Interface files outside those folders. */
-const SCANNED_FILES = ['viewer/index.html'];
+const SCANNED_FILES = ['viewer/index.html', 'viewer/benchmark.html'];
 const EXTENSIONS = /\.(?:css|hbs|html|js|mjs|ts)$/;
 /** Folders not written here: dependencies, builds, and wasm-bindgen's output (`src/wasm`). */
 const SKIPPED_DIRS = new Set(['node_modules', 'dist', 'wasm']);

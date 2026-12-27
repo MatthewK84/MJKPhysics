@@ -4,6 +4,8 @@ import type { Lens, Mounted } from './cameras/fpv.ts';
 import type { CameraName } from './cameras/names.ts';
 import { overlaysCalled } from './overlays/names.ts';
 import type { OverlayName } from './overlays/names.ts';
+import { USUAL_TIER, tierCalled } from './quality/tiers.ts';
+import type { Tier } from './quality/tiers.ts';
 
 /** What the page's address asks for, such as `?scenario=hover&graphics=webgl2`. */
 export interface Options {
@@ -27,6 +29,12 @@ export interface Options {
   readonly instruments: boolean;
   /** The debug overlays to begin with. */
   readonly overlays: readonly OverlayName[];
+  /** How much work goes into a picture. */
+  readonly tier: Tier;
+  /** Show what each part of a picture takes. */
+  readonly timing: boolean;
+  /** The picture's size in points, if it isn't to fit the page. */
+  readonly size: { readonly width: number; readonly height: number } | undefined;
 }
 
 const DEFAULT_SCENARIO = 'square';
@@ -92,6 +100,15 @@ function lens(text: string): Lens {
   return text;
 }
 
+/** A picture's size, such as 1920x1080. No side is longer than graphics cards draw. */
+function pictureSize(text: string): { readonly width: number; readonly height: number } {
+  const [width, height] = (/^(\d{2,4})x(\d{2,4})$/.exec(text)?.slice(1) ?? []).map(Number);
+  if (width === undefined || height === undefined) {
+    throw new Error(`"size" must be a width and height such as 1920x1080, not "${text}"`);
+  }
+  return { width, height };
+}
+
 /** Whether something is shown. */
 function isOn(name: string, text: string): boolean {
   if (text !== 'on' && text !== 'off') {
@@ -100,10 +117,15 @@ function isOn(name: string, text: string): boolean {
   return text === 'on';
 }
 
+/** What `read` makes of `text`, or `otherwise` if the address has none. */
+function given<T, U>(text: string | undefined, read: (text: string) => T, otherwise: U): T | U {
+  return text === undefined ? otherwise : read(text);
+}
+
 /** Reads the options from the address's query. Throws if a number makes no sense. */
 export function readOptions(query: string): Options {
   const values = new URLSearchParams(query);
-  const [at, open, read, up, own] = ['at', 'shutter', 'readout', 'tilt', 'seed'].map(
+  const [at, open, read, up, own, size] = ['at', 'shutter', 'readout', 'tilt', 'seed', 'size'].map(
     (name) => values.get(name) ?? undefined,
   );
   return {
@@ -111,15 +133,18 @@ export function readOptions(query: string): Options {
     seed: seed(own),
     forceWebGl2: values.get('graphics') === 'webgl2',
     light: values.get('light') ?? DEFAULT_LIGHT,
-    pauseAtS: at === undefined ? undefined : seconds(at),
-    shutterS: open === undefined ? undefined : shutter(open),
-    readoutS: read === undefined ? 0 : readout(read),
+    pauseAtS: given(at, seconds, undefined),
+    shutterS: given(open, shutter, undefined),
+    readoutS: given(read, readout, 0),
     camera: cameraCalled(values.get('camera') ?? DEFAULT_CAMERA),
     mounted: {
-      tiltDeg: up === undefined ? DEFAULT_TILT_DEG : tilt(up),
+      tiltDeg: given(up, tilt, DEFAULT_TILT_DEG),
       lens: lens(values.get('lens') ?? 'ordinary'),
     },
     instruments: isOn('instruments', values.get('instruments') ?? 'on'),
     overlays: overlaysCalled(values.get('overlays')),
+    tier: tierCalled(values.get('quality') ?? USUAL_TIER),
+    timing: isOn('timing', values.get('timing') ?? 'off'),
+    size: given(size, pictureSize, undefined),
   };
 }

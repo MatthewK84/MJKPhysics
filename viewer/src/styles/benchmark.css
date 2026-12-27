@@ -1,0 +1,71 @@
+/* The benchmark page: the results beside a small view of what is being drawn. */
+.benchmark {
+  display: grid;
+  overflow: auto;
+  flex: 1;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: var(--space-3);
+  min-height: 0;
+  padding: var(--space-3);
+}
+
+.benchmark table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.benchmark tr {
+  height: var(--row-h);
+  border-bottom: var(--border-width) solid var(--border);
+}
+
+.benchmark th,
+.benchmark td {
+  padding: 0 var(--space-3) 0 0;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.benchmark th {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+
+/* Numbers line up by their last digit. */
+.benchmark :is(th, td):nth-child(n + 3):nth-child(-n + 6) {
+  text-align: right;
+}
+
+.benchmark td:last-child {
+  color: var(--text-secondary);
+  white-space: normal;
+}
+
+/* The viewer as on a small laptop's screen, made smaller as a whole. */
+.preview {
+  overflow: hidden;
+  width: calc(var(--preview-page-w) * var(--preview-scale));
+  border: var(--border-width) solid var(--border);
+  aspect-ratio: 16 / 9;
+}
+
+#preview {
+  width: var(--preview-page-w);
+  border: 0;
+  aspect-ratio: 16 / 9;
+  transform: scale(var(--preview-scale));
+  transform-origin: 0 0;
+}
+
+.strip h1 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
+}
+
+#progress {
+  flex: 1;
+}

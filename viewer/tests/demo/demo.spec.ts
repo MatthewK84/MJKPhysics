@@ -31,3 +31,13 @@ test('the book leads to the demo', async ({ page }) => {
   await expect(page).toHaveURL(/\/demo\/$/);
   await expect(page.locator('#status')).toHaveText('Flying');
 });
+
+test('the book leads to the benchmark, which draws', async ({ page }) => {
+  await page.goto('quality.html');
+  await page.getByRole('link', { name: 'Run the benchmark' }).click();
+  await expect(page).toHaveURL(/\/demo\/benchmark\.html$/);
+  await page.getByRole('button', { name: 'Run the benchmark' }).click();
+  await expect(page.locator('tbody tr').first()).toContainText('Quadrotor, chase', {
+    timeout: 100_000,
+  });
+});

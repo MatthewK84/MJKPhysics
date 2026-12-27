@@ -1,14 +1,13 @@
-/** The sun as a lamp whose shadows are sharp nearby and reach 300 m. */
+/** The sun as a lamp whose shadows are sharp nearby and reach as far as the quality has them. */
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import { Color, DirectionalLight, Node } from 'three/webgpu';
 
 import type { RenderVector } from '../frames.ts';
-import { CASCADE_ENDS_M, cascadeShares } from './cascades.ts';
+import type { Quality } from '../quality/tiers.ts';
+import { cascadeShares } from './cascades.ts';
 import { sunIlluminance } from './daylight.ts';
 import { sunColor } from './sky-model.ts';
 
-/** Points along each side of a shadow map. */
-const MAP_SIZE = 2048;
 /** Shadow casters this far outside the picture, toward the sun, still count, in meters. */
 const MARGIN_M = 50;
 /** The depth of a shadow map, in meters: the longest cascade seen edge on, and the margin. */
@@ -38,21 +37,25 @@ function asNode(value: unknown): Node {
 }
 
 /** Builds the sun, `altitudeDeg` high in direction `sun`. */
-export function buildSunlight(sun: RenderVector, altitudeDeg: number): Sunlight {
+export function buildSunlight(
+  sun: RenderVector,
+  altitudeDeg: number,
+  { shadowPoints, shadowEndsM }: Pick<Quality, 'shadowPoints' | 'shadowEndsM'>,
+): Sunlight {
   const lamp = new DirectionalLight(new Color(...sunColor(sun)), sunIlluminance(altitudeDeg));
   lamp.position.set(...sun);
   lamp.castShadow = true;
-  lamp.shadow.mapSize.set(MAP_SIZE, MAP_SIZE);
+  lamp.shadow.mapSize.set(shadowPoints, shadowPoints);
   lamp.shadow.camera.near = 0.1;
   lamp.shadow.camera.far = MAP_DEPTH_M;
   lamp.shadow.bias = -BIAS_M / MAP_DEPTH_M;
   const cascades = new CSMShadowNode(lamp, {
-    cascades: CASCADE_ENDS_M.length,
-    maxFar: Math.max(...CASCADE_ENDS_M),
+    cascades: shadowEndsM.length,
+    maxFar: Math.max(...shadowEndsM),
     mode: 'custom',
     lightMargin: MARGIN_M,
     customSplitsCallback: (_count, _near, far, shares): void => {
-      shares.push(...cascadeShares(far));
+      shares.push(...cascadeShares(shadowEndsM, far));
     },
   });
   cascades.fade = true;

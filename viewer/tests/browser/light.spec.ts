@@ -7,11 +7,13 @@
 import { expect, test } from '@playwright/test';
 
 import { DRAW_CALL_BUDGET } from '../../src/airframe/build.ts';
-import { CASCADE_ENDS_M } from '../../src/light/cascades.ts';
 import { skyIlluminance, sunIlluminance } from '../../src/light/daylight.ts';
 import { daylightCalled } from '../../src/light/presets.ts';
+import { USUAL_TIER, qualityOf } from '../../src/quality/tiers.ts';
 import type { AirframeCalls, CardLight, Refusal, ShadowView } from './bench/results.ts';
 import { measured } from './measured.ts';
+
+const SHADOW_MAPS = qualityOf(USUAL_TIER).shadowEndsM.length;
 
 for (const name of ['noon', 'afternoon', 'evening']) {
   test(`a card outdoors gets the light of the formulas: ${name}`, async ({ page }) => {
@@ -55,7 +57,7 @@ test('every airframe keeps to its budget of draw calls', async ({ page }) => {
   for (const { calls, withShadows } of counts) {
     expect(calls).toBeGreaterThan(0);
     expect(calls).toBeLessThanOrEqual(DRAW_CALL_BUDGET);
-    expect(withShadows).toBeLessThanOrEqual(DRAW_CALL_BUDGET * (1 + CASCADE_ENDS_M.length));
+    expect(withShadows).toBeLessThanOrEqual(DRAW_CALL_BUDGET * (1 + SHADOW_MAPS));
   }
 });
 

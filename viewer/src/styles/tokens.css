@@ -36,6 +36,8 @@
   --plot-h: 84px;
   --surface-keys-w: 340px;
   --horizon-w: 112px;
+  --preview-page-w: 1280px;
+  --preview-scale: 0.375;
   --live-w: 56px; /* a stick's travel in the setup panel */
 
   /* Motion */

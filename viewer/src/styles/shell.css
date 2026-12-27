@@ -399,6 +399,62 @@ body {
   min-width: 0;
 }
 
+/* A picture of another shape than the page's keeps its own. */
+#scene {
+  object-fit: contain;
+}
+
+/* What drawing takes, in the corner that no other list uses. */
+.timing {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  /* Chromium leaves out the wrong part of a canvas behind a large opaque box. */
+  opacity: 0.99;
+  padding: var(--space-1) var(--space-3);
+  border: var(--border-width) solid var(--border);
+  background: var(--bg-panel);
+  font-size: var(--text-xs);
+  pointer-events: none;
+}
+
+.timing table {
+  border-collapse: collapse;
+}
+
+.timing tr {
+  height: var(--row-h);
+  border-bottom: var(--border-width) solid var(--border);
+}
+
+.timing th {
+  padding: 0 var(--space-6) 0 0;
+  color: var(--text-secondary);
+  font-weight: var(--weight-medium);
+  text-align: left;
+}
+
+.timing td {
+  padding: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.timing thead :is(th, td) {
+  color: var(--text-muted);
+  font-family: var(--font-ui);
+  font-weight: var(--weight-semibold);
+}
+
+.timing .total th {
+  color: var(--text-primary);
+}
+
+.timing .note {
+  line-height: var(--row-h);
+}
+
 /* Over the scene. A drag that begins on it still turns the camera. */
 .hud {
   position: absolute;

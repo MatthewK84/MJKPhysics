@@ -152,3 +152,10 @@ export interface ArrowView {
   /** Every point of its color, in points right of and above the middle. */
   readonly points: readonly (readonly [right: number, up: number])[];
 }
+
+/** A picture as one graphics interface draws it. */
+export interface GraphicsPicture {
+  readonly graphics: 'WebGPU' | 'WebGL2';
+  /** The mean luminance of each square of the picture, in kcd/m². */
+  readonly light: readonly number[];
+}

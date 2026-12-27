@@ -44,3 +44,10 @@ export function linkTo(href: string, { scenario, seed }: FlightName): string {
     values.set('seed', String(seed));
   });
 }
+
+/** The address of the same flight, drawn with the quality called `tier`. */
+export function addressWithQuality(href: string, tier: string): string {
+  return changed(href, (values) => {
+    values.set('quality', tier);
+  });
+}

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { addressOf, linkTo, seedOf } from '../../src/address.ts';
+import { addressOf, addressWithQuality, linkTo, seedOf } from '../../src/address.ts';
 import { readOptions } from '../../src/options.ts';
 
 const DEMO = 'https://example.org/book/demo/';
@@ -33,5 +33,12 @@ void test('another scenario starts from its beginning with its own seed', () => 
   assert.equal(
     addressOf(`${DEMO}?scenario=hover&seed=5&at=12&light=noon`, 'square'),
     `${DEMO}?scenario=square&light=noon`,
+  );
+});
+
+void test('another quality shows the same flight', () => {
+  assert.equal(
+    addressWithQuality(`${DEMO}?scenario=fixed-wing/x8&seed=5&quality=low`, 'ultra'),
+    `${DEMO}?scenario=fixed-wing/x8&seed=5&quality=ultra`,
   );
 });
