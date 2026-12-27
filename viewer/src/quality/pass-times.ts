@@ -11,7 +11,10 @@ export interface PassTime {
 const PARTS: Readonly<Record<string, string>> = {
   'Shadow Map': 'Shadows',
   'Output Color Transform': 'Output',
-  'Render Pipeline': 'Lens',
+  'Render Pipeline': 'Output',
+  AO: 'Occlusion',
+  TRAA: 'Smoothing',
+  Bloom: 'Glare',
 };
 /** The part that a pass without a name belongs to: the scene itself. */
 const SCENE = 'Scene';

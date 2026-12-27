@@ -10,7 +10,7 @@ import {
 } from 'three/webgpu';
 import type { WebGPURenderer } from 'three/webgpu';
 
-import { LensPass } from '../../../src/cameras/lens-pass.ts';
+import { PicturePipeline } from '../../../src/picture/pipeline.ts';
 import { HEIGHT, WIDTH, levels, luminances } from './picture.ts';
 import type { LensPoint, LensView, LensViews } from './results.ts';
 
@@ -23,38 +23,48 @@ const LENSES = [
   { bend: 0.5, fovDeg: 80 },
   { bend: 1, fovDeg: 80 },
 ];
+/** A difference of more levels than this, of 255, can be seen. */
+const SEEN = 5;
+/** The least that makes the scene's picture a step of its own. */
+const LEAST_BEND = 0.0001;
 const DEG = Math.PI / 180;
 const FAR_M = 10;
 
-/** Draws a scene straight, and through a lens. */
-interface Lenses {
-  readonly straight: (scene: Scene, camera: PerspectiveCamera) => Promise<void>;
-  readonly bent: (scene: Scene, camera: PerspectiveCamera, lens: Lens) => Promise<void>;
-}
+/** Draws a scene through a lens. */
+type Draw = (lens: Lens) => Promise<void>;
 
 interface Lens {
   readonly bend: number;
   readonly fovDeg: number;
 }
 
-function lensesOf(renderer: WebGPURenderer): Lenses {
-  const pass = new LensPass(renderer);
-  return {
-    straight: async (scene, camera): Promise<void> => {
-      await new Promise(requestAnimationFrame);
-      renderer.render(scene, camera);
-    },
-    bent: async (scene, camera, lens): Promise<void> => {
-      await new Promise(requestAnimationFrame);
-      const seen = camera.fov;
-      const see = (fovDeg: number): void => {
-        Object.assign(camera, { fov: fovDeg });
-        camera.updateProjectionMatrix();
-      };
-      pass.render(scene, camera, lens, see);
-      see(seen);
-    },
+/** A dark or bright room to put things in, and how to draw it. */
+interface Room {
+  readonly scene: Scene;
+  readonly draw: Draw;
+}
+
+/** The lens alone, with smooth edges and nothing else. */
+const LENS_ONLY = { edges: 'samples', occlusionSamples: 0, glare: false } as const;
+
+function drawingOf(renderer: WebGPURenderer, scene: Scene, camera: PerspectiveCamera): Draw {
+  const picture = new PicturePipeline(renderer, scene, camera, LENS_ONLY);
+  return async (lens): Promise<void> => {
+    await new Promise(requestAnimationFrame);
+    const seen = camera.fov;
+    const see = (fovDeg: number): void => {
+      Object.assign(camera, { fov: fovDeg });
+      camera.updateProjectionMatrix();
+    };
+    picture.render(lens, see);
+    see(seen);
   };
+}
+
+function roomOf(renderer: WebGPURenderer): Room {
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(45, WIDTH / HEIGHT, 0.1, 100);
+  return { scene, draw: drawingOf(renderer, scene, camera) };
 }
 
 function ballAt(angleDeg: number, directionDeg: number): Mesh {
@@ -84,17 +94,17 @@ function middleOf(light: Float64Array): { readonly right: number; readonly up: n
 
 async function measurePoints(
   renderer: WebGPURenderer,
-  { bent }: Lenses,
+  { scene, draw }: Room,
   lens: Lens,
 ): Promise<readonly LensPoint[]> {
-  const camera = new PerspectiveCamera(45, WIDTH / HEIGHT, 0.1, 100);
   const points: LensPoint[] = [];
   for (const angle of ANGLES_DEG) {
     for (const direction of DIRECTIONS_DEG) {
-      const scene = new Scene();
-      scene.background = new Color(0, 0, 0);
-      scene.add(ballAt(angle, direction));
-      await bent(scene, camera, lens);
+      const ball = ballAt(angle, direction);
+      Object.assign(scene, { background: new Color(0, 0, 0) });
+      scene.add(ball);
+      await draw(lens);
+      scene.remove(ball);
       const light = luminances(renderer.domElement);
       if (light.some((value) => value > 0)) {
         const at = { angleRad: angle * DEG, directionRad: direction * DEG };
@@ -108,12 +118,11 @@ async function measurePoints(
 /** The brightness of an even sky along the picture's diagonal. */
 async function measureSky(
   renderer: WebGPURenderer,
-  { bent }: Lenses,
+  { scene, draw }: Room,
   lens: Lens,
 ): Promise<LensView['sky']> {
-  const scene = new Scene();
-  scene.background = new Color(0.9, 0.9, 0.9);
-  await bent(scene, new PerspectiveCamera(45, WIDTH / HEIGHT, 0.1, 100), lens);
+  Object.assign(scene, { background: new Color(0.9, 0.9, 0.9) });
+  await draw(lens);
   const light = luminances(renderer.domElement);
   const at = (column: number, row: number): number => light[row * WIDTH + column] ?? Number.NaN;
   const middle = at(WIDTH / 2, HEIGHT / 2);
@@ -133,24 +142,23 @@ export async function measureLens(
   scene: Scene,
   camera: PerspectiveCamera,
 ): Promise<LensViews> {
-  const lenses = lensesOf(renderer);
-  const drawn = async (bend: number | undefined): Promise<Uint8ClampedArray> => {
-    await (bend === undefined
-      ? lenses.straight(scene, camera)
-      : lenses.bent(scene, camera, { bend, fovDeg: camera.fov }));
+  const draw = drawingOf(renderer, scene, camera);
+  const drawn = async (bend: number): Promise<Uint8ClampedArray> => {
+    await draw({ bend, fovDeg: camera.fov });
     return levels(renderer.domElement);
   };
-  await drawn(undefined);
   await drawn(0);
-  const straight = await drawn(undefined);
+  await drawn(LEAST_BEND);
+  const straight = await drawn(0);
   const apart = (other: Uint8ClampedArray): number =>
-    other.filter((level, at) => Math.abs(level - (straight[at] ?? 0)) > 1).length / other.length;
-  const [unbent, leastBent] = [apart(await drawn(0)), apart(await drawn(0.0001))];
+    other.filter((level, at) => Math.abs(level - (straight[at] ?? 0)) > SEEN).length / other.length;
+  const leastBent = apart(await drawn(LEAST_BEND));
   Object.assign(renderer, { toneMapping: LinearToneMapping, toneMappingExposure: 1 });
+  const room = roomOf(renderer);
   const views: LensView[] = [];
   for (const lens of LENSES) {
-    const points = await measurePoints(renderer, lenses, lens);
-    views.push({ ...lens, points, sky: await measureSky(renderer, lenses, lens) });
+    const points = await measurePoints(renderer, room, lens);
+    views.push({ ...lens, points, sky: await measureSky(renderer, room, lens) });
   }
-  return { widthPoints: WIDTH, heightPoints: HEIGHT, views, unbent, leastBent };
+  return { widthPoints: WIDTH, heightPoints: HEIGHT, views, leastBent };
 }

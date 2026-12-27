@@ -15,9 +15,12 @@ const TOLERANCE = { threshold: 0.02, maxDiffPixels: 25 } as const;
  */
 const WITHOUT_MEASURED = '#rate, #slowest, #age, #overlay-cost, #cost { display: none; }';
 
-/** Opens `query` in WebGL2, which every computer can draw, and waits until it shows `status`. */
+/**
+ * Opens `query` in WebGL2, which every computer can draw, and waits until it shows `status`. The higher
+ * levels of quality smooth edges with the pictures before, so no two of their pictures are the same.
+ */
 export async function open(page: Page, query: string, status = 'Paused'): Promise<void> {
-  await page.goto(`?graphics=webgl2&${query}`);
+  await page.goto(`?graphics=webgl2&quality=medium&${query}`);
   await expect(page.locator('#status')).toHaveText(status);
   await drawn(page);
 }

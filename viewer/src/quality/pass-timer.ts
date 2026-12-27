@@ -73,7 +73,7 @@ export class PassTimer extends InspectorBase {
     this.#isReading = true;
     this.#read()
       .catch(() => {
-        // The graphics card is lost, which the picture itself reports: there is no time to show.
+        // The graphics card is lost, which the page reports: there is no time to show.
         this.#waiting.clear();
       })
       .finally(() => {

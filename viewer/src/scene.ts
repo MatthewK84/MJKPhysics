@@ -8,7 +8,6 @@ import type { AirframeShape } from './airframe/shape.ts';
 import { mountOf } from './cameras/fpv.ts';
 import type { Mounted } from './cameras/fpv.ts';
 import { CameraInput } from './cameras/input.ts';
-import { LensPass } from './cameras/lens-pass.ts';
 import { frameOf, straightness } from './cameras/lens.ts';
 import type { CameraName } from './cameras/names.ts';
 import { CameraRig } from './cameras/rig.ts';
@@ -20,6 +19,7 @@ import type { Shutter } from './light/camera.ts';
 import type { Daylight } from './light/presets.ts';
 import { buildOutdoors, startRenderer, tilt } from './outdoors.ts';
 import type { Graphics, Outdoors } from './outdoors.ts';
+import { PicturePipeline } from './picture/pipeline.ts';
 import { PassTimer } from './quality/pass-timer.ts';
 import { Unfinished, doneOf } from './quality/unfinished.ts';
 import type { PassTime } from './quality/pass-times.ts';
@@ -34,8 +34,6 @@ import type { SceneryShape } from './scenery/shape.ts';
 const USUAL_SPAN_M = 0.76;
 /** Nearer than this the usual vehicle is not drawn, in meters. A smaller one is drawn from nearer. */
 const NEAR_M = 0.05;
-/** A lens that bends less than this moves nothing by a twentieth of a point, on a 4K screen too. */
-const LEAST_BEND = 0.0001;
 
 /** The colors of what is around a flight. */
 export type SceneryColors = ObstacleColors & LooseColors;
@@ -67,7 +65,7 @@ export class FlightScene {
   readonly #shutter: Shutter;
   readonly #input: CameraInput;
   readonly #rig: CameraRig;
-  readonly #lens: LensPass;
+  readonly #picture: PicturePipeline;
   readonly #quality: Quality;
   readonly #size: PictureSize | undefined;
   readonly #timer: PassTimer | undefined;
@@ -99,7 +97,7 @@ export class FlightScene {
     this.#input = new CameraInput(canvas);
     const moment = { subject: this.#subject, steering: NO_STEERING, dtS: 0, aspect: 1 };
     this.#rig = new CameraRig(camera, mounted, moment);
-    this.#lens = new LensPass(renderer);
+    this.#picture = new PicturePipeline(renderer, this.#outdoors.scene, this.#camera, quality);
   }
 
   /** Starts the graphics. Fails if the browser has neither WebGPU nor WebGL2. */
@@ -138,9 +136,14 @@ export class FlightScene {
 
   /**
    * Calls `frame` before every repaint of the screen, with the page's clock in milliseconds, unless the
-   * graphics card has not kept up.
+   * graphics card has not kept up. If the browser takes the graphics away, it calls `lost` with the reason.
    */
-  async start(frame: (timeMs: number) => void): Promise<void> {
+  async start(frame: (timeMs: number) => void, lost: (reason: string) => void): Promise<void> {
+    const three = this.#renderer.onDeviceLost.bind(this.#renderer);
+    this.#renderer.onDeviceLost = (info): void => {
+      three(info);
+      lost(info.message);
+    };
     const unfinished = new Unfinished(doneOf(this.#renderer.backend));
     await this.#renderer.setAnimationLoop((timeMs: number) => {
       if (!unfinished.isFull) {
@@ -224,13 +227,7 @@ export class FlightScene {
     const { view } = this.#rig;
     this.#camera.position.copy(view.position);
     this.#camera.quaternion.copy(view.attitude);
-    const { scene } = this.#outdoors;
-    if (view.bend < LEAST_BEND) {
-      this.#widen(view.fovDeg);
-      this.#renderer.render(scene, this.#camera);
-      return;
-    }
-    this.#lens.render(scene, this.#camera, view, (fovDeg) => {
+    this.#picture.render(view, (fovDeg) => {
       this.#widen(fovDeg);
     });
   }

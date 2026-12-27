@@ -51,7 +51,7 @@ export class Unfinished {
     this.#pictures += 1;
     this.#done()
       .catch(() => {
-        // The graphics card is lost, which the picture itself reports: nothing is left to wait for.
+        // The graphics card is lost, which the page reports: nothing is left to wait for.
       })
       .finally(() => {
         this.#pictures -= 1;

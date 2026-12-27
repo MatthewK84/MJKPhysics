@@ -80,9 +80,7 @@ export interface LensViews {
   readonly widthPoints: number;
   readonly heightPoints: number;
   readonly views: readonly LensView[];
-  /** The share of color values more than 1 of 255 apart when drawn straight and through the lens. */
-  readonly unbent: number;
-  /** The same for the least bend that is drawn through the lens. */
+  /** The share of color values more than 5 of 255 apart when drawn straight and with the least bend. */
   readonly leastBent: number;
 }
 
@@ -158,4 +156,31 @@ export interface GraphicsPicture {
   readonly graphics: 'WebGPU' | 'WebGL2';
   /** The mean luminance of each square of the picture, in kcd/m². */
   readonly light: readonly number[];
+}
+
+/** What the effects make of simple things in even light (#66). */
+export interface EffectsSeen {
+  /** For ground beside a ball that lies on it. */
+  readonly shade: readonly {
+    /** The distance from where the ball touches, in radii. */
+    readonly radii: number;
+    /** The light there over the light on open ground. */
+    readonly light: number;
+  }[];
+  /** For a still striped wall, how far points are from drawing each from many samples, from 0 to 1. */
+  readonly edges: { readonly rough: number; readonly history: number };
+  /** For a dark, transparent bar that turns quickly, then slowly. */
+  readonly trails: readonly {
+    /** The share of the light that is still missing where the bar was one picture ago. */
+    readonly left: number;
+    /** How dark the bar is where it is, over how dark it should be. */
+    readonly shown: number;
+  }[];
+  /** For a bright spot in the dark. */
+  readonly glare: {
+    /** The light of the whole picture over that without glare. */
+    readonly total: number;
+    /** The light of the spot over that without glare. */
+    readonly kept: number;
+  };
 }

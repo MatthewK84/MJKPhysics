@@ -5,14 +5,14 @@ they manage ([#71](https://github.com/MatthewK84/MJKPhysics/issues/71)). Choose 
 `?quality=` in the address. Another level opens the page again and flies the same flight. No level changes a flight:
 the fingerprint is the same in all of them.
 
-| Level | Smooth edges | Points for each point of the page | Shadow maps | Shadows reach |
-|---|---|---|---|---|
-| `low` | no | 1 | one of 1024 × 1024 | 12 m |
-| `medium` | yes | 1 | two of 1024 × 1024 | 60 m |
-| `high`, the usual one | yes | up to 2 | three of 2048 × 2048 | 300 m |
-| `ultra` | yes | up to 2 | three of 4096 × 4096 | 300 m |
+| Level | Smooth edges | Shade between things | Glare | Points for each point of the page | Shadow maps | Shadows reach |
+|---|---|---|---|---|---|---|
+| `low` | no | no | no | 1 | one of 1024 × 1024 | 12 m |
+| `medium` | from 4 samples | no | yes | 1 | two of 1024 × 1024 | 60 m |
+| `high`, the usual one | from the pictures before | 16 samples | yes | up to 2 | three of 2048 × 2048 | 300 m |
+| `ultra` | from the pictures before | 24 samples | yes | up to 2 | three of 4096 × 4096 | 300 m |
 
-*Points for each point of the page* matters on screens with fine points, such as most laptops': at 2, the viewer
+[The picture](picture.md) says what the middle columns are. *Points for each point of the page* matters on screens with fine points, such as most laptops': at 2, the viewer
 draws four times as many points as at 1. `viewer/src/quality/tiers.ts` has the levels.
 
 ## What a picture takes
@@ -21,7 +21,7 @@ draws four times as many points as at 1. `viewer/src/quality/tiers.ts` has the l
 
 | Row | What it is |
 |---|---|
-| Scene, Shadows, Lens and so on | the graphics card's time for each part of the picture |
+| Scene, Shadows, Outline and so on | the graphics card's time for each part of the picture |
 | Graphics card | all of those together |
 | Processor | the page's own work: moving the vehicle, the instruments, and telling the graphics card what to draw |
 
