@@ -1,0 +1,37 @@
+/** The page's address as a link to a flight (#83). */
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { addressOf, linkTo, seedOf } from '../../src/address.ts';
+import { readOptions } from '../../src/options.ts';
+
+const DEMO = 'https://example.org/book/demo/';
+const LARGEST = '18446744073709551615';
+
+void test('a seed is a whole number of 64 bits', () => {
+  assert.equal(seedOf('0'), 0n);
+  assert.equal(seedOf(' 14 '), 14n);
+  assert.equal(seedOf(LARGEST), 2n ** 64n - 1n);
+  for (const wrong of ['', '-1', '1e3', 'ten', '18446744073709551616', '100000000000000000000']) {
+    assert.equal(seedOf(wrong), undefined, wrong);
+  }
+});
+
+void test('a link says what flies, and keeps how it is looked at', () => {
+  const link = linkTo(`${DEMO}?camera=orbit&at=3`, { scenario: 'fixed-wing/x8', seed: 5n });
+  assert.equal(link, `${DEMO}?camera=orbit&at=3&scenario=fixed-wing/x8&seed=5`);
+  assert.equal(linkTo(DEMO, { scenario: 'hover', seed: 14n }), `${DEMO}?scenario=hover&seed=14`);
+});
+
+void test('the page reads its own links', () => {
+  const seed = BigInt(LARGEST);
+  const read = readOptions(new URL(linkTo(DEMO, { scenario: 'fixed-wing/x8', seed })).search);
+  assert.deepEqual([read.scenario, read.seed], ['fixed-wing/x8', seed]);
+});
+
+void test('another scenario starts from its beginning with its own seed', () => {
+  assert.equal(
+    addressOf(`${DEMO}?scenario=hover&seed=5&at=12&light=noon`, 'square'),
+    `${DEMO}?scenario=square&light=noon`,
+  );
+});

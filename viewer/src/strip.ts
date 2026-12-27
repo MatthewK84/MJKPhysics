@@ -31,11 +31,6 @@ export class Strip {
   readonly #message = element('message');
   readonly #reason = element('reason');
 
-  showScenario(scenario: string): void {
-    write(element('scenario'), scenario);
-    element('scenario').title = scenario;
-  }
-
   /** Before a flight's first state. */
   loading(): void {
     this.#say('Loading');

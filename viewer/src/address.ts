@@ -1,0 +1,46 @@
+/** The page's address, which says what to fly, so that a link to it is a link to the flight. */
+
+/** The largest seed there is: the engine's seeds have 64 bits. */
+const LARGEST_SEED = 0xffff_ffff_ffff_ffffn;
+
+/** What two people have to agree on to watch the same flight. */
+export interface FlightName {
+  readonly scenario: string;
+  readonly seed: bigint;
+}
+
+/** The seed that `text` writes in digits, if it is one. */
+export function seedOf(text: string): bigint | undefined {
+  const digits = /^\s*(\d{1,20})\s*$/.exec(text)?.[1];
+  const seed = digits === undefined ? undefined : BigInt(digits);
+  return seed === undefined || seed > LARGEST_SEED ? undefined : seed;
+}
+
+/** What to tell someone whose seed is none. */
+export const SEED_RULE = `a whole number from 0 to ${String(LARGEST_SEED)}`;
+
+/** `href` with the part after its question mark changed by `change`. */
+function changed(href: string, change: (values: URLSearchParams) => void): string {
+  const address = new URL(href);
+  change(address.searchParams);
+  // A slash may stand in this part of an address, and a scenario in a folder is easier to read with it.
+  address.search = address.search.replaceAll('%2F', '/');
+  return address.href;
+}
+
+/** The address of another scenario, looked at as this one is but from its start, with its own seed. */
+export function addressOf(href: string, scenario: string): string {
+  return changed(href, (values) => {
+    values.set('scenario', scenario);
+    values.delete('seed');
+    values.delete('at');
+  });
+}
+
+/** The address of exactly this flight. The seed is in it even if it is the scenario's own. */
+export function linkTo(href: string, { scenario, seed }: FlightName): string {
+  return changed(href, (values) => {
+    values.set('scenario', scenario);
+    values.set('seed', String(seed));
+  });
+}

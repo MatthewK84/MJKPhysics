@@ -10,7 +10,7 @@ import { builtInFiles } from './library.ts';
 import { LiveFlight } from './live-flight.ts';
 import type { FlyMessage, PageMessage, WorkerMessage } from './messages.ts';
 import { UPDATE_MS } from './pacer.ts';
-import { airframeText, scenarioText } from './scenario-files.ts';
+import { airframeText, scenarioText, scenariosByAircraft } from './scenario-files.ts';
 
 function send(message: WorkerMessage): void {
   self.postMessage(message, { transfer: message.kind === 'state' ? [message.rows.buffer] : [] });
@@ -22,21 +22,23 @@ function nowMs(): number {
 }
 
 /** Starts what the page asks for, and tells the page what will fly. */
-async function fly({ scenario: name, pauseAtS }: FlyMessage): Promise<LiveFlight> {
+async function fly({ scenario: name, seed, pauseAtS }: FlyMessage): Promise<LiveFlight> {
   const engine = await loadEngine();
   const files = builtInFiles();
+  send({ kind: 'library', library: scenariosByAircraft(files, engine) });
   const scenario = scenarioText(files, name);
   const airframe = airframeText(files, name, engine.airframeFile(scenario));
-  const first = engine.start(scenario, airframe);
+  const start = (): Flight => engine.start(scenario, airframe, seed);
+  const first = start();
   send({
     kind: 'ready',
     fields: [...engine.fields, ...engine.telemetryFields],
     lengthMs: first.length(),
+    seed: first.seed(),
     airframe: engine.airframeShape(scenario, airframe),
     scenery: engine.scenery(scenario, airframe),
   });
   first.dispose();
-  const start = (): Flight => engine.start(scenario, airframe);
   const live = new LiveFlight({ start, nowMs, send });
   if (pauseAtS === undefined) {
     live.resume();

@@ -16,9 +16,13 @@
     <!-- What the page cannot answer yet is disabled: it starts to listen once the graphics have started. -->
     <header class="strip">
       <dl class="metrics">
-        <div class="metric name">
-          <dt>Scenario</dt>
-          <dd id="scenario"></dd>
+        <div class="metric pick name">
+          <dt><label for="scenario">Scenario</label></dt>
+          <dd><select id="scenario" disabled></select></dd>
+        </div>
+        <div class="metric pick" title="Sets the turbulence, as mjk run --seed does">
+          <dt><label for="seed">Seed</label></dt>
+          <dd><input id="seed" type="text" inputmode="numeric" autocomplete="off" disabled /></dd>
         </div>
         <div class="metric value">
           <dt>Status</dt>
@@ -40,12 +44,12 @@
           <dt>Graphics</dt>
           <dd id="graphics">–</dd>
         </div>
-        <div class="metric" title="Equal to the one mjk run prints for this scenario">
+        <div class="metric" title="Equal to the one mjk run prints for this scenario and seed">
           <dt>Final fingerprint</dt>
           <dd id="fingerprint" class="hash">–</dd>
         </div>
       </dl>
-      <label class="choice" title="Keys 1 to 5 choose too">
+      <label class="choice stacked" title="Keys 1 to 5 choose too">
         <span>Camera</span>
         <select id="camera" disabled>
           <option value="chase">1 Chase</option>
@@ -75,6 +79,14 @@
       <button id="replay" type="button" hidden>Replay</button>
       <button id="save" type="button" title="As a run log, which mjk replay flies again" hidden>
         Save flight
+      </button>
+      <button
+        id="link"
+        type="button"
+        title="Copies the address of this scenario with this seed"
+        disabled
+      >
+        Copy link
       </button>
       <button id="take" type="button" disabled>Take control</button>
       <button id="end" type="button" hidden>End flight</button>

@@ -77,10 +77,42 @@ body {
   min-width: calc(5 * var(--space-4));
 }
 
+/* What can be chosen, in the strip. */
+.metric.pick dd {
+  overflow: visible; /* for the ring around what has the focus */
+  font-size: var(--text-md);
+}
+
 /* A long scenario name gives way before anything else does. */
 .metric.name {
-  flex: 0 1 auto;
+  flex: 0 1 var(--scenario-w);
   min-width: calc(5 * var(--space-4));
+}
+
+#scenario {
+  width: 100%;
+  padding: 0 var(--space-2);
+}
+
+#seed {
+  width: calc(4 * var(--space-4));
+  height: var(--control-h);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+#seed:invalid {
+  border-color: var(--status-critical);
+}
+
+/* The button holds still as it says what became of the link. */
+#link {
+  min-width: calc(7 * var(--space-4));
 }
 
 .choice {
@@ -88,6 +120,13 @@ body {
   flex: none;
   align-items: center;
   gap: var(--space-2);
+}
+
+/* Its label is above it, as those of the values beside it are. */
+.choice.stacked {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
 }
 
 .metric .hash {

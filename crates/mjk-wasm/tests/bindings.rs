@@ -7,8 +7,8 @@ use mjk_sim::config::{load_airframe, load_scenario};
 use mjk_sim::run_log::hex;
 use mjk_sim::scenario::fly;
 use mjk_wasm::{
-    Failure, FailureKind, Sim, airframe_drawing, airframe_file, scenery, snapshot_fields,
-    telemetry_fields,
+    Failure, FailureKind, Sim, airframe_drawing, airframe_file, airframe_name, scenery,
+    snapshot_fields, telemetry_fields,
 };
 
 const SCENARIO: &str = include_str!("../../../scenarios/hover.toml");
@@ -20,10 +20,11 @@ const X8: &str = include_str!("../../../airframes/skywalker-x8.toml");
 const CRASH: &str = include_str!("../../../scenarios/x500-crash.toml");
 const SLUNG: &str = include_str!("../../../scenarios/x500-slung-load.toml");
 const X500: &str = include_str!("../../../airframes/holybro-x500-v2.toml");
+const WINDY: &str = include_str!("../../../scenarios/windy-hover.toml");
 const PAGE: &str = include_str!("../../../docs/src/bindings.md");
 
 fn refused(scenario: &str, airframe: &str) -> Option<Failure> {
-    Sim::new(scenario, airframe).err()
+    Sim::new(scenario, airframe, None).err()
 }
 
 #[test]
@@ -31,7 +32,7 @@ fn a_flight_ends_with_the_engines_fingerprint() {
     let scenario = load_scenario("hover.toml", SCENARIO).expect("loads");
     let airframe = load_airframe("example-quadrotor.toml", AIRFRAME).expect("loads");
     let whole = fly(&scenario, &airframe.airframe).expect("flies");
-    let mut sim = Sim::new(SCENARIO, AIRFRAME).expect("starts");
+    let mut sim = Sim::new(SCENARIO, AIRFRAME, None).expect("starts");
     for _ in 0..30_000 / 16 {
         assert_eq!(sim.step(16).expect("finite"), 16);
     }
@@ -110,6 +111,33 @@ fn the_field_names_are_distinct_and_in_the_book() {
     assert_eq!(names.len(), 37 + 94);
 }
 
+/// The seed is the scenario's own unless one is given, which is then in the run log too.
+#[test]
+fn a_seed_is_flown_and_recorded() {
+    let mut own = Sim::new(WINDY, AIRFRAME, None).expect("starts");
+    let mut other = Sim::new(WINDY, AIRFRAME, Some(u64::MAX)).expect("starts");
+    assert_eq!((own.seed(), other.seed()), (14, u64::MAX));
+    for sim in [&mut own, &mut other] {
+        assert_eq!(sim.step(500).ok(), Some(500));
+    }
+    assert_ne!(own.state_hash(), other.state_hash());
+    let log = other.run_log().expect("is written");
+    assert!(log.contains("\"seed\":18446744073709551615"), "{log}");
+}
+
+#[test]
+fn an_airframe_file_says_what_the_aircraft_is_called() {
+    assert_eq!(airframe_name(X8).ok().as_deref(), Some("Skywalker X8"));
+    let wrong = airframe_name("kind = 3").err();
+    assert!(matches!(
+        wrong,
+        Some(Failure {
+            kind: FailureKind::Config,
+            ..
+        })
+    ));
+}
+
 fn near(found: &[f64], expected: &[f64]) -> bool {
     let mut pairs = found.iter().zip(expected);
     found.len() == expected.len() && pairs.all(|(a, b)| (a - b).abs() < 1e-15)
@@ -167,7 +195,7 @@ fn a_shape_needs_two_good_files() {
 
 #[test]
 fn a_pilot_flies_in_each_mode_and_the_log_says_so() {
-    let mut sim = Sim::new(SCENARIO, AIRFRAME).expect("starts");
+    let mut sim = Sim::new(SCENARIO, AIRFRAME, None).expect("starts");
     // Up and away from the ground first.
     assert_eq!(sim.step(8000).expect("finite"), 8000);
     for mode in ["position", "altitude", "angle", "acro"] {
@@ -189,7 +217,7 @@ fn a_pilot_flies_in_each_mode_and_the_log_says_so() {
 
 #[test]
 fn a_command_that_makes_no_sense_is_a_config_error() {
-    let mut sim = Sim::new(SCENARIO, AIRFRAME).expect("starts");
+    let mut sim = Sim::new(SCENARIO, AIRFRAME, None).expect("starts");
     let mode = sim
         .command("manual", 0.0, 0.0, 0.0, 0.0)
         .expect_err("refused");
@@ -207,7 +235,7 @@ fn a_command_that_makes_no_sense_is_a_config_error() {
 
 #[test]
 fn a_piloted_flight_that_comes_down_says_how_fast() {
-    let mut sim = Sim::new(SCENARIO, AIRFRAME).expect("starts");
+    let mut sim = Sim::new(SCENARIO, AIRFRAME, None).expect("starts");
     assert_eq!(sim.step(8000).expect("finite"), 8000);
     sim.command("angle", 0.0, 0.0, 0.0, -1.0).expect("in range");
     let flown = sim.step(u32::MAX).expect("finite");
@@ -223,7 +251,7 @@ fn a_route_is_flown_like_a_scenario() {
         airframe_file(ROUTE).ok().as_deref(),
         Some("../../airframes/skywalker-x8.toml")
     );
-    let mut sim = Sim::new(ROUTE, X8).expect("starts");
+    let mut sim = Sim::new(ROUTE, X8, None).expect("starts");
     assert_eq!(sim.length(), 240_000);
     assert_eq!(sim.step(1000).expect("finite"), 1000);
     assert!(!sim.finished());
@@ -236,7 +264,7 @@ fn a_route_is_flown_like_a_scenario() {
     assert_eq!(refused.kind, FailureKind::Simulation);
     assert_eq!(refused.message, "a route cannot be flown by hand yet");
     assert_eq!(sim.touchdown_speed(), None);
-    let wrong = Sim::new(ROUTE, AIRFRAME).err().expect("refused");
+    let wrong = Sim::new(ROUTE, AIRFRAME, None).err().expect("refused");
     assert_eq!(wrong.kind, FailureKind::Config);
 }
 

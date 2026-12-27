@@ -2,7 +2,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { airframeText, scenarioText } from '../../src/physics/scenario-files.ts';
+import {
+  airframeText,
+  scenarioText,
+  scenariosByAircraft,
+} from '../../src/physics/scenario-files.ts';
 
 const FILES = {
   '/scenarios/square.toml': 'square text',
@@ -28,4 +32,17 @@ void test('a name that is not there is refused, with the names that are', () => 
     () => airframeText(FILES, 'hover', 'quad.toml'),
     /quad\.toml, is not built into the page/,
   );
+});
+
+void test('the scenarios are listed by the aircraft they fly, in order', () => {
+  const files = { ...FILES, '/airframes/wing.toml': 'wing text' };
+  const reader = {
+    airframeFile: (text: string): string =>
+      text === 'route text' ? '../../airframes/wing.toml' : '../airframes/quad.toml',
+    airframeName: (text: string): string => (text === 'wing text' ? 'A wing' : 'Quadrotor'),
+  };
+  assert.deepEqual(scenariosByAircraft(files, reader), [
+    { aircraft: 'A wing', scenarios: ['fixed-wing/route'] },
+    { aircraft: 'Quadrotor', scenarios: ['hover', 'square'] },
+  ]);
 });

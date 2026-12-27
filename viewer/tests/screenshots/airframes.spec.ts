@@ -14,8 +14,8 @@ for (const [scenario, name] of [
   ['crazyflie-hover', 'crazyflie'],
 ] as const) {
   test(`picture of the ${name}`, async ({ page }) => {
-    await page.goto(`?scenario=${scenario}&at=2.5&shutter=8000&graphics=webgl2`);
-    await expect(page.locator('#status')).toHaveText('Paused');
+    await page.goto(`?scenario=${scenario}&at=2.5&shutter=8000&instruments=off&graphics=webgl2`);
+    await expect(page.locator('#status')).toHaveText('Paused', { timeout: 60_000 });
     await expect(page.locator('#rate')).toHaveText(/^\d+ fps$/, { timeout: 60_000 });
     await page.screenshot({ path: `${PICTURES}airframe-${name}.png`, clip: MIDDLE });
   });

@@ -7,6 +7,7 @@ import { readOptions } from '../../src/options.ts';
 void test('an empty address flies the square in the afternoon', () => {
   assert.deepEqual(readOptions(''), {
     scenario: 'square',
+    seed: undefined,
     forceWebGl2: false,
     light: 'afternoon',
     pauseAtS: undefined,
@@ -22,10 +23,11 @@ void test('an empty address flies the square in the afternoon', () => {
 void test('every option is read', () => {
   assert.deepEqual(
     readOptions(
-      '?scenario=hover&graphics=webgl2&light=noon&at=12.5&shutter=500&readout=16&camera=fpv&tilt=-5&lens=fisheye&instruments=off',
+      '?scenario=hover&seed=7&graphics=webgl2&light=noon&at=12.5&shutter=500&readout=16&camera=fpv&tilt=-5&lens=fisheye&instruments=off',
     ),
     {
       scenario: 'hover',
+      seed: 7n,
       forceWebGl2: true,
       light: 'noon',
       pauseAtS: 12.5,
@@ -68,5 +70,11 @@ void test('overlays are named in the address, and one that is not there is refus
   assert.deepEqual(readOptions('').overlays, []);
   for (const overlays of ['', 'wind', 'thrust,', 'Thrust']) {
     assert.throws(() => readOptions(`?overlays=${overlays}`), /"overlays" must be all or some of/);
+  }
+});
+
+void test('a seed that is none is refused', () => {
+  for (const wrong of ['', '-1', '1.5', '0x10', '18446744073709551616']) {
+    assert.throws(() => readOptions(`?seed=${wrong}`), /"seed" must be a whole number from 0/);
   }
 });

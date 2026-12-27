@@ -13,6 +13,7 @@ import { hasWings } from './airframe/shape.ts';
 import type { AirframeShape } from './airframe/shape.ts';
 import { cameraOfKey } from './cameras/names.ts';
 import type { CameraName } from './cameras/names.ts';
+import { Chooser } from './chooser.ts';
 import { Instruments } from './instruments.ts';
 import { fontsLoaded } from './fonts.ts';
 import { FrameRateMeter } from './frame-rate.ts';
@@ -44,6 +45,7 @@ import { airframeColors, sceneryColors } from './tokens.ts';
 interface Parts {
   readonly scene: FlightScene;
   readonly strip: Strip;
+  readonly chooser: Chooser;
   readonly instruments: Instruments;
   readonly overlays: Overlays;
 }
@@ -53,6 +55,7 @@ class Viewer {
   readonly #flight: FlyMessage;
   readonly #scene: FlightScene;
   readonly #strip: Strip;
+  readonly #chooser: Chooser;
   readonly #cockpit: Cockpit;
   readonly #time: TimeControls;
   readonly #instruments: Instruments;
@@ -65,10 +68,11 @@ class Viewer {
   /** One page flies one airframe, so a flight flown again has its vehicle already. */
   #hasVehicle = false;
 
-  constructor(flight: FlyMessage, { scene, strip, instruments, overlays }: Parts) {
+  constructor(flight: FlyMessage, { scene, strip, chooser, instruments, overlays }: Parts) {
     this.#flight = flight;
     this.#scene = scene;
     this.#strip = strip;
+    this.#chooser = chooser;
     this.#instruments = instruments;
     this.#overlays = overlays;
     scene.annotate(overlays.group);
@@ -184,6 +188,9 @@ class Viewer {
 
   #receive(message: WorkerMessage): void {
     switch (message.kind) {
+      case 'library':
+        this.#chooser.offer(message.library);
+        break;
       case 'ready':
         this.#begin(message);
         break;
@@ -200,7 +207,8 @@ class Viewer {
   }
 
   #begin(message: ReadyMessage): void {
-    const { airframe, fields, scenery } = message;
+    const { airframe, fields, scenery, seed } = message;
+    this.#chooser.flying({ scenario: this.#flight.scenario, seed });
     this.#playback = new Playback(message);
     this.#instruments.begin(airframe, fields);
     this.#overlays.begin(airframe, fields, this.#playback.history.slots);
@@ -299,8 +307,9 @@ function offerCameras(scene: FlightScene, strip: Strip, first: CameraName): void
 /** Reads what the address asks for, starts the graphics, then the flight. */
 async function start(strip: Strip): Promise<void> {
   const options = readOptions(location.search);
-  const { scenario, readoutS, forceWebGl2, pauseAtS, camera, mounted } = options;
-  strip.showScenario(scenario);
+  const { scenario, seed, readoutS, forceWebGl2, pauseAtS, camera, mounted } = options;
+  const chooser = new Chooser();
+  chooser.begin(scenario);
   const daylight = daylightFor(options);
   const look = { daylight, readoutS, camera, mounted };
   const scene = await FlightScene.create(sceneCanvas(), look, forceWebGl2);
@@ -309,12 +318,13 @@ async function start(strip: Strip): Promise<void> {
   const flight: FlyMessage = {
     kind: 'fly',
     scenario,
+    ...(seed === undefined ? {} : { seed }),
     ...(pauseAtS === undefined ? {} : { pauseAtS }),
   };
   await fontsLoaded();
   const instruments = new Instruments(options.instruments);
   const overlays = new Overlays(exposure(daylight.camera), options.overlays);
-  const viewer = new Viewer(flight, { scene, strip, instruments, overlays });
+  const viewer = new Viewer(flight, { scene, strip, chooser, instruments, overlays });
   strip.onAgain(() => {
     viewer.fly();
   });

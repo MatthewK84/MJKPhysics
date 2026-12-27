@@ -14,8 +14,9 @@
   <a href="https://github.com/MatthewK84/MJKPhysics/actions/workflows/ci.yml?query=branch%3Amain"><img alt="CI" src="https://github.com/MatthewK84/MJKPhysics/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="https://matthewk84.github.io/MJKPhysics/"><img alt="Docs" src="https://github.com/MatthewK84/MJKPhysics/actions/workflows/docs.yml/badge.svg?branch=main"></a>
   <a href="https://matthewk84.github.io/MJKPhysics/engineering-standards.html"><img alt="Standards: Power of Ten, mutation-tested" src="https://img.shields.io/badge/standards-Power%20of%20Ten%20%C2%B7%20mutation--tested-b79bff"></a>
-  <a href="https://github.com/MatthewK84/MJKPhysics/issues/1"><img alt="Roadmap: 26 open issues" src="https://img.shields.io/badge/roadmap-26%20open%20issues-5ee1ff"></a>
-  <img alt="Status: pre-alpha" src="https://img.shields.io/badge/status-pre--alpha-ffb547">
+  <a href="https://github.com/MatthewK84/MJKPhysics/issues/1"><img alt="Roadmap: 25 open issues" src="https://img.shields.io/badge/roadmap-25%20open%20issues-5ee1ff"></a>
+  <a href="https://matthewk84.github.io/MJKPhysics/demo/"><img alt="Live demo" src="https://img.shields.io/badge/live%20demo-fly%20it-7cf29c"></a>
+  <img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-ffb547">
   <img alt="Rust 1.97" src="https://img.shields.io/badge/rust-1.97-cfe0ff">
   <a href="#license"><img alt="License: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-7cf29c"></a>
 </p>
@@ -32,36 +33,37 @@ rotor blur and downwash that are computed from the simulated physics rather than
 It targets four small unmanned aircraft with public, well-documented data: two quadrotors and two
 fixed-wing aircraft.
 
+**[Fly it in your browser](https://matthewk84.github.io/MJKPhysics/demo/)**: the engine, compiled to WebAssembly, with nothing
+to install. Pick an aircraft and a scenario, watch the forces, or
+[take over](https://matthewk84.github.io/MJKPhysics/pilot-input.html) with the keyboard, a gamepad or a radio.
+
 > [!NOTE]
-> **Status: pre-alpha.** [M0 · Foundation](https://github.com/MatthewK84/MJKPhysics/milestone/1) is
-> complete: workspace and layering, CI enforcing the
-> [engineering standards](https://matthewk84.github.io/MJKPhysics/engineering-standards.html),
-> the engineering book, and the error and configuration model.
-> [M1 · Core dynamics](https://github.com/MatthewK84/MJKPhysics/milestone/2) is complete:
-> frame-typed math, the SO(3) maps, the rigid-body equations of motion, the integrators
-> (including the Lie-group method), the fixed-step world loop, determinism and replay, gravity
-> and the standard atmosphere, the analytic validation suite, and the `mjk` command-line tool.
-> [M2 · Multirotor](https://github.com/MatthewK84/MJKPhysics/milestone/3) is under way: the
-> airframe format, with a unit and a source on every number, the motor, ESC and battery models,
-> the rotor tiers up to forward flight, allocation, two controllers, scenario files, the first
-> two real airframes, the Crazyflie 2.x and the Holybro X500 V2, and the
-> [multirotor validation report](https://matthewk84.github.io/MJKPhysics/validation/multirotor-report.html)
-> are done. [M3 · Renderer foundation](https://github.com/MatthewK84/MJKPhysics/milestone/4) is
-> complete: the [browser bindings](https://matthewk84.github.io/MJKPhysics/bindings.html), whose
-> flights CI compares with native ones at every tick, and a
-> [viewer](https://matthewk84.github.io/MJKPhysics/viewer.html) that flies a scenario in real time,
-> with daylight, five cameras, instruments and force overlays, and lets you
-> [take it over](https://matthewk84.github.io/MJKPhysics/pilot-input.html) from the keyboard, a gamepad
-> or a radio.
-> [M4 · Fixed-wing](https://github.com/MatthewK84/MJKPhysics/milestone/5) adds two
-> aircraft with wings, the Aerosonde and the Skywalker X8, each
-> [checked against its published data](https://matthewk84.github.io/MJKPhysics/validation/index.html):
-> aerodynamics through stall, control surfaces, propulsion, trim, natural motions, and an autopilot
-> that [follows a route](https://matthewk84.github.io/MJKPhysics/models/fixed-wing-routes.html), in the engine
-> and in the viewer.
+> **Status: alpha.** The flight physics planned for the first release is built and checked, and the demo
+> flies all of it. File formats and interfaces may still change without notice, and nothing is on crates.io
+> or npm yet. Done so far:
+>
+> - [M0 · Foundation](https://github.com/MatthewK84/MJKPhysics/milestone/1) and [M1 · Core dynamics](https://github.com/MatthewK84/MJKPhysics/milestone/2):
+>   the [engineering standards](https://matthewk84.github.io/MJKPhysics/engineering-standards.html), frame-typed math, the equations
+>   of motion, four integrators, and runs that repeat to the bit.
+> - [M2 · Multirotor](https://github.com/MatthewK84/MJKPhysics/milestone/3): motors, battery, rotors, allocation and two
+>   controllers, with the Crazyflie 2.x and the Holybro X500 V2
+>   [checked against measurements](https://matthewk84.github.io/MJKPhysics/validation/multirotor-report.html). One gap is open:
+>   at speed, the propeller checked loses its thrust sooner than it did in the wind tunnel
+>   ([#102](https://github.com/MatthewK84/MJKPhysics/issues/102)).
+> - [M3 · Renderer foundation](https://github.com/MatthewK84/MJKPhysics/milestone/4): the
+>   [viewer](https://matthewk84.github.io/MJKPhysics/viewer.html), whose flights CI compares with native ones at every tick.
+> - [M4 · Fixed-wing](https://github.com/MatthewK84/MJKPhysics/milestone/5): the Aerosonde and the Skywalker X8, each
+>   [checked against its published data](https://matthewk84.github.io/MJKPhysics/validation/index.html), and an autopilot that
+>   [follows a route](https://matthewk84.github.io/MJKPhysics/models/fixed-wing-routes.html).
+> - [M5 · Environment, contact and collision](https://github.com/MatthewK84/MJKPhysics/milestone/6): wind and turbulence, landing
+>   gear and slopes, launches, loads on ropes, and crashes that break propellers and shake parts loose, with the
+>   [contact solver checked](https://matthewk84.github.io/MJKPhysics/validation/contact-report.html) on textbook scenes.
+>
 > The banner above is a concept illustration generated from code in [`assets/readme/`](assets/readme/):
 > a true perspective projection whose frames, vectors and rotor spin directions follow the project's
-> conventions. Screenshots from the engine will replace it once the renderer milestone lands.
+> conventions. Screenshots from the engine will replace it
+> ([#84](https://github.com/MatthewK84/MJKPhysics/issues/84)); the book's
+> [viewer page](https://matthewk84.github.io/MJKPhysics/viewer.html) has some already.
 
 ## Contents
 
@@ -227,7 +229,7 @@ Arrows point from a crate to the crates that build on it. The layering is enforc
   subsystem, and CI requires a WebAssembly build to print the same state hashes as the native
   build, byte for byte ([Determinism and replay](https://matthewk84.github.io/MJKPhysics/determinism.html)).
 - **In the browser:** the engine runs in a Web Worker and hands snapshots to the renderer as
-  transferable buffers, so the demo can be hosted on GitHub Pages without cross-origin isolation.
+  transferable buffers, so the demo runs on GitHub Pages without cross-origin isolation.
 
 ## Rendering
 
@@ -247,8 +249,8 @@ The viewer aims for the look of a modern game engine while staying honest to the
 
 ## Roadmap
 
-26 issues remain open, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1): the
-25 of milestones M2 to M8, and the roadmap issue itself. Each issue lists its scope, acceptance
+25 issues remain open, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1): the
+24 of milestones M2 and M6 to M8, and the roadmap issue itself. Each issue lists its scope, acceptance
 criteria, references and dependencies.
 
 | Milestone | Delivers | Issues in total |
@@ -263,12 +265,12 @@ criteria, references and dependencies.
 | [M7 · Sensors, SITL and tooling](https://github.com/MatthewK84/MJKPhysics/milestone/8) | Sensor models, ArduPilot and PX4 SITL, fault injection, Monte Carlo, Python, MCAP logs | 8 |
 | [M8 · Showcase and release](https://github.com/MatthewK84/MJKPhysics/milestone/9) | Validation report, benchmarks, live demo, v0.1.0 | 6 |
 
-M3 is the first milestone where you can fly a validated quadrotor in the browser.
+The [live demo](https://matthewk84.github.io/MJKPhysics/demo/) has everything up to M5.
 
 ## Getting started
 
-The rigid-body core and the first multirotor are in place: you can run the validation studies,
-fly the Crazyflie 2.x or the example quadrotor through a scenario file, and record and replay runs. You need
+To fly, open the [live demo](https://matthewk84.github.io/MJKPhysics/demo/). To run the validation studies, fly your own
+scenario files, or record and replay runs, build the command-line tool. You need
 [rustup](https://rustup.rs); the toolchain, components and WebAssembly target are pinned in
 `rust-toolchain.toml`.
 

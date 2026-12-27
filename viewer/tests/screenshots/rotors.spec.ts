@@ -15,8 +15,8 @@ for (const [name, camera] of [
   ['rolling', '&shutter=4000&readout=30'],
 ] as const) {
   test(`picture of rotors: ${name}`, async ({ page }) => {
-    await page.goto(`?scenario=x500-hover&at=2.5&graphics=webgl2${camera}`);
-    await expect(page.locator('#status')).toHaveText('Paused');
+    await page.goto(`?scenario=x500-hover&at=2.5&instruments=off&graphics=webgl2${camera}`);
+    await expect(page.locator('#status')).toHaveText('Paused', { timeout: 60_000 });
     await expect(page.locator('#rate')).toHaveText(/^\d+ fps$/, { timeout: 60_000 });
     await page.screenshot({ path: `${PICTURES}rotors-${name}.png`, clip: VEHICLE });
   });

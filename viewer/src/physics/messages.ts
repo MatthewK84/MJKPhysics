@@ -3,11 +3,14 @@ import type { AirframeShape } from '../airframe/shape.ts';
 import type { PilotCommand } from '../engine.ts';
 import type { SceneryShape } from '../scenery/shape.ts';
 import type { FlightClock } from './pacer.ts';
+import type { AircraftScenarios } from './scenario-files.ts';
 
 /** From the page: fly the scenario called `scenario`. Sent once to each worker. */
 export interface FlyMessage {
   readonly kind: 'fly';
   readonly scenario: string;
+  /** Fly with this seed, not the scenario's own. */
+  readonly seed?: bigint;
   /** Fly to this many seconds at once, show that moment and stand still. If absent, fly on. */
   readonly pauseAtS?: number;
 }
@@ -56,12 +59,20 @@ export type PageMessage =
   | CommandMessage
   | EndMessage;
 
+/** Every scenario there is to choose from. It comes first, so that one that is not there can be replaced. */
+export interface LibraryMessage {
+  readonly kind: 'library';
+  readonly library: readonly AircraftScenarios[];
+}
+
 /** The flight is about to start: the names of a row's numbers, in order, and what flies. */
 export interface ReadyMessage {
   readonly kind: 'ready';
   readonly fields: readonly string[];
   /** The scenario's length, in milliseconds of flight. */
   readonly lengthMs: number;
+  /** The seed it flies with. */
+  readonly seed: bigint;
   readonly airframe: AirframeShape;
   readonly scenery: SceneryShape;
 }
@@ -103,4 +114,5 @@ export interface FailedMessage {
 }
 
 /** From the worker. */
-export type WorkerMessage = ReadyMessage | StateMessage | EndedMessage | FailedMessage;
+export type WorkerMessage =
+  LibraryMessage | ReadyMessage | StateMessage | EndedMessage | FailedMessage;
