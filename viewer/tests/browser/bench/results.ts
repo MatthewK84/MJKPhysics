@@ -97,6 +97,14 @@ export interface ShadowView {
   readonly widthM: number;
 }
 
+/** The shadow in every picture taken of it. */
+export interface ShadowViews {
+  /** While the camera drifts. */
+  readonly drifting: readonly ShadowView[];
+  /** While the vehicle slides: the shadow's place is that relative to the vehicle's. */
+  readonly slid: readonly ShadowView[];
+}
+
 /** What the instruments and plots take of a picture, in milliseconds. */
 export interface InstrumentCost extends PictureCost {
   readonly plots: number;

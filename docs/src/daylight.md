@@ -162,12 +162,13 @@ are from the software renderer that CI also uses.
 | Sunlight on a level gray card, against what the page works out, at all three times of day | within 5% | within 0.8% |
 | Skylight on the same card | within 5% | within 1.7% |
 | Shadow of the [Crazyflie](airframe-shapes.md) 2 m up: darkest point | below 30% of the ground's brightness in the sun | 15% |
-| its place, against its circuit board's | within 5 mm | within 2.9 mm |
-| its width, 73 mm across the motors and 110 mm across the blade tips | 72 to 111 mm | 74 to 87 mm |
-| its place over eight views from a drifting camera | within 2 mm | within 1.1 mm |
+| its place, against its circuit board's, on the average of 24 places | within 2 mm | within 1.2 mm |
+| its width, 73 mm across the motors and 110 mm across the blade tips | 72 to 111 mm | 73 to 79 mm |
+| its place over eight views from a drifting camera | within 2 mm | within 0.8 mm |
 
 The tips are finer than the shadow map can show, so the shadow is narrower than the vehicle. A point of
-that picture covers about 2.6 mm of the ground.
+that picture covers about 2.6 mm of the ground. The points of the shadow map lie a centimeter apart on the
+ground, whatever the vehicle does, so in any one place its shadow is up to 7 mm off.
 
 `viewer/tests/unit/sky.test.ts` checks the sky against sums done by hand and the standard sky.
 

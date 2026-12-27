@@ -45,8 +45,9 @@ test('a lens puts each angle where its formula says, and darkens the edge as muc
     }
   }
   // Going from one way of drawing to the other is hardly seen: a bent lens draws more points, so the
-  // finest edges are a little sharper. Blades cut by the wrong rows of a rolling shutter would add 0.5%.
-  expect(seen.leastBent).toBeLessThan(0.005);
+  // finest edges are a little sharper, by 0.52%. Blades cut by the wrong rows of a rolling shutter would
+  // add 0.5%.
+  expect(seen.leastBent).toBeLessThan(0.0075);
 });
 
 test('the address turns the fisheye on', async ({ page }) => {

@@ -11,7 +11,7 @@ import { daylightCalled } from '../../src/light/presets.ts';
 import { USUAL_TIER, qualityOf } from '../../src/quality/tiers.ts';
 import { Air, ClearSky } from '../../src/sky/clear-sky.ts';
 import { luminance } from '../../src/sky/color.ts';
-import type { AirframeCalls, CardLight, Refusal, ShadowView } from './bench/results.ts';
+import type { AirframeCalls, CardLight, Refusal, ShadowViews } from './bench/results.ts';
 import { measured } from './measured.ts';
 
 const SHADOW_MAPS = qualityOf(USUAL_TIER).shadowEndsM.length;
@@ -30,24 +30,32 @@ function spread(values: readonly number[]): number {
   return Math.max(...values) - Math.min(...values);
 }
 
+function mean(values: readonly number[]): number {
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
 test("a Crazyflie's shadow from 2 m up is visible, steady and in place", async ({ page }) => {
-  const views = (await measured(page, 'measure=shadow&light=noon')) as readonly ShadowView[];
+  const seen = (await measured(page, 'measure=shadow&light=noon')) as ShadowViews;
+  const { drifting, slid } = seen;
   // The board, which casts most of the shadow, is 10 mm below the center of mass.
   const north = (2 - 0.01) / Math.tan((daylightCalled('noon').altitudeDeg * Math.PI) / 180);
   // Sunlight is parallel, so the shadow is as wide as the vehicle: from motor to motor at least,
   // and from tip to tip at most, since the tips are finer than the shadow map can show.
   const [motorsM, tipsM] = [0.072, 0.111];
-  expect(views).toHaveLength(8);
-  for (const view of views) {
+  expect(drifting).toHaveLength(8);
+  for (const view of drifting) {
     expect(view.darkest).toBeLessThan(0.3);
-    expect(Math.abs(view.north - north)).toBeLessThan(0.005);
-    expect(Math.abs(view.east)).toBeLessThan(0.005);
     expect(view.widthM).toBeGreaterThan(motorsM);
     expect(view.widthM).toBeLessThan(tipsM);
   }
   // A point of the picture covers about 2.6 mm there.
-  expect(spread(views.map((view) => view.north))).toBeLessThan(0.002);
-  expect(spread(views.map((view) => view.east))).toBeLessThan(0.002);
+  expect(spread(drifting.map((view) => view.north))).toBeLessThan(0.002);
+  expect(spread(drifting.map((view) => view.east))).toBeLessThan(0.002);
+  // The shadow map's points are a centimeter apart, so in one place the shadow is up to 7 mm off, but
+  // not on the average of many.
+  expect(slid).toHaveLength(24);
+  expect(Math.abs(mean(slid.map((view) => view.north)) - north)).toBeLessThan(0.002);
+  expect(Math.abs(mean(slid.map((view) => view.east)))).toBeLessThan(0.002);
 });
 
 test('every airframe keeps to its budget of draw calls', async ({ page }) => {

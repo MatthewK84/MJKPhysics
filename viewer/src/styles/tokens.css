@@ -114,4 +114,16 @@
   --scene-battery: #2f4a73;
   --scene-propeller: #24272a;
   --scene-front: #e3a008; /* bands on the arms in front */
+  --scene-rubber: #17181a; /* foam, straps, chips and black wires */
+  --scene-mount: #dcdedb; /* clips around small motors */
+  --scene-steel: #b9bcc0;
+  --scene-copper: #c47a45;
+  --scene-gold: #d8b25a;
+  --scene-power-board: #1d3b2c;
+  --scene-connector: #d9a21b;
+  --scene-label: #e4e5e2;
+  --scene-red-wire: #a8231c;
+  --scene-red-lamp: #ff3b2e;
+  --scene-green-lamp: #38e05c;
+  --scene-blue-lamp: #3a78ff;
 }

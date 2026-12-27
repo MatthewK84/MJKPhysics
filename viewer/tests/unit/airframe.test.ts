@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { InstancedMesh, Matrix4, Mesh, Vector3 } from 'three/webgpu';
-import type { BufferGeometry, Group } from 'three/webgpu';
+import type { Group } from 'three/webgpu';
 
 import { bladePoint, bladesGeometry, hubGeometry } from '../../src/airframe/blade.ts';
 import { DRAW_CALL_BUDGET, buildAirframe } from '../../src/airframe/build.ts';
@@ -19,7 +19,7 @@ import type {
 } from '../../src/airframe/shape.ts';
 import { toRenderPosition } from '../../src/frames.ts';
 import type { NedVector } from '../../src/frames.ts';
-import { GRAY } from '../drawn.ts';
+import { GRAY, GRAY_FINISHES, corners, volume } from '../drawn.ts';
 
 const SPINS: readonly Spin[] = ['cw', 'ccw'];
 const MATERIALS: readonly FrameMaterial[] = [
@@ -83,24 +83,6 @@ function near(actual: number, expected: number, within = 1e-6): void {
   assert.ok(Math.abs(actual - expected) <= within, `${String(actual)} is not ${String(expected)}`);
 }
 
-/** Corner `place` of `geometry`'s list of triangles. */
-function corner(geometry: BufferGeometry, place: number): Vector3 {
-  const index = geometry.getIndex()?.getX(place) ?? place;
-  return new Vector3().fromBufferAttribute(geometry.getAttribute('position'), index);
-}
-
-/** The volume a closed surface encloses: negative if its triangles face inward. */
-function volume(geometry: BufferGeometry): number {
-  const corners = geometry.getIndex()?.count ?? 0;
-  let sum = 0;
-  for (let first = 0; first < corners; first += 3) {
-    const [a, b, c] = [first, first + 1, first + 2].map((place) => corner(geometry, place));
-    assert.ok(a !== undefined && b !== undefined && c !== undefined);
-    sum += a.dot(b.cross(c)) / 6;
-  }
-  return sum;
-}
-
 function moveFirstRotor(shape: AirframeShape, by: NedVector): AirframeShape {
   const move = (moving: RotorShape): RotorShape =>
     moving.index === 0
@@ -127,16 +109,17 @@ function drawnAt(vehicle: Group, spin: Spin, place: number): Vector3 {
   return new Vector3().setFromMatrixPosition(matrix);
 }
 
-/** The middle of the motor nearest to `hub`, on the screen's axes. */
+/** Farther from the hub than any corner of the motor, and nearer than the arm's. */
+const MOTOR_REACH_M = 0.033;
+
+/** The middle of the motor under `hub`, on the screen's axes. */
 function motorMiddle(shape: AirframeShape, hub: NedVector): Vector3 {
-  const geometry = frameGeometries(shape).get('motor');
+  const geometry = frameGeometries(shape, GRAY_FINISHES).get('fittings');
   assert.ok(geometry !== undefined);
   const place = new Vector3(...toRenderPosition(hub));
-  const corners = Array.from({ length: geometry.getAttribute('position').count }, (_, index) =>
-    new Vector3().fromBufferAttribute(geometry.getAttribute('position'), index),
-  ).filter((point) => point.distanceTo(place) < 0.06);
-  assert.ok(corners.length > 0);
-  return corners.reduce((sum, point) => sum.add(point), new Vector3()).divideScalar(corners.length);
+  const under = corners(geometry).filter((point) => point.distanceTo(place) < MOTOR_REACH_M);
+  assert.ok(under.length > 0);
+  return under.reduce((sum, point) => sum.add(point), new Vector3()).divideScalar(under.length);
 }
 
 void test('a blade has the chord and twist of each station, and leads with its rounded edge', () => {
@@ -168,7 +151,7 @@ void test('every surface faces outward', () => {
     assert.ok(blades < middleArea * PROPELLER.radiusM * 2, spin);
   }
   for (const frameMaterial of MATERIALS) {
-    for (const [kind, geometry] of frameGeometries({ ...SHAPE, frameMaterial })) {
+    for (const [kind, geometry] of frameGeometries({ ...SHAPE, frameMaterial }, GRAY_FINISHES)) {
       assert.ok(volume(geometry) > 0, `${frameMaterial}: ${kind}`);
     }
   }
@@ -209,13 +192,13 @@ void test('the vehicle stands its landing gear height above the ground', () => {
   for (const landingGear of GEARS) {
     const shape = { ...SHAPE, ...(landingGear === undefined ? {} : { landingGear }) };
     const lowest = Math.min(
-      ...[...frameGeometries(shape).values()].map((geometry) => {
+      ...[...frameGeometries(shape, GRAY_FINISHES).values()].map((geometry) => {
         geometry.computeBoundingBox();
         return geometry.boundingBox?.min.y ?? Number.NaN;
       }),
     );
     const gearM = landingGear?.heightM;
-    near(lowest, gearM === undefined ? -0.055 : -0.015 - gearM);
+    near(lowest, gearM === undefined ? -0.0562 : -0.015 - gearM);
   }
 });
 

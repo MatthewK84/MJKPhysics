@@ -5,9 +5,11 @@ import type { BufferGeometry, Material, Object3D } from 'three/webgpu';
 import { toRenderPosition } from '../frames.ts';
 import type { RotorTurn } from '../interpolate.ts';
 import type { Shutter } from '../light/camera.ts';
+import { fittingsMaterial } from './detail/finish.ts';
+import { finishesOf } from './detail/parts.ts';
+import type { PartKind } from './detail/parts.ts';
 import { frameGeometries } from './frame.ts';
-import type { PartKind } from './frame.ts';
-import { aluminum, frameMaterial, plastic } from './materials.ts';
+import { frameMaterial } from './materials.ts';
 import type { AirframeColors } from './materials.ts';
 import { buildPropellers } from './propeller.ts';
 import type { AirframeShape, SurfaceShape } from './shape.ts';
@@ -27,22 +29,19 @@ function partMaterials(
   colors: AirframeColors,
 ): Readonly<Record<PartKind, Material>> {
   const base = color === undefined ? colors.frame[kind] : new Color(color);
-  return {
-    frame: frameMaterial(kind, base, colors),
-    trim: plastic(colors.trim),
-    motor: aluminum(colors.motor),
-    battery: plastic(colors.battery, 0.3),
-    front: plastic(colors.front),
-  };
+  const fittings = fittingsMaterial();
+  return { frame: frameMaterial(kind, base, colors), fittings, battery: fittings };
 }
 
 /** Everything that does not turn, made from the shape's sizes. */
 function generatedParts(
   shape: AirframeShape,
   materials: Readonly<Record<PartKind, Material>>,
+  colors: AirframeColors,
 ): readonly Mesh[] {
-  return Array.from(frameGeometries(shape), ([kind, geometry]: [PartKind, BufferGeometry]) =>
-    part(geometry, materials[kind], kind),
+  return Array.from(
+    frameGeometries(shape, finishesOf(colors)),
+    ([kind, geometry]: [PartKind, BufferGeometry]) => part(geometry, materials[kind], kind),
   );
 }
 
@@ -120,7 +119,7 @@ export function buildAirframe(
 ): Vehicle {
   const materials = partMaterials(shape, colors);
   const parts =
-    model === undefined ? generatedParts(shape, materials) : [placedModel(model, shape)];
+    model === undefined ? generatedParts(shape, materials, colors) : [placedModel(model, shape)];
   const hinged = hingedParts(shape, materials.frame);
   const propellers = shape.propellers.map((kind) => buildPropellers(kind, colors.propeller));
   const group = new Group();

@@ -40,6 +40,25 @@ export interface AirframeColors {
   readonly propeller: Color;
   /** The bands that mark the front. */
   readonly front: Color;
+  readonly detail: DetailColors;
+}
+
+/** The colors of the smallest parts. */
+export interface DetailColors {
+  /** Foam, straps, chips and black wires. */
+  readonly rubber: Color;
+  /** The clips that hold a palm-size quadrotor's motors. */
+  readonly mount: Color;
+  readonly steel: Color;
+  readonly copper: Color;
+  readonly gold: Color;
+  readonly board: Color;
+  readonly connector: Color;
+  readonly label: Color;
+  readonly redWire: Color;
+  readonly redLamp: Color;
+  readonly greenLamp: Color;
+  readonly blueLamp: Color;
 }
 
 /** The width of a carbon tow. */

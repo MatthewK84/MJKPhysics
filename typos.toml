@@ -24,6 +24,7 @@ shepperd = "shepperd"
 
 # three.js's name for how metallic a material is.
 metalness = "metalness"
+metalnessNode = "metalnessNode"
 
 [files]
 extend-exclude = ["*.png", "*.glb", "Cargo.lock", "package-lock.json", "*.proptest-regressions"]

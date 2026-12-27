@@ -20,7 +20,7 @@ const LEVEL = { north: 0, east: 0 };
 const BARE: SceneryShape = { solids: [], rise: LEVEL };
 const gray = new Color(0.5, 0.5, 0.5);
 const OBSTACLES = { building: gray, pole: gray, trunk: gray, crown: gray, net: gray };
-const LOOSE = { rope: gray, load: gray, battery: gray, propeller: gray };
+const LOOSE = { rope: gray, load: gray, vehicle: GRAY };
 
 const PROPELLER: PropellerShape = {
   radiusM: 0.1,
@@ -229,7 +229,14 @@ void test('a battery that comes off leaves its place', () => {
     loose({ parts: [undefined, undefined, { position: [1, 0, 0], attitude: [1, 0, 0, 0] }] }),
   );
   assert.deepEqual([fixed.visible, free.visible], [false, true]);
-  assert.deepEqual(extent(free)[0], [-0.025, -0.015, -1.05]);
+  // The same battery, 1 m ahead and as much higher as it hung below.
+  const moved = [0, 0.05, -1] as const;
+  extent(fixed).forEach((corner, end) => {
+    corner.forEach((own, axis) => {
+      const [now, by] = [extent(free)[end]?.[axis], moved[axis]];
+      assert.ok(Math.abs((now ?? NaN) - own - (by ?? NaN)) < 1e-6);
+    });
+  });
   vehicle.holdBattery(true);
   assert.equal(fixed.visible, true);
   assert.equal(buildLoose(AIRFRAME, BARE, LOOSE).group.getObjectByName('loose-battery'), undefined);

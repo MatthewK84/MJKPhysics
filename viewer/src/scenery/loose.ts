@@ -11,7 +11,11 @@ import {
 } from 'three/webgpu';
 import type { BufferGeometry, Color } from 'three/webgpu';
 
+import { batteryParts } from '../airframe/detail/battery.ts';
+import { fittingsMaterial } from '../airframe/detail/finish.ts';
+import { finishesOf, mergedParts } from '../airframe/detail/parts.ts';
 import { plastic } from '../airframe/materials.ts';
+import type { AirframeColors } from '../airframe/materials.ts';
 import { loosePropeller } from '../airframe/propeller.ts';
 import type { AirframeShape } from '../airframe/shape.ts';
 import { block } from '../airframe/solids.ts';
@@ -24,8 +28,8 @@ import type { SceneryShape } from './shape.ts';
 export interface LooseColors {
   readonly rope: Color;
   readonly load: Color;
-  readonly battery: Color;
-  readonly propeller: Color;
+  /** The vehicle's, for the parts that come off it. */
+  readonly vehicle: AirframeColors;
 }
 
 /** What moves on its own. */
@@ -123,7 +127,7 @@ interface LoosePart {
 function looseParts(
   { propellers }: AirframeShape,
   { battery }: SceneryShape,
-  colors: LooseColors,
+  colors: AirframeColors,
 ): readonly LoosePart[] {
   const blades = propellers.flatMap((kind) =>
     kind.rotors.map((rotor): LoosePart => {
@@ -135,8 +139,10 @@ function looseParts(
   if (battery === undefined) {
     return blades;
   }
-  const box = new Mesh(block({ center: [0, 0, 0], size: battery }), plastic(colors.battery, 0.3));
-  return [...blades, { part: movable('loose-battery', [box]), place: -1 }];
+  const whole = batteryParts({ center: [0, 0, 0], size: battery }, finishesOf(colors));
+  const material = fittingsMaterial();
+  const meshes = Array.from(mergedParts(whole).values(), (own) => new Mesh(own, material));
+  return [...blades, { part: movable('loose-battery', meshes), place: -1 }];
 }
 
 /** Builds the load, its rope, and the parts of the vehicle of `shape` that can come off. */
@@ -147,7 +153,7 @@ export function buildLoose(
 ): LooseThings {
   const rope = buildRope(scenery, colors.rope);
   const load = movable('load', [new Mesh(loadGeometry(scenery), plastic(colors.load, 0.8))]);
-  const parts = looseParts(shape, scenery, colors);
+  const parts = looseParts(shape, scenery, colors.vehicle);
   const group = new Group();
   group.add(rope.mesh, load.group, ...parts.map(({ part }) => part.group));
   return {
