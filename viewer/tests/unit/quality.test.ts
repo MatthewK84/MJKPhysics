@@ -9,6 +9,7 @@ import { PassTimes, partOf } from '../../src/quality/pass-times.ts';
 import { graphicsMs, isDrawingReport, meanOf } from '../../src/quality/report.ts';
 import type { DrawingReport } from '../../src/quality/report.ts';
 import { TIERS, qualityOf, tierCalled } from '../../src/quality/tiers.ts';
+import { Unfinished, doneOf } from '../../src/quality/unfinished.ts';
 
 const REPORT: DrawingReport = {
   kind: 'drawing',
@@ -141,5 +142,33 @@ void test('the results are a table, with a row for what did not draw', () => {
   assert.ok(text.includes('| low | Quadrotor, chase | – | – | – | – | – | Nothing was drawn |'));
   for (const result of results) {
     assert.equal(cellsOf(result).length, COLUMNS.length);
+  }
+});
+
+void test('no more than three pictures wait for the graphics card', async () => {
+  const waiting: (() => void)[] = [];
+  const onSubmittedWorkDone = async (): Promise<void> =>
+    new Promise((resolve) => {
+      waiting.push(resolve);
+    });
+  const unfinished = new Unfinished(doneOf({ device: { queue: { onSubmittedWorkDone } } }));
+  for (let picture = 0; picture < 3; picture += 1) {
+    assert.equal(unfinished.isFull, false);
+    unfinished.add();
+  }
+  assert.equal(unfinished.isFull, true);
+  waiting[0]?.();
+  await new Promise(setImmediate);
+  assert.equal(unfinished.isFull, false);
+});
+
+void test('a lost graphics card, and one that says nothing, keep no picture waiting', async () => {
+  const lost = new Unfinished(async () => Promise.reject(new Error('lost')));
+  const silent = new Unfinished(doneOf({ device: null }));
+  for (let picture = 0; picture < 5; picture += 1) {
+    lost.add();
+    silent.add();
+    await new Promise(setImmediate);
+    assert.deepEqual([lost.isFull, silent.isFull], [false, false]);
   }
 });
