@@ -15,16 +15,62 @@ A scenario has no date or place, so the time of day is one of three fixed settin
 
 | `?light=` | Sun's height | Sun's direction | Camera | Sun, facing it | Sky, on level ground |
 |---|---|---|---|---|---|
-| `noon` | 60° | south | f/16, 1/125 s, ISO 100 | 100.1 klx | 17.4 klx |
-| `afternoon` (default) | 35° | southwest | f/11, 1/125 s, ISO 100 | 86.5 klx | 11.5 klx |
-| `evening` | 10° | 250° from north | f/5.6, 1/125 s, ISO 100 | 33.8 klx | 3.5 klx |
+| `noon` | 60° | south | f/13, 1/125 s, ISO 100 | 101.0 klx | 20.4 klx |
+| `afternoon` (default) | 35° | southwest | f/10, 1/125 s, ISO 100 | 87.8 klx | 16.8 klx |
+| `evening` | 10° | 250° from north | f/5, 1/125 s, ISO 100 | 36.0 klx | 7.4 klx |
 
 The exposure stays as set, whatever is in view.
 
 ## Sun and sky
 
-The numbers are those of the "very clear" sky, type V.4 of the fifteen standard skies of Kittler,
-Perez and Darula. Sunlight crosses this much air, relative to a sun overhead, when the sun is
+The light is worked out from what is in the air, as S. Hillaire describes. Sunlight of 133.8 klx, with
+the color of a black body of 5772 K, comes in above 100 km of air over a round Earth. Three things are in
+its way. A kilometer of each takes this much out of red, green and blue light, in thousandths:
+
+| | Red | Green | Blue | Where |
+|---|---|---|---|---|
+| Air | 5.802 | 13.558 | 33.1 | 1/e of it at 8 km |
+| Ozone, which only swallows light | 0.650 | 1.881 | 0.085 | densest at 25 km, none 15 km above and below |
+| Haze, of which 92% goes on in other directions | 76 | 100 | 134 | 1/e of it at 1.2 km |
+
+Air and ozone are Hillaire's. The haze is the viewer's own choice: enough that the sunlight is that of a
+very clear day (below). What is left of light after a way through the air is
+
+```math
+T = \exp\!\left(-\int \left(\sigma_\text{air} + \sigma_\text{haze} + \sigma_\text{ozone}\right)\mathrm{d}s\right)
+\qquad\text{(SKY-1)}
+```
+
+The sky's light in a direction is the sunlight that air and haze along that line turn toward the eye.
+Air turns light nearly alike in all directions, haze mostly a little, which makes the bright glow around
+the sun. For the angle $`\theta`$ and $`g = 0.8`$, the shares for each steradian are
+
+```math
+p_\text{air} = \frac{3}{16\pi}\left(1 + \cos^2\theta\right),
+\qquad
+p_\text{haze} = \frac{3}{8\pi}\,\frac{(1 - g^2)(1 + \cos^2\theta)}{(2 + g^2)(1 + g^2 - 2g\cos\theta)^{3/2}}
+\qquad\text{(SKY-2)}
+```
+
+Much light is turned more than once. After two turns it comes from nearly everywhere alike, and each
+further turn sends on the same share $`f`$ of the light before. With $`L_2`$ the light of the second
+turn, all of them together give
+
+```math
+L_\text{more} = L_2\,(1 + f + f^2 + \dots) = \frac{L_2}{1 - f}
+\qquad\text{(SKY-3)}
+```
+
+The page works all of this out once as it starts, in tables: sunlight and its later turns for every
+height, then the sky for 64 × 48 directions. So WebGPU and WebGL2 draw the same sky. The sun's lamp has
+the sunlight's strength and color, and a picture of the sky above sunlit concrete lights everything else.
+
+The sky is that seen from the ground, also for a camera high up.
+
+### Against the standard sky
+
+The numbers are compared with those of the "very clear" sky, type V.4 of the fifteen standard skies of
+Kittler, Perez and Darula. Sunlight crosses this much air, relative to a sun overhead, when the sun is
 $`\gamma`$ degrees high (Kasten and Young):
 
 ```math
@@ -32,7 +78,6 @@ m = \frac{1}{\sin\gamma + 0.50572\,(\gamma + 6.07995)^{-1.6364}}
 \qquad\text{(LIGHT-1)}
 ```
 
-The illuminance on a surface facing the sun is what is left of the 133.8 klx above the atmosphere.
 Clean air takes away the share $`a_v`$ for each unit of air mass, and the air of a very clear day
 counts as $`T_v = 2.5`$ clean atmospheres:
 
@@ -50,19 +95,16 @@ E_\text{sky} = 0.15 \cdot 133.8\ \text{klx}\cdot\sin\gamma
 \qquad\text{(LIGHT-3)}
 ```
 
-The formulas hold for a sun from 1° to 90° high; the code refuses others.
+| Sun's height | Sun, viewer | Sun, standard | Sky, viewer | Sky, standard |
+|---|---|---|---|---|
+| 60° | 101.0 klx | 100.1 klx | 20.4 klx | 17.4 klx |
+| 35° | 87.8 klx | 86.5 klx | 16.8 klx | 11.5 klx |
+| 10° | 36.0 klx | 33.8 klx | 7.4 klx | 3.5 klx |
+| 5° | 12.6 klx | 11.1 klx | 4.0 klx | 1.7 klx |
 
-## The sky's picture
-
-three.js draws the sky with the model of Preetham, Shirley and Smits. Its brightness has no unit, so
-`viewer/src/light/sky-model.ts` adds up its light over the whole sky and scales it to equation
-(LIGHT-3). A picture of that sky, above sunlit concrete, then lights everything in the scene.
-
-The model's blue is far too strong for a light: its average is that of daylight of tens of thousands
-of kelvin. Measured skylight under a clear sky is mostly between 8,000 and 10,500 K (Hernández-Andrés
-and others, Table 1). For the light it casts, the sky's color is therefore weakened until its average
-has the blue of daylight of 10,000 K. The sky one looks at keeps the model's color, because with the
-weaker one it looks overcast. So the sky on the screen is bluer than the light that falls from it.
+The sunlight agrees. The viewer's sky is brighter, by a sixth with a high sun and by more than twice
+with a low one. The standard's share of 0.15 is one number for all heights of the sun, and real air turns
+a larger share of low sunlight, because the light crosses more of it.
 
 ## The camera
 
@@ -82,8 +124,12 @@ L_\text{full} = \frac{78}{100\,q}\cdot 2^{\mathrm{EV}_{100}} \approx 1.2\cdot 2^
 \qquad\text{(LIGHT-5)}
 ```
 
+Like a camera set for daylight, the picture shows light of 5500 K as white. Sunlight in the afternoon is
+then nearly white, the sky is blue, and the light near sunset is orange.
+
 The AgX curve then fits the picture into what a screen can show. Bright things fade toward white
-instead of being cut off.
+instead of being cut off. AgX is flat by design, so the picture is given a tenth more color and a
+power of 1.2 more contrast, both about mid-gray. `viewer/src/picture/film.ts` has the two numbers.
 
 ## Shadows
 
@@ -103,7 +149,8 @@ north and east through the start. The cones are 0.45 m tall and the post is 1.8 
 circle of the helipad has a radius of 3 m around the start, and the runway is 18 m wide, 40 m to the
 east. None of it is part of the physics: a vehicle flies through a cone.
 
-Haze is that of a day on which one sees 10 km.
+The ground ends 4 km away. It fades into the color of the horizon behind it, as on a day on which one sees
+10 km. That is hazier than the air the sky is worked out from, and hides where the ground ends.
 
 ## What was measured
 
@@ -112,9 +159,9 @@ are from the software renderer that CI also uses.
 
 | Property | Limit | Measured |
 |---|---|---|
-| Sunlight on a level gray card, against (LIGHT-2), at all three times of day | within 5% | within 0.5% |
-| Skylight on the same card, against (LIGHT-3) | within 5% | 3 to 4% too bright |
-| Shadow of the [Crazyflie](airframe-shapes.md) 2 m up: darkest point | below 30% of the ground's brightness in the sun | 14% |
+| Sunlight on a level gray card, against what the page works out, at all three times of day | within 5% | within 0.8% |
+| Skylight on the same card | within 5% | within 1.7% |
+| Shadow of the [Crazyflie](airframe-shapes.md) 2 m up: darkest point | below 30% of the ground's brightness in the sun | 15% |
 | its place, against its circuit board's | within 5 mm | within 2.9 mm |
 | its width, 73 mm across the motors and 110 mm across the blade tips | 72 to 111 mm | 74 to 87 mm |
 | its place over eight views from a drifting camera | within 2 mm | within 1.1 mm |
@@ -122,7 +169,7 @@ are from the software renderer that CI also uses.
 The tips are finer than the shadow map can show, so the shadow is narrower than the vehicle. A point of
 that picture covers about 2.6 mm of the ground.
 
-`viewer/tests/unit/light.test.ts` checks the formulas against values worked out by hand.
+`viewer/tests/unit/sky.test.ts` checks the sky against sums done by hand and the standard sky.
 
 The pictures above are taken with one command, after [building the viewer's engine](bindings.md):
 
@@ -141,10 +188,7 @@ differ slightly. No test compares the pictures yet; that comes with
   Sciences, Bratislava, 1998: the solar constant, eqs. (5) and (7), and Table 2, sky type V.4.
 - F. Kasten, A. T. Young, "Revised optical air mass tables and approximation formula," *Applied
   Optics* 28(22), 4735–4738, 1989.
-- J. Hernández-Andrés, J. Romero, J. L. Nieves, R. L. Lee, "Color and spectral analysis of daylight in
-  southern Europe," *Journal of the Optical Society of America A* 18(6), 1325–1335, 2001: Table 1, the
-  row of Ando and others for a clear north sky.
-- A. J. Preetham, P. Shirley, B. Smits, "A practical analytic model for daylight," *SIGGRAPH 1999*,
-  91–100.
+- S. Hillaire, "A scalable and production ready sky and atmosphere rendering technique," *Computer
+  Graphics Forum* 39(4), 13–22, 2020.
 - S. Lagarde, C. de Rousiers, "Moving Frostbite to Physically Based Rendering 3.0," *SIGGRAPH 2014*
   course notes; read here through the documentation of an open-source implementation, not directly.

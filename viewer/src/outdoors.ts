@@ -1,7 +1,7 @@
 /** The outdoors around a flight: sun, sky, ground and markers, seen through a camera's settings. */
+import { densityFogFactor, fog } from 'three/tsl';
 import {
-  AgXToneMapping,
-  FogExp2,
+  CustomToneMapping,
   Group,
   PCFShadowMap,
   Scene,
@@ -16,10 +16,12 @@ import { exposure } from './light/camera.ts';
 import type { Daylight } from './light/presets.ts';
 import { buildSunlight } from './light/shadows.ts';
 import type { Sunlight } from './light/shadows.ts';
-import { buildSky, hazeColor, skyLight } from './light/sky.ts';
 import { buildMarkers } from './markers.ts';
+import { developed } from './picture/film.ts';
 import type { Quality } from './quality/tiers.ts';
 import type { Rise } from './scenery/shape.ts';
+import { Air, ClearSky } from './sky/clear-sky.ts';
+import { SkyDome } from './sky/dome.ts';
 import { sceneColor } from './tokens.ts';
 
 /** How far one sees on a clear day, in meters: dark things there keep 2% of their contrast. */
@@ -61,7 +63,8 @@ export async function startRenderer(
     trackTimestamp: timing,
   });
   await renderer.init();
-  renderer.toneMapping = AgXToneMapping;
+  renderer.library.addToneMapping(developed, CustomToneMapping);
+  renderer.toneMapping = CustomToneMapping;
   renderer.toneMappingExposure = exposure(daylight.camera);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
@@ -88,20 +91,21 @@ export function buildOutdoors(
   daylight: Daylight,
   quality: Quality,
 ): Outdoors {
-  const { altitudeDeg } = daylight;
   const sun = sunDirection(daylight);
+  const sky = new ClearSky(new Air(), daylight.altitudeDeg);
+  const dome = new SkyDome(sky, sun);
   const concrete = sceneColor('concrete');
   const paint = sceneColor('paint');
-  const sunlight = buildSunlight(sun, altitudeDeg, quality);
+  const sunlight = buildSunlight(sun, sky.sunKlx, quality);
   const scene = new Scene();
   // Flights stay over the apron, so its concrete is what lights a vehicle from below.
-  scene.environment = skyLight(renderer, sun, altitudeDeg, concrete);
-  scene.fog = new FogExp2(hazeColor(sun, altitudeDeg), Math.sqrt(-Math.log(0.02)) / VISIBILITY_M);
+  scene.environment = dome.light(renderer, concrete);
+  scene.fogNode = fog(dome.haze, densityFogFactor(Math.sqrt(-Math.log(0.02)) / VISIBILITY_M));
   const ground = new Group();
   ground.add(
     buildGround({ grass: sceneColor('grass'), concrete, asphalt: sceneColor('asphalt'), paint }),
     buildMarkers(sceneColor('marker'), paint),
   );
-  scene.add(buildSky(sun, altitudeDeg), sunlight.lamp, sunlight.lamp.target, ground);
+  scene.add(dome.build(), sunlight.lamp, sunlight.lamp.target, ground);
   return { scene, sunlight, ground };
 }
