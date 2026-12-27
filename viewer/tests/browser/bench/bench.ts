@@ -44,6 +44,7 @@ import type {
   LensViews,
   Refusal,
   ShadowView,
+  ShadowViews,
 } from './results.ts';
 
 /** Pictures drawn before the first one measured: shaders and shadow maps take a few to be ready. */
@@ -51,6 +52,9 @@ const WARM_UP = 5;
 
 const VEHICLE_HEIGHT_M = 2;
 const VIEWS = 8;
+/** How many places the vehicle slides to, and how far north and east each time, in meters. */
+const PLACES = 24;
+const SLIDE_M = [0.0023, 0.0031] as const;
 /** The camera's move between two views: not a whole number of points of a shadow map. */
 const MOVE_M = 0.00237;
 /** A point of the picture this much darker than without the vehicle is in its shadow. */
@@ -205,11 +209,11 @@ async function viewShadow(bench: Bench, vehicle: Group): Promise<ShadowView> {
   };
 }
 
-/** Watches the shadow from about a meter away while the camera drifts. */
-async function measureShadow(
-  bench: Bench,
-  { altitudeDeg }: Daylight,
-): Promise<readonly ShadowView[]> {
+/**
+ * Watches the shadow from about a meter away while the camera drifts, and then while the vehicle slides,
+ * which moves it over the points of the shadow map.
+ */
+async function measureShadow(bench: Bench, { altitudeDeg }: Daylight): Promise<ShadowViews> {
   const { group: vehicle } = await vehicleOf('crazyflie-hover');
   vehicle.position.set(...toRenderPosition([0, 0, -VEHICLE_HEIGHT_M]));
   bench.outdoors.scene.add(vehicle);
@@ -221,12 +225,20 @@ async function measureShadow(
   };
   drift(0);
   await warmUp(bench);
-  const views: ShadowView[] = [];
+  const drifting: ShadowView[] = [];
   for (let view = 0; view < VIEWS; view += 1) {
     drift(view);
-    views.push(await viewShadow(bench, vehicle));
+    drifting.push(await viewShadow(bench, vehicle));
   }
-  return views;
+  drift(0);
+  const slid: ShadowView[] = [];
+  for (let place = 0; place < PLACES; place += 1) {
+    const [ahead, aside] = [place * SLIDE_M[0], place * SLIDE_M[1]];
+    vehicle.position.set(...toRenderPosition([ahead, aside, -VEHICLE_HEIGHT_M]));
+    const seen = await viewShadow(bench, vehicle);
+    slid.push({ ...seen, north: seen.north - ahead, east: seen.east - aside });
+  }
+  return { drifting, slid };
 }
 
 /** The draw calls of one picture. */
@@ -286,13 +298,7 @@ async function refusal(pictureUrl: string): Promise<Refusal> {
 }
 
 type Answer =
-  | BlurSteps
-  | BlurViews
-  | CardLight
-  | LensViews
-  | readonly ShadowView[]
-  | readonly AirframeCalls[]
-  | Refusal;
+  BlurSteps | BlurViews | CardLight | LensViews | ShadowViews | readonly AirframeCalls[] | Refusal;
 
 async function run(): Promise<Answer> {
   const query = new URLSearchParams(location.search);

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { BufferAttribute, BufferGeometry, Color, Mesh, Vector3 } from 'three/webgpu';
 import type { Group } from 'three/webgpu';
 
+import { finishesOf } from '../src/airframe/detail/parts.ts';
 import type { AirframeColors } from '../src/airframe/materials.ts';
 
 const gray = new Color(0.5, 0.5, 0.5);
@@ -24,7 +25,23 @@ export const GRAY: AirframeColors = {
   battery: gray,
   propeller: gray,
   front: gray,
+  detail: {
+    rubber: gray,
+    mount: gray,
+    steel: gray,
+    copper: gray,
+    gold: gray,
+    board: gray,
+    connector: gray,
+    label: gray,
+    redWire: gray,
+    redLamp: gray,
+    greenLamp: gray,
+    blueLamp: gray,
+  },
 };
+
+export const GRAY_FINISHES = finishesOf(GRAY);
 
 function vectorsIn(places: unknown): readonly Vector3[] {
   assert.ok(places instanceof BufferAttribute);
@@ -55,4 +72,18 @@ export function cornersOf(vehicle: Group, name: string): readonly DrawnCorner[] 
     own,
     drawn: own.clone().applyMatrix4(mesh.matrixWorld),
   }));
+}
+
+/** The volume a closed surface encloses: negative if its triangles face inward. */
+export function volume(geometry: BufferGeometry): number {
+  const index = geometry.getIndex();
+  assert.ok(index !== null);
+  const places = corners(geometry);
+  let sum = 0;
+  for (let first = 0; first < index.count; first += 3) {
+    const [a, b, c] = [first, first + 1, first + 2].map((at) => places[index.getX(at)]);
+    assert.ok(a !== undefined && b !== undefined && c !== undefined);
+    sum += a.dot(b.clone().cross(c)) / 6;
+  }
+  return sum;
 }

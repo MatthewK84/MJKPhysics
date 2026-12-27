@@ -1,7 +1,7 @@
 /** The scene's colors, from the design tokens. */
 import { Color } from 'three/webgpu';
 
-import type { AirframeColors } from './airframe/materials.ts';
+import type { AirframeColors, DetailColors } from './airframe/materials.ts';
 import type { SceneryColors } from './scene.ts';
 
 /** The color in tokens.css called `--<name>`. */
@@ -13,6 +13,23 @@ export function tokenColor(name: string): Color {
 /** The color in tokens.css called `--scene-<name>`. */
 export function sceneColor(name: string): Color {
   return tokenColor(`scene-${name}`);
+}
+
+function detailColors(): DetailColors {
+  return {
+    rubber: sceneColor('rubber'),
+    mount: sceneColor('mount'),
+    steel: sceneColor('steel'),
+    copper: sceneColor('copper'),
+    gold: sceneColor('gold'),
+    board: sceneColor('power-board'),
+    connector: sceneColor('connector'),
+    label: sceneColor('label'),
+    redWire: sceneColor('red-wire'),
+    redLamp: sceneColor('red-lamp'),
+    greenLamp: sceneColor('green-lamp'),
+    blueLamp: sceneColor('blue-lamp'),
+  };
 }
 
 /** The colors of a vehicle's parts. */
@@ -32,6 +49,7 @@ export function airframeColors(): AirframeColors {
     battery: sceneColor('battery'),
     propeller: sceneColor('propeller'),
     front: sceneColor('front'),
+    detail: detailColors(),
   };
 }
 
@@ -45,7 +63,6 @@ export function sceneryColors(): SceneryColors {
     net: sceneColor('net'),
     rope: sceneColor('rope'),
     load: sceneColor('load'),
-    battery: sceneColor('battery'),
-    propeller: sceneColor('propeller'),
+    vehicle: airframeColors(),
   };
 }

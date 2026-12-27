@@ -19,7 +19,7 @@ import type {
 import { controlSurface, cut, fixedWings, sectionPlace } from '../../src/airframe/wing.ts';
 import { toRenderPosition } from '../../src/frames.ts';
 import { surfaceLine } from '../../src/overlays/surface-line.ts';
-import { GRAY, corners, cornersOf } from '../drawn.ts';
+import { GRAY, GRAY_FINISHES, corners, cornersOf } from '../drawn.ts';
 
 const DEG = Math.PI / 180;
 
@@ -196,9 +196,9 @@ void test('a fuselage is closed, faces outward, and is round without a seam', ()
 });
 
 void test('an aircraft with wings has no arms, and its motor is before a pushing propeller', () => {
-  const parts = frameGeometries(AIRCRAFT);
-  assert.deepEqual([...parts.keys()], ['frame', 'motor']);
-  const motor = parts.get('motor');
+  const parts = frameGeometries(AIRCRAFT, GRAY_FINISHES);
+  assert.deepEqual([...parts.keys()], ['frame', 'fittings']);
+  const motor = parts.get('fittings');
   assert.ok(motor !== undefined);
   // From the hub, 0.4 m aft, 5 cm toward the front, which is -z on the screen.
   const along = corners(motor).map(({ z }) => z);
@@ -209,7 +209,9 @@ void test('an aircraft with wings has no arms, and its motor is before a pushing
     ...propeller,
     rotors: propeller.rotors.map((rotor) => ({ ...rotor, hub: [0.4, 0, 0] as const })),
   }));
-  const pulled = frameGeometries({ ...AIRCRAFT, propellers: pulling }).get('motor');
+  const pulled = frameGeometries({ ...AIRCRAFT, propellers: pulling }, GRAY_FINISHES).get(
+    'fittings',
+  );
   assert.ok(pulled !== undefined);
   near(Math.max(...corners(pulled).map(({ z }) => z)), -0.35);
 });

@@ -2,35 +2,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { Box3, Camera, Color, Light, Mesh, Vector3 } from 'three/webgpu';
+import { Box3, Camera, Light, Mesh, Vector3 } from 'three/webgpu';
 import type { Group } from 'three/webgpu';
 
 import { DRAW_CALL_BUDGET, buildAirframe } from '../../src/airframe/build.ts';
-import type { AirframeColors } from '../../src/airframe/materials.ts';
 import { loadModel, modelUrl } from '../../src/airframe/model.ts';
 import type { AirframeShape } from '../../src/airframe/shape.ts';
 import { toRenderPosition } from '../../src/frames.ts';
 import type { NedVector } from '../../src/frames.ts';
+import { GRAY as COLORS } from '../drawn.ts';
 import { testModel } from '../test-model.ts';
 import type { TestModel } from '../test-model.ts';
-
-const gray = new Color(0.5, 0.5, 0.5);
-const COLORS: AirframeColors = {
-  frame: {
-    'carbon-fiber': gray,
-    aluminum: gray,
-    'circuit-board': gray,
-    foam: gray,
-    plastic: gray,
-    composite: gray,
-  },
-  print: gray,
-  trim: gray,
-  motor: gray,
-  battery: gray,
-  propeller: gray,
-  front: gray,
-};
 
 const REFERENCE: NedVector = [0.02, -0.01, 0.03];
 
