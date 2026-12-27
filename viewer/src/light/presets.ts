@@ -13,15 +13,15 @@ export interface Daylight {
 const PRESETS: ReadonlyMap<string, Daylight> = new Map<string, Daylight>([
   [
     'noon',
-    { altitudeDeg: 60, azimuthDeg: 180, camera: { aperture: 16, shutterS: 1 / 125, iso: 100 } },
+    { altitudeDeg: 60, azimuthDeg: 180, camera: { aperture: 13, shutterS: 1 / 125, iso: 100 } },
   ],
   [
     'afternoon',
-    { altitudeDeg: 35, azimuthDeg: 225, camera: { aperture: 11, shutterS: 1 / 125, iso: 100 } },
+    { altitudeDeg: 35, azimuthDeg: 225, camera: { aperture: 10, shutterS: 1 / 125, iso: 100 } },
   ],
   [
     'evening',
-    { altitudeDeg: 10, azimuthDeg: 250, camera: { aperture: 5.6, shutterS: 1 / 125, iso: 100 } },
+    { altitudeDeg: 10, azimuthDeg: 250, camera: { aperture: 5, shutterS: 1 / 125, iso: 100 } },
   ],
 ]);
 

@@ -5,8 +5,8 @@ import { Color, DirectionalLight, Node } from 'three/webgpu';
 import type { RenderVector } from '../frames.ts';
 import type { Quality } from '../quality/tiers.ts';
 import { cascadeShares } from './cascades.ts';
-import { sunIlluminance } from './daylight.ts';
-import { sunColor } from './sky-model.ts';
+import { luminance, colorOf } from '../sky/color.ts';
+import type { Rgb } from '../sky/color.ts';
 
 /** Shadow casters this far outside the picture, toward the sun, still count, in meters. */
 const MARGIN_M = 50;
@@ -36,13 +36,15 @@ function asNode(value: unknown): Node {
   return value;
 }
 
-/** Builds the sun, `altitudeDeg` high in direction `sun`. */
+/** Builds the sun in direction `sun`, casting `sunKlx` on what faces it. */
 export function buildSunlight(
   sun: RenderVector,
-  altitudeDeg: number,
+  sunKlx: Rgb,
   { shadowPoints, shadowEndsM }: Pick<Quality, 'shadowPoints' | 'shadowEndsM'>,
 ): Sunlight {
-  const lamp = new DirectionalLight(new Color(...sunColor(sun)), sunIlluminance(altitudeDeg));
+  const klx = luminance(sunKlx);
+  const color = colorOf((channel) => sunKlx[channel] / klx);
+  const lamp = new DirectionalLight(new Color(...color), klx);
   lamp.position.set(...sun);
   lamp.castShadow = true;
   lamp.shadow.mapSize.set(shadowPoints, shadowPoints);

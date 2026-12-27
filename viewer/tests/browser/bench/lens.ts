@@ -1,5 +1,6 @@
 /** Measures where a lens puts things in the picture, and how it darkens the edge (#38). */
 import {
+  AgXToneMapping,
   Color,
   LinearToneMapping,
   Mesh,
@@ -142,6 +143,8 @@ export async function measureLens(
   scene: Scene,
   camera: PerspectiveCamera,
 ): Promise<LensViews> {
+  // The camera's own film has more contrast, in which the same edges differ more.
+  Object.assign(renderer, { toneMapping: AgXToneMapping });
   const draw = drawingOf(renderer, scene, camera);
   const drawn = async (bend: number): Promise<Uint8ClampedArray> => {
     await draw({ bend, fovDeg: camera.fov });

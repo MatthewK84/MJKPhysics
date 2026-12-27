@@ -1,27 +1,28 @@
 /**
  * The light and the shadows as drawn, measured in the picture by bench/ (#35).
  *
- * The sky's shader belongs to three.js and `sky-model.ts` repeats it, so the card also shows
- * whether a new version of three.js still draws the sky that the viewer expects.
+ * The sky's light is worked out by the page and drawn from a table, so the card also shows whether
+ * what is drawn is what was worked out.
  */
 import { expect, test } from '@playwright/test';
 
 import { DRAW_CALL_BUDGET } from '../../src/airframe/build.ts';
-import { skyIlluminance, sunIlluminance } from '../../src/light/daylight.ts';
 import { daylightCalled } from '../../src/light/presets.ts';
 import { USUAL_TIER, qualityOf } from '../../src/quality/tiers.ts';
+import { Air, ClearSky } from '../../src/sky/clear-sky.ts';
+import { luminance } from '../../src/sky/color.ts';
 import type { AirframeCalls, CardLight, Refusal, ShadowView } from './bench/results.ts';
 import { measured } from './measured.ts';
 
 const SHADOW_MAPS = qualityOf(USUAL_TIER).shadowEndsM.length;
 
 for (const name of ['noon', 'afternoon', 'evening']) {
-  test(`a card outdoors gets the light of the formulas: ${name}`, async ({ page }) => {
+  test(`a card outdoors gets the light of the sun and the sky: ${name}`, async ({ page }) => {
     const { altitudeDeg } = daylightCalled(name);
     const light = (await measured(page, `measure=card&light=${name}`)) as CardLight;
-    const sun = sunIlluminance(altitudeDeg) * Math.sin((altitudeDeg * Math.PI) / 180);
-    expect(light.sunKlx / sun).toBeCloseTo(1, 1);
-    expect(light.skyKlx / skyIlluminance(altitudeDeg)).toBeCloseTo(1, 1);
+    const sky = new ClearSky(new Air(), altitudeDeg);
+    expect(light.sunKlx / (luminance(sky.sunKlx) * sky.sunUp)).toBeCloseTo(1, 1);
+    expect(light.skyKlx / luminance(sky.skyKlx)).toBeCloseTo(1, 1);
   });
 }
 

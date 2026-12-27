@@ -52,8 +52,8 @@ void test('one meter is a round number, and the usual arrows are about as long a
   }
 });
 
-/** What three.js's AgX tone mapping makes of `light` at this `exposure`. */
-function agx(light: Color, exposure: number): Color {
+/** What three.js's AgX tone mapping and the viewer's look make of `light` at this `exposure`. */
+function shown(light: Color, exposure: number): Color {
   const matrix = (columns: readonly number[]): Matrix3 => new Matrix3().fromArray([...columns]);
   const seen = new Vector3(light.r, light.g, light.b).multiplyScalar(exposure);
   seen.applyMatrix3(
@@ -82,7 +82,11 @@ function agx(light: Color, exposure: number): Color {
   seen.applyMatrix3(
     matrix([1.6605, -0.1246, -0.0182, -0.5876, 1.1329, -0.1006, -0.0728, -0.0083, 1.1187]),
   );
-  return new Color().setRGB(seen.x, seen.y, seen.z);
+  // A tenth more color about the gray, then contrast about mid-gray.
+  const gray = 0.2126 * seen.x + 0.7152 * seen.y + 0.0722 * seen.z;
+  const look = (part: number): number =>
+    0.18 * (Math.max(gray + 1.1 * (part - gray), 0) / 0.18) ** 1.2;
+  return new Color().setRGB(look(seen.x), look(seen.y), look(seen.z));
 }
 
 void test('the camera shows an overlay in the color of its token, in any daylight', () => {
@@ -96,7 +100,7 @@ void test('the camera shows an overlay in the color of its token, in any dayligh
       '#e3e7ed',
       '#11161c',
     ]) {
-      const seen = agx(lightShownAs(new Color(color), exposure), exposure);
+      const seen = shown(lightShownAs(new Color(color), exposure), exposure);
       assert.equal(`#${seen.getHexString()}`, color);
     }
   }

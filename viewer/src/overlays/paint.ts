@@ -3,10 +3,12 @@
  *
  * The scene is lit by the sun, and the camera turns its light into a picture with AgX tone mapping.
  * An arrow is no part of that scene, but goes through the same camera and lens. So it is given the
- * light that the camera turns into its color: AgX backward. The numbers are those of three.js's
+ * light that the camera turns into its color: `film.ts` and AgX backward. The numbers are those of three.js's
  * `agxToneMapping`.
  */
 import { Color, Matrix3, Vector3 } from 'three/webgpu';
+
+import { undeveloped } from '../picture/film.ts';
 
 /** Column by column. */
 const TO_REC2020 = [0.6274, 0.0691, 0.0164, 0.3293, 0.9195, 0.088, 0.0433, 0.0113, 0.8956];
@@ -57,7 +59,8 @@ function each(vector: Vector3, change: (part: number) => number): Vector3 {
 
 /** The light in the scene that a camera with this `exposure` shows as `color`. */
 export function lightShownAs(color: Color, exposure: number): Color {
-  const light = undo(FROM_REC2020, new Vector3(color.r, color.g, color.b));
+  const { r, g, b } = undeveloped(color);
+  const light = undo(FROM_REC2020, new Vector3(r, g, b));
   each(light, (part) => Math.max(part, 0) ** (1 / 2.2));
   each(undo(OUTSET, light), beforeContrast);
   each(light, (part) => 2 ** (part * (BRIGHTEST_EV - DARKEST_EV) + DARKEST_EV));
