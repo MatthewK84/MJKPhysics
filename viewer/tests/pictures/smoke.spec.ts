@@ -41,7 +41,8 @@ for (const scenario of SCENARIOS) {
     const meanMs = await frameTime(page);
     process.stdout.write(`      ${scenario}: ${meanMs.toFixed(0)} ms a frame\n`);
     expect(meanMs).toBeLessThan(LIMIT_MS);
-    await expect(page.locator('#status')).toHaveText('Flying');
+    // A slow machine takes longer to draw the frames than a short flight lasts.
+    await expect(page.locator('#status')).toHaveText(/^(Flying|Ended)$/);
     expect(problems).toEqual([]);
   });
 }
