@@ -4,7 +4,15 @@
  * The picture is read back from the graphics card's memory and not from the canvas: a browser without a
  * screen shows nothing on a canvas that WebGPU draws on.
  */
-import { DataUtils, HalfFloatType, PerspectiveCamera, RenderTarget, Vector3 } from 'three/webgpu';
+import {
+  DataUtils,
+  HalfFloatType,
+  LinearSRGBColorSpace,
+  NoToneMapping,
+  PerspectiveCamera,
+  RenderTarget,
+  Vector3,
+} from 'three/webgpu';
 
 import '../../../src/styles/tokens.css';
 import { loadAirframe } from '../../../src/airframe/load.ts';
@@ -13,6 +21,7 @@ import { daylightCalled } from '../../../src/light/presets.ts';
 import { buildOutdoors, startRenderer } from '../../../src/outdoors.ts';
 import { builtInFiles } from '../../../src/physics/library.ts';
 import { airframeText, scenarioText } from '../../../src/physics/scenario-files.ts';
+import { PicturePipeline } from '../../../src/picture/pipeline.ts';
 import { USUAL_TIER, qualityOf } from '../../../src/quality/tiers.ts';
 import { airframeColors } from '../../../src/tokens.ts';
 import type { GraphicsPicture } from './results.ts';
@@ -23,8 +32,8 @@ const WIDTH = 256;
 const HEIGHT = 160;
 /** Points along each side of the squares whose light is compared. */
 const SQUARE = 8;
-/** Pictures drawn before the one that is read: shaders and shadow maps take a few to be ready. */
-const WARM_UP = 5;
+/** Pictures drawn before the one that is read: edges are smoothed over several. */
+const WARM_UP = 24;
 
 /** The mean of each square's luminance, row by row from the top, from a target's numbers. */
 function squares(values: ArrayLike<number>, isBottomUp: boolean): readonly number[] {
@@ -56,6 +65,8 @@ async function run(): Promise<GraphicsPicture> {
     timing: false,
   });
   renderer.setSize(WIDTH, HEIGHT, false);
+  // The light itself, not what a screen would need.
+  Object.assign(renderer, { toneMapping: NoToneMapping, outputColorSpace: LinearSRGBColorSpace });
   const { scene } = buildOutdoors(renderer, daylight, quality);
   const engine = await loadEngine();
   const files = builtInFiles();
@@ -70,11 +81,12 @@ async function run(): Promise<GraphicsPicture> {
   const camera = new PerspectiveCamera(45, WIDTH / HEIGHT, 0.05, 6000);
   camera.position.set(0.9, 1.6, 1.6);
   camera.lookAt(new Vector3(0, 0.8, 0));
-  const target = new RenderTarget(WIDTH, HEIGHT, { type: HalfFloatType, samples: 4 });
+  const target = new RenderTarget(WIDTH, HEIGHT, { type: HalfFloatType });
   renderer.setRenderTarget(target);
+  const picture = new PicturePipeline(renderer, scene, camera, quality);
   for (let drawn = 0; drawn < WARM_UP; drawn += 1) {
     await new Promise(requestAnimationFrame);
-    renderer.render(scene, camera);
+    picture.render({ bend: 0, fovDeg: camera.fov }, () => undefined);
   }
   const graphics = 'isWebGPUBackend' in renderer.backend ? 'WebGPU' : 'WebGL2';
   const values = await renderer.readRenderTargetPixelsAsync(target, 0, 0, WIDTH, HEIGHT);

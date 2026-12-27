@@ -7,8 +7,15 @@ export type Tier = (typeof TIERS)[number];
 
 /** What a level asks of the graphics card. */
 export interface Quality {
-  /** Draws each edge from several samples, so that it is smooth. */
-  readonly smoothEdges: boolean;
+  /**
+   * How edges get smooth: not at all, by drawing each from several samples, or by using the pictures
+   * before too, which also steadies fine detail.
+   */
+  readonly edges: 'rough' | 'samples' | 'history';
+  /** Samples for each point to find what keeps the sky's light from it; 0 leaves that out. */
+  readonly occlusionSamples: number;
+  /** Whether the lens spreads a little of the light of bright things. */
+  readonly glare: boolean;
   /** Points drawn for each point of the page, across and down, at most. */
   readonly maxPixelRatio: number;
   /** Points along each side of a shadow map. */
@@ -25,10 +32,38 @@ export const USUAL_TIER: Tier = 'high';
  * that the camera follows and the ground just under it.
  */
 const QUALITIES: Readonly<Record<Tier, Quality>> = {
-  low: { smoothEdges: false, maxPixelRatio: 1, shadowPoints: 1024, shadowEndsM: [12] },
-  medium: { smoothEdges: true, maxPixelRatio: 1, shadowPoints: 1024, shadowEndsM: [8, 60] },
-  high: { smoothEdges: true, maxPixelRatio: 2, shadowPoints: 2048, shadowEndsM: [8, 40, 300] },
-  ultra: { smoothEdges: true, maxPixelRatio: 2, shadowPoints: 4096, shadowEndsM: [8, 40, 300] },
+  low: {
+    edges: 'rough',
+    occlusionSamples: 0,
+    glare: false,
+    maxPixelRatio: 1,
+    shadowPoints: 1024,
+    shadowEndsM: [12],
+  },
+  medium: {
+    edges: 'samples',
+    occlusionSamples: 0,
+    glare: true,
+    maxPixelRatio: 1,
+    shadowPoints: 1024,
+    shadowEndsM: [8, 60],
+  },
+  high: {
+    edges: 'history',
+    occlusionSamples: 16,
+    glare: true,
+    maxPixelRatio: 2,
+    shadowPoints: 2048,
+    shadowEndsM: [8, 40, 300],
+  },
+  ultra: {
+    edges: 'history',
+    occlusionSamples: 24,
+    glare: true,
+    maxPixelRatio: 2,
+    shadowPoints: 4096,
+    shadowEndsM: [8, 40, 300],
+  },
 };
 
 /** What the level called `tier` asks for. */

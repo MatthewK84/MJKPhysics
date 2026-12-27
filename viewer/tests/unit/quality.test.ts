@@ -30,7 +30,10 @@ void test('each level asks for at least as much as the one below', () => {
   const levels = TIERS.map(qualityOf);
   for (const [index, level] of levels.entries()) {
     const below = levels[Math.max(index - 1, 0)] ?? level;
-    assert.ok(Number(level.smoothEdges) >= Number(below.smoothEdges));
+    const ways = ['rough', 'samples', 'history'];
+    assert.ok(ways.indexOf(level.edges) >= ways.indexOf(below.edges));
+    assert.ok(level.occlusionSamples >= below.occlusionSamples);
+    assert.ok(Number(level.glare) >= Number(below.glare));
     assert.ok(level.maxPixelRatio >= below.maxPixelRatio);
     assert.ok(level.shadowPoints >= below.shadowPoints);
     assert.ok(level.shadowEndsM.length >= below.shadowEndsM.length);
@@ -45,8 +48,8 @@ void test('every pass belongs to a part of the picture', () => {
   assert.equal(partOf(''), 'Scene');
   assert.equal(partOf('Shadow Map [ ID: 5 ]'), 'Shadows');
   assert.equal(partOf('Output Color Transform'), 'Output');
-  assert.equal(partOf('Bloom [ Blur Vertical - 3 ]'), 'Bloom');
-  assert.equal(partOf('TRAA'), 'TRAA');
+  assert.equal(partOf('Bloom [ Blur Vertical - 3 ]'), 'Glare');
+  assert.equal(partOf('Outline'), 'Outline');
 });
 
 void test('the times are means over the pictures, the longest first, and start again', () => {

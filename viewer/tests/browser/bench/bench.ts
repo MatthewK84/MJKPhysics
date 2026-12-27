@@ -70,7 +70,12 @@ const MIXED_TURNS: readonly RotorTurn[] = [0, 9000, 0, 9000].map((speedRadS) => 
 }));
 const OPEN_S = 1 / 125;
 
-const GRAPHICS: Graphics = { forceWebGl2: true, quality: qualityOf(USUAL_TIER), timing: false };
+/** Each picture by itself, so that nothing of the one before is measured. */
+const GRAPHICS: Graphics = {
+  forceWebGl2: true,
+  quality: { ...qualityOf(USUAL_TIER), edges: 'samples' },
+  timing: false,
+};
 
 interface Bench {
   readonly renderer: WebGPURenderer;

@@ -108,7 +108,7 @@ test('a short, rolling shutter is taken from the address, and an odd one is refu
   await expect(page.getByRole('alert')).toContainText('"shutter" must be a number from 1');
 });
 
-/** The scene as it is now. */
+/** The scene as it is now. Two of the same view are the same only below quality `high`, which smooths over time. */
 async function picture(page: Page): Promise<string> {
   return (await page.locator('#scene').screenshot()).toString('base64');
 }
@@ -135,7 +135,7 @@ test('switching through every camera in flight changes nothing about the flight'
 });
 
 test('a camera chosen from the menu ends up where the address would put it', async ({ page }) => {
-  const still = '?scenario=hover&at=12&instruments=off';
+  const still = '?scenario=hover&at=12&instruments=off&quality=medium';
   const views: string[] = [];
   for (const query of [`${still}&camera=observer`, still]) {
     await page.goto(query);
@@ -153,7 +153,7 @@ test('a camera chosen from the menu ends up where the address would put it', asy
 });
 
 test('dragging turns the orbit', async ({ page }) => {
-  await page.goto('?scenario=hover&at=12&camera=orbit&instruments=off');
+  await page.goto('?scenario=hover&at=12&camera=orbit&instruments=off&quality=medium');
   await expect(page.locator('#status')).toHaveText('Paused');
   await expect(page.locator('#rate')).toHaveText(/^\d+ fps$/);
   const before = await picture(page);
@@ -173,6 +173,20 @@ test('an engine that does not load is reported, and trying again flies', async (
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.locator('#status')).toHaveText('Flying');
   await expect(page.getByRole('alert')).toBeHidden();
+});
+
+test('graphics that the browser takes away are reported, and trying again flies', async ({
+  page,
+}) => {
+  await page.goto('');
+  await expect(page.locator('#status')).toHaveText('Flying');
+  await page.locator('#scene').evaluate((canvas: HTMLCanvasElement) => {
+    canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+  });
+  await expect(page.locator('#status')).toHaveText('Failed');
+  await expect(page.getByRole('alert')).toContainText('The browser stopped the graphics');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.locator('#status')).toHaveText('Flying');
 });
 
 /** Keeps the physics worker of `page` too busy to fly or answer for `ms`. */

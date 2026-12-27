@@ -10,7 +10,7 @@ import type { WebGPURenderer } from 'three/webgpu';
 
 import type { AirframeShape } from '../../../src/airframe/shape.ts';
 import { frameOf, straightness } from '../../../src/cameras/lens.ts';
-import { LensPass } from '../../../src/cameras/lens-pass.ts';
+import { PicturePipeline } from '../../../src/picture/pipeline.ts';
 import type { Pose } from '../../../src/interpolate.ts';
 import { exposure } from '../../../src/light/camera.ts';
 import { daylightCalled } from '../../../src/light/presets.ts';
@@ -92,11 +92,14 @@ function painted(canvas: HTMLCanvasElement, token: string): readonly (readonly [
     ]);
 }
 
+/** Smooth edges, and no other effect. */
+const PLAIN = { edges: 'samples', occlusionSamples: 0, glare: false } as const;
+
 interface Stage {
   readonly renderer: WebGPURenderer;
   readonly scene: Scene;
   readonly camera: PerspectiveCamera;
-  readonly pass: LensPass;
+  readonly picture: PicturePipeline;
 }
 
 function stageOf(renderer: WebGPURenderer, aspect: number): Stage {
@@ -104,24 +107,16 @@ function stageOf(renderer: WebGPURenderer, aspect: number): Stage {
   scene.background = new Color(0, 0, 0);
   const camera = new PerspectiveCamera(60, aspect, 0.05, 6000);
   camera.position.set(0, 0, AWAY_M);
-  return { renderer, scene, camera, pass: new LensPass(renderer) };
+  const picture = new PicturePipeline(renderer, scene, camera, PLAIN);
+  return { renderer, scene, camera, picture };
 }
 
-async function draw(
-  { renderer, scene, camera, pass }: Stage,
-  lens: (typeof LENSES)[0],
-): Promise<void> {
+async function draw({ camera, picture }: Stage, lens: (typeof LENSES)[0]): Promise<void> {
   await new Promise(requestAnimationFrame);
-  const see = (fovDeg: number): void => {
+  picture.render(lens, (fovDeg) => {
     Object.assign(camera, { fov: fovDeg });
     camera.updateProjectionMatrix();
-  };
-  if (lens.bend === 0) {
-    see(lens.fovDeg);
-    renderer.render(scene, camera);
-  } else {
-    pass.render(scene, camera, lens, see);
-  }
+  });
 }
 
 /** Looks north at the overlays of a made-up moment, one after another. */

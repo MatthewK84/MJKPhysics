@@ -56,7 +56,7 @@ export async function startRenderer(
 ): Promise<WebGPURenderer> {
   const renderer = new WebGPURenderer({
     canvas,
-    antialias: quality.smoothEdges,
+    antialias: quality.edges === 'samples',
     forceWebGL: forceWebGl2,
     trackTimestamp: timing,
   });

@@ -225,7 +225,7 @@ class Viewer {
     this.#cockpit.flying(!hasWings(airframe));
     this.#tell({ kind: 'speed', speed: this.#time.speed });
     this.#place(airframe, scenery).catch((error: unknown) => {
-      this.#stop(error instanceof Error ? error.message : String(error));
+      this.stop(error instanceof Error ? error.message : String(error));
     });
   }
 
@@ -262,7 +262,7 @@ class Viewer {
   }
 
   /** Ends the flight because of `reason`. */
-  #stop(reason: string): void {
+  stop(reason: string): void {
     this.#worker?.terminate();
     this.#fail(reason);
   }
@@ -345,9 +345,14 @@ async function start(strip: Strip): Promise<void> {
     viewer.fly();
   });
   viewer.fly();
-  await scene.start((timeMs) => {
-    viewer.draw(timeMs);
-  });
+  await scene.start(
+    (timeMs) => {
+      viewer.draw(timeMs);
+    },
+    (reason) => {
+      viewer.stop(`The browser stopped the graphics: ${reason}`);
+    },
+  );
 }
 
 const strip = new Strip();
