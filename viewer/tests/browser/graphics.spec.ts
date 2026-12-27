@@ -5,13 +5,17 @@ import type { Page } from '@playwright/test';
 import type { GraphicsPicture } from './bench/results.ts';
 import { measured } from './measured.ts';
 
-/** WebGPU without a graphics card: Chromium draws with its own software Vulkan. */
+/**
+ * WebGPU without a graphics card: Chromium draws with its own software Vulkan. The last switch puts the
+ * canvas there too. With `vulkan` in its place Chromium looks for a window system, and on a machine
+ * without one, such as CI's, it takes the graphics away at the first picture.
+ */
 const WEBGPU = [
   '--enable-unsafe-webgpu',
   '--use-webgpu-adapter=swiftshader',
   '--enable-features=Vulkan',
   '--use-vulkan=swiftshader',
-  '--use-angle=vulkan',
+  '--use-angle=swiftshader',
 ];
 
 /** Does `work` on a page of a browser that has WebGPU. */
