@@ -15,10 +15,10 @@ import { carbonBody } from './detail/carbon.ts';
 import { moldedBody } from './detail/molded.ts';
 import type { ArmEnds } from './detail/molded.ts';
 import { canMotor, outrunner } from './detail/motor.ts';
-import { fitting, framePart, mergedParts } from './detail/parts.ts';
+import { framePart, mergedParts } from './detail/parts.ts';
 import type { Finishes, Part, PartKind } from './detail/parts.ts';
-import { drum } from './detail/solids.ts';
 import { frontBand, landingGear, motorMount } from './detail/stand.ts';
+import { wingedDetails } from './detail/winged.ts';
 import { fuselageGeometry } from './fuselage.ts';
 import { hasWings, rotorsOf } from './shape.ts';
 import type { AirframeShape, Box, PropellerShape, RotorShape } from './shape.ts';
@@ -31,20 +31,10 @@ export function armEnd({ hub, axis }: RotorShape, { center }: Box): NedVector {
   return moved(hub, axis, -dot(moved(hub, center, -1), axis));
 }
 
-/** The motor of an aircraft with wings: between its hub and the center of mass, whichever way it faces. */
-function wingMotor(
-  { motorDiameterM, motorHeightM }: AirframeShape,
-  { hub, axis }: RotorShape,
-  finishes: Finishes,
-): readonly Part[] {
-  const back: NedVector = dot(hub, axis) < 0 ? axis : [-axis[0], -axis[1], -axis[2]];
-  return fitting(finishes.bell, drum(hub, back, motorHeightM, motorDiameterM / 2));
-}
-
 function wingedParts(shape: AirframeShape, finishes: Finishes): readonly Part[] {
   return [
     ...[...fixedWings(shape), ...shape.fuselages.map(fuselageGeometry)].map(framePart),
-    ...rotorsOf(shape).flatMap((rotor) => wingMotor(shape, rotor, finishes)),
+    ...wingedDetails(shape, finishes),
   ];
 }
 

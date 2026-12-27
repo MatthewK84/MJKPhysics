@@ -12,12 +12,14 @@ import { filling } from '../../src/airframe/loft.ts';
 import { hasWings, spanM } from '../../src/airframe/shape.ts';
 import type {
   AirframeShape,
+  FrameMaterial,
   SectionPoint,
   WingSection,
   WingShape,
 } from '../../src/airframe/shape.ts';
 import { controlSurface, cut, fixedWings, sectionPlace } from '../../src/airframe/wing.ts';
 import { toRenderPosition } from '../../src/frames.ts';
+import type { NedVector } from '../../src/frames.ts';
 import { surfaceLine } from '../../src/overlays/surface-line.ts';
 import { GRAY, GRAY_FINISHES, corners, cornersOf } from '../drawn.ts';
 
@@ -195,25 +197,32 @@ void test('a fuselage is closed, faces outward, and is round without a seam', ()
   }
 });
 
-void test('an aircraft with wings has no arms, and its motor is before a pushing propeller', () => {
-  const parts = frameGeometries(AIRCRAFT, GRAY_FINISHES);
-  assert.deepEqual([...parts.keys()], ['frame', 'fittings']);
-  const motor = parts.get('fittings');
-  assert.ok(motor !== undefined);
-  // From the hub, 0.4 m aft, 5 cm toward the front, which is -z on the screen.
-  const along = corners(motor).map(({ z }) => z);
-  near(Math.min(...along), 0.35);
-  near(Math.max(...along), 0.4);
-  const { propellers } = AIRCRAFT;
-  const pulling = propellers.map((propeller) => ({
+/** How far along the screen's z, which is aft, the motor alone reaches with the propeller at `hub`. */
+function motorReach(hub: NedVector, frameMaterial: FrameMaterial): readonly [number, number] {
+  const propellers = AIRCRAFT.propellers.map((propeller) => ({
     ...propeller,
-    rotors: propeller.rotors.map((rotor) => ({ ...rotor, hub: [0.4, 0, 0] as const })),
+    rotors: propeller.rotors.map((rotor) => ({ ...rotor, hub })),
   }));
-  const pulled = frameGeometries({ ...AIRCRAFT, propellers: pulling }, GRAY_FINISHES).get(
-    'fittings',
-  );
-  assert.ok(pulled !== undefined);
-  near(Math.max(...corners(pulled).map(({ z }) => z)), -0.35);
+  // It keeps its wings, for it to be an aircraft with wings, but they have nothing on them.
+  const wings = AIRCRAFT.wings.map((wing) => ({ ...wing, strips: [] }));
+  const bare = { ...AIRCRAFT, frameMaterial, propellers, wings, fuselages: [] };
+  const motor = frameGeometries(bare, GRAY_FINISHES).get('fittings');
+  assert.ok(motor !== undefined);
+  const along = corners(motor).map(({ z }) => z);
+  return [Math.min(...along), Math.max(...along)];
+}
+
+void test('an aircraft with wings has no arms, and its motor is on the inner side of its propeller', () => {
+  assert.deepEqual([...frameGeometries(AIRCRAFT, GRAY_FINISHES).keys()], ['frame', 'fittings']);
+  // The motor is 5 cm long, and its shaft reaches through the propeller.
+  for (const material of ['foam', 'composite'] as const) {
+    const [front, back] = motorReach([-0.4, 0, 0], material);
+    assert.ok(front < 0.351 && front > 0.33, `${material}: ${String(front)}`);
+    assert.ok(back >= 0.4 - 1e-6 && back < 0.43, `${material}: ${String(back)}`);
+    const [pulling, inside] = motorReach([0.4, 0, 0], material);
+    near(pulling, -back, 1e-6);
+    near(inside, -front, 1e-6);
+  }
 });
 
 void test('its span is over its wings, and it takes few draw calls', () => {

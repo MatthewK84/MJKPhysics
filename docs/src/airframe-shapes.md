@@ -62,6 +62,21 @@ A four-digit NACA airfoil comes from its equations in NACA Report 460, with the 
 so no strip has more than one surface. A control surface's front is round about its hinge, so no gap opens
 when it turns. These aircraft fly without landing gear, so none is drawn, even if the file has some.
 
+Its skin carries small parts too. No maker publishes their sizes, so they are estimates, placed over the length
+of the fuselage and the span and chord of the wing. None of them changes how the aircraft flies.
+
+| Part | Where it is |
+|---|---|
+| Seams | around the hatch on top, where the fuselage's pieces meet, where the wing's panels meet, and along each hinge |
+| Servo, horn and rod | under the wing, ahead of each control surface |
+| Lamps | red on the left tip, green on the right |
+| Airspeed tube | ahead of the largest panel of the right wing |
+| Antennas | on top, behind the hatch, with a satellite receiver ahead of it |
+| Motor | with a `foam` frame, an electric motor on its plate; with any other, a piston engine with two cylinders and an exhaust |
+| Camera | with a `foam` frame, in the nose; with any other, in a ball under it |
+
+The servos' arms and rods stay still when a surface turns.
+
 **The angle drawn is the one simulated.** It is the angle that the servo has reached, after its lag, rate limit,
 deadband and backlash, and not the one it was told. The [overlay](overlays.md) of the control surfaces draws the
 engine's angle as an arrow on each hinge, over the surface, to check one against the other by eye.
@@ -168,6 +183,7 @@ No airframe here uses a model yet. Add one's maker and license to the table in
 | A positive angle turns every trailing edge down, or left on a fin | the same file, for the three aircraft |
 | The surface angles handed over are the simulated ones | `crates/mjk-sim/tests/route_session.rs` |
 | A drawn control surface is at its actuator's angle, within 0.00001 rad, and so is the overlay's arrow | `viewer/tests/surfaces.test.ts`, every second of the first minute of both example routes, measured from the corners drawn |
+| Small parts sit on the skin, the lamps at the tips and the airspeed tube on the wing | `viewer/tests/unit/skin.test.ts` |
 | Wings, control surfaces and fuselages are closed, face outward and have the volume of their sections | `viewer/tests/unit/wing.test.ts` |
 | An airframe takes at most 10 draw calls, and 40 with its three shadow maps | `viewer/tests/browser/light.spec.ts` counts them in Chromium, with blades and blurs at once: at most 7 and 28 |
 | A model has its front ahead and its origin at the reference point, and one that breaks a rule is refused | `viewer/tests/unit/model.test.ts`, and `light.spec.ts` for its pictures |
