@@ -32,6 +32,10 @@ The graphics card times itself, and three.js passes the times on. A browser that
 With WebGL2, only one time can be taken at once, so the shadows are counted with the scene. Browsers round these
 times to 0.1 ms, which the average evens out.
 
+WebGPU takes as many pictures as it is given, so a page that draws faster than the graphics card does would show
+the flight later and later. The viewer never has more than three pictures waiting: while the card catches up it
+draws nothing, and the frame rate shown is the card's.
+
 `?size=1920x1080` draws a picture of that size, whatever the screen, and fits it into the page.
 
 ## The benchmark
@@ -58,3 +62,4 @@ Add `?graphics=webgl2` to its address to measure WebGL2 instead of WebGPU.
 | Levels ask for more from one to the next, and times are added up correctly | `viewer/tests/unit/quality.test.ts` |
 
 CI has no graphics card, so it can't say how fast any level is.
+| No more than three pictures wait for the graphics card | `viewer/tests/unit/quality.test.ts` |

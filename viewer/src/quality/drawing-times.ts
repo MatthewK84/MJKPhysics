@@ -27,6 +27,8 @@ export class DrawingTimes {
   readonly #scene: Drawn;
   readonly #rows = element('timing-rows');
   readonly #size = element('timing-size');
+  /** The last that came: a slow graphics card may not have any for each report. */
+  #passes: readonly PassTime[] = [];
   #processorMs = 0;
   #pictures = 0;
 
@@ -62,10 +64,11 @@ export class DrawingTimes {
 
   #show(report: DrawingReport): void {
     const { width, height, processorMs, passes = [] } = report;
-    const card = graphicsMs(report);
+    this.#passes = passes.length === 0 ? this.#passes : passes;
+    const card = graphicsMs({ passes: this.#passes });
     this.#size.replaceChildren(`${String(width)} × ${String(height)}`);
     this.#rows.replaceChildren(
-      ...passes.map(partRow),
+      ...this.#passes.map(partRow),
       row('Graphics card', card === undefined ? 'not known' : card.toFixed(2), true),
       row('Processor', processorMs.toFixed(2), true),
     );

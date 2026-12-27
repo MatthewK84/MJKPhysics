@@ -21,6 +21,7 @@ import type { Daylight } from './light/presets.ts';
 import { buildOutdoors, startRenderer, tilt } from './outdoors.ts';
 import type { Graphics, Outdoors } from './outdoors.ts';
 import { PassTimer } from './quality/pass-timer.ts';
+import { Unfinished, doneOf } from './quality/unfinished.ts';
 import type { PassTime } from './quality/pass-times.ts';
 import type { Quality } from './quality/tiers.ts';
 import { buildLoose } from './scenery/loose.ts';
@@ -135,9 +136,18 @@ export class FlightScene {
     return this.#rig.name;
   }
 
-  /** Calls `frame` before every repaint of the screen, with the page's clock in milliseconds. */
+  /**
+   * Calls `frame` before every repaint of the screen, with the page's clock in milliseconds, unless the
+   * graphics card has not kept up.
+   */
   async start(frame: (timeMs: number) => void): Promise<void> {
-    await this.#renderer.setAnimationLoop(frame);
+    const unfinished = new Unfinished(doneOf(this.#renderer.backend));
+    await this.#renderer.setAnimationLoop((timeMs: number) => {
+      if (!unfinished.isFull) {
+        frame(timeMs);
+        unfinished.add();
+      }
+    });
   }
 
   /** Watches a vehicle of `shape` and its load, before they are there to draw. */
