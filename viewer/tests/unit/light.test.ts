@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { exposure, exposureValue, withShutter } from '../../src/light/camera.ts';
-import { CASCADE_ENDS_M, cascadeShares } from '../../src/light/cascades.ts';
+import { cascadeShares } from '../../src/light/cascades.ts';
 import {
   airMass,
   groundIlluminance,
@@ -98,7 +98,7 @@ void test('sunlight has luminance 1 at any height and is redder when low', () =>
 });
 
 void test('the shadow maps end one after another, at the farthest shadow', () => {
-  const shares = cascadeShares(Math.max(...CASCADE_ENDS_M));
-  assert.deepEqual(shares, [8 / 300, 40 / 300, 1]);
-  assert.deepEqual(cascadeShares(20), [0.4, 1, 1]);
+  const ends = [8, 40, 300];
+  assert.deepEqual(cascadeShares(ends, 300), [8 / 300, 40 / 300, 1]);
+  assert.deepEqual(cascadeShares(ends, 20), [0.4, 1, 1]);
 });

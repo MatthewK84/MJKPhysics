@@ -90,7 +90,8 @@ instead of being cut off.
 The sun's shadows come from three maps of 2048 × 2048 points. The first reaches 8 m from the
 camera, the second 40 m and the third 300 m. The nearer a map ends, the finer its points, so a
 followed vehicle and the ground just under it have the sharpest shadows. Each map moves in
-steps of whole points, which keeps the edges still while the camera moves.
+steps of whole points, which keeps the edges still while the camera moves. That is the usual
+[quality](quality.md); the other levels have fewer maps, or finer ones.
 
 Real sunlight blurs a shadow's edge by about a hundredth of the distance to what casts it, because the
 sun is half a degree wide. The viewer's edges don't widen with distance.

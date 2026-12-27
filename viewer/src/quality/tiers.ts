@@ -1,0 +1,46 @@
+/** How much work goes into a picture: four levels, from a small laptop to a large graphics card (#71). */
+
+/** From the least work to the most, as in the menu. */
+export const TIERS = ['low', 'medium', 'high', 'ultra'] as const;
+
+export type Tier = (typeof TIERS)[number];
+
+/** What a level asks of the graphics card. */
+export interface Quality {
+  /** Draws each edge from several samples, so that it is smooth. */
+  readonly smoothEdges: boolean;
+  /** Points drawn for each point of the page, across and down, at most. */
+  readonly maxPixelRatio: number;
+  /** Points along each side of a shadow map. */
+  readonly shadowPoints: number;
+  /** The farthest distance each shadow map covers, in meters, nearest first. */
+  readonly shadowEndsM: readonly number[];
+}
+
+/** What the page draws with unless it is told otherwise. */
+export const USUAL_TIER: Tier = 'high';
+
+/**
+ * Each shadow map draws the scene once more, so the lower levels have fewer. The first covers a vehicle
+ * that the camera follows and the ground just under it.
+ */
+const QUALITIES: Readonly<Record<Tier, Quality>> = {
+  low: { smoothEdges: false, maxPixelRatio: 1, shadowPoints: 1024, shadowEndsM: [12] },
+  medium: { smoothEdges: true, maxPixelRatio: 1, shadowPoints: 1024, shadowEndsM: [8, 60] },
+  high: { smoothEdges: true, maxPixelRatio: 2, shadowPoints: 2048, shadowEndsM: [8, 40, 300] },
+  ultra: { smoothEdges: true, maxPixelRatio: 2, shadowPoints: 4096, shadowEndsM: [8, 40, 300] },
+};
+
+/** What the level called `tier` asks for. */
+export function qualityOf(tier: Tier): Quality {
+  return QUALITIES[tier];
+}
+
+/** The level called `name`. Fails, with the names there are, if there is none. */
+export function tierCalled(name: string): Tier {
+  const found = TIERS.find((tier) => tier === name);
+  if (found === undefined) {
+    throw new Error(`There is no quality called "${name}". Choose one of: ${TIERS.join(', ')}.`);
+  }
+  return found;
+}

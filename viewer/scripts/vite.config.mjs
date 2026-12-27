@@ -38,6 +38,9 @@ export default defineConfig({
     target: 'es2022',
     // three.js is one library; splitting it would only add requests.
     chunkSizeWarningLimit: 1000,
+    rolldownOptions: {
+      input: ['index.html', 'benchmark.html'].map((page) => path.join(VIEWER, page)),
+    },
   },
   worker: { format: 'es' },
   plugins: [fontLicenses()],

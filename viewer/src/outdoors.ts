@@ -18,6 +18,7 @@ import { buildSunlight } from './light/shadows.ts';
 import type { Sunlight } from './light/shadows.ts';
 import { buildSky, hazeColor, skyLight } from './light/sky.ts';
 import { buildMarkers } from './markers.ts';
+import type { Quality } from './quality/tiers.ts';
 import type { Rise } from './scenery/shape.ts';
 import { sceneColor } from './tokens.ts';
 
@@ -35,6 +36,15 @@ export function sunDirection({ altitudeDeg, azimuthDeg }: Daylight): RenderVecto
   ]);
 }
 
+/** What the graphics are started for. */
+export interface Graphics {
+  /** Draw with WebGL2 even where the browser has WebGPU. */
+  readonly forceWebGl2: boolean;
+  readonly quality: Quality;
+  /** Have the graphics card time each drawing pass. */
+  readonly timing: boolean;
+}
+
 /**
  * Starts the graphics on `canvas`, set to show luminance in kcd/m² as a camera set for `daylight`
  * would. Fails if the browser has neither WebGPU nor WebGL2.
@@ -42,9 +52,14 @@ export function sunDirection({ altitudeDeg, azimuthDeg }: Daylight): RenderVecto
 export async function startRenderer(
   canvas: HTMLCanvasElement,
   daylight: Daylight,
-  forceWebGL: boolean,
+  { forceWebGl2, quality, timing }: Graphics,
 ): Promise<WebGPURenderer> {
-  const renderer = new WebGPURenderer({ canvas, antialias: true, forceWebGL });
+  const renderer = new WebGPURenderer({
+    canvas,
+    antialias: quality.smoothEdges,
+    forceWebGL: forceWebGl2,
+    trackTimestamp: timing,
+  });
   await renderer.init();
   renderer.toneMapping = AgXToneMapping;
   renderer.toneMappingExposure = exposure(daylight.camera);
@@ -68,12 +83,16 @@ export function tilt(ground: Group, { north, east }: Rise): void {
 }
 
 /** Builds the scene around a flight, lit for `daylight`. */
-export function buildOutdoors(renderer: WebGPURenderer, daylight: Daylight): Outdoors {
+export function buildOutdoors(
+  renderer: WebGPURenderer,
+  daylight: Daylight,
+  quality: Quality,
+): Outdoors {
   const { altitudeDeg } = daylight;
   const sun = sunDirection(daylight);
   const concrete = sceneColor('concrete');
   const paint = sceneColor('paint');
-  const sunlight = buildSunlight(sun, altitudeDeg);
+  const sunlight = buildSunlight(sun, altitudeDeg, quality);
   const scene = new Scene();
   // Flights stay over the apron, so its concrete is what lights a vehicle from below.
   scene.environment = skyLight(renderer, sun, altitudeDeg, concrete);

@@ -90,6 +90,15 @@
       </button>
       <button id="take" type="button" disabled>Take control</button>
       <button id="end" type="button" hidden>End flight</button>
+      <label class="choice" title="More detail takes more of the graphics card">
+        <span>Quality</span>
+        <select id="quality" disabled>
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
+          <option value="ultra">Ultra</option>
+        </select>
+      </label>
       <button id="instruments" type="button" title="Key I" aria-pressed="true" disabled>
         Instruments
       </button>
@@ -212,6 +221,18 @@
               </tr>
             </tbody>
           </table>
+        </section>
+        <section id="timing" class="timing" aria-label="Drawing times" hidden>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Drawing</th>
+                <td>ms a frame</td>
+              </tr>
+            </thead>
+            <tbody id="timing-rows"></tbody>
+          </table>
+          <p id="timing-size" class="note">–</p>
         </section>
         <section id="hud" class="hud" aria-label="Instruments" hidden>
           <svg id="horizon" class="horizon" viewBox="-50 -50 100 100" role="img">

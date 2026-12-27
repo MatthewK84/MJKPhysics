@@ -3,15 +3,17 @@ import { CAMERA_NAMES, cameraCalled } from './cameras/names.ts';
 import type { CameraName } from './cameras/names.ts';
 import type { FrameRate } from './frame-rate.ts';
 import { element, menu, write } from './page.ts';
+import { TIERS, tierCalled } from './quality/tiers.ts';
+import type { Tier } from './quality/tiers.ts';
 
-/** The menu of cameras, whose entries' values are the cameras' names. */
-function cameraMenu(): HTMLSelectElement {
-  const cameras = menu('camera');
-  const values = Array.from(cameras.options, ({ value }) => value);
-  if (values.join() !== CAMERA_NAMES.join()) {
-    throw new Error('the menu in index.html does not have the cameras there are');
+/** The menu with this id, whose entries' values are `names`. */
+function menuOf(id: string, names: readonly string[]): HTMLSelectElement {
+  const found = menu(id);
+  const values = Array.from(found.options, ({ value }) => value);
+  if (values.join() !== names.join()) {
+    throw new Error(`the menu #${id} in index.html has other entries than there are`);
   }
-  return cameras;
+  return found;
 }
 
 /** Shown where there is no value yet. */
@@ -26,7 +28,8 @@ export class Strip {
   readonly #slowest = element('slowest');
   readonly #graphics = element('graphics');
   readonly #fingerprint = element('fingerprint');
-  readonly #camera = cameraMenu();
+  readonly #camera = menuOf('camera', CAMERA_NAMES);
+  readonly #quality = menuOf('quality', TIERS);
   readonly #again = element('again');
   readonly #message = element('message');
   readonly #reason = element('reason');
@@ -107,6 +110,15 @@ export class Strip {
       action(cameraCalled(this.#camera.value));
     });
     this.#camera.disabled = false;
+  }
+
+  /** Shows the level of quality in use, and calls `action` with another one that is chosen. */
+  offerQuality(tier: Tier, action: (tier: Tier) => void): void {
+    this.#quality.value = tier;
+    this.#quality.addEventListener('change', () => {
+      action(tierCalled(this.#quality.value));
+    });
+    this.#quality.disabled = false;
   }
 
   /** Calls `action` when "Fly again" is pressed. */

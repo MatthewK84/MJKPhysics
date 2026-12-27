@@ -34,6 +34,9 @@ Then open the address it prints. The address chooses what to fly and how to draw
 | `?instruments=off` | begins without the [instruments and plots](instruments.md) |
 | `?overlays=thrust,trails` | begins with these [overlays](overlays.md) on; `all` is every one |
 | `?graphics=webgl2` | draws with WebGL2 even where the browser has WebGPU |
+| `?quality=low` | draws with another [quality](quality.md): `low`, `medium`, `high` or `ultra` |
+| `?timing=on` | lists [what a picture takes](quality.md#what-a-picture-takes) |
+| `?size=1920x1080` | draws a picture of this size and fits it into the page |
 
 Join two with `&`. The scenario and airframe files are built into the page, so a changed file needs
 `npm run build` again. `npm run dev` serves the page without that step.
@@ -172,7 +175,7 @@ does not arrive, the page uses the reader's own.
 | The viewer looks as it did | see [Expected pictures](pictures.md) |
 | Axes are converted correctly | `viewer/tests/unit/frames.test.ts`: each axis, roll, pitch and yaw, and 200 attitudes for which turning then converting must equal converting then turning |
 | Blending and pacing | `viewer/tests/unit/playback.test.ts`, `history.test.ts` and `timing.test.ts` |
+| WebGPU and WebGL2 draw the same picture | see [Drawing quality](quality.md#what-ci-checks) |
 
-CI's machines have no graphics card, so it can't show that drawing keeps up with a 60 Hz display, and
-it draws with WebGL2 only. Those two are checked by hand, on a computer with one, by reading the
-strip.
+CI's machines have no graphics card, so it can't show that drawing keeps up with a 60 Hz display. The
+[benchmark](quality.md#the-benchmark) does, on a computer with one.

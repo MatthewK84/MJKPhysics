@@ -19,7 +19,10 @@ import type { Pose } from './interpolate.ts';
 import type { Shutter } from './light/camera.ts';
 import type { Daylight } from './light/presets.ts';
 import { buildOutdoors, startRenderer, tilt } from './outdoors.ts';
-import type { Outdoors } from './outdoors.ts';
+import type { Graphics, Outdoors } from './outdoors.ts';
+import { PassTimer } from './quality/pass-timer.ts';
+import type { PassTime } from './quality/pass-times.ts';
+import type { Quality } from './quality/tiers.ts';
 import { buildLoose } from './scenery/loose.ts';
 import type { LooseColors, LooseThings } from './scenery/loose.ts';
 import { buildObstacles } from './scenery/obstacles.ts';
@@ -30,8 +33,6 @@ import type { SceneryShape } from './scenery/shape.ts';
 const USUAL_SPAN_M = 0.76;
 /** Nearer than this the usual vehicle is not drawn, in meters. A smaller one is drawn from nearer. */
 const NEAR_M = 0.05;
-/** Sharper than this costs drawing time without looking better. */
-const MAX_PIXEL_RATIO = 2;
 /** A lens that bends less than this moves nothing by a twentieth of a point, on a 4K screen too. */
 const LEAST_BEND = 0.0001;
 
@@ -46,6 +47,14 @@ export interface Look {
   /** The camera to begin with. */
   readonly camera: CameraName;
   readonly mounted: Mounted;
+  /** The picture's size in points, if it isn't to fit the page. */
+  readonly size: PictureSize | undefined;
+}
+
+/** A picture's size, in points. */
+export interface PictureSize {
+  readonly width: number;
+  readonly height: number;
 }
 
 /** Draws a flight on a canvas, with WebGPU, or with WebGL2 where the browser has no WebGPU. */
@@ -58,6 +67,9 @@ export class FlightScene {
   readonly #input: CameraInput;
   readonly #rig: CameraRig;
   readonly #lens: LensPass;
+  readonly #quality: Quality;
+  readonly #size: PictureSize | undefined;
+  readonly #timer: PassTimer | undefined;
   #subject: Subject = {
     place: new Vector3(),
     attitude: new Quaternion(),
@@ -69,12 +81,20 @@ export class FlightScene {
   /** When the picture before was shown, in milliseconds; none before the first pose. */
   #shownMs: number | undefined;
 
-  private constructor(renderer: WebGPURenderer, canvas: HTMLCanvasElement, look: Look) {
-    const { daylight, readoutS, camera, mounted } = look;
+  private constructor(
+    renderer: WebGPURenderer,
+    canvas: HTMLCanvasElement,
+    look: Look,
+    { quality, timing }: Graphics,
+  ) {
+    const { daylight, readoutS, camera, mounted, size } = look;
+    this.#quality = quality;
+    this.#size = size;
+    this.#timer = timing ? PassTimer.attach(renderer) : undefined;
     this.#shutter = { openS: daylight.camera.shutterS, readoutS };
     this.#renderer = renderer;
     this.#canvas = canvas;
-    this.#outdoors = buildOutdoors(renderer, daylight);
+    this.#outdoors = buildOutdoors(renderer, daylight, quality);
     this.#input = new CameraInput(canvas);
     const moment = { subject: this.#subject, steering: NO_STEERING, dtS: 0, aspect: 1 };
     this.#rig = new CameraRig(camera, mounted, moment);
@@ -85,15 +105,29 @@ export class FlightScene {
   static async create(
     canvas: HTMLCanvasElement,
     look: Look,
-    forceWebGL: boolean,
+    graphics: Graphics,
   ): Promise<FlightScene> {
-    const renderer = await startRenderer(canvas, look.daylight, forceWebGL);
-    return new FlightScene(renderer, canvas, look);
+    const renderer = await startRenderer(canvas, look.daylight, graphics);
+    return new FlightScene(renderer, canvas, look, graphics);
   }
 
   /** The browser's graphics interface in use. */
   get graphics(): 'WebGPU' | 'WebGL2' {
     return 'isWebGPUBackend' in this.#renderer.backend ? 'WebGPU' : 'WebGL2';
+  }
+
+  /**
+   * What each part of a picture took of the graphics card since the last call, on average. None if the
+   * graphics were not started for it, or the browser can't tell.
+   */
+  takePassTimes(): readonly PassTime[] | undefined {
+    return this.#timer?.take();
+  }
+
+  /** The size of the picture as it is drawn, in points. */
+  get pictureSize(): PictureSize {
+    const { width, height } = this.#canvas;
+    return { width, height };
   }
 
   /** The camera in use. */
@@ -205,9 +239,17 @@ export class FlightScene {
     this.#outdoors.sunlight.refit();
   }
 
-  #fit(): void {
+  /** The size of the picture on the page, and how many points are drawn for each of the page's. */
+  #wanted(): PictureSize & { readonly ratio: number } {
+    if (this.#size !== undefined) {
+      return { ...this.#size, ratio: 1 };
+    }
     const { clientWidth: width, clientHeight: height } = this.#canvas;
-    const ratio = Math.min(devicePixelRatio, MAX_PIXEL_RATIO);
+    return { width, height, ratio: Math.min(devicePixelRatio, this.#quality.maxPixelRatio) };
+  }
+
+  #fit(): void {
+    const { width, height, ratio } = this.#wanted();
     const fits =
       this.#canvas.width === Math.floor(width * ratio) &&
       this.#canvas.height === Math.floor(height * ratio);

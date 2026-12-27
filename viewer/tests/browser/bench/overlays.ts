@@ -21,6 +21,7 @@ import type { Moment } from '../../../src/overlays/figure.ts';
 import { OVERLAYS } from '../../../src/overlays/names.ts';
 import type { OverlayName } from '../../../src/overlays/names.ts';
 import { paletteFor } from '../../../src/overlays/palette.ts';
+import { USUAL_TIER, qualityOf } from '../../../src/quality/tiers.ts';
 import { History } from '../../../src/time/history.ts';
 import { tokenColor } from '../../../src/tokens.ts';
 import { FROM_MS, PICTURES, PICTURE_MS, answerWith, flown, layOut, summary } from './flown.ts';
@@ -198,7 +199,11 @@ async function measure(): Promise<readonly ArrowView[] | OverlayCost> {
   const canvas = document.createElement('canvas');
   layOut();
   document.body.append(canvas);
-  const renderer = await startRenderer(canvas, DAYLIGHT, true);
+  const renderer = await startRenderer(canvas, DAYLIGHT, {
+    forceWebGl2: true,
+    quality: qualityOf(USUAL_TIER),
+    timing: false,
+  });
   if (new URLSearchParams(location.search).get('measure') === 'cost') {
     return time(renderer);
   }

@@ -17,13 +17,16 @@ void test('an empty address flies the square in the afternoon', () => {
     mounted: { tiltDeg: 10, lens: 'ordinary' },
     instruments: true,
     overlays: [],
+    tier: 'high',
+    timing: false,
+    size: undefined,
   });
 });
 
 void test('every option is read', () => {
   assert.deepEqual(
     readOptions(
-      '?scenario=hover&seed=7&graphics=webgl2&light=noon&at=12.5&shutter=500&readout=16&camera=fpv&tilt=-5&lens=fisheye&instruments=off',
+      '?scenario=hover&seed=7&graphics=webgl2&light=noon&at=12.5&shutter=500&readout=16&camera=fpv&tilt=-5&lens=fisheye&instruments=off&quality=low&timing=on&size=1920x1080',
     ),
     {
       scenario: 'hover',
@@ -37,6 +40,9 @@ void test('every option is read', () => {
       mounted: { tiltDeg: -5, lens: 'fisheye' },
       instruments: false,
       overlays: [],
+      tier: 'low',
+      timing: true,
+      size: { width: 1920, height: 1080 },
     },
   );
 });
@@ -77,4 +83,15 @@ void test('a seed that is none is refused', () => {
   for (const wrong of ['', '-1', '1.5', '0x10', '18446744073709551616']) {
     assert.throws(() => readOptions(`?seed=${wrong}`), /"seed" must be a whole number from 0/);
   }
+});
+
+void test('a quality or a size that is not there is refused', () => {
+  assert.throws(
+    () => readOptions('?quality=best'),
+    /no quality called "best".*low, medium, high, ultra/,
+  );
+  for (const size of ['', '1920', '1920x', '9x9', '19200x1080', 'x', '1e3x100']) {
+    assert.throws(() => readOptions(`?size=${size}`), /"size" must be a width and height/);
+  }
+  assert.throws(() => readOptions('?timing=yes'), /"timing" must be on or off/);
 });

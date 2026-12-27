@@ -26,9 +26,10 @@ import type { RotorTurn } from '../../../src/interpolate.ts';
 import { daylightCalled } from '../../../src/light/presets.ts';
 import type { Daylight } from '../../../src/light/presets.ts';
 import { buildOutdoors, startRenderer } from '../../../src/outdoors.ts';
-import type { Outdoors } from '../../../src/outdoors.ts';
+import type { Graphics, Outdoors } from '../../../src/outdoors.ts';
 import { builtInFiles } from '../../../src/physics/library.ts';
 import { airframeText, scenarioText } from '../../../src/physics/scenario-files.ts';
+import { USUAL_TIER, qualityOf } from '../../../src/quality/tiers.ts';
 import { airframeColors } from '../../../src/tokens.ts';
 import { testModel } from '../../test-model.ts';
 import type { TestModel } from '../../test-model.ts';
@@ -68,6 +69,8 @@ const MIXED_TURNS: readonly RotorTurn[] = [0, 9000, 0, 9000].map((speedRadS) => 
   speedRadS,
 }));
 const OPEN_S = 1 / 125;
+
+const GRAPHICS: Graphics = { forceWebGl2: true, quality: qualityOf(USUAL_TIER), timing: false };
 
 interface Bench {
   readonly renderer: WebGPURenderer;
@@ -293,10 +296,15 @@ async function run(): Promise<Answer> {
     throw new Error('no canvas');
   }
   const daylight = daylightCalled(query.get('light') ?? 'noon');
-  const renderer = await startRenderer(canvas, daylight, true);
+  const renderer = await startRenderer(canvas, daylight, GRAPHICS);
   renderer.setSize(WIDTH, HEIGHT, false);
   const camera = new PerspectiveCamera(45, WIDTH / HEIGHT, 0.05, 6000);
-  const bench: Bench = { renderer, canvas, camera, outdoors: buildOutdoors(renderer, daylight) };
+  const bench: Bench = {
+    renderer,
+    canvas,
+    camera,
+    outdoors: buildOutdoors(renderer, daylight, GRAPHICS.quality),
+  };
   switch (query.get('measure')) {
     case 'card':
       return measureCard(bench);
