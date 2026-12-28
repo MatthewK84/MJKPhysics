@@ -7,6 +7,12 @@ export interface Drawn {
   readonly thin: (share: number) => void;
 }
 
+/** So long after a flight began, it may begin again with another quality without being missed, in milliseconds. */
+const EARLY_MS = 30_000;
+
+/** When the graphics card turned out to be too slow: `early` if the flight may still begin again unnoticed. */
+export type TooMuch = 'early' | 'late';
+
 export class Keeper {
   readonly #drawn: Drawn;
   readonly #pacer: Pacer;
@@ -14,6 +20,8 @@ export class Keeper {
   #hasTold = false;
   #lastMs: number | undefined;
   #lastFlightMs: number | undefined;
+  /** When the flight was first seen to move. How long the page took to get there says nothing about the flight. */
+  #movedMs: number | undefined;
 
   constructor(drawn: Drawn, pacer: Pacer) {
     this.#drawn = drawn;
@@ -26,27 +34,37 @@ export class Keeper {
   }
 
   /**
-   * The picture after this shows the moment `flightMs`, and is drawn at `timeMs`. True once, if the graphics card
+   * The picture after this shows the moment `flightMs`, and is drawn at `timeMs`. Tells once if the graphics card
    * can't keep up with fewer points either.
    */
-  frame(timeMs: number, flightMs: number): boolean {
-    const isMoving = flightMs !== this.#lastFlightMs;
-    this.#lastFlightMs = flightMs;
-    if (!isMoving || !this.#hasBegun) {
+  frame(timeMs: number, flightMs: number): TooMuch | undefined {
+    if (!this.#moves(timeMs, flightMs) || !this.#hasBegun) {
       // What stands still can take its time, and is looked at more closely.
       this.#lastMs = undefined;
       this.#pacer.pause();
       this.#drawn.thin(1);
-      return false;
+      return undefined;
     }
     if (this.#lastMs !== undefined) {
       this.#pacer.took(timeMs - this.#lastMs);
     }
     this.#lastMs = timeMs;
     this.#drawn.thin(this.#pacer.share);
-    const isNews = this.#pacer.isHopeless && !this.#hasTold;
-    this.#hasTold ||= isNews;
-    return isNews;
+    if (!this.#pacer.isHopeless || this.#hasTold) {
+      return undefined;
+    }
+    this.#hasTold = true;
+    return timeMs - (this.#movedMs ?? timeMs) < EARLY_MS ? 'early' : 'late';
+  }
+
+  /** Whether the flight moves, and since when. */
+  #moves(timeMs: number, flightMs: number): boolean {
+    const isMoving = this.#lastFlightMs !== undefined && flightMs !== this.#lastFlightMs;
+    this.#lastFlightMs = flightMs;
+    if (isMoving) {
+      this.#movedMs ??= timeMs;
+    }
+    return isMoving;
   }
 }
 

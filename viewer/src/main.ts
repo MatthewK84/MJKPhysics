@@ -74,9 +74,6 @@ interface Parts {
   readonly tooMuch: (isEarly: boolean) => void;
 }
 
-/** So long after the page opened, a flight may begin again with another quality, in milliseconds. */
-const EARLY_MS = 30_000;
-
 /** So long before a film's first picture the cameras come to rest, in milliseconds of the page's clock. */
 const SETTLE_MS = 10_000;
 
@@ -199,8 +196,9 @@ class Viewer {
 
   /** Draws as many points as the graphics card manages, and says so if it manages none. */
   #keepUp(timeMs: number, flightMs: number): void {
-    if (this.#keeper?.frame(timeMs, flightMs) === true) {
-      this.#tooMuch(!this.#cockpit.isPiloted && timeMs < EARLY_MS);
+    const tooMuch = this.#keeper?.frame(timeMs, flightMs);
+    if (tooMuch !== undefined) {
+      this.#tooMuch(tooMuch === 'early' && !this.#cockpit.isPiloted);
     }
   }
 

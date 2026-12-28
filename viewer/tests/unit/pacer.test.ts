@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { below, chosenTier, forget, keepTier } from '../../src/quality/choice.ts';
 import type { Store } from '../../src/quality/choice.ts';
 import { Keeper } from '../../src/quality/keeper.ts';
+import type { TooMuch } from '../../src/quality/keeper.ts';
 import { Pacer, screenPeriodMs } from '../../src/quality/pacer.ts';
 
 /** A graphics card: some of a picture's time goes with its points, and some does not. */
@@ -109,20 +110,31 @@ void test("a screen's period is found among late pictures", () => {
   assert.equal(screenPeriodMs(intervals.slice(1)), undefined);
 });
 
-/** The shares that a keeper chose for a flight on a slow card, and whether it called for help. */
-function kept(stands: (picture: number) => boolean): readonly [readonly number[], number] {
+/** When a flight on a slow card begins and has everything there, in pictures and in milliseconds. */
+interface Start {
+  readonly openMs?: number;
+  readonly complete?: number;
+}
+
+/** The shares that a keeper chose for a flight on a slow card, and its calls for help. */
+function kept(
+  stands: (picture: number) => boolean,
+  { openMs = 0, complete = 100 }: Start = {},
+): readonly [readonly number[], readonly TooMuch[]] {
   const shares: number[] = [];
   const thin = (share: number): void => {
     shares.push(share);
   };
   const keeper = new Keeper({ thin }, new Pacer(1000 / 60, 0.5));
-  let [flightMs, calls] = [0, 0];
-  for (let picture = 0; picture < 300; picture += 1) {
-    if (picture === 100) {
+  const calls: TooMuch[] = [];
+  let flightMs = 0;
+  for (let picture = 0; picture < complete + 200; picture += 1) {
+    if (picture === complete) {
       keeper.begin();
     }
     flightMs += stands(picture) ? 0 : 50;
-    calls += Number(keeper.frame(50 * picture, flightMs));
+    const call = keeper.frame(openMs + 50 * picture, flightMs);
+    calls.push(...(call === undefined ? [] : [call]));
   }
   return [shares, calls];
 }
@@ -131,14 +143,21 @@ void test('nothing is judged before everything is there, and help is called for 
   const [shares, calls] = kept(() => false);
   assert.ok(shares.slice(0, 100).every((share) => share === 1));
   assert.ok(shares.slice(100).some((share) => share < 1));
-  assert.equal(calls, 1);
+  assert.deepEqual(calls, ['early']);
 });
 
 void test('a flight that stands still is drawn with every point', () => {
   const [shares, calls] = kept((picture) => picture >= 135);
   assert.ok((shares[134] ?? 1) < 1);
   assert.ok(shares.slice(135).every((share) => share === 1));
-  assert.equal(calls, 0);
+  assert.deepEqual(calls, []);
+});
+
+void test('it is early while the flight is young, however long the page took to open', () => {
+  assert.deepEqual(kept(() => false, { openMs: 100_000 })[1], ['early']);
+  // A flight that waits at its first moment has not begun.
+  assert.deepEqual(kept((picture) => picture < 700, { complete: 700 })[1], ['early']);
+  assert.deepEqual(kept(() => false, { complete: 700 })[1], ['late']);
 });
 
 /** A browser's storage. */
