@@ -11,7 +11,7 @@ use mjk_math::{Body, Vec3};
 
 use super::{Hub, MAX_ROTORS, Multirotor, RotorShare, VehicleRotor, rotor_axes};
 use super::{ShareError, still_axes};
-use crate::rotor_inflow::{DiskAxes, RotorInflow, advancing};
+use crate::rotor_inflow::{DiskAxes, RotorInflow, advancing_side};
 
 /// One rotor's disk: its loading, and where in the body its sectors are.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -99,7 +99,7 @@ impl Hub<'_> {
         Ok(RotorLoading {
             disk,
             trailing_b: -axes.x,
-            advancing_b: axes.y * advancing(rotor.spin),
+            advancing_b: advancing_side(axes.y, rotor.spin),
             wind,
         })
     }

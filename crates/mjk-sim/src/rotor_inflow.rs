@@ -39,6 +39,14 @@ pub(crate) const fn advancing(spin: Spin) -> f64 {
     }
 }
 
+/// The side of the disk where the blades come toward the wind, of the side `y`.
+pub(crate) fn advancing_side(y: Vec3<Body>, spin: Spin) -> Vec3<Body> {
+    match spin {
+        Spin::CounterClockwise => -y,
+        Spin::Clockwise => y,
+    }
+}
+
 impl RotorInflow {
     /// The flow as the rotor model's harmonics, for a rotor spinning `spin`, Eq. (VEH-7).
     #[must_use]

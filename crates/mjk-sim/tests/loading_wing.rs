@@ -1,6 +1,6 @@
 //! What the spread of a wing's lift takes from its shape and its motion, and the log of it (#68).
 
-use mjk_math::{Quat, UnitQuat};
+use mjk_math::{Body, Quat, UnitQuat, Vec3};
 use mjk_sim::config::{Airframe, load_airframe};
 use mjk_sim::drawing::MainWing;
 use mjk_sim::flyable::{AnySession, Flyable};
@@ -114,9 +114,50 @@ fn a_propeller_behind_the_middle_swings_with_the_tail() {
         let rotor = rotors.first().copied().flatten();
         let found = rotor.map_or(f64::NAN, |own| own.wind.edgewise_m_s);
         assert!(close(found, expected, 1e-9), "{found} m/s, not {expected}");
+        // The wind goes back over the disk, against the hub's motion in it, and seen from ahead the
+        // propeller turns counterclockwise.
+        let motion = Vec3::<Body>::new(0.0, right - 0.30 * yaw, down + 0.30 * pitch) / expected;
+        let forward = Vec3::<Body>::new(1.0, 0.0, 0.0);
+        let [trailing, advancing] =
+            rotor.map_or([Vec3::zero(); 2], |own| [own.trailing_b, own.advancing_b]);
+        assert!((trailing + motion).norm() < 1e-6, "{trailing:?}");
+        assert!(
+            (advancing + forward.cross(motion)).norm() < 1e-6,
+            "{advancing:?}"
+        );
+        assert!(rotor.is_some_and(|own| close(own.disk.tip_m, 0.1778, 1e-12)));
         most_rad_s = most_rad_s.max(libm::hypot(pitch, yaw));
     }
     assert!(most_rad_s > 0.2, "{most_rad_s} rad/s");
+}
+
+#[test]
+fn a_propeller_at_rest_has_a_disk_too() {
+    let bungee = include_str!("../../../scenarios/fixed-wing/x8-bungee.toml");
+    let crash = include_str!("../../../scenarios/x500-crash.toml");
+    let blades = crash.replace("\"coefficients\"", "\"bemt\"");
+    // On the ramp before the cord pulls, and on the ground after the crash.
+    for (scenario, aircraft, ticks, tip_m) in [
+        (bungee, X8, 0, 0.1778),
+        (crash, X500, 12_000, 0.13),
+        (&blades, X500, 12_000, 0.13),
+    ] {
+        let Some((mut session, carriers)) = ready(scenario, aircraft) else {
+            assert_eq!(scenario, "a flight");
+            continue;
+        };
+        assert!(session.step(ticks).is_ok());
+        let rotors = session.loading(&carriers).rotors;
+        for rotor in rotors.iter().filter_map(Option::as_ref) {
+            assert!(close(rotor.disk.tip_m, tip_m, 1e-12) && close(rotor.disk.root_m, 0.0, 0.0));
+            assert!(close(rotor.disk.thrust_n(), 0.0, 1e-12));
+            assert!(close(rotor.wind.edgewise_m_s, 0.0, 1e-3));
+            assert!(close(rotor.trailing_b.norm(), 1.0, 1e-12));
+            assert!(close(rotor.advancing_b.norm(), 1.0, 1e-12));
+            assert!(close(rotor.advancing_b.dot(rotor.trailing_b), 0.0, 1e-12));
+        }
+        assert!(rotors.iter().all(Option::is_some) && !rotors.is_empty());
+    }
 }
 
 #[test]
@@ -144,6 +185,12 @@ fn the_main_wing_has_the_largest_area_and_is_measured_from_its_own_middle() {
         close(right_m, 0.5, 1e-9) && close(left_m, -0.7, 1e-9),
         "{places:?} m"
     );
+    // Two halves with a gap between them: the middle is the right one's root.
+    let apart = AEROSONDE.replace("value = [0.06, 0.0, -0.06]", "value = [0.06, 0.05, -0.06]");
+    let halves = airframe(&apart).as_ref().and_then(MainWing::of);
+    let root = halves.and_then(|own| own.section(0.0));
+    let root_m = root.map_or(f64::NAN, |own| own.leading_edge_m.y);
+    assert!(close(root_m, 0.05, 1e-9), "{root_m} m");
 }
 
 #[test]
