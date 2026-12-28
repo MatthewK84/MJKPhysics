@@ -13,6 +13,8 @@ import { EngineError, loadEngine } from '../src/engine.ts';
 import type { Engine } from '../src/engine.ts';
 import { rotorsOf } from '../src/airframe/shape.ts';
 import { poseLayout, readPose } from '../src/interpolate.ts';
+import { NO_WASH } from '../src/downwash/wash.ts';
+import { airAt, flowOf } from '../src/plants/flow.ts';
 import type { Pose } from '../src/interpolate.ts';
 
 function pathOf(relative: string): string {
@@ -225,6 +227,34 @@ void test('what is around a flight is as its file says', () => {
   const slung = engine.scenery(read('../../scenarios/x500-slung-load.toml'), x500);
   assert.deepEqual([slung.load, slung.ropeM], [[0.15, 0.15, 0.1], 1.5]);
   assert.throws(() => engine.scenery('kind = 3', x500), EngineError);
+});
+
+void test('the wind that moves the plants is the one that the vehicle flies in', () => {
+  // Without the turbulence, and with the same wind at every height.
+  const text = read('../../scenarios/windy-hover.toml');
+  const even = text.replace(/^(profile|turbulence) = .*$/gmu, '');
+  assert.notEqual(even, text);
+  const quadrotor = read('../../airframes/example-quadrotor.toml');
+  const { wind } = engine.scenery(even, quadrotor);
+  assert.ok(wind !== undefined);
+  const flight = engine.start(even, quadrotor);
+  const layout = poseLayout([...engine.fields, ...engine.telemetryFields]);
+  for (const ticks of [14_000, 2000, 500, 500, 1000, 1500, 5000]) {
+    flight.step(ticks);
+    const state = Float64Array.of(...flight.state(), ...flight.telemetry());
+    const { timeS, position, air } = readPose(state, layout);
+    const at = [position[0], position[1]] as const;
+    const flow = flowOf(wind, { timeS, at, crossedM: air.crossedM }, NO_WASH);
+    const [north, east] = airAt(flow, at);
+    assert.ok(Math.abs(north - air.windMS[0]) < 0.01, String(timeS));
+    assert.ok(Math.abs(east - air.windMS[1]) < 0.01, String(timeS));
+    assert.equal(air.thrustsN.length, 4);
+  }
+  flight.dispose();
+  // Near the ground the wind of the scenario is slower than the 8 m/s at 10 m.
+  const low = engine.scenery(text, quadrotor).wind?.steadyMS[1] ?? 0;
+  assert.ok(Math.abs(low - (8 * Math.log(2 / 0.03)) / Math.log(10 / 0.03)) < 1e-9);
+  assert.equal(engine.scenery(crash, x500).wind, undefined);
 });
 
 void test('a propeller that breaks off is a thing of its own', () => {

@@ -170,7 +170,7 @@ fn the_field_names_are_distinct_and_in_the_book() {
     }
     names.sort();
     names.dedup();
-    assert_eq!(names.len(), 37 + 94);
+    assert_eq!(names.len(), 37 + 101);
 }
 
 /// The seed is the scenario's own unless one is given, which is then in the run log too.
@@ -380,6 +380,19 @@ fn an_aircraft_is_drawn_with_its_wings_and_surfaces() {
     assert!(near(nose, &[0.415, 0.0, 0.0, 0.03, 0.024]), "{nose:?}");
 }
 
+/// The wind and its gusts, in rows of six.
+#[test]
+fn the_wind_around_a_flight_is_listed() {
+    let windy = scenery(WINDY, AIRFRAME, None).expect("loads");
+    // 8 m/s at 10 m is this much at 2 m, over a roughness of 3 cm.
+    let wind = windy.wind().expect("a wind");
+    assert_eq!(wind.len(), 3);
+    for (found, expected) in wind.iter().zip([0.0, 5.783_579_554, 0.0]) {
+        assert!((found - expected).abs() < 1e-9, "{wind:?}");
+    }
+    assert!(near(&windy.gusts(), &[15.0, 0.0, 5.0, 0.0, 20.0, 1.0]));
+}
+
 /// The same numbers as [`SceneDrawing`](mjk_sim::drawing::SceneDrawing), in rows of ten.
 #[test]
 fn what_is_around_a_flight_is_listed() {
@@ -396,5 +409,6 @@ fn what_is_around_a_flight_is_listed() {
     assert!(near(&slung.load().expect("a box"), &[0.15, 0.15, 0.1]));
     assert_eq!(slung.rope(), Some(1.5));
     assert!(slung.solids().is_empty());
+    assert!(slung.wind().is_none() && slung.gusts().is_empty());
     assert!(scenery("kind = 3", X500, None).is_err());
 }

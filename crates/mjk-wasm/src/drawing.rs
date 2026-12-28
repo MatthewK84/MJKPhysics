@@ -178,6 +178,28 @@ impl Scenery {
         self.0.rope_m
     }
 
+    /// The steady wind 2 m above the ground, north, east and down; none without a wind.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn wind(&self) -> Option<Vec<f64>> {
+        let wind = self.0.wind.as_ref()?;
+        Some(wind.low_m_s.to_array().to_vec())
+    }
+
+    /// Each gust's start, its velocity at its peak (north, east, down), the air until then, and 1 if it
+    /// falls again or 0 if it stays: six numbers.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn gusts(&self) -> Vec<f64> {
+        let gusts = self.0.wind.iter().flat_map(|wind| &wind.gusts);
+        let rows = gusts.flat_map(|gust| {
+            let [north, east, down] = gust.peak_m_s.to_array();
+            let falls = f64::from(gust.falls);
+            [gust.start_s, north, east, down, gust.length_m, falls]
+        });
+        rows.collect()
+    }
+
     /// The sides of the battery that can come off.
     #[wasm_bindgen(getter)]
     #[must_use]

@@ -36,7 +36,28 @@ export interface Pose {
   /** Each control surface's deflection in radians, in the airframe file's order. */
   readonly surfaces: readonly number[];
   readonly loose: Loose;
+  readonly air: Air;
 }
+
+/** The air around the vehicle, and what its rotors do to it. */
+export interface Air {
+  /** The wind where the vehicle is, in m/s. */
+  readonly windMS: NedVector;
+  /** The vehicle's own velocity, in m/s. */
+  readonly velocityMS: NedVector;
+  /** How much of each gust it has crossed, in meters; NaN for gusts there are not. */
+  readonly crossedM: readonly number[];
+  /** Each rotor's thrust in newtons; NaN for rotors there are not. */
+  readonly thrustsN: readonly number[];
+}
+
+/** Still air, and rotors at rest. */
+export const NO_AIR: Air = {
+  windMS: [0, 0, 0],
+  velocityMS: [0, 0, 0],
+  crossedM: [],
+  thrustsN: [],
+};
 
 type Places3 = readonly [number, number, number];
 type Places4 = readonly [number, number, number, number];
@@ -58,6 +79,10 @@ export interface PoseLayout {
   readonly parts: readonly PlacementLayout[];
   readonly rotors: readonly { readonly angle: number; readonly speed: number }[];
   readonly surfaces: readonly number[];
+  readonly wind: Places3;
+  readonly velocity: Places3;
+  readonly crossed: readonly number[];
+  readonly thrusts: readonly number[];
 }
 
 /** The place of the field called `name` among the engine's `fields`. */
@@ -100,6 +125,10 @@ export function poseLayout(fields: readonly string[]): PoseLayout {
       speed: place(`rotor_speed_${String(index)}`),
     })),
     surfaces: fields.filter((name) => name.startsWith('surface_angle_')).map(place),
+    wind: three('wind_'),
+    velocity: three('velocity_'),
+    crossed: fields.filter((name) => name.startsWith('gust_crossed_')).map(place),
+    thrusts: fields.filter((name) => name.startsWith('rotor_thrust_')).map(place),
   };
 }
 
@@ -156,6 +185,12 @@ export function readPose(state: Float64Array, layout: PoseLayout): Pose {
     })),
     surfaces: layout.surfaces.map((angle) => numberAt(state, angle)),
     loose,
+    air: {
+      windMS: vectorAt(state, layout.wind),
+      velocityMS: vectorAt(state, layout.velocity),
+      crossedM: layout.crossed.map((at) => numberAt(state, at)),
+      thrustsN: layout.thrusts.map((at) => numberAt(state, at)),
+    },
   };
 }
 
@@ -236,6 +271,23 @@ function blendLoose(from: Loose, to: Loose, share: number): Loose {
   };
 }
 
+function blendNumbers(
+  from: readonly number[],
+  to: readonly number[],
+  share: number,
+): readonly number[] {
+  return to.map((end, index) => between(from[index] ?? end, end, share));
+}
+
+function blendAir(from: Air, to: Air, share: number): Air {
+  return {
+    windMS: blendVectors(from.windMS, to.windMS, share),
+    velocityMS: blendVectors(from.velocityMS, to.velocityMS, share),
+    crossedM: blendNumbers(from.crossedM, to.crossedM, share),
+    thrustsN: blendNumbers(from.thrustsN, to.thrustsN, share),
+  };
+}
+
 /** The pose at `timeS`, between `from` and `to`; the nearer of the two outside them. */
 export function poseAt(from: Pose, to: Pose, timeS: number): Pose {
   if (timeS >= to.timeS || to.timeS <= from.timeS) {
@@ -249,7 +301,8 @@ export function poseAt(from: Pose, to: Pose, timeS: number): Pose {
     timeS,
     ...blendPlacements(from, to, share),
     rotors: blendRotors(from.rotors, to.rotors, share),
-    surfaces: to.surfaces.map((end, index) => between(from.surfaces[index] ?? end, end, share)),
+    surfaces: blendNumbers(from.surfaces, to.surfaces, share),
     loose: blendLoose(from.loose, to.loose, share),
+    air: blendAir(from.air, to.air, share),
   };
 }

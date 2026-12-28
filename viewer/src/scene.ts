@@ -20,6 +20,7 @@ import type { Shutter } from './light/camera.ts';
 import { Outdoors, startRenderer, tilt } from './outdoors.ts';
 import type { Graphics, Weather } from './outdoors.ts';
 import { PicturePipeline } from './picture/pipeline.ts';
+import { STILL_AIR } from './plants/flow.ts';
 import { PassTimer } from './quality/pass-timer.ts';
 import { Unfinished, doneOf } from './quality/unfinished.ts';
 import type { PassTime } from './quality/pass-times.ts';
@@ -90,6 +91,8 @@ export class FlightScene {
   };
   #vehicle: Vehicle | undefined;
   #loose: LooseThings | undefined;
+  /** What flies, once it is known. */
+  #shape: AirframeShape | undefined;
   #rise: Rise = { north: 0, east: 0 };
   /** When the picture before was shown, in milliseconds; none before the first pose. */
   #shownMs: number | undefined;
@@ -197,6 +200,7 @@ export class FlightScene {
   /** Watches a vehicle of `shape` and its load, before they are there to draw. */
   expect(shape: AirframeShape, { ropeM = 0 }: SceneryShape): void {
     const wide = Math.max(spanM(shape), ropeM);
+    this.#shape = shape;
     this.#subject = { ...this.#subject, spanM: wide, mount: mountOf(shape) };
     this.#camera.near = NEAR_M * Math.min(this.#subject.spanM / USUAL_SPAN_M, 1);
     this.#reshape();
@@ -214,11 +218,12 @@ export class FlightScene {
   /** Puts what is around a flight of `shape` in the scene: obstacles, and what moves on its own. */
   furnish(shape: AirframeShape, scenery: SceneryShape, colors: SceneryColors): void {
     const { scene, ground, markers } = this.#outdoors;
-    const { rise, terrain } = scenery;
+    const { rise, terrain, wind = STILL_AIR } = scenery;
     tilt(markers, rise);
     markers.visible = terrain === undefined;
     ground.show(terrain === undefined ? clearing(rise) : new Land(terrain), terrain === undefined);
     this.#rise = rise;
+    this.#outdoors.plants.wind = wind;
     this.#loose = buildLoose(shape, scenery, colors, this.#subject.groundM);
     scene.add(buildObstacles(scenery, colors), this.#loose.group);
     this.#stillness.stir();
@@ -252,6 +257,9 @@ export class FlightScene {
     const place = new Vector3(...toRenderPosition(pose.position));
     const attitude = new Quaternion(...toRenderAttitude(pose.attitude));
     this.#subject = { ...this.#subject, place, attitude };
+    if (this.#shape !== undefined) {
+      this.#outdoors.plants.move(this.#shape, pose);
+    }
     if (this.#vehicle !== undefined) {
       const { group, turn, deflect, holdBattery } = this.#vehicle;
       group.position.copy(place);
@@ -301,6 +309,7 @@ export class FlightScene {
     this.#picture.render(view, (fovDeg) => {
       this.#widen(fovDeg);
       this.#outdoors.ground.look(this.#camera);
+      this.#outdoors.plants.look(this.#camera);
     });
   }
 

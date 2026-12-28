@@ -3,6 +3,7 @@ import { abs, clamp, fract, fwidth, length, max, min, positionWorld, vec2 } from
 import type { Node } from 'three/webgpu';
 
 type Float = Node<'float'>;
+type Vec2 = Node<'vec2'>;
 
 /** From the start to the apron's edges, in meters. */
 export const APRON_M = 15;
@@ -97,18 +98,23 @@ export function paint(): Float {
 }
 
 /** Meters outside a rectangle around a place `n` meters north and `e` east, 0 within it. */
-function outside(n: number, e: number, height: number, width: number): Float {
+function outside(
+  at: Vec2,
+  [n, e]: readonly [number, number],
+  height: number,
+  width: number,
+): Float {
   const past = max(
-    vec2(abs(north.sub(n)).sub(height / 2), abs(east.sub(e)).sub(width / 2)),
+    vec2(abs(at.y.sub(n)).sub(height / 2), abs(at.x.sub(e)).sub(width / 2)),
     vec2(0, 0),
   );
   return length(past);
 }
 
-/** Meters from the nearest edge of the apron and the runway, on the grass beside them. */
-export function besidePaved(): Float {
+/** Meters from the nearest edge of the apron and the runway, on the grass beside them, `at` east and north. */
+export function besidePaved(at: Vec2): Float {
   return min(
-    outside(0, 0, 2 * APRON_M, 2 * APRON_M),
-    outside(0, RUNWAY.east, RUNWAY.length, RUNWAY.width),
+    outside(at, [0, 0], 2 * APRON_M, 2 * APRON_M),
+    outside(at, [0, RUNWAY.east], RUNWAY.length, RUNWAY.width),
   );
 }

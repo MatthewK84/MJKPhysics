@@ -11,11 +11,13 @@
 //! Some flights lack some of these: a rate-controlled vehicle has no attitude asked for, a motor of
 //! the lag tier no current, an airframe without drag data no drag. Such a number is NaN, never 0.
 
+mod air;
 mod around;
 
-use mjk_env::wind::WindSample;
+use mjk_env::wind::{WindField, WindSample};
 use mjk_math::{Body, EulerAngles, Frame, Rotation, Vec3, World};
 
+use self::air::{AIR_LEN, Air, air};
 use self::around::{AROUND_LEN, Around, around};
 use crate::flight::fixed_wing::{FixedWingState, WingFlight};
 use crate::flight::plant::{PlantState, VehiclePlant};
@@ -30,7 +32,7 @@ const fn channel(name: &'static str, unit: &'static str) -> Channel {
 }
 
 /// The numbers in a row of telemetry.
-pub const TELEMETRY_LEN: usize = 43 + AROUND_LEN;
+pub const TELEMETRY_LEN: usize = 43 + AROUND_LEN + AIR_LEN;
 
 /// Each number's name and unit, in order.
 pub const TELEMETRY_FIELDS: [Channel; TELEMETRY_LEN] = [
@@ -128,6 +130,13 @@ pub const TELEMETRY_FIELDS: [Channel; TELEMETRY_LEN] = [
     channel("part_attitude_x_4", "1"),
     channel("part_attitude_y_4", "1"),
     channel("part_attitude_z_4", "1"),
+    channel("wind_north", "m/s"),
+    channel("wind_east", "m/s"),
+    channel("wind_down", "m/s"),
+    channel("gust_crossed_0", "m"),
+    channel("gust_crossed_1", "m"),
+    channel("gust_crossed_2", "m"),
+    channel("gust_crossed_3", "m"),
 ];
 
 /// One moment of a flight's telemetry, in the order of [`TELEMETRY_FIELDS`]. NaN where the flight has
@@ -200,6 +209,7 @@ struct Readings {
     sums: [[f64; 3]; 3],
     position_setpoint: [f64; 3],
     around: Around,
+    air: Air,
 }
 
 impl Readings {
@@ -215,7 +225,8 @@ impl Readings {
             .chain(self.rotor_forces_n.into_iter().flatten())
             .chain(self.sums.into_iter().flatten())
             .chain(self.position_setpoint)
-            .chain(self.around);
+            .chain(self.around)
+            .chain(self.air);
         let mut row = [f64::NAN; TELEMETRY_LEN];
         for (slot, value) in row.iter_mut().zip(values) {
             *slot = value;
@@ -250,6 +261,7 @@ pub fn telemetry(flight: &Flight<ROTORS>, y: &PlantState<ROTORS>) -> Telemetry {
         sums: sums(plant, loads.as_ref()),
         position_setpoint: coordinates(flight.position_setpoint()),
         around: around(flight.contacts(), y.body.to_state().as_ref()),
+        air: air(plant.wind(), flight.wind().map_or(&[], WindField::gusts)),
     }
     .row()
 }
@@ -305,6 +317,7 @@ pub fn wing_telemetry(flight: &WingFlight, y: &FixedWingState, started: bool) ->
         ],
         position_setpoint: coordinates(beside_route(flight, y.body.position)),
         around: around(flight.contacts(), y.body.to_state().as_ref()),
+        air: air(plant.wind(), flight.wind().map_or(&[], WindField::gusts)),
     }
     .row()
 }

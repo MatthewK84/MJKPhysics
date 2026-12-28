@@ -5,8 +5,9 @@
 use mjk_contact::{HeightField, Shape};
 use mjk_math::{Part, Rotation, Vec3, World};
 
-use crate::config::{Airframe, Obstacle, ObstacleKind};
+use crate::config::{Airframe, Obstacle, ObstacleKind, Wind};
 use crate::flyable::Flyable;
+use mjk_env::wind::{Gust, GustShape};
 
 /// Which part of an obstacle a solid is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -90,6 +91,53 @@ pub struct SceneDrawing {
     pub rise: [f64; 2],
     /// The heights of uneven ground.
     pub terrain: Option<TerrainDrawing>,
+    /// The wind, if there is any.
+    pub wind: Option<WindDrawing>,
+}
+
+/// The height of the wind that moves plants, m: where the wind over a field is measured.
+const LOW_M: f64 = 2.0;
+
+/// The wind over the ground.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WindDrawing {
+    /// The steady wind 2 m above the ground, m/s.
+    pub low_m_s: Vec3<World>,
+    /// The gusts, in the order of the telemetry's `gust_crossed`.
+    pub gusts: Vec<DrawnGust>,
+}
+
+/// A gust that passes, [Eqs. (WIND-18) and (WIND-19)](mjk_env::wind::Gust).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DrawnGust {
+    /// When the aircraft meets it, s.
+    pub start_s: f64,
+    /// Its velocity at its peak, m/s.
+    pub peak_m_s: Vec3<World>,
+    /// The air from its start to its peak, m.
+    pub length_m: f64,
+    /// True if it falls again after its peak.
+    pub falls: bool,
+}
+
+impl From<&Gust> for DrawnGust {
+    fn from(gust: &Gust) -> Self {
+        Self {
+            start_s: gust.start_s(),
+            peak_m_s: gust.peak_m_s(),
+            length_m: gust.length_m(),
+            falls: gust.shape() == GustShape::Pulse,
+        }
+    }
+}
+
+impl From<&Wind> for WindDrawing {
+    fn from(wind: &Wind) -> Self {
+        Self {
+            low_m_s: wind.steady.velocity_m_s(LOW_M),
+            gusts: wind.gusts.iter().map(DrawnGust::from).collect(),
+        }
+    }
 }
 
 /// How far `shape` reaches along its own axes, from side to side, m. Every shape here is the same on
@@ -134,9 +182,12 @@ impl SceneDrawing {
     /// What is around `airframe` when it flies `flyable`.
     #[must_use]
     pub fn new(flyable: &Flyable, airframe: &Airframe) -> Self {
-        let (obstacles, ground, payload) = match flyable {
-            Flyable::Scenario(own) => (&own.obstacles, &own.ground, own.payload.as_ref()),
-            Flyable::Route(own) => (&own.obstacles, &own.ground, None),
+        let (obstacles, ground, payload, wind) = match flyable {
+            Flyable::Scenario(own) => {
+                let payload = own.payload.as_ref();
+                (&own.obstacles, &own.ground, payload, &own.wind)
+            }
+            Flyable::Route(own) => (&own.obstacles, &own.ground, None, &own.wind),
         };
         let crash = airframe.crash.as_ref();
         let terrain = ground.as_ref().and_then(|own| own.terrain.as_ref());
@@ -148,6 +199,7 @@ impl SceneDrawing {
             battery_m: battery.map(|own| size_m(&own.shape)),
             rise: ground.as_ref().map_or([0.0; 2], |own| own.rise),
             terrain: terrain.map(TerrainDrawing::from),
+            wind: wind.as_ref().map(WindDrawing::from),
         }
     }
 }

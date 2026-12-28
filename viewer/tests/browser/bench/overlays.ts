@@ -11,6 +11,7 @@ import type { WebGPURenderer } from 'three/webgpu';
 import type { AirframeShape } from '../../../src/airframe/shape.ts';
 import { frameOf, straightness } from '../../../src/cameras/lens.ts';
 import { PicturePipeline } from '../../../src/picture/pipeline.ts';
+import { NO_AIR } from '../../../src/interpolate.ts';
 import type { Pose } from '../../../src/interpolate.ts';
 import { exposure } from '../../../src/light/camera.ts';
 import { startRenderer } from '../../../src/outdoors.ts';
@@ -48,6 +49,7 @@ const POSE: Pose = {
   rotors: [],
   surfaces: [],
   loose: { parts: [] },
+  air: NO_AIR,
 };
 
 /** An arrow to look for: its overlay and its color's token. */

@@ -126,6 +126,12 @@ impl WingFlight {
         })
     }
 
+    /// The wind it flies in, if there is any.
+    #[must_use]
+    pub const fn wind(&self) -> Option<&WindField> {
+        self.wind.as_ref()
+    }
+
     /// Flies in `wind` from the next tick on, starting `height_m` above the ground.
     pub fn set_wind(&mut self, wind: WindField, height_m: f64) {
         self.plant

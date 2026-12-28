@@ -88,6 +88,12 @@ impl WindField {
         }
     }
 
+    /// The discrete gusts, in the order they were given.
+    #[must_use]
+    pub fn gusts(&self) -> &[Gust] {
+        &self.gusts
+    }
+
     /// The steady wind.
     #[must_use]
     pub const fn steady(&self) -> &SteadyWind {

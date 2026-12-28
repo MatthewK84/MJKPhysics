@@ -18,6 +18,7 @@ import { cameraFor, sunAt } from './light/time-of-day.ts';
 import type { SunPlace } from './light/time-of-day.ts';
 import { buildMarkers } from './markers.ts';
 import { developed } from './picture/film.ts';
+import { Plants } from './plants/plants.ts';
 import type { Quality } from './quality/tiers.ts';
 import { throughTheAir } from './sky/between.ts';
 import { Air, ClearSky } from './sky/clear-sky.ts';
@@ -86,6 +87,7 @@ export class Outdoors {
   readonly scene = new Scene();
   readonly sunlight: Sunlight;
   readonly ground: Ground;
+  readonly plants: Plants;
   /** What stands on the apron. */
   readonly markers: Group;
   readonly #air = new Air();
@@ -110,10 +112,12 @@ export class Outdoors {
     this.#dome = new SkyDome(renderer);
     this.sunlight = buildSunlight(quality);
     this.ground = new Ground(colors, quality.ground);
+    this.plants = new Plants(this.ground, colors.grass, quality.grass);
     this.markers = buildMarkers(sceneColor('marker'), paint);
     this.scene.fogNode = throughTheAir(this.#dome, this.#fog);
     const { lamp } = this.sunlight;
-    this.scene.add(this.#dome.build(this.#fog), lamp, lamp.target, this.ground.mesh, this.markers);
+    const things = [this.ground.mesh, this.plants.group, this.markers];
+    this.scene.add(this.#dome.build(this.#fog), lamp, lamp.target, ...things);
   }
 
   /** Changes the light and the air to those of a weather. Gives the settings of a camera out in it. */
