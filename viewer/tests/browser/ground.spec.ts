@@ -43,6 +43,8 @@ async function groundLook(page: Page): Promise<Look> {
 }
 
 test('the photos give the ground its grain, and leave its color', async ({ page }) => {
+  // Two pages, in a quality that takes a while without a graphics card.
+  test.setTimeout(240_000);
   await page.route(/(webp|jpg)$/, (route) => route.abort());
   await page.goto(STILL);
   const graphics = page.locator('#graphics');

@@ -251,9 +251,11 @@ async function calls(bench: Bench): Promise<number> {
 
 /** Counts the draw calls each airframe adds, close to the camera. */
 async function measureCalls(bench: Bench): Promise<readonly AirframeCalls[]> {
-  const { scene, sunlight } = bench.outdoors;
+  const { scene, sunlight, ground } = bench.outdoors;
   bench.camera.position.set(0, 2.5, 2);
   bench.camera.lookAt(0, 2, 0);
+  // What an airframe adds is the same without the ground, whose many triangles take a while.
+  ground.mesh.visible = false;
   const counts: AirframeCalls[] = [];
   for (const scenario of [...AIRFRAMES, MODELED]) {
     const modeled = scenario === MODELED;

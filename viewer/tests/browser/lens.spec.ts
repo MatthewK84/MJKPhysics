@@ -53,12 +53,12 @@ test('a lens puts each angle where its formula says, and darkens the edge as muc
 
 test('the address turns the fisheye on', async ({ page }) => {
   await page.goto(
-    '?scenario=x500-hover&at=8&graphics=webgl2&camera=fpv&instruments=off&quality=medium',
+    '?scenario=x500-hover&at=8&graphics=webgl2&camera=fpv&instruments=off&quality=low',
   );
   await settled(page);
   const ordinary = await page.locator('#scene').screenshot();
   await page.goto(
-    '?scenario=x500-hover&at=8&graphics=webgl2&camera=fpv&lens=fisheye&instruments=off&quality=medium',
+    '?scenario=x500-hover&at=8&graphics=webgl2&camera=fpv&lens=fisheye&instruments=off&quality=low',
   );
   await settled(page);
   expect((await page.locator('#scene').screenshot()).equals(ordinary)).toBe(false);
