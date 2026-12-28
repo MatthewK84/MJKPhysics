@@ -45,6 +45,11 @@ export class Playback {
     return this.#flownMs;
   }
 
+  /** How fast the flight goes: 1 is as fast as the clock, and 0 stands. */
+  get speed(): number {
+    return this.#clock.speed;
+  }
+
   /** How often loads have come. */
   get loadsHeard(): number {
     return this.#heard;

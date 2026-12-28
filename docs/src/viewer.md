@@ -175,6 +175,7 @@ does not arrive, the page uses the reader's own.
 | Time controls change nothing about the flight | `viewer/tests/browser/time.spec.ts` pauses, steps, slows, speeds up and turns back a flight, which must end with the fingerprint of `mjk run` |
 | Instruments and plots show the engine's numbers, in less than 1 ms of a picture | see [Instruments and telemetry](instruments.md#what-ci-checks) |
 | Overlays show the engine's forces, in less than 1 ms of a picture | see [Debug overlays](overlays.md#what-ci-checks) |
+| The sound's pitch is that of the blades | see [Sound](sound.md#what-ci-checks) |
 | The page brings its fonts, and flies without them if it must | `viewer/tests/browser/viewer.spec.ts` |
 | Obstacles, loads and lost parts are drawn where the engine has them | `viewer/tests/unit/scenery.test.ts`, `loose.test.ts` and `viewer/tests/engine.test.ts` |
 | The viewer looks as it did | see [Expected pictures](pictures.md) |

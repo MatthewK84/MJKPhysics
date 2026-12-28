@@ -316,3 +316,10 @@ export interface RaisedView {
     readonly paved: number;
   };
 }
+
+/** What sound.ts measures: the strongest tone of a rotor, where it should be, and its peak. */
+export interface SoundHeard {
+  readonly expectedHz: number;
+  readonly hz: number;
+  readonly peak: number;
+}
