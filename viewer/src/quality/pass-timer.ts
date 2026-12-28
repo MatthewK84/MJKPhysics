@@ -2,8 +2,9 @@
 import { InspectorBase, TimestampQuery } from 'three/webgpu';
 import type { Object3D, WebGPURenderer } from 'three/webgpu';
 
-import { PassTimes, partOf } from './pass-times.ts';
-import type { PassTime } from './pass-times.ts';
+import { SpanReader } from './pass-spans.ts';
+import { BusyTime, PassTimes, partOf } from './pass-times.ts';
+import type { PassShare, PassTime } from './pass-times.ts';
 
 const KINDS = [TimestampQuery.RENDER, TimestampQuery.COMPUTE] as const;
 /** Passes that wait for their time, at most. More means that no times come. */
@@ -30,6 +31,9 @@ function isTimed(backend: object): backend is TimedBackend {
 export class PassTimer extends InspectorBase {
   readonly #renderer: WebGPURenderer;
   readonly #backend: TimedBackend;
+  /** None with WebGL2, where no two passes are timed at once. */
+  readonly #spans: SpanReader | undefined;
+  readonly #busy = new BusyTime();
   readonly #times = new PassTimes();
   /** The part of the picture of each pass without a time yet, by three.js's name for the pass. */
   readonly #waiting = new Map<string, string>();
@@ -39,6 +43,7 @@ export class PassTimer extends InspectorBase {
     super();
     this.#renderer = renderer;
     this.#backend = backend;
+    this.#spans = SpanReader.of(backend);
   }
 
   /** Begins to time `renderer`, which must have been made to; none if the browser can't. */
@@ -89,18 +94,37 @@ export class PassTimer extends InspectorBase {
   }
 
   async #read(): Promise<void> {
-    for (const kind of KINDS) {
-      await this.#renderer.resolveTimestampsAsync(kind);
-    }
+    const shares = await (this.#spans === undefined ? this.#taken() : this.#shared(this.#spans));
     const pictures = new Set<string>();
-    for (const [pass, part] of this.#waiting) {
-      if (this.#backend.hasTimestampQuery(pass)) {
-        this.#times.add(part, this.#backend.getTimestamp(pass));
+    for (const { pass, gpuMs } of shares) {
+      const part = this.#waiting.get(pass);
+      if (part !== undefined) {
+        this.#times.add(part, gpuMs);
         // A pass's name ends with the number of its picture.
         pictures.add(pass.slice(pass.lastIndexOf(':')));
         this.#waiting.delete(pass);
       }
     }
     this.#times.count(pictures.size);
+  }
+
+  /** What passes took that the graphics card worked on at once. */
+  async #shared(reader: SpanReader): Promise<readonly PassShare[]> {
+    const spans = await Promise.all(
+      KINDS.map(async (kind) =>
+        reader.read(kind, async () => this.#renderer.resolveTimestampsAsync(kind)),
+      ),
+    );
+    return this.#busy.share(spans.flat());
+  }
+
+  /** What passes took that were timed one after another. */
+  async #taken(): Promise<readonly PassShare[]> {
+    for (const kind of KINDS) {
+      await this.#renderer.resolveTimestampsAsync(kind);
+    }
+    return Array.from(this.#waiting.keys())
+      .filter((pass) => this.#backend.hasTimestampQuery(pass))
+      .map((pass) => ({ pass, gpuMs: this.#backend.getTimestamp(pass) }));
   }
 }
