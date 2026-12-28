@@ -17,6 +17,7 @@
 - [Viewer](viewer.md)
   - [Daylight](daylight.md)
   - [Clouds](clouds.md)
+  - [Dust and spray](dust.md)
   - [The ground](ground.md)
   - [Hills](hills.md)
   - [Plants](plants.md)

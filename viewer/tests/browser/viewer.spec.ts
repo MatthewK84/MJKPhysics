@@ -248,7 +248,7 @@ test('a moment past the end shows the end', async ({ page }) => {
 test('the time of day, the fog and the clouds change in flight, and so does the address', async ({
   page,
 }) => {
-  await page.goto('?scenario=hover&at=1&light=noon');
+  await page.goto('?scenario=hover&at=1&light=noon&quality=medium');
   await expect(page.locator('#status')).toHaveText('Paused');
   await page.keyboard.press('p');
   const shown = page.locator('#hour-shown');
@@ -258,7 +258,9 @@ test('the time of day, the fog and the clouds change in flight, and so does the 
   await expect(shown).toHaveText('18:15');
   await page.getByLabel('Fog').selectOption('mist');
   await page.getByLabel('Clouds').selectOption('broken');
-  await expect(page).toHaveURL(/\?scenario=hover&at=1&light=18:15&fog=mist&clouds=broken$/);
+  await expect(page).toHaveURL(
+    /\?scenario=hover&at=1&light=18:15&quality=medium&fog=mist&clouds=broken$/,
+  );
   await expect(page.locator('#status')).toHaveText('Paused');
   expect(before.equals(await page.locator('#scene').screenshot())).toBe(false);
 });

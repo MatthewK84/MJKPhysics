@@ -1,5 +1,6 @@
 /** How much work goes into a picture: four levels, from a small laptop to a large graphics card (#71). */
 import type { CloudQuality } from '../clouds/clouds.ts';
+import type { RaisedQuality } from '../downwash/raising.ts';
 import type { GroundQuality } from '../ground/ground.ts';
 import type { GrassQuality } from '../plants/grass.ts';
 import type { TreeQuality } from '../plants/stand.ts';
@@ -33,6 +34,8 @@ export interface Quality {
   readonly trees: TreeQuality | undefined;
   /** Clouds and their shadows; none leaves them out, whatever the weather. */
   readonly clouds: CloudQuality | undefined;
+  /** The dust and the spray that rotors raise. */
+  readonly raised: RaisedQuality;
   /** Points drawn for each point of the page, across and down, at most. */
   readonly maxPixelRatio: number;
   /** Points along each side of a shadow map. */
@@ -60,6 +63,7 @@ const QUALITIES: Readonly<Record<Tier, Quality>> = {
     grass: undefined,
     trees: undefined,
     clouds: undefined,
+    raised: { clouds: 16 },
     maxPixelRatio: 1,
     shadowPoints: 1024,
     shadowEndsM: [12],
@@ -75,6 +79,7 @@ const QUALITIES: Readonly<Record<Tier, Quality>> = {
     grass: { spacingM: 0.03, reach: 150, levels: 3 },
     trees: { wholeM: 50, reachM: 500 },
     clouds: { coarseness: 4, steps: 32, isSteadied: false },
+    raised: { clouds: 24 },
     maxPixelRatio: 1,
     shadowPoints: 1024,
     shadowEndsM: [8, 60],
@@ -90,6 +95,7 @@ const QUALITIES: Readonly<Record<Tier, Quality>> = {
     grass: { spacingM: 0.02, reach: 300, levels: 4 },
     trees: { wholeM: 100, reachM: 1000 },
     clouds: { coarseness: 3, steps: 40, isSteadied: true },
+    raised: { clouds: 48 },
     maxPixelRatio: 2,
     shadowPoints: 2048,
     shadowEndsM: [8, 40, 300],
@@ -105,6 +111,7 @@ const QUALITIES: Readonly<Record<Tier, Quality>> = {
     grass: { spacingM: 0.016, reach: 500, levels: 4 },
     trees: { wholeM: 180, reachM: 1500 },
     clouds: { coarseness: 2, steps: 64, isSteadied: true },
+    raised: { clouds: 96 },
     maxPixelRatio: 2,
     shadowPoints: 4096,
     shadowEndsM: [8, 40, 300],

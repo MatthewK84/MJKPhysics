@@ -2,7 +2,17 @@
 import { clamp, float, floor, hash, length, max, mix, smoothstep, vec3 } from 'three/tsl';
 import type { Color, Node } from 'three/webgpu';
 
-import { apron, besidePaved, east, joints, north, paint, runway } from './marks.ts';
+import {
+  POND,
+  apron,
+  besidePaved,
+  besidePond,
+  east,
+  joints,
+  north,
+  paint,
+  runway,
+} from './marks.ts';
 import { either, only, sampled, uneven } from './sampling.ts';
 import type { Choice, PhotoNodes } from './sampling.ts';
 
@@ -52,8 +62,11 @@ export interface Cover {
   readonly soil: Float;
   readonly forest: Float;
   readonly rock: Float;
+  readonly water: Float;
 }
 
+/** Still water: it reflects the sky, and shows a little of the mud under it. */
+const WATER = { shown: 0.12, roughness: 0.06, shoreM: 0.8 } as const;
 /** From a rise of the first on there is rock among the grass, and from the second nothing else. */
 const ROCKY = { some: 0.7, all: 1.05 } as const;
 /** Trees grow on hillsides, not on the plain. */
@@ -65,8 +78,11 @@ export function coverOf(patchy: Patchy, { rise, paving, place }: GroundLay): Cov
   const ragged = patchy(7).mul(0.5).add(patchy(31).mul(0.4));
   const hilly = smoothstep(WOODED.some, WOODED.all, steep.add(patchy(240).mul(0.1)));
   const dense = smoothstep(-0.25, 0.15, patchy(17).mul(0.6).add(patchy(110)));
+  const beyondShore = besidePond(place).add(patchy(2.5).mul(POND.unevenM)).toVar();
+  const muddy = smoothstep(WATER.shoreM, 0, beyondShore).mul(paving);
   return {
-    soil: bare(patchy, paving, place),
+    water: smoothstep(0.03, -0.03, beyondShore).mul(paving),
+    soil: max(bare(patchy, paving, place), muddy),
     forest: hilly.mul(dense),
     rock: smoothstep(ROCKY.some, ROCKY.all, steep.add(ragged.mul(0.35))),
   };
@@ -133,10 +149,12 @@ export function groundSurface(
   const faded = clamp(patchy(0.12).mul(0.5).add(patchy(0.6).mul(0.4)).add(1.02), 0.55, 1);
   const painted = paint().mul(faded).mul(paving);
   const { r, g, b } = colors.paint;
+  const dry = mix(meanColor(colors, cover, patchy, paving).mul(pattern), vec3(r, g, b), painted);
+  const { water } = cover;
   return {
-    color: mix(meanColor(colors, cover, patchy, paving).mul(pattern), vec3(r, g, b), painted),
-    slope: slope.mul(painted.mul(-0.4).add(1)).sub(rise),
-    roughness: mix(roughness, float(0.6), painted),
+    color: dry.mul(mix(float(1), WATER.shown, water)),
+    slope: slope.mul(painted.mul(-0.4).add(1)).mul(water.oneMinus()).sub(rise),
+    roughness: mix(mix(roughness, float(0.6), painted), float(WATER.roughness), water),
   };
 }
 

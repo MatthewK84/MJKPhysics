@@ -1,8 +1,8 @@
 # The ground
 
 The ground is grass, worn down to soil in places, with woods and rock on the [hills](hills.md). A flight over even
-ground starts on a concrete apron beside an asphalt runway. Photos of real ground give the patterns.
-`viewer/src/ground/` draws it.
+ground starts on a concrete apron beside an asphalt runway, with a [pond](dust.md#the-pond) to the north. Photos of
+real ground give the patterns. `viewer/src/ground/` draws it.
 
 ## Photos
 

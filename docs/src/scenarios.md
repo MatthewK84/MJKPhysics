@@ -392,6 +392,9 @@ from the runs; the tests fly all of them and require every assertion to pass.
 | `x500-slung-load.toml` (20 s) | Carries a 0.5 kg box 10 m on a 1.5 m rope, damping its swing | swing, whole run | 12° | 10.7° |
 | | | swing, 14–20 s | 0.5° | 0.127° |
 | | | position, 14–20 s | 0.05 m | 0.013 m |
+| `x500-dust.toml` (56 s) | Hovers 0.5 m over bare soil and then over a pond, in a light wind, for the viewer to draw [dust and spray](dust.md) | position over the soil, 16–20 s | 0.05 m | 0.025 m |
+| | | position over the pond, 30–34 s | 0.05 m | 0.039 m |
+| | | tilt, whole run | 25° | 17.8° |
 | `x500-crash.toml` (12 s) | Flies at 4 m/s into a lamp post that is not on its map, tumbles to the ground and loses two propellers and its battery | none: the tests check what breaks | | |
 
 **Descents track worst.** For the example quadrotor, level flight tracks the plan within a few centimeters. The largest

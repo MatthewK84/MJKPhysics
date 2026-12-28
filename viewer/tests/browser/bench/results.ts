@@ -298,3 +298,21 @@ export interface SpreadSeen {
   /** What a line that is in focus loses to its neighbors. */
   readonly sharp: number;
 }
+
+/** What rotors raise, for raised.spec.ts (#67). */
+export interface RaisedView {
+  /** The most that each formula on the graphics card is off, over its largest value. */
+  readonly formulas: readonly {
+    readonly name: string;
+    readonly off: number;
+  }[];
+  /** The light that the spray over the pond stops, in square meters, over what its mass should stop. */
+  readonly spray: number;
+  /** The mean share of light that dust stops, seen from above, as far as 8 rotor radii out. */
+  readonly dust: {
+    readonly x500: number;
+    readonly crazyflie: number;
+    /** The X500 over concrete. */
+    readonly paved: number;
+  };
+}

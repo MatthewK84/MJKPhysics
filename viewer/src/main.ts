@@ -146,7 +146,7 @@ class Viewer {
     const pose = playback.poseAt(flightMs);
     if (pose !== undefined) {
       const { flownMs, lengthMs } = playback;
-      this.#scene.show(pose, timeMs);
+      this.#scene.show(pose, timeMs, (timeS) => playback.poseAt(1000 * timeS));
       this.#strip.showTime(pose.timeS);
       this.#time.showMoment({ timeMs: flightMs, flownMs, lengthMs });
       const { history } = playback;
