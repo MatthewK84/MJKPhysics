@@ -11,6 +11,8 @@ const SCENES = {
   'figure-eight': 'scenario=figure-eight&at=10',
   noon: 'scenario=square&at=2.5&light=noon',
   evening: 'scenario=square&at=2.5&light=evening',
+  sunset: 'scenario=fixed-wing/x8-foothills&at=60&light=sunset',
+  fog: 'scenario=square&at=2.5&light=7:00&fog=fog',
   orbit: 'scenario=x500-hover&at=2.5&camera=orbit&shutter=8000',
   'rolling-shutter': 'scenario=x500-hover&at=2.5&camera=orbit&shutter=4000&readout=30',
   fpv: 'scenario=square&at=10&camera=fpv&tilt=-30',

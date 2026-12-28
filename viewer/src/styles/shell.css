@@ -129,6 +129,30 @@ body {
   gap: 0;
 }
 
+/* Quarters of an hour from the first light to the last. */
+#hour {
+  width: calc(6 * var(--space-4));
+}
+
+#hour::-webkit-slider-runnable-track {
+  height: var(--space-1);
+  background: var(--border-strong);
+}
+
+#hour::-moz-range-track {
+  height: var(--space-1);
+  background: var(--border-strong);
+}
+
+#hour::-webkit-slider-thumb {
+  margin-top: calc((var(--space-1) - var(--space-4)) / 2);
+}
+
+.choice output {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
 .metric .hash {
   font-family: var(--font-mono);
 }
@@ -318,16 +342,19 @@ body {
   transform-origin: left;
 }
 
-.travel input {
-  position: relative;
-  width: 100%;
+input[type='range'] {
   margin: 0;
   appearance: none;
   background: transparent;
   cursor: pointer;
 }
 
-.travel input::-webkit-slider-thumb {
+.travel input {
+  position: relative;
+  width: 100%;
+}
+
+input[type='range']::-webkit-slider-thumb {
   width: var(--space-2);
   height: var(--space-4);
   border: 0;
@@ -336,7 +363,7 @@ body {
   background: var(--text-primary);
 }
 
-.travel input::-moz-range-thumb {
+input[type='range']::-moz-range-thumb {
   width: var(--space-2);
   height: var(--space-4);
   border: 0;
@@ -469,10 +496,29 @@ body {
 }
 
 /* Over the scene, in a corner, since the cameras keep the vehicle in the middle. */
+.picture-list {
+  right: var(--space-3);
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.picture-list[hidden] {
+  display: none;
+}
+
+.picture-list .choice {
+  justify-content: space-between;
+}
+
 .overlay-list {
+  left: var(--space-3);
+}
+
+.overlay-list,
+.picture-list {
   position: absolute;
   top: var(--space-3);
-  left: var(--space-3);
   /* Chromium leaves out the wrong part of a canvas behind a large opaque box. */
   opacity: 0.99;
   border: var(--border-width) solid var(--border);

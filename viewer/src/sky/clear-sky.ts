@@ -16,7 +16,7 @@ const SUN_COLOR: Rgb = [1.108, 0.977, 0.911];
  */
 const WHITE: Rgb = [1.104, 0.987, 0.823];
 /** The light above the air as the camera counts it, in kilolux. */
-const TOP_KLX: Rgb = colorOf((channel) => (SUN_KLX * SUN_COLOR[channel]) / WHITE[channel]);
+export const TOP_KLX: Rgb = colorOf((channel) => (SUN_KLX * SUN_COLOR[channel]) / WHITE[channel]);
 /** The eye's height above the ground, in kilometers. */
 const EYE_KM = 0.002;
 const PIECES = 24;

@@ -21,6 +21,8 @@ const BIAS_M = 0.01;
 /** The sun's lamp and its shadows. */
 export interface Sunlight {
   readonly lamp: DirectionalLight;
+  /** Has it shine from the direction `sun`, casting `sunKlx` on what faces it. */
+  readonly shine: (sun: RenderVector, sunKlx: Rgb) => void;
   /** Fits the shadow maps to the camera again. Call it when the camera's shape changes. */
   readonly refit: () => void;
 }
@@ -36,16 +38,12 @@ function asNode(value: unknown): Node {
   return value;
 }
 
-/** Builds the sun in direction `sun`, casting `sunKlx` on what faces it. */
-export function buildSunlight(
-  sun: RenderVector,
-  sunKlx: Rgb,
-  { shadowPoints, shadowEndsM }: Pick<Quality, 'shadowPoints' | 'shadowEndsM'>,
-): Sunlight {
-  const klx = luminance(sunKlx);
-  const color = colorOf((channel) => sunKlx[channel] / klx);
-  const lamp = new DirectionalLight(new Color(...color), klx);
-  lamp.position.set(...sun);
+/** Builds the sun's lamp, which gives no light yet. */
+export function buildSunlight({
+  shadowPoints,
+  shadowEndsM,
+}: Pick<Quality, 'shadowPoints' | 'shadowEndsM'>): Sunlight {
+  const lamp = new DirectionalLight(new Color(1, 1, 1), 0);
   lamp.castShadow = true;
   lamp.shadow.mapSize.set(shadowPoints, shadowPoints);
   lamp.shadow.camera.near = 0.1;
@@ -64,6 +62,12 @@ export function buildSunlight(
   lamp.shadow.shadowNode = asNode(cascades);
   return {
     lamp,
+    shine: (sun, sunKlx): void => {
+      const klx = luminance(sunKlx);
+      lamp.position.set(...sun);
+      lamp.color.setRGB(...colorOf((channel) => sunKlx[channel] / klx));
+      lamp.intensity = klx;
+    },
     refit: (): void => {
       // Before the first picture there is nothing to fit: the maps are made with it.
       if (cascades.mainFrustum !== null) {

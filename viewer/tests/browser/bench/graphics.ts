@@ -17,8 +17,7 @@ import {
 import '../../../src/styles/tokens.css';
 import { loadAirframe } from '../../../src/airframe/load.ts';
 import { loadEngine } from '../../../src/engine.ts';
-import { daylightCalled } from '../../../src/light/presets.ts';
-import { buildOutdoors, startRenderer } from '../../../src/outdoors.ts';
+import { Outdoors, startRenderer } from '../../../src/outdoors.ts';
 import { builtInFiles } from '../../../src/physics/library.ts';
 import { airframeText, scenarioText } from '../../../src/physics/scenario-files.ts';
 import { PicturePipeline } from '../../../src/picture/pipeline.ts';
@@ -57,9 +56,8 @@ async function run(): Promise<GraphicsPicture> {
     throw new Error('no canvas');
   }
   const wantsWebGl2 = new URLSearchParams(location.search).get('graphics') === 'webgl2';
-  const daylight = daylightCalled('noon');
   const quality = qualityOf(USUAL_TIER);
-  const renderer = await startRenderer(canvas, daylight, {
+  const renderer = await startRenderer(canvas, {
     forceWebGl2: wantsWebGl2,
     quality,
     timing: false,
@@ -67,7 +65,9 @@ async function run(): Promise<GraphicsPicture> {
   renderer.setSize(WIDTH, HEIGHT, false);
   // The light itself, not what a screen would need.
   Object.assign(renderer, { toneMapping: NoToneMapping, outputColorSpace: LinearSRGBColorSpace });
-  const { scene, ground } = buildOutdoors(renderer, daylight, quality);
+  const outdoors = new Outdoors(renderer, quality);
+  outdoors.show({ hour: 12, fog: 'none' });
+  const { scene, ground } = outdoors;
   const engine = await loadEngine();
   const files = builtInFiles();
   const scenario = scenarioText(files, SCENARIO);

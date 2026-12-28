@@ -90,15 +90,16 @@
       </button>
       <button id="take" type="button" disabled>Take control</button>
       <button id="end" type="button" hidden>End flight</button>
-      <label class="choice" title="More detail takes more of the graphics card">
-        <span>Quality</span>
-        <select id="quality" disabled>
-          <option value="low">Low</option>
-          <option value="medium">Medium</option>
-          <option value="high">High</option>
-          <option value="ultra">Ultra</option>
-        </select>
-      </label>
+      <button
+        id="picture"
+        type="button"
+        title="Key P"
+        aria-expanded="false"
+        aria-controls="picture-list"
+        disabled
+      >
+        Picture
+      </button>
       <button id="instruments" type="button" title="Key I" aria-pressed="true" disabled>
         Instruments
       </button>
@@ -127,6 +128,30 @@
           id="scene"
           aria-label="The vehicle in flight over concrete with joints 1 m apart"
         ></canvas>
+        <section id="picture-list" class="picture-list" aria-label="Picture" hidden>
+          <label class="choice" title="More detail takes more of the graphics card">
+            <span>Quality</span>
+            <select id="quality" disabled>
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+              <option value="ultra">Ultra</option>
+            </select>
+          </label>
+          <label class="choice" title="By the sun, in Boulder, Colorado, on April 16">
+            <span>Daylight</span>
+            <input id="hour" type="range" disabled />
+            <output id="hour-shown" for="hour">–</output>
+          </label>
+          <label class="choice" title="Mist: one sees 1500 m along the ground. Fog: 300 m">
+            <span>Fog</span>
+            <select id="fog" disabled>
+              <option value="none">None</option>
+              <option value="mist">Mist</option>
+              <option value="fog">Fog</option>
+            </select>
+          </label>
+        </section>
         <section id="overlay-list" class="overlay-list" aria-label="Overlays" hidden>
           <table>
             <thead>

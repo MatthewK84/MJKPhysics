@@ -15,10 +15,10 @@ import { NO_STEERING } from './cameras/view.ts';
 import type { Subject } from './cameras/view.ts';
 import { toRenderAttitude, toRenderPosition } from './frames.ts';
 import type { Pose } from './interpolate.ts';
+import { exposure, withShutter } from './light/camera.ts';
 import type { Shutter } from './light/camera.ts';
-import type { Daylight } from './light/presets.ts';
-import { buildOutdoors, startRenderer, tilt } from './outdoors.ts';
-import type { Graphics, Outdoors } from './outdoors.ts';
+import { Outdoors, startRenderer, tilt } from './outdoors.ts';
+import type { Graphics, Weather } from './outdoors.ts';
 import { PicturePipeline } from './picture/pipeline.ts';
 import { PassTimer } from './quality/pass-timer.ts';
 import { Unfinished, doneOf } from './quality/unfinished.ts';
@@ -48,7 +48,9 @@ export type SceneryColors = ObstacleColors & LooseColors;
 
 /** How a flight is looked at. */
 export interface Look {
-  readonly daylight: Daylight;
+  readonly weather: Weather;
+  /** How long the camera's shutter is open, in seconds, if not as usual. */
+  readonly shutterS: number | undefined;
   /** How long the camera takes to read a picture, in seconds. */
   readonly readoutS: number;
   /** The camera to begin with. */
@@ -70,7 +72,7 @@ export class FlightScene {
   readonly #canvas: HTMLCanvasElement;
   readonly #camera = new PerspectiveCamera(45, 1, NEAR_M, FAR_M);
   readonly #outdoors: Outdoors;
-  readonly #shutter: Shutter;
+  readonly #look: Pick<Look, 'readoutS' | 'shutterS'>;
   readonly #input: CameraInput;
   readonly #rig: CameraRig;
   readonly #picture: PicturePipeline;
@@ -78,6 +80,7 @@ export class FlightScene {
   readonly #size: PictureSize | undefined;
   readonly #timer: PassTimer | undefined;
   readonly #stillness: Stillness;
+  #shutter: Shutter = { openS: 0, readoutS: 0 };
   #subject: Subject = {
     place: new Vector3(),
     attitude: new Quaternion(),
@@ -99,17 +102,18 @@ export class FlightScene {
     look: Look,
     { quality, timing }: Graphics,
   ) {
-    const { daylight, readoutS, camera, mounted, size } = look;
+    const { weather, camera, mounted, size } = look;
     this.#quality = quality;
     this.#size = size;
     this.#timer = timing ? PassTimer.attach(renderer) : undefined;
     this.#stillness = new Stillness(
       quality.edges === 'history' ? PICTURES.history : PICTURES.others,
     );
-    this.#shutter = { openS: daylight.camera.shutterS, readoutS };
+    this.#look = look;
     this.#renderer = renderer;
     this.#canvas = canvas;
-    this.#outdoors = buildOutdoors(renderer, daylight, quality);
+    this.#outdoors = new Outdoors(renderer, quality);
+    this.weather(weather);
     this.#input = new CameraInput(canvas);
     const moment = { subject: this.#subject, steering: NO_STEERING, dtS: 0, aspect: 1 };
     this.#rig = new CameraRig(camera, mounted, moment);
@@ -122,7 +126,7 @@ export class FlightScene {
     look: Look,
     graphics: Graphics,
   ): Promise<FlightScene> {
-    const renderer = await startRenderer(canvas, look.daylight, graphics);
+    const renderer = await startRenderer(canvas, graphics);
     return new FlightScene(renderer, canvas, look, graphics);
   }
 
@@ -149,6 +153,21 @@ export class FlightScene {
   async detail(): Promise<void> {
     await this.#outdoors.ground.detail();
     this.#stillness.stir();
+  }
+
+  /** Changes the light and the air to those of `weather`, and sets the camera for it. */
+  weather(weather: Weather): void {
+    const usual = this.#outdoors.show(weather);
+    const { readoutS, shutterS } = this.#look;
+    const settings = shutterS === undefined ? usual : withShutter(usual, shutterS);
+    this.#shutter = { openS: settings.shutterS, readoutS };
+    this.#renderer.toneMappingExposure = exposure(settings);
+    this.#stillness.stir();
+  }
+
+  /** The picture's brightness, 1 being full, for each kcd/m². */
+  get exposure(): number {
+    return this.#renderer.toneMappingExposure;
   }
 
   /** The camera in use. */

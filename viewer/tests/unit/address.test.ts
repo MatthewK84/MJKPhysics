@@ -2,7 +2,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { addressOf, addressWithQuality, linkTo, seedOf } from '../../src/address.ts';
+import {
+  addressOf,
+  addressWithQuality,
+  addressWithWeather,
+  linkTo,
+  seedOf,
+} from '../../src/address.ts';
 import { readOptions } from '../../src/options.ts';
 
 const DEMO = 'https://example.org/book/demo/';
@@ -34,6 +40,12 @@ void test('another scenario starts from its beginning with its own seed', () => 
     addressOf(`${DEMO}?scenario=hover&seed=5&at=12&light=noon`, 'square'),
     `${DEMO}?scenario=square&light=noon`,
   );
+});
+
+void test('other weather is in the address, as a clock shows it', () => {
+  const there = addressWithWeather(`${DEMO}?scenario=hover&light=noon`, '17:45', 'mist');
+  assert.equal(there, `${DEMO}?scenario=hover&light=17:45&fog=mist`);
+  assert.deepEqual(readOptions(new URL(there).search).weather, { hour: 17.75, fog: 'mist' });
 });
 
 void test('another quality shows the same flight', () => {
