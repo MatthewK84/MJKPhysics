@@ -222,6 +222,7 @@ export class FlightScene {
     tilt(markers, rise);
     markers.visible = terrain === undefined;
     ground.show(terrain === undefined ? clearing(rise) : new Land(terrain), terrain === undefined);
+    this.#outdoors.plants.grow();
     this.#rise = rise;
     this.#outdoors.plants.wind = wind;
     this.#loose = buildLoose(shape, scenery, colors, this.#subject.groundM);
@@ -232,6 +233,7 @@ export class FlightScene {
   /** Has `hills` around a flight over even ground. */
   surround(hills: Landscape): void {
     this.#outdoors.ground.show(clearing(this.#rise, hills), true);
+    this.#outdoors.plants.grow();
     this.#stillness.stir();
   }
 

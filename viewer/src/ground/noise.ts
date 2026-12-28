@@ -60,12 +60,43 @@ export function patchPoints(): Float64Array {
   return values.map((value) => ((value - mean) * SPREAD) / Math.sqrt(square));
 }
 
+/** The patches in 256 steps, row after row: -1 is 0 and 1 is 255. */
+function patchSteps(): Uint8Array<ArrayBuffer> {
+  return Uint8Array.from(patchPoints(), (value) =>
+    Math.round(255 * Math.min(Math.max(0.5 + value / 2, 0), 1)),
+  );
+}
+
+/** Patches of about `sizeM` at a place: what `unevenAt` reads from the picture on the graphics card. */
+export type PatchReader = (sizeM: number, northM: number, eastM: number) => number;
+
+/** Where the picture of patches of a size begins, in pictures, so that no place has the middle of them all. */
+export function beginning(sizeM: number): number {
+  return sizeM * 7.31;
+}
+
+/** Reads the patches without a graphics card. */
+export function patchReader(): PatchReader {
+  const points = PATCHES * PATCH_POINTS;
+  const steps = patchSteps();
+  const at = (column: number, row: number): number =>
+    steps[(row & (points - 1)) * points + (column & (points - 1))] ?? 0;
+  return (sizeM, northM, eastM) => {
+    const along = (placeM: number): number =>
+      (placeM / (sizeM * PATCHES) + beginning(sizeM)) * points - 0.5;
+    const [x, y] = [along(eastM), along(northM)];
+    const [column, row] = [Math.floor(x), Math.floor(y)];
+    const [right, up] = [x - column, y - row];
+    const low = at(column, row) * (1 - right) + at(column + 1, row) * right;
+    const high = at(column, row + 1) * (1 - right) + at(column + 1, row + 1) * right;
+    return ((low + (high - low) * up) / 255) * 2 - 1;
+  };
+}
+
 /** The picture of the patches: -1 is black and 1 is white. */
 export function patchPicture(): DataTexture {
   const points = PATCHES * PATCH_POINTS;
-  const shares = Uint8Array.from(patchPoints(), (value) =>
-    Math.round(255 * Math.min(Math.max(0.5 + value / 2, 0), 1)),
-  );
+  const shares = patchSteps();
   const texture = new DataTexture(shares, points, points, RedFormat);
   texture.wrapS = RepeatWrapping;
   texture.wrapT = RepeatWrapping;

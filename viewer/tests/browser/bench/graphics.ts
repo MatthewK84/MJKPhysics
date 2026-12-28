@@ -81,12 +81,13 @@ async function run(): Promise<GraphicsPicture> {
   const camera = new PerspectiveCamera(45, WIDTH / HEIGHT, 0.05, 6000);
   camera.position.set(0.9, 1.6, 1.6);
   camera.lookAt(new Vector3(0, 0.8, 0));
-  ground.look(camera);
   const target = new RenderTarget(WIDTH, HEIGHT, { type: HalfFloatType });
   renderer.setRenderTarget(target);
   const picture = new PicturePipeline(renderer, scene, camera, quality);
   for (let drawn = 0; drawn < WARM_UP; drawn += 1) {
     await new Promise(requestAnimationFrame);
+    // The plants begin to grow when their photos have come.
+    ground.look(camera);
     picture.render({ bend: 0, fovDeg: camera.fov }, () => undefined);
   }
   const graphics = 'isWebGPUBackend' in renderer.backend ? 'WebGPU' : 'WebGL2';

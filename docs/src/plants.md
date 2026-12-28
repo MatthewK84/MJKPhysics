@@ -1,8 +1,8 @@
 # Plants
 
-Around the camera the ground is covered with grass, blade by blade
-([#63](https://github.com/MatthewK84/MJKPhysics/issues/63)). The scenario's wind bends it, gusts pass over it, and
-the air that the rotors push down blows it aside.
+Around the camera the ground is covered with grass, blade by blade, and shrubs and trees stand farther off
+([#63](https://github.com/MatthewK84/MJKPhysics/issues/63)). The scenario's wind bends them, gusts pass over them, and
+the air that the rotors push down blows them aside.
 
 ## Grass
 
@@ -22,6 +22,43 @@ Grass grows where the ground is drawn as grass: not on concrete or asphalt, on w
 woods. A blade is 6 to 11 cm tall. It leans by itself, and the wind of speed $`u`$ bends it by up to 75° more:
 $`1 - e^{-(u / 7\ \text{m/s})^2}`$ of that. That curve is chosen by eye. The blades cast no shadows, and nothing that
 touches them bends them.
+
+## Shrubs and trees
+
+Conifers stand where the ground is painted as [woods](ground.md), and a few alone in the grass. Shrubs grow in patches
+and at the edge of the woods. Each belongs to one cell of 6 m by 6 m, and whether, where and how tall it grows there
+follows from the cell's number, so it is always the same plant. Conifers are 5 to 14 m tall, shrubs 0.6 to 1.8 m.
+
+> **The engine does not know the plants.** An aircraft flies through them, and does not strike them. So that this is
+> not seen in the example flights, no tree stands within 80 m of the start, along the runway or within 8 m of what is
+> paved, and a test follows every example past the plants on its way. A flight by hand can go through one. To have
+> something to strike, give the scenario [obstacles](scenarios.md).
+
+A plant close by has a trunk and branches, with leaves cut from a picture that the page draws for itself. From farther
+off a flat picture that faces the camera stands in for it. When the page starts, the graphics card takes these
+pictures: from 8 sides, level and from 30° and 60° above, once in the plant's colors and once with the way each point
+faces, so that the sun lights a picture as it lights the plant. Over the last 15% of each distance one drawing goes over
+into the next, point by point.
+
+| `?quality=` | With branches up to | At all up to |
+|---|---|---|
+| `low` | no shrubs or trees | |
+| `medium` | 50 m | 500 m |
+| `high` | 100 m | 1 km |
+| `ultra` | 180 m | 1.5 km |
+
+Beyond, the color of the ground stands for the woods. Plants with branches cast shadows, and flat pictures do not.
+
+In the wind $`u`$ the top of a plant is up to 18% of its height downwind, $`1 - e^{-(u / 17\ \text{m/s})^2}`$ of that,
+and the rest of it with the square of the height. Like the curve for blades, it is chosen by eye. A plant swings by
+35% of its lean, as often each second as J. R. Moore and D. A. Maguire found for conifers (*Natural sway frequencies
+and damping ratios of trees*, Trees 18, 2004), with a trunk of $`1.5 H`$ cm for a height of $`H`$ m:
+
+```math
+f = 0.0948 + 3.4317\,\frac{D}{H^2} = 0.095 + \frac{5.15\ \text{m}}{H}
+\quad\text{per second}
+\qquad\text{(WASH-4)}
+```
 
 ## Wind
 
@@ -83,3 +120,7 @@ pulls forward is not drawn.
 | The graphics card has the same air as those tests | `viewer/tests/browser/plants.spec.ts` compares 150,000 places in a gust with rotors above, within 2 mm/s |
 | Blades bend when the gust is there, and not before | the same file: the middle of the time in which blades 6 m upwind, below and 6 m downwind of the aircraft are lower, within 0.25 s of 9, 12 and 15 s |
 | Squares of grass cover the ground around the camera once | `viewer/tests/unit/plants.test.ts` |
+| Shrubs and trees lean when the gust is there, and their flat pictures as much as the plants themselves | `viewer/tests/browser/plants.spec.ts`: within 0.25 s, and 0.5% of their height on average |
+| Trees grow where the ground is painted as woods | the same file, on 4 km²: within 4% |
+| No tree stands on what is paved or where aircraft take off | `viewer/tests/unit/woods.test.ts` |
+| No example flight comes closer than 1.5 m to a plant | `viewer/tests/grounds.test.ts` |
