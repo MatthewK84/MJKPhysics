@@ -52,7 +52,7 @@ test('instruments and plots take less than 1 ms of a picture at 1080p', async ({
 
 test('in a steady hover the instruments show what a hover is', async ({ page }) => {
   await page.setViewportSize(LARGE);
-  await page.goto('?scenario=hover&at=8&graphics=webgl2');
+  await page.goto('?scenario=hover&at=8&graphics=webgl2&quality=low');
   await expect(page.locator('#status')).toHaveText('Paused');
   await expect(page.locator('#hud-mode')).toHaveText('Mission');
   await expect.poll(() => shown(page, 'ground-speed')).toBeLessThan(0.5);
@@ -75,7 +75,7 @@ test('a motor without a current shows none, and the pointer reads an earlier mom
   page,
 }) => {
   await page.setViewportSize(LARGE);
-  await page.goto('?scenario=crazyflie-hover&at=4&graphics=webgl2');
+  await page.goto('?scenario=crazyflie-hover&at=4&graphics=webgl2&quality=low');
   await expect(page.locator('#voltage')).not.toHaveText('–');
   await expect(page.locator('#current')).toHaveText('–');
   await expect.poll(async () => headed(page, 'Motor current')).toEqual(['–', '–', '–', '–']);
@@ -90,7 +90,7 @@ test('a motor without a current shows none, and the pointer reads an earlier mom
 
 test('the instruments can be put away, and make room for the setup', async ({ page }) => {
   await page.setViewportSize(LARGE);
-  await page.goto('?scenario=crazyflie-hover&at=1&graphics=webgl2&instruments=off');
+  await page.goto('?scenario=crazyflie-hover&at=1&graphics=webgl2&instruments=off&quality=low');
   const [hud, plots] = [page.locator('#hud'), page.locator('#telemetry')];
   const button = page.getByRole('button', { name: 'Instruments' });
   await expect(button).toBeEnabled();

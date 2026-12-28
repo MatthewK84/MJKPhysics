@@ -51,7 +51,7 @@ change to look at and accept like any other.
 
 ## Smoke checks
 
-Before the pictures, every file in `scenarios/` flies for 60 frames. An error in the console or a request to
-another site fails, and so does a mean frame time over 300 ms. The limit is that high because CI
-has no graphics card, so it only finds drawing that has become several times slower. It says nothing about
-the frame rate on a real computer.
+Before the pictures, every file in `scenarios/` flies for 60 frames at the `low` level. An error in the console
+or a request to another site fails, and so does a mean frame time over 300 ms. The limit is that high because CI
+has no graphics card, so it only finds drawing that has become several times slower. It says nothing about the
+frame rate on a real computer.

@@ -7,6 +7,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 import { frameOf, lensRadius, straightness } from '../../src/cameras/lens.ts';
+import { settled } from '../settled.ts';
 import { ARROWS_PICTURE as PICTURE, AWAY_M } from './bench/results.ts';
 import type { ArrowView, OverlayCost } from './bench/results.ts';
 import { measured } from './measured.ts';
@@ -128,8 +129,7 @@ test('the list turns overlays on and off, and says what the engine has', async (
   await page.goto(
     '?scenario=hover&at=8&graphics=webgl2&quality=medium&overlays=thrust&instruments=off',
   );
-  await expect(page.locator('#status')).toHaveText('Paused');
-  await expect(page.locator('#rate')).toHaveText(/^\d+ fps$/);
+  await settled(page);
   const picture = async (): Promise<string> =>
     (await page.locator('#scene').screenshot()).toString('base64');
   const [list, thrust] = [
@@ -157,7 +157,9 @@ test('the list turns overlays on and off, and says what the engine has', async (
 });
 
 test('what a vehicle does not have is a dash', async ({ page }) => {
-  await page.goto('?scenario=crazyflie-hover&at=1&graphics=webgl2&overlays=all&instruments=off');
+  await page.goto(
+    '?scenario=crazyflie-hover&at=1&graphics=webgl2&overlays=all&instruments=off&quality=low',
+  );
   await page.getByRole('button', { name: 'Overlays' }).click();
   await expect.poll(() => listed(page, 'velocity')).toMatch(/^\d\.\d\d$/);
   expect(await listed(page, 'drag')).toBe('–');

@@ -11,7 +11,7 @@ import {
 
 import type { RenderVector } from './frames.ts';
 import { toRenderPosition } from './frames.ts';
-import { buildGround } from './ground.ts';
+import { buildGround } from './ground/ground.ts';
 import { exposure } from './light/camera.ts';
 import type { Daylight } from './light/presets.ts';
 import { buildSunlight } from './light/shadows.ts';
@@ -77,6 +77,8 @@ export interface Outdoors {
   readonly sunlight: Sunlight;
   /** The ground and the markers on it. */
   readonly ground: Group;
+  /** Loads the ground's photos. Until then it is drawn plain. */
+  readonly detail: () => Promise<void>;
 }
 
 /** Tilts `ground` about the start so that it rises as `rise` says. */
@@ -102,10 +104,9 @@ export function buildOutdoors(
   scene.environment = dome.light(renderer, concrete);
   scene.fogNode = fog(dome.haze, densityFogFactor(Math.sqrt(-Math.log(0.02)) / VISIBILITY_M));
   const ground = new Group();
-  ground.add(
-    buildGround({ grass: sceneColor('grass'), concrete, asphalt: sceneColor('asphalt'), paint }),
-    buildMarkers(sceneColor('marker'), paint),
-  );
+  const [grass, soil, asphalt] = [sceneColor('grass'), sceneColor('soil'), sceneColor('asphalt')];
+  const land = buildGround({ grass, soil, concrete, asphalt, paint }, quality.ground);
+  ground.add(land.mesh, buildMarkers(sceneColor('marker'), paint));
   scene.add(dome.build(), sunlight.lamp, sunlight.lamp.target, ground);
-  return { scene, sunlight, ground };
+  return { scene, sunlight, ground, detail: land.detail };
 }

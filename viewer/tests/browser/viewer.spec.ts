@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
+import { settled } from '../settled.ts';
 import { watch } from '../watch.ts';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
@@ -29,7 +30,7 @@ function nativeFingerprint(name: string, ...options: readonly string[]): string 
 
 test('a flight watched in the browser is the flight mjk run flies', async ({ page, baseURL }) => {
   const problems = watch(page, baseURL ?? '');
-  await page.goto('?scenario=crazyflie-hover');
+  await page.goto('?scenario=crazyflie-hover&quality=low');
   await expect(page.locator('#status')).toHaveText('Flying');
   await expect(page.locator('#graphics')).toHaveText(/^(WebGPU|WebGL2)$/);
   await expect(page.locator('#rate')).toHaveText(/^\d+ fps$/);
@@ -99,7 +100,7 @@ test('a short, rolling shutter is taken from the address, and an odd one is refu
   baseURL,
 }) => {
   const problems = watch(page, baseURL ?? '');
-  await page.goto('?scenario=x500-hover&shutter=2000&readout=16');
+  await page.goto('?scenario=x500-hover&shutter=2000&readout=16&quality=low');
   await expect(page.locator('#status')).toHaveText('Flying');
   await expect(page.locator('#time')).toHaveText(/^[1-9]\d*\.\d s$/);
   expect(problems).toEqual([]);
@@ -116,7 +117,7 @@ async function picture(page: Page): Promise<string> {
 test('switching through every camera in flight changes nothing about the flight', async ({
   page,
 }) => {
-  await page.goto('?scenario=crazyflie-hover&camera=free&instruments=off');
+  await page.goto('?scenario=crazyflie-hover&camera=free&instruments=off&quality=low');
   const menu = page.getByRole('combobox', { name: 'Camera' });
   await expect(menu).toHaveValue('free');
   await expect(page.locator('#status')).toHaveText('Flying');
@@ -139,8 +140,7 @@ test('a camera chosen from the menu ends up where the address would put it', asy
   const views: string[] = [];
   for (const query of [`${still}&camera=observer`, still]) {
     await page.goto(query);
-    await expect(page.locator('#status')).toHaveText('Paused');
-    await expect(page.locator('#rate')).toHaveText(/^\d+ fps$/);
+    await settled(page);
     views.push(await picture(page));
   }
   const [observed, chased] = views;
@@ -154,8 +154,7 @@ test('a camera chosen from the menu ends up where the address would put it', asy
 
 test('dragging turns the orbit', async ({ page }) => {
   await page.goto('?scenario=hover&at=12&camera=orbit&instruments=off&quality=medium');
-  await expect(page.locator('#status')).toHaveText('Paused');
-  await expect(page.locator('#rate')).toHaveText(/^\d+ fps$/);
+  await settled(page);
   const before = await picture(page);
   await page.mouse.move(300, 200);
   await page.mouse.down();
@@ -240,7 +239,7 @@ test('a flight opened at a moment stands still there', async ({ page }) => {
 });
 
 test('a moment past the end shows the end', async ({ page }) => {
-  await page.goto('?scenario=crazyflie-hover&at=1000');
+  await page.goto('?scenario=crazyflie-hover&at=1000&quality=low');
   await expect(page.locator('#status')).toHaveText('Ended');
   await expect(page.locator('#time')).toHaveText('20.0 s');
   await expect(page.locator('#fingerprint')).toHaveText(nativeFingerprint('crazyflie-hover'));

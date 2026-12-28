@@ -129,6 +129,11 @@ export class FlightScene {
     return { width, height };
   }
 
+  /** Loads what the scene is drawn without at first: the photos of the ground. */
+  async detail(): Promise<void> {
+    await this.#outdoors.detail();
+  }
+
   /** The camera in use. */
   get camera(): CameraName {
     return this.#rig.name;

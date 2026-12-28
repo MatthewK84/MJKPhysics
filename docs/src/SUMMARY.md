@@ -15,6 +15,7 @@
 - [Browser bindings](bindings.md)
 - [Viewer](viewer.md)
   - [Daylight](daylight.md)
+  - [The ground](ground.md)
   - [The picture](picture.md)
   - [Airframe shapes](airframe-shapes.md)
   - [Rotor appearance](rotor-appearance.md)

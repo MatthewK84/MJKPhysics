@@ -12,7 +12,7 @@ test.use({ viewport: { width: 1280, height: 680 } });
 
 test('picture of the setup panel', async ({ page }) => {
   await simulateDevices(page);
-  await page.goto('?scenario=hover&graphics=webgl2');
+  await page.goto('?scenario=hover&graphics=webgl2&quality=medium');
   await expect(page.locator('#mode')).toHaveText('Mission', { timeout: 60_000 });
   await connect(page, { ...RADIO, axes: [0.4, -0.2, 0.1, 0, -1, 0, 0, 0] });
   await page.getByRole('button', { name: 'Take control' }).click();

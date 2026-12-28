@@ -1,7 +1,8 @@
 /** Fixed moments of the example scenarios, as each camera, light and overlay shows them (#42). */
 import { test } from '@playwright/test';
 
-import { drawn, expectPage, expectScene, open } from './compare.ts';
+import { drawn } from '../settled.ts';
+import { expectPage, expectScene, open } from './compare.ts';
 
 const SCENES = {
   quadrotor: 'scenario=square&at=2.5',

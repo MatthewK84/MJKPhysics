@@ -258,7 +258,16 @@ class Viewer {
     this.#hasVehicle = true;
     this.#scene.expect(shape, scenery);
     this.#scene.furnish(shape, scenery, sceneryColors());
+    // The first picture does not wait for the photos either.
+    this.#detail().catch((error: unknown) => {
+      this.#strip.showDetail(error instanceof Error ? error.message : String(error));
+    });
     this.#scene.place(await loadAirframe(shape, airframeColors()));
+  }
+
+  async #detail(): Promise<void> {
+    await this.#scene.detail();
+    this.#strip.showDetail();
   }
 
   /** Ends the flight because of `reason`. */

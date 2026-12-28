@@ -9,7 +9,7 @@ import {
 import type { BufferGeometry, Color } from 'three/webgpu';
 
 import { toRenderPosition } from './frames.ts';
-import { APRON_M } from './ground.ts';
+import { APRON_M } from './ground/marks.ts';
 
 /** A traffic cone, in meters. */
 const CONE = { height: 0.45, radius: 0.13 } as const;

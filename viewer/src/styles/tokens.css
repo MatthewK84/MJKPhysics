@@ -89,6 +89,7 @@
 
   /* The scene: each surface's color in even white light. The renderer adds the daylight. */
   --scene-grass: #59693f;
+  --scene-soil: #7d6a50;
   --scene-concrete: #a09f9a;
   --scene-asphalt: #595a5b;
   --scene-paint: #dcdcd7;

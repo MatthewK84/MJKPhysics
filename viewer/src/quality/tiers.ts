@@ -1,4 +1,5 @@
 /** How much work goes into a picture: four levels, from a small laptop to a large graphics card (#71). */
+import type { GroundQuality } from '../ground/ground.ts';
 
 /** From the least work to the most, as in the menu. */
 export const TIERS = ['low', 'medium', 'high', 'ultra'] as const;
@@ -16,6 +17,7 @@ export interface Quality {
   readonly occlusionSamples: number;
   /** Whether the lens spreads a little of the light of bright things. */
   readonly glare: boolean;
+  readonly ground: GroundQuality;
   /** Points drawn for each point of the page, across and down, at most. */
   readonly maxPixelRatio: number;
   /** Points along each side of a shadow map. */
@@ -36,6 +38,7 @@ const QUALITIES: Readonly<Record<Tier, Quality>> = {
     edges: 'rough',
     occlusionSamples: 0,
     glare: false,
+    ground: { isVaried: false, slantSamples: 1 },
     maxPixelRatio: 1,
     shadowPoints: 1024,
     shadowEndsM: [12],
@@ -44,6 +47,7 @@ const QUALITIES: Readonly<Record<Tier, Quality>> = {
     edges: 'samples',
     occlusionSamples: 0,
     glare: true,
+    ground: { isVaried: true, slantSamples: 4 },
     maxPixelRatio: 1,
     shadowPoints: 1024,
     shadowEndsM: [8, 60],
@@ -52,6 +56,7 @@ const QUALITIES: Readonly<Record<Tier, Quality>> = {
     edges: 'history',
     occlusionSamples: 16,
     glare: true,
+    ground: { isVaried: true, slantSamples: 8 },
     maxPixelRatio: 2,
     shadowPoints: 2048,
     shadowEndsM: [8, 40, 300],
@@ -60,6 +65,7 @@ const QUALITIES: Readonly<Record<Tier, Quality>> = {
     edges: 'history',
     occlusionSamples: 24,
     glare: true,
+    ground: { isVaried: true, slantSamples: 16 },
     maxPixelRatio: 2,
     shadowPoints: 4096,
     shadowEndsM: [8, 40, 300],
