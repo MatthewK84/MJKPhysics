@@ -254,7 +254,7 @@ is advanced by Eq. (COL-12).
 - **Touching cores have no single normal.** If two capsules' axes cross, the line across both is taken; for two
   spheres about one point, a horizontal one. The depth is right in every case.
 
-- **Grids of up to 16,384 cells,** finite heights, a positive spacing. Others are refused.
+- **Grids of up to 4,000,000 cells,** finite heights, a positive spacing. Others are refused.
 - **A capsule on a capsule** has one contact even if they lie alongside, so a stack of rods may roll.
 
 ## Parameters
@@ -278,8 +278,9 @@ is advanced by Eq. (COL-12).
   distance, so it is the nearest and grows first.
 - **Every direction in EPA is tilted by $`10^{-10}`$,** so that of several points equally far along it a corner is
   found, never a point amid a face, which would leave slivers.
-- **Work and memory are bounded.** Both loops have a fixed limit, and nothing is allocated. Only building a
-  hull allocates, once, when a shape is loaded.
+- **Work and memory are bounded.** Both loops have a fixed limit, and nothing is allocated in flight. Building
+  a hull allocates, once, when a shape is loaded. The prisms of uneven ground are written one after another into a
+  single hull that was made then.
 - **Hulls are built by trying the plane of every three points.** That takes a while for many points, and is
   simple for the few a collision shape needs.
 

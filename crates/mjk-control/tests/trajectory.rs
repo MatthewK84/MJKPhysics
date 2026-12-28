@@ -126,7 +126,13 @@ fn a_slope_moves_takeoffs_and_landings_with_the_ground() -> Result<(), Failure> 
         Primitive::Land,
     ];
     // The ground rises 0.5 m for each meter north and 0.25 m for each meter east.
-    let trajectory = Trajectory::plan_over([0.5, 0.25], start, YAW, &mission, CRUISE)?;
+    let trajectory = Trajectory::plan_over(
+        |[north, east]| 0.5 * north + 0.25 * east,
+        start,
+        YAW,
+        &mission,
+        CRUISE,
+    )?;
     let landed = Vec3::new(20.0, -10.0, -7.5);
     assert!(near_vec(trajectory.end().position_m, landed, 1e-12));
     let descent_s = trajectory.last_leg_s();
@@ -143,6 +149,22 @@ fn a_slope_moves_takeoffs_and_landings_with_the_ground() -> Result<(), Failure> 
         0.0
     ));
     Ok(())
+}
+
+/// Where there is no ground, a mission can fly over but neither take off nor land.
+#[test]
+fn takeoffs_and_landings_need_ground() {
+    let away = waypoint(Vec3::new(20.0, 0.0, -5.0), true);
+    let cliff = |mission: &[Primitive]| {
+        let height_m = |[north, _]: [f64; 2]| if north > 10.0 { f64::NEG_INFINITY } else { 0.0 };
+        Trajectory::plan_over(height_m, Vec3::zero(), YAW, mission, CRUISE)
+    };
+    assert!(cliff(&[Primitive::Takeoff { altitude_m: 5.0 }, away]).is_ok());
+    let reason = "there is no ground below it";
+    let refused = TrajectoryError::Primitive { index: 1, reason };
+    for last in [Primitive::Land, Primitive::Takeoff { altitude_m: 7.0 }] {
+        assert_eq!(cliff(&[away, last]), Err(refused.clone()));
+    }
 }
 
 #[test]

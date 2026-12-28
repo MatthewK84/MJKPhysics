@@ -210,7 +210,8 @@ export class Sim {
     length(): number;
     /**
      * Starts a scenario or a route from the text of its file and of the airframe file it names
-     * (`airframe_file` says which). `seed` replaces the scenario's own, as `mjk run --seed` does.
+     * (`airframe_file` says which), and from the contents of the `terrain` file, if it names one
+     * (`terrain_file` says which). `seed` replaces the scenario's own, as `mjk run --seed` does.
      *
      * # Errors
      *
@@ -218,7 +219,7 @@ export class Sim {
      * route not a fixed-wing aircraft, and
      * a `SimulationError` if the vehicle cannot be built or trimmed in hover.
      */
-    constructor(scenario_toml: string, airframe_toml: string, seed?: bigint | null);
+    constructor(scenario_toml: string, airframe_toml: string, seed?: bigint | null, terrain?: Uint8Array | number[] | null);
     /**
      * The flight so far as a run log, which `mjk replay` flies again and checks.
      *
@@ -337,7 +338,7 @@ export class WingDrawing {
  *
  * Throws a `ConfigError` if either text is malformed.
  */
-export function airframe_drawing(scenario_toml: string, airframe_toml: string): AirframeDrawing;
+export function airframe_drawing(scenario_toml: string, airframe_toml: string, terrain?: Uint8Array | number[] | null): AirframeDrawing;
 
 /**
  * The airframe file a scenario names, relative to the scenario's own file.
@@ -364,7 +365,7 @@ export function airframe_name(airframe_toml: string): string;
  *
  * As [`airframe_drawing`].
  */
-export function scenery(scenario_toml: string, airframe_toml: string): Scenery;
+export function scenery(scenario_toml: string, airframe_toml: string, terrain?: Uint8Array | number[] | null): Scenery;
 
 /**
  * The names of the snapshot's fields, in order.
@@ -375,6 +376,11 @@ export function snapshot_fields(): string[];
  * The names of the telemetry's fields, in order.
  */
 export function telemetry_fields(): string[];
+
+/**
+ * The terrain file a scenario names, relative to the scenario's own file, if it names one.
+ */
+export function terrain_file(scenario_toml: string): string | undefined;
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
@@ -389,7 +395,7 @@ export interface InitOutput {
     readonly __wbg_stripdrawing_free: (a: number, b: number) => void;
     readonly __wbg_surfacedrawing_free: (a: number, b: number) => void;
     readonly __wbg_wingdrawing_free: (a: number, b: number) => void;
-    readonly airframe_drawing: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly airframe_drawing: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly airframe_file: (a: number, b: number) => [number, number, number, number];
     readonly airframe_name: (a: number, b: number) => [number, number, number, number];
     readonly airframedrawing_arm_width: (a: number) => number;
@@ -419,7 +425,7 @@ export interface InitOutput {
     readonly rotordrawing_hub: (a: number) => [number, number];
     readonly rotordrawing_index: (a: number) => number;
     readonly rotordrawing_spin: (a: number) => [number, number];
-    readonly scenery: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly scenery: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly scenery_battery: (a: number) => [number, number];
     readonly scenery_kinds: (a: number) => [number, number];
     readonly scenery_load: (a: number) => [number, number];
@@ -429,7 +435,7 @@ export interface InitOutput {
     readonly sim_command: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly sim_finished: (a: number) => number;
     readonly sim_length: (a: number) => number;
-    readonly sim_new: (a: number, b: number, c: number, d: number, e: number, f: bigint) => [number, number, number];
+    readonly sim_new: (a: number, b: number, c: number, d: number, e: number, f: bigint, g: number, h: number) => [number, number, number];
     readonly sim_run_log: (a: number) => [number, number, number, number];
     readonly sim_seed: (a: number) => bigint;
     readonly sim_snapshot_ptr: (a: number) => number;
@@ -447,6 +453,7 @@ export interface InitOutput {
     readonly surfacedrawing_limits: (a: number) => [number, number];
     readonly surfacedrawing_name: (a: number) => [number, number];
     readonly telemetry_fields: () => [number, number];
+    readonly terrain_file: (a: number, b: number) => [number, number];
     readonly wingdrawing_section: (a: number) => [number, number];
     readonly wingdrawing_strips: (a: number) => [number, number];
     readonly __wbindgen_externrefs: WebAssembly.Table;

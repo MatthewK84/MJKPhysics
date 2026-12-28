@@ -204,9 +204,24 @@ heights_m = [
 | `spacing_m` | required | From one height to the next, to the north and to the east, m |
 | `heights_m` | required | The heights, m: rows from the south, each from west to east |
 
+Real ground has too many heights to write out. Then the table names a file that holds them:
+
+```toml
+[ground.terrain]
+file = "../terrain/boulder-foothills.terrain"
+origin_m = [5100.0, 8350.0]
+```
+
+| Field | | Meaning |
+|---|---|---|
+| `file` | required | The [terrain file](terrain.md), relative to the scenario |
+| `origin_m` | required | Where the scenario's origin is: `[north, east]` of the terrain's southwest corner, m |
+
+The origin is on the ground, so heights and altitudes count from the ground there.
+
 Between four heights lie two triangles ([Collision detection](models/collision.md)). There is nothing beyond the grid, so a
-vehicle falls past its edge. The flight has to start above the grid. `land` and `takeoff` do not know the
-heights: they count from height 0. The [viewer](viewer.md) draws it flat for now
+vehicle falls past its edge. The flight has to start above the grid. `land` and `takeoff` count from the
+ground below the vehicle, and are refused where there is none. The [viewer](viewer.md) draws it flat for now
 ([#62](https://github.com/MatthewK84/MJKPhysics/issues/62)).
 
 ## Obstacles

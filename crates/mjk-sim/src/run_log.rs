@@ -10,7 +10,8 @@
 //! [#14](https://github.com/MatthewK84/MJKPhysics/issues/14), flown with its recorded pilot
 //! inputs, or of a scenario file ([#28](https://github.com/MatthewK84/MJKPhysics/issues/28)),
 //! whose log carries the text of the scenario and of its airframe so that it can be flown again
-//! without either file. A pilot may have taken the scenario over
+//! without either file. A terrain file is too large for that: the log has its name and fingerprint,
+//! and whoever replays it reads the file again. A pilot may have taken the scenario over
 //! ([#39](https://github.com/MatthewK84/MJKPhysics/issues/39)); the log then has the pilot's
 //! commands, and may end before the scenario does.
 
@@ -23,7 +24,7 @@ use mjk_dynamics::{Checkpoint, InputLog};
 use mjk_math::Vec3;
 use serde::{Deserialize, Serialize};
 
-use crate::config::{Airframe, load_airframe};
+use crate::config::{Airframe, Elevations, fingerprint, load_airframe};
 use crate::flight::crash::Crash;
 use crate::flyable::{AnySession, Flyable};
 use crate::log::{ChannelLog, ColumnLog, Sample};
@@ -124,6 +125,49 @@ pub struct ScenarioSource {
     pub airframe_file: String,
     /// The airframe file's text.
     pub airframe_text: String,
+    /// The terrain file; absent if the scenario names none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terrain: Option<TerrainSource>,
+}
+
+impl ScenarioSource {
+    /// The scenario, or route, over its terrain, called `name` in errors.
+    ///
+    /// # Errors
+    ///
+    /// As [`Elevations::read`] and [`Flyable::load_over`].
+    pub fn flyable(&self, name: &str) -> Result<Flyable, EngineError> {
+        let terrain = self.terrain.as_ref();
+        let read = terrain
+            .map(|own| Elevations::read(&own.file, &own.bytes))
+            .transpose()?;
+        Flyable::load_over(name, &self.scenario_text, read.as_ref())
+    }
+}
+
+/// The terrain file a run was flown over.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TerrainSource {
+    /// The file's name.
+    pub file: String,
+    /// The file's fingerprint, 16 hexadecimal digits.
+    pub hash: String,
+    /// The file's contents, which a log does not keep: whoever replays one reads them again.
+    #[serde(skip)]
+    pub bytes: Vec<u8>,
+}
+
+impl TerrainSource {
+    /// The terrain file called `file` with `bytes` in it.
+    #[must_use]
+    pub fn new(file: String, bytes: Vec<u8>) -> Self {
+        Self {
+            file,
+            hash: hex(fingerprint(&bytes)),
+            bytes,
+        }
+    }
 }
 
 /// A command and the tick it was applied at.
@@ -409,7 +453,7 @@ fn load_source(
     scenario_name: &str,
     airframe_name: &str,
 ) -> Result<(Flyable, Airframe), EngineError> {
-    let flyable = Flyable::load(scenario_name, &source.scenario_text)?;
+    let flyable = source.flyable(scenario_name)?;
     let airframe = load_airframe(airframe_name, &source.airframe_text)?.airframe;
     Ok((flyable, airframe))
 }
@@ -638,6 +682,7 @@ fn replay_scenario(
 ) -> Result<Replayed, ReplayError> {
     let scenario_name = format!("{} in {document}", source.scenario_file);
     let airframe_name = format!("{} in {document}", source.airframe_file);
+    check_terrain(document, source)?;
     let (own, airframe) = load_source(source, &scenario_name, &airframe_name)?;
     let flyable = own.seeded(Some(log.seed));
     if log.scenario != flyable.name() {
@@ -676,6 +721,23 @@ fn replay_scenario(
         final_hash: flown.final_hash,
         log: flown.log,
     })
+}
+
+/// The terrain read for a replay must be the terrain that was flown over.
+fn check_terrain(document: &str, source: &ScenarioSource) -> Result<(), EngineError> {
+    let Some(own) = &source.terrain else {
+        return Ok(());
+    };
+    let found = hex(fingerprint(&own.bytes));
+    if found == own.hash {
+        return Ok(());
+    }
+    let path = FieldPath::root().key("source").key("terrain").key("hash");
+    let reason = format!(
+        "the run was flown over {} with fingerprint {}; the file read has {found}",
+        own.file, own.hash
+    );
+    Err(EngineError::config(document, path, reason))
 }
 
 /// A refusal of the log's `field`, saying why.

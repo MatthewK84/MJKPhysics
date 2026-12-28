@@ -47,6 +47,7 @@ fn the_example_routes_pass_and_replay() -> Result<(), Failure> {
             scenario_text: text.to_owned(),
             airframe_file: "airframe.toml".to_owned(),
             airframe_text: airframe.to_owned(),
+            terrain: None,
         };
         let record = record_scenario(&source, Some(7)).map_err(|error| error.to_string())?;
         assert_eq!(record.verdicts.len(), count);

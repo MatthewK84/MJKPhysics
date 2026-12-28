@@ -213,6 +213,59 @@ impl ConvexHull {
         })
     }
 
+    /// An upright prism under a triangle, for [`ConvexHull::set_prism`] to give a size and place.
+    pub(crate) fn any_prism() -> Self {
+        let face = |corners: &[usize]| Face {
+            normal: Vec3::zero(),
+            offset_m: 0.0,
+            corners: corners.to_vec(),
+        };
+        // The top's corners come first, and below each its own at the bottom.
+        let sides = [[0, 3, 4, 1], [1, 4, 5, 2], [2, 5, 3, 0]];
+        let ends = [face(&[0, 1, 2]), face(&[3, 5, 4])];
+        Self {
+            corners_m: vec![Vec3::zero(); 6],
+            faces: ends
+                .into_iter()
+                .chain(sides.iter().map(|own| face(own)))
+                .collect(),
+        }
+    }
+
+    /// Moves the corners of [`ConvexHull::any_prism`] to the prism under the triangle `top_m`, whose
+    /// corners come counterclockwise as seen from above and whose unit normal is `normal`, down to
+    /// `bottom_m` below the origin. It allocates nothing. `None` if a side has no width.
+    pub(crate) fn set_prism(
+        &mut self,
+        top_m: [Vec3<Part>; 3],
+        normal: Vec3<Part>,
+        bottom_m: f64,
+    ) -> Option<()> {
+        let [first, second, third] = top_m;
+        let down = Vec3::new(0.0, 0.0, 1.0);
+        let out = |from: Vec3<Part>, to: Vec3<Part>| {
+            let along = to - from;
+            down.cross(Vec3::new(along.x, along.y, 0.0)).normalized()
+        };
+        let planes = [
+            (normal, first),
+            (down, Vec3::new(0.0, 0.0, bottom_m)),
+            (out(first, second)?, first),
+            (out(second, third)?, second),
+            (out(third, first)?, third),
+        ];
+        for (face, (facing, on_m)) in self.faces.iter_mut().zip(planes) {
+            face.normal = facing;
+            face.offset_m = facing.dot(on_m);
+        }
+        let below = top_m.map(|corner| Vec3::new(corner.x, corner.y, bottom_m));
+        let corners = top_m.into_iter().chain(below);
+        for (corner, place) in self.corners_m.iter_mut().zip(corners) {
+            *corner = place;
+        }
+        Some(())
+    }
+
     /// The corners, m.
     #[must_use]
     pub fn corners_m(&self) -> &[Vec3<Part>] {
@@ -264,4 +317,64 @@ fn most_along<'a>(
 ) -> Option<&'a Face> {
     let away = |face: &Face| -face.normal.dot(direction);
     faces.min_by(|one, other| away(one).total_cmp(&away(other)))
+}
+
+#[cfg(test)]
+mod tests {
+    use mjk_math::Xoshiro256StarStar;
+
+    use super::*;
+
+    /// The face of `hull` in the plane of `face`, if it has one.
+    fn same_plane<'a>(hull: &'a ConvexHull, face: &Face) -> Option<&'a Face> {
+        hull.faces().iter().find(|own| {
+            let turned = (own.normal - face.normal).norm();
+            turned < 1e-9 && (own.offset_m - face.offset_m).abs() < 1e-9
+        })
+    }
+
+    /// The corners of `face` in order, from the one nearest to a place that has a nearest.
+    fn outline(hull: &ConvexHull, face: &Face) -> Vec<Vec3<Part>> {
+        let corners = face
+            .corners
+            .iter()
+            .filter_map(|own| hull.corners_m().get(*own));
+        let mut corners: Vec<Vec3<Part>> = corners.copied().collect();
+        let from = Vec3::new(91.0, 47.0, -23.0);
+        let far = corners.iter().map(|corner| (*corner - from).norm());
+        let nearest = far
+            .enumerate()
+            .min_by(|one, other| one.1.total_cmp(&other.1));
+        corners.rotate_left(nearest.map_or(0, |(index, _)| index));
+        corners
+    }
+
+    /// A prism whose corners were set is the hull that those corners have.
+    #[test]
+    fn a_prism_is_the_hull_of_its_corners() {
+        let mut random = Xoshiro256StarStar::named(62, "prisms");
+        let mut prism = ConvexHull::any_prism();
+        for _ in 0..500 {
+            let mut near = |most: f64| most * (2.0 * random.next_f64() - 1.0);
+            let top = [
+                Vec3::zero(),
+                Vec3::new(near(3.0), 10.0 + near(3.0), near(8.0)),
+                Vec3::new(10.0 + near(3.0), near(3.0), near(8.0)),
+            ];
+            let [first, second, third] = top;
+            let up = (second - first).cross(third - first).normalized();
+            let up = up.expect("a normal");
+            assert!(up.z < 0.0, "out of the ground");
+            prism.set_prism(top, up, 20.0).expect("a prism");
+            let hull = ConvexHull::new(prism.corners_m()).expect("a hull");
+            assert_eq!((hull.faces().len(), prism.faces().len()), (5, 5));
+            for face in hull.faces() {
+                let own = same_plane(&prism, face).expect("the same face");
+                assert_eq!(outline(&prism, own), outline(&hull, face));
+            }
+        }
+        let across = Vec3::new(1.0, 0.0, 0.0);
+        let upright = [Vec3::zero(), Vec3::new(0.0, 0.0, 1.0), across];
+        assert_eq!(prism.set_prism(upright, across, 20.0), None);
+    }
 }

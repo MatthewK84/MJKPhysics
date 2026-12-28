@@ -26,6 +26,7 @@ fn source(text: &str, airframe: &str) -> ScenarioSource {
         scenario_text: text.to_owned(),
         airframe_file: "airframe.toml".to_owned(),
         airframe_text: airframe.to_owned(),
+        terrain: None,
     }
 }
 

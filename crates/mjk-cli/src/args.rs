@@ -19,6 +19,7 @@ usage: mjk --version | --help
        mjk trace <scenario.toml> <file>
        mjk airframe <file.toml>
        mjk modes <airframe.toml> <m/s> [<m/s>]
+       mjk terrain import <survey.tif> <out.terrain>
        mjk random <seed> <name>... --bytes <n>
 A file named - is standard input or output.";
 
@@ -245,6 +246,13 @@ pub enum Command {
         /// The other end of a root locus, m/s.
         to: Option<Airspeed>,
     },
+    /// Turn a survey of real ground into a terrain file.
+    ImportTerrain {
+        /// The survey, a `GeoTIFF`.
+        survey: String,
+        /// The terrain file to write.
+        out: String,
+    },
     /// Write random streams.
     Random(Vec<String>),
 }
@@ -277,6 +285,13 @@ pub fn parse(words: &[&str]) -> Result<Command, Failure> {
         ["airframe", ..] => Err(Failure::usage("name one airframe file")),
         ["modes", file, rest @ ..] => modes(file, rest),
         ["modes"] => Err(Failure::usage(MODES_TAKES)),
+        ["terrain", "import", survey, out] => Ok(Command::ImportTerrain {
+            survey: (*survey).to_owned(),
+            out: (*out).to_owned(),
+        }),
+        ["terrain", ..] => Err(Failure::usage(
+            "`terrain import` takes a survey, then the file to write",
+        )),
         ["random", rest @ ..] => Ok(Command::Random(
             rest.iter().map(|word| (*word).to_owned()).collect(),
         )),

@@ -8,11 +8,12 @@
 
 use std::path::Path;
 
+use mjk_sim::config::{Elevations, terrain_file};
 use mjk_sim::flyable::Flyable;
 use mjk_sim::log::write_csv;
 use mjk_sim::run_log::{
-    REFERENCE, RecordScenarioError, RunLog, ScenarioRecord, ScenarioSource, record_reference,
-    record_scenario,
+    REFERENCE, RecordScenarioError, RunLog, ScenarioRecord, ScenarioSource, TerrainSource,
+    record_reference, record_scenario,
 };
 use mjk_sim::scenario::{FlyError, Verdict};
 use mjk_sim::validation::determinism::MASTER_SEED;
@@ -71,7 +72,8 @@ fn fly_file(path: &str, seed: Option<u64>) -> Result<ScenarioRecord, Failure> {
     })
 }
 
-/// The text of the scenario file at `path` and of the airframe it names, with their names.
+/// The contents of the scenario file at `path` and of the airframe and terrain it names, with their
+/// names.
 ///
 /// # Errors
 ///
@@ -79,8 +81,16 @@ fn fly_file(path: &str, seed: Option<u64>) -> Result<ScenarioRecord, Failure> {
 pub fn source(path: &str) -> Result<ScenarioSource, Failure> {
     let document = files::input_name(path);
     let scenario_text = files::read(path)?;
-    let flyable =
-        Flyable::load(document, &scenario_text).map_err(|error| Failure::engine(&error))?;
+    let terrain = terrain_file(&scenario_text)
+        .map(|file| terrain(beside(path, &file)))
+        .transpose()?;
+    let read = terrain
+        .as_ref()
+        .map(|own| Elevations::read(&own.file, &own.bytes))
+        .transpose()
+        .map_err(|error| Failure::engine(&error))?;
+    let flyable = Flyable::load_over(document, &scenario_text, read.as_ref())
+        .map_err(|error| Failure::engine(&error))?;
     let airframe_file = beside(path, flyable.airframe());
     let airframe_text = files::read(&airframe_file)?;
     Ok(ScenarioSource {
@@ -88,7 +98,18 @@ pub fn source(path: &str) -> Result<ScenarioSource, Failure> {
         scenario_text,
         airframe_file,
         airframe_text,
+        terrain,
     })
+}
+
+/// The terrain file `file` and what is in it.
+///
+/// # Errors
+///
+/// An I/O failure if it cannot be read.
+pub fn terrain(file: String) -> Result<TerrainSource, Failure> {
+    let bytes = files::read_bytes(&file)?;
+    Ok(TerrainSource::new(file, bytes))
 }
 
 /// A scenario that could not be flown: bad input if its airframe is not a quadrotor, or for a

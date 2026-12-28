@@ -397,6 +397,7 @@ fn source(scenario_text: &str) -> ScenarioSource {
         scenario_text: scenario_text.to_owned(),
         airframe_file: "quad.toml".to_owned(),
         airframe_text: AIRFRAME.to_owned(),
+        terrain: None,
     }
 }
 

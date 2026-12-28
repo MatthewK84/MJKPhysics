@@ -47,7 +47,7 @@ const UNKNOWN: FlatOutput = FlatOutput {
 };
 
 /// One step of a mission. World axes are north, east, down, and the ground is `z = 0` or, for
-/// [`Trajectory::plan_over`], a slope.
+/// [`Trajectory::plan_over`], as high as it is told.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Primitive {
     /// Climb, or descend, straight to `altitude_m` above the ground there, and stop.
@@ -224,17 +224,17 @@ impl Trajectory {
         mission: &[Primitive],
         cruise_m_s: f64,
     ) -> Result<Self, TrajectoryError> {
-        Self::plan_over([0.0; 2], start_m, start_yaw_rad, mission, cruise_m_s)
+        Self::plan_over(|_| 0.0, start_m, start_yaw_rad, mission, cruise_m_s)
     }
 
-    /// As [`Trajectory::plan`] over a slope through the world's origin that rises by
-    /// `rise[0]` for each meter north and `rise[1]` for each meter east.
+    /// As [`Trajectory::plan`] over ground that is not flat: `ground_m` gives its height at a point of
+    /// the map, north and east, m. It is not finite where there is no ground.
     ///
     /// # Errors
     ///
-    /// As [`Trajectory::plan`].
+    /// As [`Trajectory::plan`], and for a takeoff or a landing where there is no ground.
     pub fn plan_over(
-        rise: [f64; 2],
+        ground_m: impl Fn([f64; 2]) -> f64,
         start_m: Vec3<World>,
         start_yaw_rad: f64,
         mission: &[Primitive],
@@ -246,7 +246,7 @@ impl Trajectory {
         if !cruise_m_s.is_finite() || cruise_m_s <= 0.0 {
             return Err(TrajectoryError::Cruise { value: cruise_m_s });
         }
-        let knots = lay_out(rise, start_m, start_yaw_rad, mission)?;
+        let knots = lay_out(ground_m, start_m, start_yaw_rad, mission)?;
         let timing = segment_durations(&knots, cruise_m_s);
         let pieces = assemble(&knots, &timing)?;
         let (end_m, end_yaw_rad) = knots.last().map_or((start_m, start_yaw_rad), |knot| {
@@ -325,7 +325,7 @@ fn unwrapped(from: f64, target: f64) -> f64 {
 /// The points a mission passes through or stops at, from the start, which is a stop,
 /// Eq. (TRAJ-9).
 fn lay_out(
-    rise: [f64; 2],
+    ground_m: impl Fn([f64; 2]) -> f64,
     start_m: Vec3<World>,
     start_yaw_rad: f64,
     mission: &[Primitive],
@@ -337,7 +337,7 @@ fn lay_out(
         dwell_s: 0.0,
     }];
     for (index, primitive) in mission.iter().enumerate() {
-        add_primitive(&mut knots, rise, *primitive)
+        add_primitive(&mut knots, &ground_m, *primitive)
             .map_err(|reason| TrajectoryError::Primitive { index, reason })?;
         if knots.len() > MAX_POINTS {
             return Err(TrajectoryError::TooManyPoints);
@@ -352,14 +352,18 @@ fn lay_out(
 /// Adds one primitive's points to `knots`, which is never empty.
 fn add_primitive(
     knots: &mut Vec<Knot>,
-    [north, east]: [f64; 2],
+    ground_m: impl Fn([f64; 2]) -> f64,
     primitive: Primitive,
 ) -> Result<(), &'static str> {
     let Some(last) = knots.last_mut() else {
         return Ok(());
     };
     let from = *last;
-    let ground_m = north * from.position_m.x + east * from.position_m.y;
+    let below = || {
+        let height_m = ground_m([from.position_m.x, from.position_m.y]);
+        let found = height_m.is_finite().then_some(height_m);
+        found.ok_or("there is no ground below it")
+    };
     let stop_at = |position_m: Vec3<World>| Knot {
         position_m,
         stop: true,
@@ -371,7 +375,7 @@ fn add_primitive(
             if !altitude_m.is_finite() {
                 return Err("the takeoff altitude must be finite");
             }
-            let above = Vec3::new(from.position_m.x, from.position_m.y, -altitude_m - ground_m);
+            let above = Vec3::new(from.position_m.x, from.position_m.y, -altitude_m - below()?);
             knots.push(stop_at(above));
         }
         Primitive::Waypoint {
@@ -392,7 +396,7 @@ fn add_primitive(
             turns,
         } => orbit(knots, &from, center_m, radius_m, turns)?,
         Primitive::Land => {
-            let ground = Vec3::new(from.position_m.x, from.position_m.y, 0.0 - ground_m);
+            let ground = Vec3::new(from.position_m.x, from.position_m.y, 0.0 - below()?);
             knots.push(stop_at(ground));
         }
     }

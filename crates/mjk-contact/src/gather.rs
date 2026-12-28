@@ -11,7 +11,7 @@ use crate::manifold::{Manifold, manifold};
 use crate::point::{Key, Point};
 use crate::scene::Material;
 use crate::shape::Shape;
-use crate::terrain::HeightField;
+use crate::terrain::{HeightField, Prism};
 use crate::tree::{Leaf, MovingTree};
 
 /// The most points at which the bodies of a scene touch.
@@ -62,6 +62,8 @@ pub struct Colliders {
     joined: Vec<[usize; 2]>,
     /// Pairs whose boxes touch: two moving colliders.
     pairs: Vec<[usize; 2]>,
+    /// Room to meet uneven ground in; it is out while the shapes are met.
+    room: Option<Prism>,
 }
 
 /// The points found, in the order of their keys.
@@ -154,6 +156,7 @@ impl Colliders {
             grounds: Vec::new(),
             joined: Vec::new(),
             pairs: Vec::with_capacity(MAX_POINTS),
+            room: Some(Prism::default()),
         }
     }
 
@@ -244,9 +247,11 @@ impl Colliders {
         for number in 0..self.moving.len() {
             self.place(number, movers, dt_s);
         }
+        let mut room = self.room.take().unwrap_or_default();
         for number in 0..self.moving.len() {
-            self.meet_world(number, movers, points, dt_s);
+            self.meet_world(number, movers, (points, &mut room), dt_s);
         }
+        self.room = Some(room);
         let mut pairs = core::mem::take(&mut self.pairs);
         pairs.clear();
         self.tree.pairs(|one, other| {
@@ -273,7 +278,13 @@ impl Colliders {
     }
 
     /// The points between a moving collider and what does not move.
-    fn meet_world(&self, number: usize, movers: &[Mover], points: &mut Points, dt_s: f64) {
+    fn meet_world(
+        &self,
+        number: usize,
+        movers: &[Mover],
+        (points, room): (&mut Points, &mut Prism),
+        dt_s: f64,
+    ) {
         let Some(collider) = self.moving.get(number).filter(|own| own.is_solid) else {
             return;
         };
@@ -302,7 +313,7 @@ impl Colliders {
                     .iter()
                     .for_each(|found| add(0, found)),
                 Surface::Ground(ground) => ground
-                    .manifolds(&shape, far_m)
+                    .manifolds(&shape, far_m, room)
                     .for_each(|(part, found)| add(part, &found)),
             }
         };

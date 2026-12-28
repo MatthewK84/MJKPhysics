@@ -17,6 +17,8 @@
 //! - `mjk modes <file> <m/s>` prints a fixed-wing airframe's natural motions in level flight, or
 //!   its root locus between two airspeeds
 //!   ([#48](https://github.com/MatthewK84/MJKPhysics/issues/48)).
+//! - `mjk terrain import <survey> <file>` turns a survey of real ground into a terrain file
+//!   ([#62](https://github.com/MatthewK84/MJKPhysics/issues/62)).
 //! - `mjk random` writes named random streams for statistical test suites.
 
 mod airframe;
@@ -27,6 +29,7 @@ mod modes;
 mod random;
 mod replay;
 mod run;
+mod terrain;
 mod trace;
 mod validate;
 
@@ -71,6 +74,7 @@ fn execute(command: Command) -> Result<Exit, Failure> {
             from,
             to: Some(to),
         } => modes::locus(&file, from.value(), to.value()),
+        Command::ImportTerrain { survey, out } => terrain::import(&survey, &out),
         Command::Random(rest) => random::run(&rest),
     }
 }

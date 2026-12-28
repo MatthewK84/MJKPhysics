@@ -15,6 +15,7 @@ use super::ground::{Ground, GroundConfig, check_above};
 use super::launch::{Launch, LaunchConfig};
 use super::obstacle::{Obstacle, ObstacleConfig, obstacles};
 use super::scenario::{Assertion, Check, check_named, checked, limit, run_ticks};
+use super::terrain::Elevations;
 use super::wind::{Wind, WindConfig};
 use crate::analysis::turn_limits;
 use crate::validation::determinism::MASTER_SEED;
@@ -231,8 +232,23 @@ pub struct RouteScenario {
 /// positive or too long, a route that cannot be planned, a wind the models refuse, or an assertion with an unusable limit
 /// or window.
 pub fn load_route(document: &str, text: &str) -> Result<RouteScenario, EngineError> {
+    load_route_over(document, text, None)
+}
+
+/// As [`load_route`], over the `terrain` in the file that the route names
+/// ([`terrain_file`](super::terrain_file)), if it names one.
+///
+/// # Errors
+///
+/// As [`load_route`], and if the route names a terrain file and there is no `terrain`, or its origin
+/// is not on it.
+pub fn load_route_over(
+    document: &str,
+    text: &str,
+    terrain: Option<&Elevations>,
+) -> Result<RouteScenario, EngineError> {
     let config: RouteConfig = parse_document(document, text, DocumentKind::Route)?;
-    config.resolve(document)
+    config.resolve(document, terrain)
 }
 
 impl RouteConfig {
@@ -241,7 +257,11 @@ impl RouteConfig {
     /// # Errors
     ///
     /// As [`load_route`], after parsing.
-    pub fn resolve(&self, document: &str) -> Result<RouteScenario, EngineError> {
+    pub fn resolve(
+        &self,
+        document: &str,
+        terrain: Option<&Elevations>,
+    ) -> Result<RouteScenario, EngineError> {
         check_named(document, "name", &self.name)?;
         check_named(document, "airframe", &self.airframe)?;
         let ticks = run_ticks(document, self.duration_s)?;
@@ -255,7 +275,7 @@ impl RouteConfig {
             .as_ref()
             .map(|wind| wind.resolve(document, self.duration_s))
             .transpose()?;
-        let ground = self.ground(document)?;
+        let ground = self.ground(document, terrain)?;
         let checks = self.assertions.iter().enumerate();
         let assertions = checks.map(|(index, config)| {
             let path = FieldPath::root().key("assertions").index(index);
@@ -280,9 +300,13 @@ impl RouteConfig {
 
 impl RouteConfig {
     /// The ground, checked.
-    fn ground(&self, document: &str) -> Result<Option<Ground>, EngineError> {
+    fn ground(
+        &self,
+        document: &str,
+        terrain: Option<&Elevations>,
+    ) -> Result<Option<Ground>, EngineError> {
         let own = self.ground.as_ref();
-        let ground = own.map(|own| own.resolve(document)).transpose()?;
+        let ground = own.map(|own| own.resolve(document, terrain)).transpose()?;
         check_above(document, ground.as_ref(), Vec3::from_array(self.start_m))?;
         if ground.as_ref().is_some_and(|found| found.standing) {
             let path = FieldPath::root().key("ground").key("standing");

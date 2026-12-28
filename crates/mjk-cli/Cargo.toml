@@ -21,6 +21,7 @@ serde_path_to_error.workspace = true
 # Run logs are JSON. Replay needs every number to read back to the same bits, which the default
 # best-effort float parser does not guarantee.
 serde_json = { workspace = true, features = ["float_roundtrip"] }
+tiff = { version = "0.11.3", default-features = false }
 
 [lints]
 workspace = true

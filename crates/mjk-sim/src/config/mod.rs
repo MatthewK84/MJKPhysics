@@ -40,6 +40,7 @@ mod rotors;
 mod route;
 mod scenario;
 mod sources;
+mod terrain;
 pub mod units;
 mod visual;
 mod wind;
@@ -53,8 +54,8 @@ pub(crate) use crash::disks;
 pub use crash::{
     Crash, CrashConfig, LooseBattery, LooseBatteryConfig, LoosePropellers, LoosePropellersConfig,
 };
-pub(crate) use document::is_kind;
 pub use document::{DocumentKind, OLDEST_SCHEMA_VERSION, field_at};
+pub(crate) use document::{is_kind, parse_document};
 pub(crate) use drive::turned_inertia;
 pub use drive::{DriveError, DriveTrain, battery_model, drive_train, steady_drive, turns_inertia};
 pub use fixed_wing::{
@@ -92,12 +93,14 @@ pub use rotor_model::{
 pub use rotors::{Propeller, PropellerConfig, Rotor, RotorConfig, Spin};
 pub use route::{
     ROUTE_LIMITS, RouteAssertionConfig, RouteConfig, RouteScenario, RouteStepConfig, load_route,
+    load_route_over,
 };
 pub use scenario::{
     Action, Assertion, AssertionConfig, Check, Event, EventConfig, MAX_DURATION_S, Scenario,
-    ScenarioConfig, StepConfig, load_scenario, tick_at_or_after,
+    ScenarioConfig, StepConfig, load_scenario, load_scenario_over, tick_at_or_after,
 };
 pub use sources::Source;
+pub use terrain::{Elevations, fingerprint, terrain_file};
 pub use visual::{Cuboid, FrameMaterial, LandingGear, Visual, VisualConfig};
 pub use wind::{
     GustConfig, GustTable, ProfileConfig, REPORTED_M, TurbulenceConfig, Wind, WindConfig,

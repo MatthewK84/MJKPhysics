@@ -2,9 +2,9 @@
 
 use mjk_control::multirotor::{PilotCommand, Sticks};
 use mjk_math::Vec3;
-use mjk_sim::config::load_airframe;
-use mjk_sim::flyable::{AnySession, Flyable};
-use mjk_sim::run_log::{ScenarioSource, hex, record_session};
+use mjk_sim::config::{self, load_airframe};
+use mjk_sim::flyable::{self, AnySession, Flyable};
+use mjk_sim::run_log::{ScenarioSource, TerrainSource, hex, record_session};
 use mjk_sim::snapshot::{Snapshot, fields};
 use mjk_sim::telemetry::{TELEMETRY_FIELDS, Telemetry};
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -29,7 +29,8 @@ pub struct Sim {
 #[wasm_bindgen]
 impl Sim {
     /// Starts a scenario or a route from the text of its file and of the airframe file it names
-    /// (`airframe_file` says which). `seed` replaces the scenario's own, as `mjk run --seed` does.
+    /// (`airframe_file` says which), and from the contents of the `terrain` file, if it names one
+    /// (`terrain_file` says which). `seed` replaces the scenario's own, as `mjk run --seed` does.
     ///
     /// # Errors
     ///
@@ -41,18 +42,16 @@ impl Sim {
         scenario_toml: &str,
         airframe_toml: &str,
         seed: Option<u64>,
+        terrain: Option<Vec<u8>>,
     ) -> Result<Self, Failure> {
-        let flyable = Flyable::load(SCENARIO_NAME, scenario_toml)?.seeded(seed);
+        let mut source = source(scenario_toml, terrain);
+        let flyable = source.flyable(SCENARIO_NAME)?.seeded(seed);
+        flyable.airframe().clone_into(&mut source.airframe_file);
+        airframe_toml.clone_into(&mut source.airframe_text);
         let airframe = load_airframe(flyable.airframe(), airframe_toml)?.airframe;
         let session = AnySession::new(&flyable, &airframe)?;
         let snapshot = Box::new(session.snapshot());
         let telemetry = Box::new(session.telemetry());
-        let source = ScenarioSource {
-            scenario_file: SCENARIO_NAME.to_owned(),
-            scenario_text: scenario_toml.to_owned(),
-            airframe_file: flyable.airframe().to_owned(),
-            airframe_text: airframe_toml.to_owned(),
-        };
         Ok(Self {
             flyable,
             source,
@@ -179,6 +178,25 @@ impl Sim {
     }
 }
 
+/// The scenario in `scenario_toml` and the contents of its `terrain` file, without its airframe.
+pub(crate) fn source(scenario_toml: &str, terrain: Option<Vec<u8>>) -> ScenarioSource {
+    let file = config::terrain_file(scenario_toml).unwrap_or_default();
+    ScenarioSource {
+        scenario_file: SCENARIO_NAME.to_owned(),
+        scenario_text: scenario_toml.to_owned(),
+        airframe_file: String::new(),
+        airframe_text: String::new(),
+        terrain: terrain.map(|bytes| TerrainSource::new(file, bytes)),
+    }
+}
+
+/// The terrain file a scenario names, relative to the scenario's own file, if it names one.
+#[wasm_bindgen]
+#[must_use]
+pub fn terrain_file(scenario_toml: &str) -> Option<String> {
+    config::terrain_file(scenario_toml)
+}
+
 /// The airframe file a scenario names, relative to the scenario's own file.
 ///
 /// # Errors
@@ -186,9 +204,7 @@ impl Sim {
 /// Throws a `ConfigError` if the scenario is malformed.
 #[wasm_bindgen]
 pub fn airframe_file(scenario_toml: &str) -> Result<String, Failure> {
-    Ok(Flyable::load(SCENARIO_NAME, scenario_toml)?
-        .airframe()
-        .to_owned())
+    Ok(flyable::airframe_file(SCENARIO_NAME, scenario_toml)?)
 }
 
 /// The name of the aircraft in an airframe file.

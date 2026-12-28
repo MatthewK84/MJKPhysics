@@ -3,12 +3,12 @@
 //! check, the exceptions and the memory view, is in `viewer/tests/engine.test.ts`.
 
 use mjk_core::EngineError;
-use mjk_sim::config::{load_airframe, load_scenario};
+use mjk_sim::config::{Elevations, fingerprint, load_airframe, load_scenario, load_scenario_over};
 use mjk_sim::run_log::hex;
 use mjk_sim::scenario::fly;
 use mjk_wasm::{
     Failure, FailureKind, Sim, airframe_drawing, airframe_file, airframe_name, scenery,
-    snapshot_fields, telemetry_fields,
+    snapshot_fields, telemetry_fields, terrain_file,
 };
 
 const SCENARIO: &str = include_str!("../../../scenarios/hover.toml");
@@ -24,7 +24,7 @@ const WINDY: &str = include_str!("../../../scenarios/windy-hover.toml");
 const PAGE: &str = include_str!("../../../docs/src/bindings.md");
 
 fn refused(scenario: &str, airframe: &str) -> Option<Failure> {
-    Sim::new(scenario, airframe, None).err()
+    Sim::new(scenario, airframe, None, None).err()
 }
 
 #[test]
@@ -32,7 +32,7 @@ fn a_flight_ends_with_the_engines_fingerprint() {
     let scenario = load_scenario("hover.toml", SCENARIO).expect("loads");
     let airframe = load_airframe("example-quadrotor.toml", AIRFRAME).expect("loads");
     let whole = fly(&scenario, &airframe.airframe).expect("flies");
-    let mut sim = Sim::new(SCENARIO, AIRFRAME, None).expect("starts");
+    let mut sim = Sim::new(SCENARIO, AIRFRAME, None, None).expect("starts");
     for _ in 0..30_000 / 16 {
         assert_eq!(sim.step(16).expect("finite"), 16);
     }
@@ -82,6 +82,41 @@ fn each_engine_error_keeps_its_kind_and_message() {
     }
 }
 
+/// A page reads the terrain file that a scenario names, and hands its bytes over: the flight is the one
+/// that the engine flies over the same heights, and its log knows the file.
+#[test]
+fn a_flight_over_a_terrain_file() {
+    let heights = (0..12_u8).map(|index| 1600.0 + 0.1 * f64::from(index));
+    let terrain = Elevations::new(10.0, [4, 3], heights.collect()).expect("terrain");
+    let land = "[ground]\nfriction = 0.8\n[ground.terrain]\nfile = \"hill.terrain\"\n\
+                origin_m = [15.0, 10.0]\n[[mission]]\nland = {}\n";
+    let head = "schema_version = 1\nkind = \"scenario\"\nname = \"hill\"\nairframe = \"x500.toml\"\n\
+                rotor_model = \"coefficients\"\nduration_s = 4.0\nstart_m = [0.0, 0.0, -1.0]\n\
+                cruise_m_s = 1.0\n";
+    let hill = format!("{head}{land}");
+    assert_eq!(terrain_file(&hill).as_deref(), Some("hill.terrain"));
+    assert_eq!(terrain_file(SCENARIO), None);
+    assert_eq!(airframe_file(&hill).ok().as_deref(), Some("x500.toml"));
+
+    let scenario = load_scenario_over("hill.toml", &hill, Some(&terrain)).expect("loads");
+    let airframe = load_airframe("x500.toml", X500).expect("loads");
+    let whole = fly(&scenario, &airframe.airframe).expect("flies");
+    let bytes = terrain.write();
+    let mut sim = Sim::new(&hill, X500, None, Some(bytes.clone())).expect("starts");
+    assert_eq!(sim.step(u32::MAX).ok(), Some(4_000));
+    assert_eq!(sim.state_hash(), hex(whole.final_hash));
+    assert!(
+        sim.run_log()
+            .expect("a log")
+            .contains(&hex(fingerprint(&bytes)))
+    );
+
+    assert!(airframe_drawing(&hill, X500, Some(bytes.clone())).is_ok());
+    assert!(scenery(&hill, X500, Some(bytes)).is_ok());
+    let without = refused(&hill, X500).expect("refused");
+    assert!(without.message.contains("hill.terrain"), "{without}");
+}
+
 #[test]
 fn a_scenario_names_its_airframe() {
     assert_eq!(
@@ -114,8 +149,8 @@ fn the_field_names_are_distinct_and_in_the_book() {
 /// The seed is the scenario's own unless one is given, which is then in the run log too.
 #[test]
 fn a_seed_is_flown_and_recorded() {
-    let mut own = Sim::new(WINDY, AIRFRAME, None).expect("starts");
-    let mut other = Sim::new(WINDY, AIRFRAME, Some(u64::MAX)).expect("starts");
+    let mut own = Sim::new(WINDY, AIRFRAME, None, None).expect("starts");
+    let mut other = Sim::new(WINDY, AIRFRAME, Some(u64::MAX), None).expect("starts");
     assert_eq!((own.seed(), other.seed()), (14, u64::MAX));
     for sim in [&mut own, &mut other] {
         assert_eq!(sim.step(500).ok(), Some(500));
@@ -145,7 +180,7 @@ fn near(found: &[f64], expected: &[f64]) -> bool {
 
 #[test]
 fn the_airframe_is_drawn_as_its_file_says() {
-    let drawing = airframe_drawing(CRAZYFLIE_HOVER, CRAZYFLIE).expect("loads");
+    let drawing = airframe_drawing(CRAZYFLIE_HOVER, CRAZYFLIE, None).expect("loads");
     assert_eq!(drawing.frame_material(), "circuit-board");
     assert_eq!(drawing.color().as_deref(), Some("#1c2422"));
     assert!(near(
@@ -188,14 +223,16 @@ fn the_airframe_is_drawn_as_its_file_says() {
 #[test]
 fn a_shape_needs_two_good_files() {
     for (scenario, airframe) in [("kind = 3", CRAZYFLIE), (CRAZYFLIE_HOVER, "kind = 3")] {
-        let refused = airframe_drawing(scenario, airframe).err().expect("refused");
+        let refused = airframe_drawing(scenario, airframe, None)
+            .err()
+            .expect("refused");
         assert_eq!(refused.kind, FailureKind::Config);
     }
 }
 
 #[test]
 fn a_pilot_flies_in_each_mode_and_the_log_says_so() {
-    let mut sim = Sim::new(SCENARIO, AIRFRAME, None).expect("starts");
+    let mut sim = Sim::new(SCENARIO, AIRFRAME, None, None).expect("starts");
     // Up and away from the ground first.
     assert_eq!(sim.step(8000).expect("finite"), 8000);
     for mode in ["position", "altitude", "angle", "acro"] {
@@ -217,7 +254,7 @@ fn a_pilot_flies_in_each_mode_and_the_log_says_so() {
 
 #[test]
 fn a_command_that_makes_no_sense_is_a_config_error() {
-    let mut sim = Sim::new(SCENARIO, AIRFRAME, None).expect("starts");
+    let mut sim = Sim::new(SCENARIO, AIRFRAME, None, None).expect("starts");
     let mode = sim
         .command("manual", 0.0, 0.0, 0.0, 0.0)
         .expect_err("refused");
@@ -235,7 +272,7 @@ fn a_command_that_makes_no_sense_is_a_config_error() {
 
 #[test]
 fn a_piloted_flight_that_comes_down_says_how_fast() {
-    let mut sim = Sim::new(SCENARIO, AIRFRAME, None).expect("starts");
+    let mut sim = Sim::new(SCENARIO, AIRFRAME, None, None).expect("starts");
     assert_eq!(sim.step(8000).expect("finite"), 8000);
     sim.command("angle", 0.0, 0.0, 0.0, -1.0).expect("in range");
     let flown = sim.step(u32::MAX).expect("finite");
@@ -251,7 +288,7 @@ fn a_route_is_flown_like_a_scenario() {
         airframe_file(ROUTE).ok().as_deref(),
         Some("../../airframes/skywalker-x8.toml")
     );
-    let mut sim = Sim::new(ROUTE, X8, None).expect("starts");
+    let mut sim = Sim::new(ROUTE, X8, None, None).expect("starts");
     assert_eq!(sim.length(), 240_000);
     assert_eq!(sim.step(1000).expect("finite"), 1000);
     assert!(!sim.finished());
@@ -264,13 +301,15 @@ fn a_route_is_flown_like_a_scenario() {
     assert_eq!(refused.kind, FailureKind::Simulation);
     assert_eq!(refused.message, "a route cannot be flown by hand yet");
     assert_eq!(sim.touchdown_speed(), None);
-    let wrong = Sim::new(ROUTE, AIRFRAME, None).err().expect("refused");
+    let wrong = Sim::new(ROUTE, AIRFRAME, None, None)
+        .err()
+        .expect("refused");
     assert_eq!(wrong.kind, FailureKind::Config);
 }
 
 #[test]
 fn an_aircraft_is_drawn_with_its_wings_and_surfaces() {
-    let drawing = airframe_drawing(ROUTE, X8).expect("loads");
+    let drawing = airframe_drawing(ROUTE, X8, None).expect("loads");
     let wings = drawing.wings();
     assert_eq!(wings.len(), 4);
     let right = wings.first().expect("a wing");
@@ -317,7 +356,7 @@ fn an_aircraft_is_drawn_with_its_wings_and_surfaces() {
 /// The same numbers as [`SceneDrawing`](mjk_sim::drawing::SceneDrawing), in rows of ten.
 #[test]
 fn what_is_around_a_flight_is_listed() {
-    let crash = scenery(CRASH, X500).expect("loads");
+    let crash = scenery(CRASH, X500, None).expect("loads");
     assert_eq!(crash.kinds(), ["pole", "trunk", "crown", "building"]);
     let solids = crash.solids();
     assert_eq!(solids.len(), 40);
@@ -326,9 +365,9 @@ fn what_is_around_a_flight_is_listed() {
     assert_eq!((crash.load(), crash.rope()), (None, None));
     assert_eq!(crash.battery().map(|sides| sides.len()), Some(3));
     assert!(near(&crash.rise(), &[0.0; 2]));
-    let slung = scenery(SLUNG, X500).expect("loads");
+    let slung = scenery(SLUNG, X500, None).expect("loads");
     assert!(near(&slung.load().expect("a box"), &[0.15, 0.15, 0.1]));
     assert_eq!(slung.rope(), Some(1.5));
     assert!(slung.solids().is_empty());
-    assert!(scenery("kind = 3", X500).is_err());
+    assert!(scenery("kind = 3", X500, None).is_err());
 }

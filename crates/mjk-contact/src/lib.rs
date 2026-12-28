@@ -43,5 +43,5 @@ pub use manifold::{Contact, Feature, Line, MAX_CONTACTS, Manifold, manifold};
 pub use scene::{BodyId, ContactWorld, Material, SceneError, SolveReport, Spring, Touch};
 pub use shape::{Shape, ShapeError};
 pub use sweep::{Impact, impact};
-pub use terrain::{HeightField, TerrainError};
+pub use terrain::{HeightField, Prism, TerrainError};
 pub use tree::{Leaf, MovingTree};

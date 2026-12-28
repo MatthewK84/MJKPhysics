@@ -37,8 +37,9 @@ Here `text`, `resolve` and `draw` stand for the page's own code.
 | `loadEngine(source?)` | the engine, loaded from beside the module or from `source` |
 | `engine.airframeFile(scenario)` | the airframe file the scenario names, relative to the scenario |
 | `engine.airframeName(airframe)` | the name in an airframe file, for a menu |
-| `engine.start(scenario, airframe, seed?)` | a flight at tick 0, in trimmed hover, or trimmed level flight on a route; its random streams start from `seed`, or from the scenario's own if left out |
-| `engine.airframeShape(scenario, airframe)` | the airframe's shape, to draw it |
+| `engine.terrainFile(scenario)` | the [terrain file](terrain.md) the scenario names, relative to the scenario, if it names one |
+| `engine.start(scenario, airframe, seed?, terrain?)` | a flight at tick 0, in trimmed hover, or trimmed level flight on a route; its random streams start from `seed`, or from the scenario's own if left out. `terrain` is what is in the terrain file, as bytes, which a scenario that names one needs, here and below |
+| `engine.airframeShape(scenario, airframe, terrain?)` | the airframe's shape, to draw it |
 | `engine.fields`, `engine.fieldIndex(name)` | the state's field names in order, and one field's place |
 | `flight.step(ticks)` | advances 1 ms a tick, stops at the scenario's end, returns the ticks flown |
 | `flight.state()` | the state now, read in place |

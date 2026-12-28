@@ -21,6 +21,7 @@ use super::inflow::InflowKind;
 use super::obstacle::{Obstacle, ObstacleConfig, obstacles};
 use super::payload::{Payload, PayloadConfig, check_clear};
 use super::rotor_model::needs_oblique;
+use super::terrain::Elevations;
 use super::wind::{Wind, WindConfig};
 use crate::validation::determinism::{MASTER_SEED, PHYSICS_HZ};
 
@@ -434,8 +435,23 @@ impl fmt::Display for Check {
 /// be planned or takes longer than the run, events out of time order or outside the run, an
 /// unusable event, a wind the models refuse, or an assertion with an unusable limit or window.
 pub fn load_scenario(document: &str, text: &str) -> Result<Scenario, EngineError> {
+    load_scenario_over(document, text, None)
+}
+
+/// As [`load_scenario`], over the `terrain` in the file that the scenario names
+/// ([`terrain_file`](super::terrain_file)), if it names one.
+///
+/// # Errors
+///
+/// As [`load_scenario`], and if the scenario names a terrain file and there is no `terrain`, or its
+/// origin is not on it.
+pub fn load_scenario_over(
+    document: &str,
+    text: &str,
+    terrain: Option<&Elevations>,
+) -> Result<Scenario, EngineError> {
     let config: ScenarioConfig = parse_document(document, text, DocumentKind::Scenario)?;
-    config.resolve(document)
+    config.resolve(document, terrain)
 }
 
 impl ScenarioConfig {
@@ -444,7 +460,11 @@ impl ScenarioConfig {
     /// # Errors
     ///
     /// As [`load_scenario`], after parsing.
-    pub fn resolve(&self, document: &str) -> Result<Scenario, EngineError> {
+    pub fn resolve(
+        &self,
+        document: &str,
+        terrain: Option<&Elevations>,
+    ) -> Result<Scenario, EngineError> {
         check_named(document, "name", &self.name)?;
         check_named(document, "airframe", &self.airframe)?;
         let ticks = run_ticks(document, self.duration_s)?;
@@ -452,11 +472,16 @@ impl ScenarioConfig {
         let start_m = Vec3::from_array(self.start_m);
         let steps: Vec<Primitive> = self.mission.iter().map(StepConfig::primitive).collect();
         let ground = self.ground.as_ref();
-        let ground = ground.map(|own| own.resolve(document)).transpose()?;
+        let ground = ground
+            .map(|own| own.resolve(document, terrain))
+            .transpose()?;
         check_standing(document, ground.as_ref(), start_m)?;
         check_above(document, ground.as_ref(), start_m)?;
-        let rise = ground.as_ref().map_or([0.0; 2], |own| own.rise);
-        let trajectory = Trajectory::plan_over(rise, start_m, 0.0, &steps, self.cruise_m_s)
+        let below_m = |[north_m, east_m]: [f64; 2]| {
+            let place_m = Vec3::new(north_m, east_m, 0.0);
+            ground.as_ref().map_or(0.0, |own| own.height_m(place_m))
+        };
+        let trajectory = Trajectory::plan_over(below_m, start_m, 0.0, &steps, self.cruise_m_s)
             .map_err(|error| plan_error(document, &error))?;
         check_long_enough(document, self.duration_s, trajectory.duration_s())?;
         let wind = self

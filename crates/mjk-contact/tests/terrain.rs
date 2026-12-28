@@ -1,6 +1,6 @@
 //! Uneven ground: its height, and that nothing catches on the seams between its triangles.
 
-use mjk_contact::{HeightField, Manifold, Placed, Shape, TerrainError, distance};
+use mjk_contact::{HeightField, Manifold, Placed, Prism, Ray, Shape, TerrainError, distance};
 use mjk_math::{EulerAngles, Part, Rotation, Vec3, World};
 use proptest::prelude::*;
 
@@ -25,7 +25,8 @@ fn ground(height_m: impl Fn(f64, f64) -> f64) -> Result<HeightField, TerrainErro
 }
 
 fn manifolds(ground: &HeightField, shape: &Placed<'_>, margin_m: f64) -> Vec<Manifold> {
-    let found = ground.manifolds(shape, margin_m);
+    let mut room = Prism::default();
+    let found = ground.manifolds(shape, margin_m, &mut room);
     found.map(|(_, manifold)| manifold).collect()
 }
 
@@ -60,22 +61,79 @@ fn a_grid_must_be_whole() {
         Some(TerrainError::Grid { north: 4, east: 0 })
     );
     assert_eq!(
-        refused(1.0, [130, 129], &four),
+        refused(1.0, [2002, 2001], &four),
         Some(TerrainError::Grid {
-            north: 130,
-            east: 129
+            north: 2002,
+            east: 2001
         })
     );
     let wrong = TerrainError::Heights {
         found: 4,
-        points: 16_641,
+        points: 4_004_001,
     };
-    assert_eq!(refused(1.0, [129, 129], &four), Some(wrong));
+    assert_eq!(refused(1.0, [2001, 2001], &four), Some(wrong));
     assert_eq!(
         refused(1.0, [2, 2], &[0.0, 0.0, f64::NAN, 0.0]),
         Some(TerrainError::Height)
     );
     assert_eq!(refused(1.0, [2, 2], &four), None);
+}
+
+/// Ground so steep or so fine that a triangle's normal has no numbers is refused.
+#[test]
+fn a_grid_must_have_normals() {
+    let refused = |spacing_m: f64, heights: [f64; 4]| {
+        HeightField::new(Vec3::zero(), spacing_m, [2, 2], &heights).err()
+    };
+    // The square of 1.2e154 is still a number, and the sum of two of them is not.
+    let steep_m = 0.6e154;
+    let ridge = [-steep_m, steep_m, steep_m, -steep_m];
+    assert_eq!(refused(1.0, ridge), Some(TerrainError::Height));
+    assert_eq!(refused(1.0, ridge.map(|own| 0.5 * own)), None);
+    // Too fine for a level triangle, though not for a steep one.
+    let heights = [0.0, 1e190, 0.0, 1e190];
+    assert_eq!(refused(1e-200, heights), Some(TerrainError::Height));
+}
+
+/// A ray meets the first ground in its way, whichever way it goes.
+#[test]
+fn a_ray_meets_the_first_hill_in_every_direction() -> Result<(), Failure> {
+    // Hills 1 m high at 1 m from the middle to the four sides, and more behind them.
+    let field = ground(|north, east| {
+        if north.abs().max(east.abs()) < 0.9 {
+            0.0
+        } else {
+            1.0
+        }
+    })?;
+    for (north, east) in [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
+        let ray = Ray {
+            origin_m: Vec3::new(0.05, 0.02, -0.5),
+            direction: Vec3::new(north, east, 0.0),
+            // To within the slope of the first hill, so it is in the last of the cells on the way.
+            length_m: 0.9,
+        };
+        let hit = field.ray_cast(&ray).ok_or("a hit")?;
+        // Halfway up the slope between the heights at 0.5 m and at 1 m.
+        assert!((hit.distance_m - 0.75).abs() < 0.06, "{hit:?}");
+        assert!(hit.normal.x * north + hit.normal.y * east < 0.0, "{hit:?}");
+    }
+    Ok(())
+}
+
+/// A ray along a ridge meets the slope on its southern side, always the same one of the two.
+#[test]
+fn a_ray_along_a_ridge_meets_its_southern_side() -> Result<(), Failure> {
+    let ridge = ground(|north, _| 1.0 - north.abs())?;
+    let ray = Ray {
+        origin_m: Vec3::new(0.0, -1.2, -1.5),
+        direction: Vec3::new(0.0, 0.8, 0.6),
+        length_m: 3.0,
+    };
+    let hit = ridge.ray_cast(&ray).ok_or("a hit")?;
+    assert!((hit.distance_m - 0.5 / 0.6).abs() < 1e-9, "{hit:?}");
+    assert!(hit.normal.x < 0.0, "{hit:?}");
+    Ok(())
 }
 
 #[test]
@@ -87,7 +145,7 @@ fn a_refusal_says_what_is_wrong() {
     );
     says(
         TerrainError::Grid { north: 1, east: 4 },
-        "a grid needs 2 points or more each way and at most 16384 cells; found 1 by 4 points",
+        "a grid needs 2 points or more each way and at most 4000000 cells; found 1 by 4 points",
     );
     says(
         TerrainError::Heights {
@@ -274,7 +332,10 @@ fn a_wide_slab_touches_every_triangle_once() -> Result<(), Failure> {
     let flat = HeightField::new(Vec3::zero(), 1.0, [3, 4], &[0.0; 12])?;
     let slab = Shape::cuboid([5.0, 5.0, 0.1])?;
     let above = placed(&slab, Vec3::new(1.0, 1.5, -0.09), Rotation::identity());
-    let numbers = flat.manifolds(&above, 0.0).map(|(number, _)| number);
+    let mut room = Prism::default();
+    let numbers = flat
+        .manifolds(&above, 0.0, &mut room)
+        .map(|(number, _)| number);
     assert_eq!(numbers.collect::<Vec<_>>(), (0..12).collect::<Vec<_>>());
     Ok(())
 }
@@ -395,4 +456,100 @@ fn frame(up: Vec3<World>) -> [[f64; 3]; 3] {
     let y = side / side.norm();
     let x = y.cross(z);
     [[x.x, y.x, z.x], [x.y, y.y, z.y], [x.z, y.z, z.z]]
+}
+
+/// Ground 10 km wide with a height every 10 m, as the import makes it.
+fn wide() -> Result<HeightField, TerrainError> {
+    let heights: Vec<f64> = (0..1001_u32)
+        .flat_map(|row| (0..1001_u32).map(move |column| hill_m(row, column)))
+        .collect();
+    HeightField::new(
+        Vec3::new(-5000.0, -5000.0, 0.0),
+        10.0,
+        [1001, 1001],
+        &heights,
+    )
+}
+
+/// Rough hills: up to 190 m, and no two cells alike.
+fn hill_m(row: u32, column: u32) -> f64 {
+    let (north, east) = (f64::from(row), f64::from(column));
+    100.0 + 60.0 * libm::sin(north / 40.0) * libm::cos(east / 55.0) + 30.0 * libm::sin(north * east)
+}
+
+/// Every height of a large field is where it was given, and none is beyond its edge.
+#[test]
+fn a_large_field_has_its_heights_where_they_were_given() -> Result<(), Failure> {
+    let ground = wide()?;
+    for step in 0..=1000_u32 {
+        let (row, column) = (step, (step * 387) % 1001);
+        let at = |index: u32| 10.0 * f64::from(index) - 5000.0;
+        let height_m = ground.height_m(at(row), at(column)).ok_or("a height")?;
+        assert!(
+            (height_m - hill_m(row, column)).abs() < 1e-9,
+            "{row} {column}"
+        );
+    }
+    assert_eq!(ground.height_m(5000.001, 0.0), None);
+    assert_eq!(ground.height_m(0.0, -5000.001), None);
+    Ok(())
+}
+
+/// A ray over kilometers of hills stops on the ground, and was above it all the way.
+#[test]
+fn a_long_ray_stops_at_the_first_hill() -> Result<(), Failure> {
+    let ground = wide()?;
+    let mut met = 0;
+    for step in 0..64_u32 {
+        let heading = f64::from(step) * std::f64::consts::TAU / 64.0;
+        let fall = 0.02;
+        let direction = Vec3::new(libm::cos(heading), libm::sin(heading), fall);
+        let ray = Ray {
+            origin_m: Vec3::new(3.0, 7.0, -250.0),
+            direction: direction.normalized().ok_or("a direction")?,
+            length_m: 9000.0,
+        };
+        let hit = ground.ray_cast(&ray);
+        let reach_m = hit.map_or(4900.0, |found| found.distance_m);
+        for part in 0..5000_u32 {
+            let point = ray.at_m(reach_m * f64::from(part) / 5000.0);
+            let height_m = ground.height_m(point.x, point.y);
+            assert!(height_m.is_none_or(|height| -point.z - height > -1e-6));
+        }
+        if let Some(found) = hit {
+            let point = ray.at_m(found.distance_m);
+            let height_m = ground.height_m(point.x, point.y).ok_or("a height")?;
+            assert!((-point.z - height_m).abs() < 1e-6);
+            met += 1;
+        }
+    }
+    assert!(met > 32, "{met} rays met the ground");
+    Ok(())
+}
+
+/// A ball on a large field touches it as on a small one cut out of it.
+#[test]
+fn a_large_field_pushes_as_a_small_one_does() -> Result<(), Failure> {
+    let large = wide()?;
+    let ball = Shape::sphere(0.4)?;
+    for step in 0..50_u32 {
+        let (row, column) = (20 * step, 1000 - 20 * step - 1);
+        let corner = |index: u32| 10.0 * f64::from(index) - 5000.0;
+        let heights: Vec<f64> = [(0, 0), (0, 1), (1, 0), (1, 1)]
+            .map(|(up, right)| hill_m(row + up, column + right))
+            .to_vec();
+        let origin = Vec3::new(corner(row), corner(column), 0.0);
+        let small = HeightField::new(origin, 10.0, [2, 2], &heights)?;
+        let (north, east) = (origin.x + 3.0, origin.y + 6.0);
+        let height_m = small.height_m(north, east).ok_or("a height")?;
+        let place = Vec3::new(north, east, -height_m - 0.3);
+        let shape = placed(&ball, place, Rotation::identity());
+        let (one, other) = (
+            manifolds(&large, &shape, 0.01),
+            manifolds(&small, &shape, 0.01),
+        );
+        assert!(!one.is_empty());
+        assert_eq!(one, other);
+    }
+    Ok(())
 }
