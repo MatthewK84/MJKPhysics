@@ -1,6 +1,11 @@
 /** The list of overlays: what is drawn, in which color, how much of it, and at which scale (#41). */
 import { hasWings, rotorsOf } from '../airframe/shape.ts';
 import type { AirframeShape } from '../airframe/shape.ts';
+import { highestOf } from '../loading/highest.ts';
+import type { Loads } from '../loading/loads.ts';
+import { rampTokens } from '../loading/ramp.ts';
+import type { RampName } from '../loading/ramp.ts';
+import { loadScalesOf, MOST_ANGLE_RAD } from '../loading/scales.ts';
 import { button, element, write } from '../page.ts';
 import { reading } from '../plots/plot.ts';
 import { rotorNames } from '../plots/rotor-names.ts';
@@ -14,8 +19,8 @@ import { scalesOf } from './scales.ts';
 const REWRITE_MS = 100;
 const DEGREES = 180 / Math.PI;
 
-/** The number that a key shows, from a row. */
-type Read = (row: Float64Array) => number;
+/** The number that a key shows, from a row or from the loads. */
+type Read = (row: Float64Array, loads: Loads | undefined) => number;
 
 /** One color of an entry. */
 interface Key {
@@ -23,10 +28,15 @@ interface Key {
   /** The design token of its color, without the dashes; none for a symbol. */
   readonly color?: string;
   readonly dashed?: boolean;
+  /** A scale of colors, and the numbers at its ends. */
+  readonly ramp?: { readonly name: RampName; readonly from: string; readonly to: string };
   /** The number that is written, and with how many decimals. */
   readonly read?: Read;
   readonly digits?: number;
 }
+
+/** The overlays that show loads. */
+type LoadName = 'disks' | 'flow' | 'lift' | 'tufts';
 
 /** What an entry says beside its name. */
 interface Entry {
@@ -69,6 +79,35 @@ function surfaceKeys({ surfaces: drawn }: AirframeShape, { surfaces }: Columns):
   });
 }
 
+/** What the engineering view shows: each scale of colors, and the highest number now. */
+function loadEntries(shape: AirframeShape): Pick<Record<OverlayName, Entry>, LoadName> {
+  const { pressurePa, speedMS, liftNM } = loadScalesOf(shape);
+  const most = Math.round(MOST_ANGLE_RAD * DEGREES);
+  const highest = (name: LoadName, digits: number): Key => {
+    const read: Read = (_, loads) => highestOf(name, loads);
+    return { name: 'max', read, digits };
+  };
+  const upTo = (to: number, unit: string): Key => ({
+    name: '',
+    ramp: { name: 'load', from: '0', to: `${String(to)} ${unit}` },
+  });
+  return {
+    disks: { keys: [upTo(pressurePa, 'Pa'), highest('disks', 0)], scale: '' },
+    flow: { keys: [upTo(speedMS, 'm/s'), highest('flow', 1)], scale: '' },
+    lift: {
+      keys: [{ ...highest('lift', 1), color: 'overlay-force' }],
+      scale: scaled(liftNM, 'N/m'),
+    },
+    tufts: {
+      keys: [
+        { name: '', ramp: { name: 'angle', from: `−${String(most)}`, to: `${String(most)}°` } },
+        highest('tufts', 1),
+      ],
+      scale: '',
+    },
+  };
+}
+
 function entriesFor(shape: AirframeShape, columns: Columns): Record<OverlayName, Entry> {
   const scales = scalesOf(shape);
   const axes = ['roll', 'pitch', 'yaw'];
@@ -104,7 +143,21 @@ function entriesFor(shape: AirframeShape, columns: Columns): Record<OverlayName,
       ],
       scale: '',
     },
+    ...loadEntries(shape),
   };
+}
+
+/** The colors of a scale side by side. */
+function colorsOf(name: RampName): HTMLElement {
+  const scale = document.createElement('i');
+  scale.className = 'scale-key';
+  const colors = rampTokens(name).map((token) => {
+    const color = document.createElement('i');
+    color.style.setProperty('--line', `var(--${token})`);
+    return color;
+  });
+  scale.append(...colors);
+  return scale;
 }
 
 export class Menu {
@@ -125,7 +178,9 @@ export class Menu {
 
   /** Lists what a vehicle of `shape` has, whose rows have these `fields`. */
   begin(shape: AirframeShape, fields: readonly string[]): void {
-    element('overlay-surfaces-row').hidden = !hasWings(shape);
+    for (const name of ['surfaces', 'lift', 'tufts']) {
+      element(`overlay-${name}-row`).hidden = !hasWings(shape);
+    }
     const entries = entriesFor(shape, columnsOf(fields, rotorsOf(shape).length));
     this.#readouts = OVERLAYS.flatMap((name) => {
       const { keys, scale } = entries[name];
@@ -144,18 +199,18 @@ export class Menu {
     }
   }
 
-  /** Writes the values in `row`, in the picture at `nowMs`. */
-  show(nowMs: number, row: Float64Array): void {
+  /** Writes the values in `row` and `loads`, in the picture at `nowMs`. */
+  show(nowMs: number, row: Float64Array, loads: Loads | undefined): void {
     if (nowMs - this.#writtenMs < REWRITE_MS) {
       return;
     }
     this.#writtenMs = nowMs;
     for (const { place, read, digits } of this.#readouts) {
-      write(place, reading(read(row), digits));
+      write(place, reading(read(row, loads), digits));
     }
   }
 
-  #key({ name, color, dashed, read, digits }: Key): { part: HTMLElement; readout?: Readout } {
+  #key({ name, color, dashed, ramp, read, digits }: Key): { part: HTMLElement; readout?: Readout } {
     const part = document.createElement('span');
     part.className = 'key';
     if (color !== undefined) {
@@ -163,6 +218,9 @@ export class Menu {
       line.className = dashed === true ? 'line-key dashed' : 'line-key';
       line.style.setProperty('--line', `var(--${color})`);
       part.append(line);
+    }
+    if (ramp !== undefined) {
+      part.append(ramp.from, colorsOf(ramp.name), ramp.to);
     }
     part.append(name);
     if (read === undefined) {

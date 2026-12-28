@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { PilotCommand } from '../../src/engine.ts';
+import type { Loads } from '../../src/loading/loads.ts';
 import { LiveFlight } from '../../src/physics/live-flight.ts';
 import type { Steered } from '../../src/physics/live-flight.ts';
 import type { EndedMessage, StateMessage } from '../../src/physics/messages.ts';
@@ -29,6 +30,7 @@ function notebook(): Steered {
     },
     state: (): Float64Array => Float64Array.of(tick / 1000),
     telemetry: (): Float64Array => Float64Array.of(-tick),
+    loading: (): Loads => ({ rotors: [], wing: { widthM: tick, strips: [] } }),
     finished: () => tick === LENGTH,
     stateHash: () => [...notes, `end ${String(tick)}`].join(' '),
     runLog: () => `log of ${notes.join(' ')}`,
@@ -225,4 +227,22 @@ void test('a pause that comes after the end leaves the end as it is', () => {
   assert.equal(bench.said.at(-1)?.kind, 'ended');
   bench.live.pause();
   assert.equal(bench.said.at(-1)?.kind, 'ended');
+});
+
+void test('loads come with each state while they are wanted, and at once where the flight stands', () => {
+  const bench = new Bench();
+  bench.live.step(4);
+  assert.ok(!('loads' in bench.last));
+  const before = bench.said.length;
+  bench.live.sendLoads(true);
+  assert.equal(bench.said.length, before + 1);
+  bench.live.step(3);
+  const [first, second] = bench.said
+    .slice(before)
+    .map((message) => (message.kind === 'state' ? message.loads : undefined));
+  assert.deepEqual(first, { timeMs: 4, loads: { rotors: [], wing: { widthM: 4, strips: [] } } });
+  assert.equal(second?.timeMs, 7);
+  bench.live.sendLoads(false);
+  bench.live.step(1);
+  assert.ok(!('loads' in bench.last));
 });

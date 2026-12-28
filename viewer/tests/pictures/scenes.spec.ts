@@ -21,6 +21,7 @@ const SCENES = {
   free: 'scenario=square&at=2.5&camera=free',
   x8: 'scenario=fixed-wing/x8-rectangle&at=5',
   overlays: 'scenario=square&at=21.2&camera=orbit&overlays=all',
+  disks: 'scenario=x500-hover&at=8.9&camera=orbit&overlays=disks,flow',
   obstacles: 'scenario=x500-crash&at=4&camera=observer',
   wreck: 'scenario=x500-crash&at=11&camera=orbit',
   'slung-load': 'scenario=x500-slung-load&at=2.2',
@@ -40,6 +41,7 @@ for (const [name, query] of Object.entries(SCENES)) {
 const CLOSE = {
   aerosonde: 'scenario=fixed-wing/aerosonde-speeds&at=5',
   elevons: 'scenario=fixed-wing/x8-rectangle&at=33.7&overlays=surfaces',
+  loads: 'scenario=fixed-wing/x8-rectangle&at=33.7&overlays=disks,flow,lift,tufts',
 } as const;
 
 for (const [name, query] of Object.entries(CLOSE)) {

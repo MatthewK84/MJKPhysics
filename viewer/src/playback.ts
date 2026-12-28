@@ -4,12 +4,18 @@
  * The delay is one update, so that the moment to draw normally has a row on each side. If the worker
  * is late, the vehicle waits at the latest row; it is never drawn where it has not been.
  */
+import type { Loads } from './loading/loads.ts';
 import { poseAt, poseLayout, readPose } from './interpolate.ts';
 import type { Pose, PoseLayout } from './interpolate.ts';
-import type { ReadyMessage, StateMessage } from './physics/messages.ts';
+import type { ReadyMessage, StateMessage, TimedLoads } from './physics/messages.ts';
 import { UPDATE_MS } from './physics/pacer.ts';
 import type { FlightClock } from './physics/pacer.ts';
 import { History } from './time/history.ts';
+
+/** So many moments' loads are kept: what is shown lags what is flown by one update. */
+const LOADS_KEPT = 16;
+/** Loads farther than this from the moment shown say nothing about it, in milliseconds of flight. */
+const LOADS_NEAR_MS = 100;
 
 /** In slow motion a row can be late by the tick that it waited for. */
 function delayMs(speed: number): number {
@@ -25,6 +31,8 @@ export class Playback {
   #flownMs = 0;
   /** The moment to show while the user looks for one. */
   #soughtMs: number | undefined;
+  #loads: readonly TimedLoads[] = [];
+  #heard = 0;
 
   constructor({ fields, lengthMs }: Pick<ReadyMessage, 'fields' | 'lengthMs'>) {
     this.#layout = poseLayout(fields);
@@ -37,15 +45,25 @@ export class Playback {
     return this.#flownMs;
   }
 
+  /** How often loads have come. */
+  get loadsHeard(): number {
+    return this.#heard;
+  }
+
   /** True while the flight's time goes on. */
   get running(): boolean {
     return this.#clock.speed > 0;
   }
 
   /** Takes what the worker has flown. */
-  receive({ rows, clock, flownMs }: Omit<StateMessage, 'kind'>): void {
+  receive({ rows, clock, flownMs, loads }: Omit<StateMessage, 'kind'>): void {
     if (flownMs < this.#flownMs) {
       this.history.cut(flownMs);
+      this.#loads = this.#loads.filter(({ timeMs }) => timeMs <= flownMs);
+    }
+    if (loads !== undefined) {
+      this.#loads = [...this.#loads, loads].slice(-LOADS_KEPT);
+      this.#heard += 1;
     }
     this.history.add(rows);
     const time = rows[rows.length - this.history.width + this.#layout.time] ?? 0;
@@ -69,6 +87,20 @@ export class Playback {
     const running = flightMs + (nowMs - atMs) * speed - delayMs(speed);
     const time = speed === 0 ? flightMs : running;
     return this.#soughtMs ?? Math.min(Math.max(time, 0), this.#latestMs);
+  }
+
+  /** What the rotors and the wing carry about `timeMs`, if the worker was asked for it then. */
+  loadsAt(timeMs: number): Loads | undefined {
+    let nearest: TimedLoads | undefined;
+    let apart = LOADS_NEAR_MS;
+    for (const loads of this.#loads) {
+      const own = Math.abs(loads.timeMs - timeMs);
+      if (own <= apart) {
+        nearest = loads;
+        apart = own;
+      }
+    }
+    return nearest?.loads;
   }
 
   /** The pose at `timeMs`; none before the first row. */

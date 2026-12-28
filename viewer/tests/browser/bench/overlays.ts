@@ -2,7 +2,7 @@
  * Draws the debug overlays alone and measures them, for overlays.spec.ts (#41).
  *
  * `?measure=arrows` finds each arrow in pictures of a made-up row, whose forces don't add up, through
- * an ordinary lens and a fisheye. `?measure=cost` times all overlays over a real flight. The answer is
+ * an ordinary lens and a fisheye. `?measure=cost&overlays=disks,flow` times those over a real flight. The answer is
  * JSON in `#result`.
  */
 import { Color, PerspectiveCamera, Scene } from 'three/webgpu';
@@ -18,7 +18,7 @@ import { startRenderer } from '../../../src/outdoors.ts';
 import { Overlays } from '../../../src/overlays.ts';
 import { Figure } from '../../../src/overlays/figure.ts';
 import type { Moment } from '../../../src/overlays/figure.ts';
-import { OVERLAYS } from '../../../src/overlays/names.ts';
+import { overlaysCalled } from '../../../src/overlays/names.ts';
 import type { OverlayName } from '../../../src/overlays/names.ts';
 import { paletteFor } from '../../../src/overlays/palette.ts';
 import { USUAL_TIER, qualityOf } from '../../../src/quality/tiers.ts';
@@ -38,6 +38,8 @@ const EXPOSURE = exposure({ aperture: 13, shutterS: 1 / 125, iso: 100 });
 const WARM_UP = 20;
 /** Levels of red, green or blue that a point may be from a color to count as painted with it. */
 const SAME = 6;
+/** The made-up moment has none. */
+const NO_LOADS = { rotors: 1, rings: 1, sectors: 1, strips: 1 };
 const LENSES = [
   { bend: 0, fovDeg: 60 },
   { bend: 1, fovDeg: 60 },
@@ -134,7 +136,7 @@ async function findArrows(
   const row = madeUpRow(fields);
   history.add(row);
   const palette = paletteFor(EXPOSURE, 4);
-  const figure = new Figure(shape, fields, history.slots, palette);
+  const figure = new Figure(shape, { fields, slots: history.slots, loading: NO_LOADS }, palette);
   stage.scene.add(figure.group);
   const views: ArrowView[] = [];
   for (const lens of LENSES) {
@@ -143,6 +145,7 @@ async function findArrows(
       row,
       pose: POSE,
       history,
+      loads: undefined,
       flightMs: 0,
       perPixel: (2 * shown) / HEIGHT,
     };
@@ -156,13 +159,13 @@ async function findArrows(
   return views;
 }
 
-/** Shows every overlay over the flight, and draws them and nothing else. */
-async function time(renderer: WebGPURenderer): Promise<OverlayCost> {
-  const { playback, fields, shape } = await flown();
+/** Shows the overlays in `on` over the flight, and draws them and nothing else. */
+async function time(renderer: WebGPURenderer, on: readonly OverlayName[]): Promise<OverlayCost> {
+  const { playback, fields, shape, loading, loads } = await flown();
   const { history } = playback;
-  const overlays = new Overlays(EXPOSURE, OVERLAYS);
+  const overlays = new Overlays(EXPOSURE, on);
   document.querySelector<HTMLButtonElement>('#overlays')?.click();
-  overlays.begin(shape, fields, history.slots);
+  overlays.begin(shape, { fields, slots: history.slots, loading });
   // As the instruments' bench has it: without a graphics card, filling a large picture keeps the
   // processor busy. What is timed here does not depend on how many points the picture has.
   renderer.setSize(480, 270, false);
@@ -179,7 +182,14 @@ async function time(renderer: WebGPURenderer): Promise<OverlayCost> {
     const [north, east, down] = pose.position;
     camera.position.set(east, -down, -north + AWAY_M);
     const started = performance.now();
-    overlays.frame(nowMs, { row, pose, history, flightMs, perPixel: 0.001 });
+    overlays.frame(nowMs, {
+      row,
+      pose,
+      history,
+      loads: loads[picture],
+      flightMs,
+      perPixel: 0.001,
+    });
     const updated = performance.now();
     // Every other picture is empty: the difference is what the overlays add.
     overlays.group.visible = picture % 2 === 0;
@@ -203,8 +213,9 @@ async function measure(): Promise<readonly ArrowView[] | OverlayCost> {
     timing: false,
   });
   renderer.toneMappingExposure = EXPOSURE;
-  if (new URLSearchParams(location.search).get('measure') === 'cost') {
-    return time(renderer);
+  const query = new URLSearchParams(location.search);
+  if (query.get('measure') === 'cost') {
+    return time(renderer, overlaysCalled(query.get('overlays')));
   }
   const { shape, fields } = await flown();
   return findArrows(renderer, shape, fields);

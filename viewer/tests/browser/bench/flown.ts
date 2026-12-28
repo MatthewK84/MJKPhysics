@@ -5,6 +5,7 @@ import '../../../src/styles/shell.css';
 import type { AirframeShape } from '../../../src/airframe/shape.ts';
 import { loadEngine } from '../../../src/engine.ts';
 import type { Flight } from '../../../src/engine.ts';
+import type { Loads, LoadingShape } from '../../../src/loading/loads.ts';
 import { builtInFiles } from '../../../src/physics/library.ts';
 import { LiveFlight } from '../../../src/physics/live-flight.ts';
 import { airframeText, scenarioText } from '../../../src/physics/scenario-files.ts';
@@ -22,6 +23,9 @@ export interface Flown {
   readonly playback: Playback;
   readonly fields: readonly string[];
   readonly shape: AirframeShape;
+  readonly loading: LoadingShape;
+  /** What the rotors carry in each picture. */
+  readonly loads: readonly Loads[];
 }
 
 /** Puts the page's markup beside the result. */
@@ -39,17 +43,24 @@ export async function flown(): Promise<Flown> {
   const airframe = airframeText(files, SCENARIO, engine.airframeFile(scenario));
   const fields = [...engine.fields, ...engine.telemetryFields];
   const playback = new Playback({ fields, lengthMs: 60_000 });
+  const loads: Loads[] = [];
   const flight = new LiveFlight({
     start: (): Flight => engine.start(scenario, airframe),
     nowMs: (): number => performance.now(),
     send: (message): void => {
       if (message.kind === 'state') {
         playback.receive(message);
+        loads.push(...(message.loads === undefined ? [] : [message.loads.loads]));
       }
     },
   });
-  flight.step(FROM_MS + PICTURES * PICTURE_MS);
-  return { playback, fields, shape: engine.airframeShape(scenario, airframe) };
+  flight.step(FROM_MS);
+  flight.sendLoads(true);
+  for (let picture = 0; picture < PICTURES; picture += 1) {
+    flight.step(Math.ceil(PICTURE_MS));
+  }
+  const shape = engine.airframeShape(scenario, airframe);
+  return { playback, fields, shape, loading: engine.loadingShape, loads };
 }
 
 /** The mean and the extremes of what pictures took. */

@@ -3,16 +3,24 @@
  *
  * Needs `npm run build`, and `cargo build -p mjk-cli --release --locked`.
  */
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 import { frameOf, lensRadius, straightness } from '../../src/cameras/lens.ts';
+import { OVERLAYS } from '../../src/overlays/names.ts';
+import type { OverlayName } from '../../src/overlays/names.ts';
 import { settled } from '../settled.ts';
 import { ARROWS_PICTURE as PICTURE, AWAY_M } from './bench/results.ts';
 import type { ArrowView, OverlayCost } from './bench/results.ts';
 import { measured } from './measured.ts';
 
 const LARGE = { width: 1920, height: 1080 };
+
+/** The four of the engineering view (#68). */
+const ENGINEERING: readonly OverlayName[] = ['disks', 'flow', 'lift', 'tufts'];
 
 type Point = readonly [right: number, up: number];
 
@@ -113,16 +121,21 @@ test("every arrow shows the engine's own numbers, where either lens puts them", 
   }
 });
 
-test('all overlays take less than 1 ms of a picture at 1080p', async ({ page }) => {
-  await page.setViewportSize(LARGE);
-  const cost = await measured(page, 'measure=cost', 'overlays');
-  expect(isCost(cost)).toBe(true);
-  if (isCost(cost)) {
-    test.info().annotations.push({ type: 'cost', description: JSON.stringify(cost) });
-    const { update, drawn, empty } = cost;
-    expect(update.meanMs + drawn.meanMs - empty.meanMs).toBeLessThan(1);
-  }
-});
+for (const [what, mostMs, names] of [
+  ['the engineering view takes', 2, ENGINEERING],
+  ['all other overlays take', 1, OVERLAYS.filter((name) => !ENGINEERING.includes(name))],
+] as const) {
+  test(`${what} less than ${String(mostMs)} ms of a picture at 1080p`, async ({ page }) => {
+    await page.setViewportSize(LARGE);
+    const cost = await measured(page, `measure=cost&overlays=${names.join()}`, 'overlays');
+    expect(isCost(cost)).toBe(true);
+    if (isCost(cost)) {
+      test.info().annotations.push({ type: 'cost', description: JSON.stringify(cost) });
+      const { update, drawn, empty } = cost;
+      expect(update.meanMs + drawn.meanMs - empty.meanMs).toBeLessThan(mostMs);
+    }
+  });
+}
 
 test('the list turns overlays on and off, and says what the engine has', async ({ page }) => {
   // At a higher quality no two pictures are the same: edges are smoothed over many.
@@ -154,6 +167,40 @@ test('the list turns overlays on and off, and says what the engine has', async (
   await expect.poll(() => listed(page, 'thrust')).toMatch(/^FR \d\.\d\d RL \d\.\d\d FL/);
   await expect(page.locator('#overlay-thrust-scale')).toHaveText('20 N');
   await expect.poll(() => listed(page, 'centers')).toBe('CGCP');
+});
+
+/** The highest number at `atS` in the columns called `kind` of the loading that the command line logs. */
+function highestLogged(scenario: string, kind: string, atS: number): number {
+  const root = fileURLToPath(new URL('../../../', import.meta.url));
+  const text = execFileSync(
+    `${root}target/release/mjk`,
+    ['run', `${root}scenarios/${scenario}.toml`, '--loading', '-'],
+    { encoding: 'utf8', maxBuffer: 2 ** 28 },
+  );
+  const [names = [], ...rows] = text
+    .trimEnd()
+    .split('\n')
+    .map((line) => line.split(','));
+  const row = rows.find(([time]) => Math.abs(Number(time) - atS) < 1e-6) ?? [];
+  const own = row.filter((_, column) => names[column]?.startsWith(kind));
+  return Math.max(...own.map(Number));
+}
+
+test("the engineering view's numbers are those of the engine's log", async ({ page }) => {
+  const scenario = 'fixed-wing/aerosonde-speeds';
+  await page.goto(
+    `?scenario=${scenario}&at=12&graphics=webgl2&overlays=lift,tufts&instruments=off&quality=low`,
+  );
+  await settled(page);
+  await page.keyboard.press('o');
+  const lift = highestLogged(scenario, 'wing_lift_', 12);
+  const angle = (highestLogged(scenario, 'wing_alpha_', 12) * 180) / Math.PI;
+  expect(lift).toBeGreaterThan(20);
+  await expect.poll(() => listed(page, 'lift')).toBe(`max ${lift.toFixed(1)}`);
+  await expect.poll(() => listed(page, 'tufts')).toBe(`−15 15°max ${angle.toFixed(1)}`);
+  // The worker is asked for the loads only while they are shown, also where the flight stands.
+  await page.getByRole('button', { name: 'Thrust over the disks' }).click();
+  await expect.poll(() => listed(page, 'disks')).toMatch(/^0 200 Pamax [1-9]\d*$/);
 });
 
 test('what a vehicle does not have is a dash', async ({ page }) => {

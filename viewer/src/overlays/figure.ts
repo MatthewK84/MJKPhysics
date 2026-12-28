@@ -12,6 +12,8 @@ import type { AirframeShape } from '../airframe/shape.ts';
 import { toRenderAttitude, toRenderPosition } from '../frames.ts';
 import type { NedVector } from '../frames.ts';
 import type { Pose } from '../interpolate.ts';
+import { LoadFigure } from '../loading/figure.ts';
+import type { Loads, LoadingShape } from '../loading/loads.ts';
 import { rotorNames } from '../plots/rotor-names.ts';
 import type { History } from '../time/history.ts';
 import { Arrows } from './arrows.ts';
@@ -39,6 +41,8 @@ export interface Moment {
   readonly row: Float64Array;
   readonly pose: Pose;
   readonly history: History;
+  /** What the rotors and the wing carry; undefined while the page has not asked or not heard. */
+  readonly loads: Loads | undefined;
   readonly flightMs: number;
   /** The height of a point of the page, 1 m from the camera. */
   readonly perPixel: number;
@@ -200,6 +204,14 @@ function centersOf({ centerOfPressure }: AirframeShape): readonly Center[] {
     : [mass, { place: centerOfPressure, marks: [pressureSymbol(), label('CP', 'right')] }];
 }
 
+/** What a flight's rows and loads look like. */
+export interface Layout {
+  readonly fields: readonly string[];
+  /** The most rows there will be. */
+  readonly slots: number;
+  readonly loading: LoadingShape;
+}
+
 export class Figure {
   readonly group = new Group();
   readonly #spanM: number;
@@ -210,11 +222,12 @@ export class Figure {
   readonly #centers: readonly Center[];
   readonly #flown: Trail;
   readonly #told: Trail;
+  readonly #loads: LoadFigure;
   readonly #place = new Vector3();
   readonly #attitude = new Quaternion();
 
-  /** For a vehicle of `shape`, whose rows have these `fields`, and `slots` of them at most. */
-  constructor(shape: AirframeShape, fields: readonly string[], slots: number, palette: Palette) {
+  /** For a vehicle of `shape`, whose flight is laid out as `layout`. */
+  constructor(shape: AirframeShape, { fields, slots, loading }: Layout, palette: Palette) {
     this.#spanM = spanM(shape);
     this.#columns = columnsOf(fields, rotorsOf(shape).length);
     const parts: Parts = { shape, columns: this.#columns, palette };
@@ -226,19 +239,23 @@ export class Figure {
     const { place, target } = this.#columns;
     this.#flown = new Trail(slots, place, { ...line, dashM: undefined });
     this.#told = new Trail(slots, target, { ...line, dashM: DASH * this.#spanM });
-    this.group.add(this.#flown.group, this.#told.group, this.#arrows.group, this.#marks.mesh);
+    const { exposure, force, ink } = palette;
+    this.#loads = new LoadFigure(shape, loading, { exposure, force, edge: ink.paper });
+    const lines = [this.#flown.group, this.#told.group, this.#loads.group];
+    this.group.add(...lines, this.#arrows.group, this.#marks.mesh);
     this.group.visible = false;
   }
 
   /** Shows the overlays in `on` at one moment. */
   show(on: ReadonlySet<OverlayName>, moment: Moment): void {
-    const { pose, row, history, flightMs, perPixel } = moment;
+    const { pose, row, history, loads, flightMs, perPixel } = moment;
     this.group.visible = on.size > 0;
     if (on.size === 0) {
       return;
     }
     this.#place.set(...toRenderPosition(pose.position));
     this.#attitude.set(...toRenderAttitude(pose.attitude));
+    this.#loads.show(on, loads, { place: this.#place, attitude: this.#attitude });
     this.#marks.begin(perPixel);
     this.#showArrows(on, row);
     if (on.has('centers')) {
@@ -259,6 +276,7 @@ export class Figure {
     this.group.removeFromParent();
     this.#flown.dispose();
     this.#told.dispose();
+    this.#loads.dispose();
     this.#arrows.dispose();
     this.#marks.dispose();
   }

@@ -48,7 +48,7 @@ async function sendHills(engine: Engine): Promise<void> {
 }
 
 /** Starts what the page asks for, and tells the page what will fly. */
-async function fly({ scenario: name, seed, pauseAtS }: FlyMessage): Promise<LiveFlight> {
+async function fly({ scenario: name, seed, pauseAtS, loads }: FlyMessage): Promise<LiveFlight> {
   const engine = await loadEngine();
   const files = builtInFiles();
   send({ kind: 'library', library: scenariosByAircraft(files, engine) });
@@ -67,9 +67,10 @@ async function fly({ scenario: name, seed, pauseAtS }: FlyMessage): Promise<Live
     seed: first.seed(),
     airframe: engine.airframeShape(scenario, airframe, terrain),
     scenery,
+    loading: engine.loadingShape,
   });
   first.dispose();
-  const live = new LiveFlight({ start, nowMs, send });
+  const live = new LiveFlight({ start, nowMs, send, loads: loads === true });
   if (pauseAtS === undefined) {
     live.resume();
   } else {
@@ -102,6 +103,9 @@ function obey(live: LiveFlight, message: Exclude<PageMessage, FlyMessage>): void
       break;
     case 'command':
       live.command(message.command);
+      break;
+    case 'loads':
+      live.sendLoads(message.wanted);
       break;
     case 'end':
       live.end();

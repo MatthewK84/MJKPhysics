@@ -1,6 +1,7 @@
 /** What the page and the physics worker say to each other. */
 import type { AirframeShape } from '../airframe/shape.ts';
 import type { PilotCommand } from '../engine.ts';
+import type { Loads, LoadingShape } from '../loading/loads.ts';
 import type { SceneryShape } from '../scenery/shape.ts';
 import type { Landscape } from '../terrain/land.ts';
 import type { FlightClock } from './pacer.ts';
@@ -14,6 +15,8 @@ export interface FlyMessage {
   readonly seed?: bigint;
   /** Fly to this many seconds at once, show that moment and stand still. If absent, fly on. */
   readonly pauseAtS?: number;
+  /** Send the loads of the rotors and the wing too, from the start. */
+  readonly loads?: boolean;
 }
 
 /** From the page: stand still, or go on. */
@@ -50,6 +53,12 @@ export interface EndMessage {
   readonly kind: 'end';
 }
 
+/** From the page: send the loads of the rotors and the wing with each state from now on, or no more. */
+export interface LoadsMessage {
+  readonly kind: 'loads';
+  readonly wanted: boolean;
+}
+
 /** From the page. */
 export type PageMessage =
   | FlyMessage
@@ -58,6 +67,7 @@ export type PageMessage =
   | SpeedMessage
   | SeekMessage
   | CommandMessage
+  | LoadsMessage
   | EndMessage;
 
 /** Every scenario there is to choose from. It comes first, so that one that is not there can be replaced. */
@@ -76,12 +86,20 @@ export interface ReadyMessage {
   readonly seed: bigint;
   readonly airframe: AirframeShape;
   readonly scenery: SceneryShape;
+  /** How the loads are laid out. */
+  readonly loading: LoadingShape;
 }
 
 /** The hills around a flight over even ground, or why there are none. They come some time after it starts. */
 export interface HillsMessage {
   readonly kind: 'hills';
   readonly hills: Landscape | { readonly missing: string };
+}
+
+/** What the rotors and the wing carry at `timeMs` of the flight. */
+export interface TimedLoads {
+  readonly timeMs: number;
+  readonly loads: Loads;
 }
 
 /** What was flown since the last one. The worker gives its buffer away, so nothing is copied twice. */
@@ -93,6 +111,8 @@ export interface StateMessage {
   readonly clock: FlightClock;
   /** How much of the flight there is to go back and forth in. */
   readonly flownMs: number;
+  /** At the last row, if the page wants them. */
+  readonly loads?: TimedLoads;
 }
 
 /** What is left of a flight that a pilot flew. */
