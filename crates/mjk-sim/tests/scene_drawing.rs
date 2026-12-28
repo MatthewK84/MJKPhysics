@@ -2,8 +2,8 @@
 //! numbers that move them.
 
 use mjk_math::{Vec3, World};
-use mjk_sim::config::{Airframe, load_airframe, load_scenario};
-use mjk_sim::drawing::{DrawnSolid, SceneDrawing, SolidKind};
+use mjk_sim::config::{Airframe, Elevations, load_airframe, load_scenario};
+use mjk_sim::drawing::{DrawnSolid, SceneDrawing, SolidKind, TerrainDrawing};
 use mjk_sim::flyable::{AnySession, Flyable};
 use mjk_sim::scenario::Session;
 use mjk_sim::snapshot::fields;
@@ -13,6 +13,9 @@ const X500: &str = include_str!("../../../airframes/holybro-x500-v2.toml");
 const X8: &str = include_str!("../../../airframes/skywalker-x8.toml");
 const CRASH: &str = include_str!("../../../scenarios/x500-crash.toml");
 const SLOPE: &str = include_str!("../../../scenarios/x500-slope.toml");
+const HILLSIDE: &str = include_str!("../../../scenarios/x500-hillside.toml");
+const FOOTHILLS: &str = include_str!("../../../scenarios/fixed-wing/x8-foothills.toml");
+const HILLS: &[u8] = include_bytes!("../../../terrain/boulder-foothills.terrain");
 const SLUNG: &str = include_str!("../../../scenarios/x500-slung-load.toml");
 const HAND_LAUNCH: &str = include_str!("../../../scenarios/fixed-wing/x8-hand-launch.toml");
 const ROUTE: &str = include_str!("../../../scenarios/fixed-wing/x8-rectangle.toml");
@@ -216,5 +219,27 @@ fn a_route_has_no_loose_things() -> Result<(), Failure> {
     let (shift, rest) = around.split_at(3);
     assert!(shift.iter().all(|value| value.to_bits() == 0));
     assert!(rest.iter().all(|value| value.is_nan()));
+    Ok(())
+}
+
+/// The ground under a flight is drawn from the heights that it touches, for both kinds of flight.
+#[test]
+fn uneven_ground_is_drawn_as_it_is_touched() -> Result<(), Failure> {
+    let hills = Elevations::read("hills", HILLS)?;
+    for (text, airframe_text, origin_m) in [
+        (HILLSIDE, X500, [3000.0, 4600.0]),
+        (FOOTHILLS, X8, [5400.0, 4500.0]),
+    ] {
+        let flyable = Flyable::load_over("scene.toml", text, Some(&hills))?;
+        let drawn = SceneDrawing::new(&flyable, &airframe(airframe_text)?);
+        let field = hills
+            .around(origin_m)
+            .ok_or("the origin is on the ground")?;
+        assert_eq!(drawn.terrain, Some(TerrainDrawing::from(&field)));
+        assert_eq!(field.points(), [1001, 1001]);
+        let start_m = field.height_m(0.0, 0.0);
+        assert!(start_m.is_some_and(|height_m| height_m.abs() < 1e-9));
+    }
+    assert_eq!(scene(SLOPE, X500)?.terrain, None);
     Ok(())
 }

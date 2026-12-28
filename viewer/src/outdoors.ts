@@ -1,5 +1,5 @@
 /** The outdoors around a flight: sun, sky, ground and markers, seen through a camera's settings. */
-import { densityFogFactor, fog } from 'three/tsl';
+import { exp, float, fog, positionView } from 'three/tsl';
 import {
   CustomToneMapping,
   Group,
@@ -11,7 +11,7 @@ import {
 
 import type { RenderVector } from './frames.ts';
 import { toRenderPosition } from './frames.ts';
-import { buildGround } from './ground/ground.ts';
+import { Ground } from './ground/ground.ts';
 import { exposure } from './light/camera.ts';
 import type { Daylight } from './light/presets.ts';
 import { buildSunlight } from './light/shadows.ts';
@@ -19,13 +19,13 @@ import type { Sunlight } from './light/shadows.ts';
 import { buildMarkers } from './markers.ts';
 import { developed } from './picture/film.ts';
 import type { Quality } from './quality/tiers.ts';
-import type { Rise } from './scenery/shape.ts';
 import { Air, ClearSky } from './sky/clear-sky.ts';
 import { SkyDome } from './sky/dome.ts';
+import type { Rise } from './terrain/land.ts';
 import { sceneColor } from './tokens.ts';
 
 /** How far one sees on a clear day, in meters: dark things there keep 2% of their contrast. */
-const VISIBILITY_M = 10_000;
+const VISIBILITY_M = 40_000;
 
 /** The direction of the sun on the screen's axes, of length 1. */
 export function sunDirection({ altitudeDeg, azimuthDeg }: Daylight): RenderVector {
@@ -61,6 +61,8 @@ export async function startRenderer(
     antialias: quality.edges === 'samples',
     forceWebGL: forceWebGl2,
     trackTimestamp: timing,
+    // Hills 10 km away and a rotor blade 1 cm away need more digits where it is far.
+    reversedDepthBuffer: true,
   });
   await renderer.init();
   renderer.library.addToneMapping(developed, CustomToneMapping);
@@ -75,13 +77,12 @@ export async function startRenderer(
 export interface Outdoors {
   readonly scene: Scene;
   readonly sunlight: Sunlight;
-  /** The ground and the markers on it. */
-  readonly ground: Group;
-  /** Loads the ground's photos. Until then it is drawn plain. */
-  readonly detail: () => Promise<void>;
+  readonly ground: Ground;
+  /** What stands on the apron. */
+  readonly markers: Group;
 }
 
-/** Tilts `ground` about the start so that it rises as `rise` says. */
+/** Tilts what stands on the `ground` about the start so that it rises as `rise` says. */
 export function tilt(ground: Group, { north, east }: Rise): void {
   const up = new Vector3(...toRenderPosition([0 - north, 0 - east, -1])).normalize();
   ground.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), up);
@@ -102,11 +103,19 @@ export function buildOutdoors(
   const scene = new Scene();
   // Flights stay over the apron, so its concrete is what lights a vehicle from below.
   scene.environment = dome.light(renderer, concrete);
-  scene.fogNode = fog(dome.haze, densityFogFactor(Math.sqrt(-Math.log(0.02)) / VISIBILITY_M));
-  const ground = new Group();
-  const [grass, soil, asphalt] = [sceneColor('grass'), sceneColor('soil'), sceneColor('asphalt')];
-  const land = buildGround({ grass, soil, concrete, asphalt, paint }, quality.ground);
-  ground.add(land.mesh, buildMarkers(sceneColor('marker'), paint));
-  scene.add(dome.build(), sunlight.lamp, sunlight.lamp.target, ground);
-  return { scene, sunlight, ground, detail: land.detail };
+  const clear = exp(positionView.length().mul(Math.log(0.02) / VISIBILITY_M));
+  scene.fogNode = fog(dome.haze, float(1).sub(clear));
+  const colors = {
+    grass: sceneColor('grass'),
+    soil: sceneColor('soil'),
+    forest: sceneColor('forest'),
+    rock: sceneColor('rock'),
+    concrete,
+    asphalt: sceneColor('asphalt'),
+    paint,
+  };
+  const ground = new Ground(colors, quality.ground);
+  const markers = buildMarkers(sceneColor('marker'), paint);
+  scene.add(dome.build(), sunlight.lamp, sunlight.lamp.target, ground.mesh, markers);
+  return { scene, sunlight, ground, markers };
 }

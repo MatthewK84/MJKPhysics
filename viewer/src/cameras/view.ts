@@ -1,6 +1,8 @@
 /** What a camera sees of a flight, and what it needs to know to see it (#38). */
 import { Matrix4, Quaternion, Vector3 } from 'three/webgpu';
 
+import type { GroundHeight } from '../terrain/land.ts';
+
 /** Where a camera is, how it is turned, and how much it sees. On the screen's axes. */
 export interface View {
   readonly position: Vector3;
@@ -21,6 +23,8 @@ export interface Subject {
   readonly spanM: number;
   /** Where a camera is mounted, from the center of mass, on the vehicle's own axes. */
   readonly mount: Vector3;
+  /** How high the ground is around it. */
+  readonly groundM: GroundHeight;
 }
 
 /** What a person does to the camera during one picture. */
@@ -66,8 +70,9 @@ export function lookingAt(from: Vector3, target: Vector3): Quaternion {
 const LOWEST_M = 0.05;
 
 /** `position`, or just above the ground if it is lower. */
-export function aboveGround(position: Vector3): Vector3 {
-  return new Vector3(position.x, Math.max(position.y, LOWEST_M), position.z);
+export function aboveGround(position: Vector3, groundM: GroundHeight): Vector3 {
+  const lowest = groundM(-position.z, position.x) + LOWEST_M;
+  return new Vector3(position.x, Math.max(position.y, lowest), position.z);
 }
 
 /** An ordinary lens that sees 45 degrees from bottom to top. */

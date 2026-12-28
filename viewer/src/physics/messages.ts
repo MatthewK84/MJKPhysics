@@ -2,6 +2,7 @@
 import type { AirframeShape } from '../airframe/shape.ts';
 import type { PilotCommand } from '../engine.ts';
 import type { SceneryShape } from '../scenery/shape.ts';
+import type { Landscape } from '../terrain/land.ts';
 import type { FlightClock } from './pacer.ts';
 import type { AircraftScenarios } from './scenario-files.ts';
 
@@ -77,6 +78,12 @@ export interface ReadyMessage {
   readonly scenery: SceneryShape;
 }
 
+/** The hills around a flight over even ground, or why there are none. They come some time after it starts. */
+export interface HillsMessage {
+  readonly kind: 'hills';
+  readonly hills: Landscape | { readonly missing: string };
+}
+
 /** What was flown since the last one. The worker gives its buffer away, so nothing is copied twice. */
 export interface StateMessage {
   readonly kind: 'state';
@@ -115,4 +122,4 @@ export interface FailedMessage {
 
 /** From the worker. */
 export type WorkerMessage =
-  LibraryMessage | ReadyMessage | StateMessage | EndedMessage | FailedMessage;
+  LibraryMessage | ReadyMessage | HillsMessage | StateMessage | EndedMessage | FailedMessage;

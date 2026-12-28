@@ -1,6 +1,7 @@
 /** Reads what is around a flight out of the engine's memory into plain objects a worker can send. */
 import { oneOf, rows, vector } from '../airframe/read-drawing.ts';
-import type { Scenery } from '../wasm/mjk_wasm.js';
+import type { Landscape } from '../terrain/land.ts';
+import type { Landscape as EngineLandscape, Scenery } from '../wasm/mjk_wasm.js';
 import type { SceneryShape, Solid, SolidKind } from './shape.ts';
 
 const KINDS: readonly SolidKind[] = ['building', 'pole', 'trunk', 'crown', 'net'];
@@ -17,9 +18,24 @@ function solid(kind: string, row: readonly number[]): Solid {
   };
 }
 
+/** Reads `landscape` and frees its memory in the engine. */
+export function readLandscape(landscape: EngineLandscape): Landscape {
+  const { southwest, spacing: spacingM, points, heights } = landscape;
+  landscape.free();
+  const [north = 0, east = 0] = southwest;
+  const [toNorth = 0, toEast = 0] = points;
+  return {
+    southwest: [north, east],
+    spacingM,
+    points: [toNorth, toEast],
+    heightsM: Float32Array.from(heights),
+  };
+}
+
 /** Reads `scenery` and frees its memory in the engine. */
 export function readScenery(scenery: Scenery): SceneryShape {
   const { kinds, solids, load, rope: ropeM, battery, rise } = scenery;
+  const terrain = scenery.take_terrain();
   scenery.free();
   const numbers = rows(solids, NUMBERS_OF_A_SOLID);
   const [north = 0, east = 0] = rise;
@@ -29,5 +45,6 @@ export function readScenery(scenery: Scenery): SceneryShape {
     ...(ropeM === undefined ? {} : { ropeM }),
     ...(battery === undefined ? {} : { battery: vector(battery) }),
     rise: { north, east },
+    ...(terrain === undefined ? {} : { terrain: readLandscape(terrain) }),
   };
 }

@@ -326,7 +326,8 @@ cargo run -p mjk-cli --release -- run scenarios/fixed-wing/x8-rectangle.toml
 ```
 
 The [viewer](https://matthewk84.github.io/MJKPhysics/viewer.html) draws the same flight, with the
-elevons moving as simulated: add `?scenario=fixed-wing/x8-rectangle` to its address.
+elevons moving as simulated: add `?scenario=fixed-wing/x8-rectangle` to its address. With
+`?scenario=fixed-wing/x8-foothills` it flies over real hills in Colorado.
 
 Check crate layering, equation citations and the Power of Ten rules:
 

@@ -56,12 +56,22 @@ export function scenariosByAircraft(
     .sort((a, b) => a.aircraft.localeCompare(b.aircraft, 'en'));
 }
 
-/** The text of the airframe file at `relative`, the path that `scenario` gives from its own folder. */
-export function airframeText(files: Files, scenario: string, relative: string): string {
+/** The file at `relative`, the path that `scenario` gives from its own folder; `kind` is for the error. */
+function named(files: Files, scenario: string, relative: string, kind: string): string {
   const { pathname } = new URL(relative, `file://${FOLDER}${scenario}`);
   const text = Object.hasOwn(files, pathname) ? files[pathname] : undefined;
   if (text === undefined) {
-    throw new Error(`The scenario's airframe file, ${relative}, is not built into the page.`);
+    throw new Error(`The scenario's ${kind} file, ${relative}, is not built into the page.`);
   }
   return text;
+}
+
+/** The text of the airframe file at `relative`, the path that `scenario` gives from its own folder. */
+export function airframeText(files: Files, scenario: string, relative: string): string {
+  return named(files, scenario, relative, 'airframe');
+}
+
+/** The address of the terrain file at `relative`, as `airframeText`. */
+export function terrainAddress(files: Files, scenario: string, relative: string): string {
+  return named(files, scenario, relative, 'terrain');
 }

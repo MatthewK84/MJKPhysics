@@ -1,0 +1,40 @@
+# The Skywalker X8 flies a round of 5 km over the foothills near Boulder, Colorado (#62): along the ridge above the
+# town, 85 m or more over the ground, which rises by 200 m below it.
+schema_version = 1
+kind = "route"
+name = "x8-foothills"
+airframe = "../../airframes/skywalker-x8.toml"
+duration_s = 280.0
+start_m = [0.0, 0.0, -120.0]
+airspeed_m_s = 18.0
+
+[ground]
+friction = 0.6
+
+[ground.terrain]
+file = "../../terrain/boulder-foothills.terrain"
+origin_m = [5400.0, 4500.0]
+
+[[route]]
+waypoint = { position_m = [0.0, -600.0, -180.0] }
+
+[[route]]
+waypoint = { position_m = [-1200.0, -700.0, -220.0] }
+
+[[route]]
+waypoint = { position_m = [-2000.0, -300.0, -180.0] }
+
+[[route]]
+waypoint = { position_m = [-1200.0, 100.0, -140.0] }
+
+[[route]]
+return_to_launch = { radius_m = 70.0 }
+
+[[assertions]]
+cross_track = { max_m = 3.5 }
+
+[[assertions]]
+height = { max_m = 1.2 }
+
+[[assertions]]
+airspeed = { max_m_s = 0.3 }

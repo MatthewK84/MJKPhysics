@@ -94,6 +94,31 @@ export class FuselageDrawing {
 }
 
 /**
+ * Uneven ground.
+ */
+export class Landscape {
+    private constructor();
+    free(): void;
+    [Symbol.dispose](): void;
+    /**
+     * The heights above the start, in rows from the south, each from west to east.
+     */
+    readonly heights: Float64Array;
+    /**
+     * How many heights there are to the north and to the east.
+     */
+    readonly points: Uint32Array;
+    /**
+     * The southwest corner, north and east of the start.
+     */
+    readonly southwest: Float64Array;
+    /**
+     * The distance between two heights.
+     */
+    readonly spacing: number;
+}
+
+/**
  * A propeller, and the rotors that carry one.
  */
 export class PropellerDrawing {
@@ -155,6 +180,10 @@ export class Scenery {
     private constructor();
     free(): void;
     [Symbol.dispose](): void;
+    /**
+     * The ground, if it is uneven. The second call has none: its heights take 8 MB.
+     */
+    take_terrain(): Landscape | undefined;
     /**
      * The sides of the battery that can come off.
      */
@@ -359,6 +388,16 @@ export function airframe_file(scenario_toml: string): string;
 export function airframe_name(airframe_toml: string): string;
 
 /**
+ * The ground in the contents of a `terrain` file, with the start on it, `north_m` and `east_m` of its
+ * southwest corner: what a flight over flat ground sees in the distance.
+ *
+ * # Errors
+ *
+ * Throws a `ConfigError` if it is no terrain file, or the start is not on it.
+ */
+export function landscape(terrain: Uint8Array | number[], north_m: number, east_m: number): Landscape;
+
+/**
  * What is around a flight, from the text of its file and of the airframe file it names.
  *
  * # Errors
@@ -388,6 +427,7 @@ export interface InitOutput {
     readonly memory: WebAssembly.Memory;
     readonly __wbg_airframedrawing_free: (a: number, b: number) => void;
     readonly __wbg_fuselagedrawing_free: (a: number, b: number) => void;
+    readonly __wbg_landscape_free: (a: number, b: number) => void;
     readonly __wbg_propellerdrawing_free: (a: number, b: number) => void;
     readonly __wbg_rotordrawing_free: (a: number, b: number) => void;
     readonly __wbg_scenery_free: (a: number, b: number) => void;
@@ -416,6 +456,11 @@ export interface InitOutput {
     readonly airframedrawing_surfaces: (a: number) => [number, number];
     readonly airframedrawing_wings: (a: number) => [number, number];
     readonly fuselagedrawing_sections: (a: number) => [number, number];
+    readonly landscape: (a: number, b: number, c: number, d: number) => [number, number, number];
+    readonly landscape_heights: (a: number) => [number, number];
+    readonly landscape_points: (a: number) => [number, number];
+    readonly landscape_southwest: (a: number) => [number, number];
+    readonly landscape_spacing: (a: number) => number;
     readonly propellerdrawing_blades: (a: number) => number;
     readonly propellerdrawing_radius: (a: number) => number;
     readonly propellerdrawing_rotors: (a: number) => [number, number];
@@ -432,6 +477,7 @@ export interface InitOutput {
     readonly scenery_rise: (a: number) => [number, number];
     readonly scenery_rope: (a: number) => [number, number];
     readonly scenery_solids: (a: number) => [number, number];
+    readonly scenery_take_terrain: (a: number) => number;
     readonly sim_command: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly sim_finished: (a: number) => number;
     readonly sim_length: (a: number) => number;

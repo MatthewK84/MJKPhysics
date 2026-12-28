@@ -7,6 +7,7 @@
  * `?measure=lens` through a fisheye (#38), and `?measure=outside&picture=` tries a model whose picture is outside it. The answer is JSON in `#result`.
  */
 import {
+  Color,
   LinearToneMapping,
   Mesh,
   MeshPhysicalNodeMaterial,
@@ -121,6 +122,7 @@ async function modeledVehicle(contents: TestModel): Promise<Vehicle> {
 /** Draws the scene in a frame of its own: three.js looks at lights and shadows once a frame. */
 async function draw({ renderer, outdoors, camera }: Bench): Promise<void> {
   await new Promise(requestAnimationFrame);
+  outdoors.ground.look(camera);
   renderer.render(outdoors.scene, camera);
 }
 
@@ -281,10 +283,14 @@ async function lensViews({ renderer, outdoors, camera }: Bench): Promise<LensVie
   // Partly blurred blades, bent by the rolling shutter, show if their rows go wrong.
   const turns = MIXED_TURNS.map((rotor) => ({ ...rotor, speedRadS: 600 }));
   turn(turns, { openS: 1 / 2000, readoutS: 1 / 50 });
+  // Something behind the horizon, for this page does not draw the sky.
+  Object.assign(outdoors.scene, { background: new Color(0.5, 0.6, 0.7) });
   outdoors.scene.add(group);
   camera.position.set(0.8, 2.6, 1.4);
   camera.lookAt(group.position);
-  return measureLens(renderer, outdoors.scene, camera);
+  return measureLens(renderer, outdoors.scene, camera, () => {
+    outdoors.ground.look(camera);
+  });
 }
 
 /** What the viewer says to a model with a picture at `pictureUrl`, outside its file. */

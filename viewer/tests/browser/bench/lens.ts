@@ -48,7 +48,12 @@ interface Room {
 /** The lens alone, with smooth edges and nothing else. */
 const LENS_ONLY = { edges: 'samples', occlusionSamples: 0, glare: false } as const;
 
-function drawingOf(renderer: WebGPURenderer, scene: Scene, camera: PerspectiveCamera): Draw {
+function drawingOf(
+  renderer: WebGPURenderer,
+  scene: Scene,
+  camera: PerspectiveCamera,
+  look: () => void,
+): Draw {
   const picture = new PicturePipeline(renderer, scene, camera, LENS_ONLY);
   return async (lens): Promise<void> => {
     await new Promise(requestAnimationFrame);
@@ -56,6 +61,7 @@ function drawingOf(renderer: WebGPURenderer, scene: Scene, camera: PerspectiveCa
     const see = (fovDeg: number): void => {
       Object.assign(camera, { fov: fovDeg });
       camera.updateProjectionMatrix();
+      look();
     };
     picture.render(lens, see);
     see(seen);
@@ -65,7 +71,7 @@ function drawingOf(renderer: WebGPURenderer, scene: Scene, camera: PerspectiveCa
 function roomOf(renderer: WebGPURenderer): Room {
   const scene = new Scene();
   const camera = new PerspectiveCamera(45, WIDTH / HEIGHT, 0.1, 100);
-  return { scene, draw: drawingOf(renderer, scene, camera) };
+  return { scene, draw: drawingOf(renderer, scene, camera, () => undefined) };
 }
 
 function ballAt(angleDeg: number, directionDeg: number): Mesh {
@@ -137,15 +143,19 @@ async function measureSky(
   });
 }
 
-/** Measures three lenses, and compares drawing `scene` in one step and in two. */
+/**
+ * Measures three lenses, and compares drawing `scene` in one step and in two. `look` chooses what of the
+ * ground is drawn, each time the camera sees more or less.
+ */
 export async function measureLens(
   renderer: WebGPURenderer,
   scene: Scene,
   camera: PerspectiveCamera,
+  look: () => void,
 ): Promise<LensViews> {
   // The camera's own film has more contrast, in which the same edges differ more.
   Object.assign(renderer, { toneMapping: AgXToneMapping });
-  const draw = drawingOf(renderer, scene, camera);
+  const draw = drawingOf(renderer, scene, camera, look);
   const drawn = async (bend: number): Promise<Uint8ClampedArray> => {
     await draw({ bend, fovDeg: camera.fov });
     return levels(renderer.domElement);

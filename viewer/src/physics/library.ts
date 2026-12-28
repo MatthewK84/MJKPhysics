@@ -18,15 +18,28 @@ const AIRFRAMES = import.meta.glob<string>('../../../airframes/*.toml', {
   eager: true,
 });
 
+/** Terrain files are too big to build in: these are their addresses. */
+const TERRAINS = import.meta.glob<string>('../../../terrain/*.terrain', {
+  query: '?url',
+  import: 'default',
+  eager: true,
+});
+
 /** From this file to the repository's root. */
 const TO_ROOT = '../../..';
 
+function fromRoot(found: Readonly<Record<string, string>>): Files {
+  return Object.fromEntries(
+    Object.entries(found).map(([path, text]) => [path.slice(TO_ROOT.length), text]),
+  );
+}
+
 /** Every scenario and airframe file, by path from the repository's root. */
 export function builtInFiles(): Files {
-  return Object.fromEntries(
-    Object.entries({ ...SCENARIOS, ...AIRFRAMES }).map(([path, text]) => [
-      path.slice(TO_ROOT.length),
-      text,
-    ]),
-  );
+  return fromRoot({ ...SCENARIOS, ...AIRFRAMES });
+}
+
+/** The address of every terrain file, by path from the repository's root. */
+export function terrainAddresses(): Files {
+  return fromRoot(TERRAINS);
 }

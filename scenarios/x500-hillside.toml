@@ -1,0 +1,39 @@
+# The Holybro X500 V2 flies up a hillside in the foothills near Boulder, Colorado, and lands on it (#62): 300 m to
+# the west and 41 m up, over ground measured from the air. It lands on a slope of 10° on its springy legs.
+schema_version = 1
+kind = "scenario"
+name = "x500-hillside"
+airframe = "../airframes/holybro-x500-v2.toml"
+rotor_model = "coefficients"
+duration_s = 75.0
+start_m = [0.0, 0.0, -1.0]
+cruise_m_s = 8.0
+
+[ground]
+friction = 0.6
+
+[ground.terrain]
+file = "../terrain/boulder-foothills.terrain"
+origin_m = [3000.0, 4600.0]
+
+[[mission]]
+takeoff = { altitude_m = 12.0 }
+
+[[mission]]
+waypoint = { position_m = [20.0, -150.0, -34.0], stop = false }
+
+[[mission]]
+waypoint = { position_m = [0.0, -300.0, -47.0], stop = true }
+
+[[mission]]
+land = {}
+
+[[assertions]]
+tilt = { max_deg = 12.0 }
+
+# At rest on the hillside, where it came down.
+[[assertions]]
+tilt = { max_deg = 9.9, from_s = 70.0 }
+
+[[assertions]]
+position = { at_m = [0.0, -299.9, -41.518], max_m = 0.05, from_s = 70.0 }

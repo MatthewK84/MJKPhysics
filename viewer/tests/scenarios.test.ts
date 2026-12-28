@@ -6,24 +6,14 @@
  */
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 
-import { loadEngine } from '../src/engine.ts';
-import type { Engine, Flight } from '../src/engine.ts';
+import type { Flight } from '../src/engine.ts';
 import { describeDifference, firstDifference } from './compare.ts';
 import type { Trace } from './compare.ts';
+import { EXAMPLES, ROOT, engine, example } from './examples.ts';
 
-const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const SCENARIOS = path.join(ROOT, 'scenarios');
-const names = readdirSync(SCENARIOS, { recursive: true, encoding: 'utf8' }).filter((name) =>
-  name.endsWith('.toml'),
-);
-const engine: Engine = await loadEngine(
-  readFileSync(path.join(ROOT, 'viewer/src/wasm/mjk_wasm_bg.wasm')),
-);
 /** The state's and the telemetry's fields. */
 const FIELDS = [...engine.fields, ...engine.telemetryFields];
 /** Entries in a row: the fingerprint and the fields. */
@@ -64,19 +54,14 @@ function flyInWebAssembly(flight: Flight, most: number): Trace {
 }
 
 void test('there are scenarios to fly', () => {
-  assert.ok(names.length > 0);
+  assert.ok(EXAMPLES.length > 0);
 });
 
-for (const name of names) {
+for (const name of EXAMPLES) {
   void test(`${name} is the same flight natively and in WebAssembly, at every tick`, () => {
-    const file = path.join(SCENARIOS, name);
-    const scenario = readFileSync(file, 'utf8');
-    const airframe = readFileSync(
-      path.join(path.dirname(file), engine.airframeFile(scenario)),
-      'utf8',
-    );
+    const { file, scenario, airframe, terrain } = example(name);
     const native = flyNatively(file);
-    const flight = engine.start(scenario, airframe);
+    const flight = engine.start(scenario, airframe, undefined, terrain);
     // Room for one row more than the native flight has, so a longer one shows.
     const browser = flyInWebAssembly(flight, native.length / WIDTH + 1);
     flight.dispose();

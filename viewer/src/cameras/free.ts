@@ -44,13 +44,13 @@ export const free: CameraKind<Free> = {
     return startAt(position, lookingAt(position, place));
   },
   startFrom: ({ position, attitude }: View) => startAt(position, attitude),
-  step: (state, { steering: { drag, move }, dtS }) => {
+  step: (state, { subject, steering: { drag, move }, dtS }) => {
     const [right, up, ahead] = move;
     const way = new Vector3(right, 0, -ahead).applyQuaternion(attitudeOf(state));
     way.y += up;
     // Two keys at once are no faster than one.
     const step = way.clampLength(0, 1).multiplyScalar(SPEED_M_S * Math.min(dtS, LONGEST_STEP_S));
-    const goal = aboveGround(state.goal.clone().add(step));
+    const goal = aboveGround(state.goal.clone().add(step), subject.groundM);
     const pitch = state.pitchRad + drag[1];
     return {
       spring: pointSpringStep(state.spring, state.goal, goal, RATE, dtS),

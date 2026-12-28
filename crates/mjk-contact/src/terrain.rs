@@ -426,6 +426,31 @@ impl HeightField {
             })
     }
 
+    /// The southwest corner of the map: north and east of the world's origin, m.
+    #[must_use]
+    pub const fn southwest_m(&self) -> [f64; 2] {
+        [self.origin_m.x, self.origin_m.y]
+    }
+
+    /// The distance between two heights, m.
+    #[must_use]
+    pub const fn spacing_m(&self) -> f64 {
+        self.spacing_m
+    }
+
+    /// How many heights there are to the north and to the east.
+    #[must_use]
+    pub const fn points(&self) -> [usize; 2] {
+        [self.north, self.east]
+    }
+
+    /// The heights, m above the world's origin, in rows from the south, each from west to east.
+    pub fn heights_m(&self) -> impl Iterator<Item = f64> {
+        self.heights_m
+            .iter()
+            .map(|height_m| height_m - self.origin_m.z)
+    }
+
     /// The ground's height at a point of the map, m above the world's origin; none beyond the
     /// grid.
     #[must_use]

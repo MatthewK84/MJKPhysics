@@ -7,13 +7,15 @@
  */
 import { readDrawing } from './airframe/read-drawing.ts';
 import type { AirframeShape } from './airframe/shape.ts';
-import { readScenery } from './scenery/read-scenery.ts';
+import { readLandscape, readScenery } from './scenery/read-scenery.ts';
 import type { SceneryShape } from './scenery/shape.ts';
+import type { Landscape } from './terrain/land.ts';
 import init, {
   Sim,
   airframe_drawing,
   airframe_file,
   airframe_name,
+  landscape,
   scenery,
   snapshot_fields,
   telemetry_fields,
@@ -245,6 +247,15 @@ export class Engine {
   airframeShape(scenarioToml: string, airframeToml: string, terrain?: Uint8Array): AirframeShape {
     try {
       return readDrawing(airframe_drawing(scenarioToml, airframeToml, terrain));
+    } catch (error) {
+      throw converted(error);
+    }
+  }
+
+  /** The ground in a terrain file, with the start at a place north and east of its southwest corner. */
+  landscape(terrain: Uint8Array, [north, east]: readonly [number, number]): Landscape {
+    try {
+      return readLandscape(landscape(terrain, north, east));
     } catch (error) {
       throw converted(error);
     }

@@ -1,11 +1,12 @@
 # The ground
 
-The ground is grass, worn down to soil in places, with a concrete apron at the start and an asphalt runway. Photos
-of real ground give its patterns. `viewer/src/ground/` draws it.
+The ground is grass, worn down to soil in places, with woods and rock on the [hills](hills.md). A flight over even
+ground starts on a concrete apron beside an asphalt runway. Photos of real ground give the patterns.
+`viewer/src/ground/` draws it.
 
 ## Photos
 
-The four photos are by [ambientCG](https://ambientcg.com), which gives them to the public domain (CC0 1.0). Each
+The five photos are by [ambientCG](https://ambientcg.com), which gives them to the public domain (CC0 1.0). Each
 is drawn at its true size.
 
 | Material | Photo | One photo covers |
@@ -14,12 +15,13 @@ is drawn at its true size.
 | Soil | [Ground106](https://ambientcg.com/view?id=Ground106) | 2.5 m |
 | Concrete | [Concrete046](https://ambientcg.com/view?id=Concrete046) | 2.4 m |
 | Asphalt | [Asphalt020L](https://ambientcg.com/view?id=Asphalt020L) | 4.6 m |
+| Rock | [Rock030](https://ambientcg.com/view?id=Rock030) | 6 m |
 
 A photo gives the pattern of the color, which way each bit of the surface faces, and how rough it is. It does not
 give the mean color: that is the page's own, `--scene-grass` and the like in `viewer/src/styles/tokens.css`. So
 the ground reflects the light that [Daylight](daylight.md) reckons with, whatever the photo.
 
-They take 2.3 MB, and the first picture does not wait for them. Until they arrive the ground is drawn plain. If
+They take 3.3 MB, and the first picture does not wait for them. Until they arrive the ground is drawn plain. If
 they can't be loaded it stays plain, and the page says so beside **Graphics**.
 
 ## Hiding the repeats
@@ -39,6 +41,19 @@ exact share of the point that each covers. So an edge is crisp from near and ste
 material.
 
 The grass is worn along the edges of what is paved, and in patches.
+
+## On the hills
+
+How steep the ground is decides what covers it:
+
+| Rise | Cover |
+|---|---|
+| up to 10% | grass |
+| from 10% to 30% | more and more of it wooded, in patches |
+| from 70% to 105% | more and more rock |
+
+The woods are a dark green on the ground, not trees, which is what they look like from a kilometer away. Their edges
+and the rock's are ragged, from the same noise as the patches.
 
 ## What a level changes
 

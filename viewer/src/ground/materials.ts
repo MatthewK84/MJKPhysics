@@ -1,5 +1,5 @@
 /**
- * What the ground is made of: four photographed materials (#62).
+ * What the ground is made of: five photographed materials (#62).
  *
  * The photos are by ambientCG, given to the public domain (CC0). A photo gives the pattern and how rough
  * it is; the page's own token gives the mean color, so the ground reflects as much light as before.
@@ -18,7 +18,7 @@ export interface GroundMaterial {
 }
 
 /** The materials in the order of their layers. */
-export const LAYERS = ['grass', 'soil', 'concrete', 'asphalt'] as const;
+export const LAYERS = ['grass', 'soil', 'concrete', 'asphalt', 'rock'] as const;
 
 export type Layer = (typeof LAYERS)[number];
 
@@ -50,6 +50,12 @@ export const MATERIALS: Readonly<Record<Layer, GroundMaterial>> = {
     sizeM: 4.6,
     mean: [0.156, 0.159, 0.145],
     roughness: [0.4, 1],
+  },
+  rock: {
+    source: 'Rock030',
+    sizeM: 6,
+    mean: [0.084, 0.078, 0.066],
+    roughness: [0.5, 1],
   },
 };
 

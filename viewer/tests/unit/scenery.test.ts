@@ -17,6 +17,7 @@ import type { SceneryShape, Solid, SolidKind } from '../../src/scenery/shape.ts'
 import { GRAY } from '../drawn.ts';
 
 const LEVEL = { north: 0, east: 0 };
+const flat = (): number => 0;
 const BARE: SceneryShape = { solids: [], rise: LEVEL };
 const gray = new Color(0.5, 0.5, 0.5);
 const OBSTACLES = { building: gray, pole: gray, trunk: gray, crown: gray, net: gray };
@@ -135,9 +136,9 @@ void test('a taut rope is straight, and a slack one as long as it is', () => {
     [0, 0.6, -4.2],
   ];
   assert.ok(top !== undefined && end !== undefined);
-  const taut = ropeCurve([top, end], 1, LEVEL);
+  const taut = ropeCurve([top, end], 1, flat);
   assert.ok(Math.abs(drop(taut) - 1) < 1e-12);
-  const slack = ropeCurve([top, end], 1.5, LEVEL);
+  const slack = ropeCurve([top, end], 1.5, flat);
   assert.ok(Math.abs(drop(slack) - 1.5) < 1e-4, String(drop(slack)));
   assert.deepEqual([slack[0], slack.at(-1)], [top, end]);
   assert.ok(Math.max(...slack.map(([, , down]) => down)) > -4.2, 'it hangs below its ends');
@@ -148,9 +149,9 @@ void test('a slack rope lies on the ground, level or not', () => {
     [0, 0, -0.2],
     [1, 0, -0.3],
   ] as const;
-  const level = ropeCurve(ends, 3, LEVEL);
+  const level = ropeCurve(ends, 3, flat);
   assert.equal(Math.max(...level.map(([, , down]) => down)), 0);
-  const uphill = ropeCurve(ends, 3, { north: 0.2, east: 0 });
+  const uphill = ropeCurve(ends, 3, (north) => 0.2 * north);
   assert.ok(uphill.every(([north, , down]) => down <= -0.2 * north));
   assert.ok(uphill.some(([north, , down]) => north > 0.3 && down === -0.2 * north));
 });
@@ -161,7 +162,7 @@ function loose(given: Partial<Loose>): Loose {
 }
 
 void test('a load hangs on its rope, and neither is drawn without one', () => {
-  const things = buildLoose(AIRFRAME, { ...BARE, load: [0.3, 0.2, 0.1], ropeM: 1 }, LOOSE);
+  const things = buildLoose(AIRFRAME, { ...BARE, load: [0.3, 0.2, 0.1], ropeM: 1 }, LOOSE, flat);
   const [rope, load] = [named(things.group, 'rope'), named(things.group, 'load')];
   things.show(loose({}));
   assert.deepEqual([rope.visible, load.visible], [false, false]);
@@ -182,7 +183,7 @@ void test('a load hangs on its rope, and neither is drawn without one', () => {
   const [least, most] = extent(rope);
   assert.deepEqual([least?.[1], most?.[1]], [4, 5]);
   // A load without a size is a ball.
-  const point = buildLoose(AIRFRAME, { ...BARE, ropeM: 1 }, LOOSE);
+  const point = buildLoose(AIRFRAME, { ...BARE, ropeM: 1 }, LOOSE, flat);
   assert.deepEqual(extent(named(point.group, 'load'))[1], [0.05, 0.05, 0.05]);
 });
 
@@ -196,7 +197,7 @@ function scaleAt(mesh: Object3D, place: number): number {
 
 void test('a propeller that comes off is drawn where it is, and no longer on its motor', () => {
   const vehicle = buildAirframe(AIRFRAME, GRAY);
-  const things = buildLoose(AIRFRAME, { ...BARE, battery: [0.1, 0.05, 0.03] }, LOOSE);
+  const things = buildLoose(AIRFRAME, { ...BARE, battery: [0.1, 0.05, 0.03] }, LOOSE, flat);
   const at = { position: [4, 0, -1], attitude: [1, 0, 0, 0] } as const;
   const turns: readonly RotorTurn[] = [
     { angleRad: 0, speedRadS: 0, isBare: false },
@@ -222,7 +223,7 @@ void test('a propeller that comes off is drawn where it is, and no longer on its
 
 void test('a battery that comes off leaves its place', () => {
   const vehicle = buildAirframe(AIRFRAME, GRAY);
-  const things = buildLoose(AIRFRAME, { ...BARE, battery: [0.1, 0.05, 0.03] }, LOOSE);
+  const things = buildLoose(AIRFRAME, { ...BARE, battery: [0.1, 0.05, 0.03] }, LOOSE, flat);
   const [fixed, free] = [named(vehicle.group, 'battery'), named(things.group, 'loose-battery')];
   vehicle.holdBattery(false);
   things.show(
@@ -239,7 +240,10 @@ void test('a battery that comes off leaves its place', () => {
   });
   vehicle.holdBattery(true);
   assert.equal(fixed.visible, true);
-  assert.equal(buildLoose(AIRFRAME, BARE, LOOSE).group.getObjectByName('loose-battery'), undefined);
+  assert.equal(
+    buildLoose(AIRFRAME, BARE, LOOSE, flat).group.getObjectByName('loose-battery'),
+    undefined,
+  );
 });
 
 void test('a slope rises to where it leads, about the start', () => {

@@ -29,11 +29,16 @@ import type { LooseColors, LooseThings } from './scenery/loose.ts';
 import { buildObstacles } from './scenery/obstacles.ts';
 import type { ObstacleColors } from './scenery/obstacles.ts';
 import type { SceneryShape } from './scenery/shape.ts';
+import { Land, clearing } from './terrain/land.ts';
+import type { Landscape, Rise } from './terrain/land.ts';
 
 /** Until the engine says what flies, the cameras stand as for a vehicle of this span. */
 const USUAL_SPAN_M = 0.76;
 /** Nearer than this the usual vehicle is not drawn, in meters. A smaller one is drawn from nearer. */
 const NEAR_M = 0.05;
+
+/** The ground ends before this, in meters. */
+const FAR_M = 60_000;
 
 /** The colors of what is around a flight. */
 export type SceneryColors = ObstacleColors & LooseColors;
@@ -60,7 +65,7 @@ export interface PictureSize {
 export class FlightScene {
   readonly #renderer: WebGPURenderer;
   readonly #canvas: HTMLCanvasElement;
-  readonly #camera = new PerspectiveCamera(45, 1, NEAR_M, 6000);
+  readonly #camera = new PerspectiveCamera(45, 1, NEAR_M, FAR_M);
   readonly #outdoors: Outdoors;
   readonly #shutter: Shutter;
   readonly #input: CameraInput;
@@ -74,9 +79,11 @@ export class FlightScene {
     attitude: new Quaternion(),
     spanM: USUAL_SPAN_M,
     mount: new Vector3(),
+    groundM: (north, east) => this.#outdoors.ground.land.heightM(north, east),
   };
   #vehicle: Vehicle | undefined;
   #loose: LooseThings | undefined;
+  #rise: Rise = { north: 0, east: 0 };
   /** When the picture before was shown, in milliseconds; none before the first pose. */
   #shownMs: number | undefined;
 
@@ -131,7 +138,7 @@ export class FlightScene {
 
   /** Loads what the scene is drawn without at first: the photos of the ground. */
   async detail(): Promise<void> {
-    await this.#outdoors.detail();
+    await this.#outdoors.ground.detail();
   }
 
   /** The camera in use. */
@@ -176,10 +183,19 @@ export class FlightScene {
 
   /** Puts what is around a flight of `shape` in the scene: obstacles, and what moves on its own. */
   furnish(shape: AirframeShape, scenery: SceneryShape, colors: SceneryColors): void {
-    const { scene, ground } = this.#outdoors;
-    tilt(ground, scenery.rise);
-    this.#loose = buildLoose(shape, scenery, colors);
+    const { scene, ground, markers } = this.#outdoors;
+    const { rise, terrain } = scenery;
+    tilt(markers, rise);
+    markers.visible = terrain === undefined;
+    ground.show(terrain === undefined ? clearing(rise) : new Land(terrain), terrain === undefined);
+    this.#rise = rise;
+    this.#loose = buildLoose(shape, scenery, colors, this.#subject.groundM);
     scene.add(buildObstacles(scenery, colors), this.#loose.group);
+  }
+
+  /** Has `hills` around a flight over even ground. */
+  surround(hills: Landscape): void {
+    this.#outdoors.ground.show(clearing(this.#rise, hills), true);
   }
 
   /** Puts `group` in the scene: drawings that are no part of the world. */
@@ -234,6 +250,7 @@ export class FlightScene {
     this.#camera.quaternion.copy(view.attitude);
     this.#picture.render(view, (fovDeg) => {
       this.#widen(fovDeg);
+      this.#outdoors.ground.look(this.#camera);
     });
   }
 

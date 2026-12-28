@@ -20,6 +20,11 @@ const GLARE_WEIGHTS = 1 + 0.8 + 0.6 + 0.4 + 0.2;
 /** Samples of each point's edges, where one picture alone has to smooth them. */
 const EDGE_SAMPLES = 4;
 
+/** Two neighbors this far apart, in meters away from the camera, have an edge between them. */
+const EDGE_M = 6;
+/** What was hidden in the picture before, by something this much nearer, has no past to smooth it with. */
+const UNCOVERED_M = 3;
+
 /** The part of a level of quality that is about effects. */
 export type Effects = Pick<Quality, 'edges' | 'occlusionSamples' | 'glare'>;
 
@@ -91,9 +96,15 @@ function colorsOf(
 }
 
 /** What is solid with its edges smoothed by the pictures before, and over it what is transparent. */
-function steadied({ scene, steady }: Shot, solid: TextureNode, outline: Drawing): Node<'vec4'> {
+function steadied(
+  { scene, camera, steady }: Shot,
+  solid: TextureNode,
+  outline: Drawing,
+): Node<'vec4'> {
   const [depth, moved] = [outline.getTextureNode('depth'), outline.getTextureNode('velocity')];
   const smooth = traa(solid, depth, moved, outline.camera);
+  const { far } = camera;
+  [smooth.edgeDepthDiff, smooth.depthThreshold] = [EDGE_M / far, UNCOVERED_M / far];
   const over = seeThrough(scene, steady, depth, EDGE_SAMPLES);
   return smooth.mul(over.a.oneMinus()).add(over);
 }

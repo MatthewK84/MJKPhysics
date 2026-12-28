@@ -4,6 +4,7 @@
  * Lengths are in meters. Every size and place is that of a shape the vehicle can touch.
  */
 import type { NedQuaternion, NedVector } from '../frames.ts';
+import type { Landscape, Rise } from '../terrain/land.ts';
 
 /** What a solid is. A tree is a trunk and a crown. */
 export type SolidKind = 'building' | 'pole' | 'trunk' | 'crown' | 'net';
@@ -27,15 +28,6 @@ export interface SceneryShape {
   readonly battery?: NedVector;
   /** How much the ground rises for each meter. */
   readonly rise: Rise;
-}
-
-/** How much a slope through the start rises for each meter north, and for each meter east. */
-export interface Rise {
-  readonly north: number;
-  readonly east: number;
-}
-
-/** The height of the ground at a place, in meters up. */
-export function groundHeightM({ north, east }: Rise, [x, y]: NedVector): number {
-  return north * x + east * y;
+  /** The ground, if it is uneven. */
+  readonly terrain?: Landscape;
 }

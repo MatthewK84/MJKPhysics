@@ -7,8 +7,8 @@ use mjk_sim::config::{Elevations, fingerprint, load_airframe, load_scenario, loa
 use mjk_sim::run_log::hex;
 use mjk_sim::scenario::fly;
 use mjk_wasm::{
-    Failure, FailureKind, Sim, airframe_drawing, airframe_file, airframe_name, scenery,
-    snapshot_fields, telemetry_fields, terrain_file,
+    Failure, FailureKind, Landscape, Sim, airframe_drawing, airframe_file, airframe_name,
+    landscape, scenery, snapshot_fields, telemetry_fields, terrain_file,
 };
 
 const SCENARIO: &str = include_str!("../../../scenarios/hover.toml");
@@ -82,6 +82,25 @@ fn each_engine_error_keeps_its_kind_and_message() {
     }
 }
 
+/// Whether `ground` is the 4 by 3 heights of `a_flight_over_a_terrain_file`, with the start at 0.
+fn lies_around_the_start(ground: &Landscape) {
+    assert!(near(&ground.southwest(), &[-15.0, -10.0]));
+    assert!(near(&[ground.spacing()], &[10.0]));
+    assert_eq!(ground.points(), [4, 3]);
+    let heights = ground.heights();
+    // The start is halfway between the second row and the third, whose middle points are 0.4 and 0.7 up.
+    let wanted = (0..12_u8).map(|index| 0.1 * f64::from(index) - 0.55);
+    let wanted: Vec<f64> = wanted.collect();
+    assert_eq!(heights.len(), 12);
+    assert!(
+        heights
+            .iter()
+            .zip(&wanted)
+            .all(|(own, wanted_m)| (own - wanted_m).abs() < 0.01),
+        "{heights:?}"
+    );
+}
+
 /// A page reads the terrain file that a scenario names, and hands its bytes over: the flight is the one
 /// that the engine flies over the same heights, and its log knows the file.
 #[test]
@@ -112,7 +131,15 @@ fn a_flight_over_a_terrain_file() {
     );
 
     assert!(airframe_drawing(&hill, X500, Some(bytes.clone())).is_ok());
-    assert!(scenery(&hill, X500, Some(bytes)).is_ok());
+    let mut around = scenery(&hill, X500, Some(bytes.clone())).expect("loads");
+    let ground = around.take_terrain().expect("uneven ground");
+    assert!(around.take_terrain().is_none());
+    lies_around_the_start(&ground);
+    lies_around_the_start(&landscape(&bytes, 15.0, 10.0).expect("the same ground"));
+    let beyond = landscape(&bytes, 31.0, 10.0).err().expect("refused");
+    assert_eq!(beyond.kind, FailureKind::Config);
+    assert!(beyond.message.contains("ends before the start"), "{beyond}");
+    assert!(landscape(&[1, 2, 3], 0.0, 0.0).is_err());
     let without = refused(&hill, X500).expect("refused");
     assert!(without.message.contains("hill.terrain"), "{without}");
 }
