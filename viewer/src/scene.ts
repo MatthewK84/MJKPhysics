@@ -91,6 +91,8 @@ export class FlightScene {
   readonly #picture: PicturePipeline;
   readonly #quality: Quality;
   readonly #size: PictureSize | undefined;
+  /** The size of the pictures of a film, while there is one. */
+  #filmed: PictureSize | undefined;
   readonly #timer: PassTimer | undefined;
   readonly #stillness: Stillness;
   #shutter: Shutter = { openS: 0, readoutS: 0 };
@@ -172,6 +174,20 @@ export class FlightScene {
   async detail(): Promise<void> {
     await this.#outdoors.ground.detail();
     this.#stillness.stir();
+  }
+
+  /** Draws pictures of `size` for a film from now on, or of the page's size again. */
+  film(size: PictureSize | undefined): void {
+    this.#filmed = size;
+  }
+
+  /** Has the next picture be drawn even if it will look as the one before. */
+  stir(): void {
+    this.#stillness.stir();
+  }
+
+  get canvas(): HTMLCanvasElement {
+    return this.#canvas;
   }
 
   /** Changes the light and the air to those of `weather`, and sets the camera for it. */
@@ -309,7 +325,8 @@ export class FlightScene {
     }
     this.#loose?.show(pose.loose);
     this.#fit();
-    const dtS = (timeMs - (this.#shownMs ?? timeMs)) / 1000;
+    // A film's clock can be ahead of the page's when it ends.
+    const dtS = Math.max(timeMs - (this.#shownMs ?? timeMs), 0) / 1000;
     const steering = this.#input.take();
     const moment = { subject: this.#subject, steering, dtS, aspect: this.#camera.aspect };
     if (this.#shownMs === undefined) {
@@ -377,8 +394,9 @@ export class FlightScene {
 
   /** The size of the picture on the page, and how many points are drawn for each of the page's. */
   #wanted(): PictureSize & { readonly ratio: number } {
-    if (this.#size !== undefined) {
-      return { ...this.#size, ratio: 1 };
+    const size = this.#filmed ?? this.#size;
+    if (size !== undefined) {
+      return { ...size, ratio: 1 };
     }
     const { clientWidth: width, clientHeight: height } = this.#canvas;
     return { width, height, ratio: Math.min(devicePixelRatio, this.#quality.maxPixelRatio) };

@@ -14,7 +14,7 @@
   </head>
   <body>
     <!-- What the page cannot answer yet is disabled: it starts to listen once the graphics have started. -->
-    <header class="strip">
+    <header class="strip" data-live>
       <dl class="metrics">
         <div class="metric pick name">
           <dt><label for="scenario">Scenario</label></dt>
@@ -62,7 +62,7 @@
       </label>
       <button id="again" type="button" hidden>Fly again</button>
     </header>
-    <section class="bar" aria-label="Pilot">
+    <section class="bar" aria-label="Pilot" data-live>
       <label class="choice">
         <span>Input</span>
         <select id="input" disabled>
@@ -138,6 +138,7 @@
       <div class="stage">
         <canvas
           id="scene"
+          data-live
           aria-label="The vehicle in flight over concrete with joints 1 m apart"
         ></canvas>
         <section id="picture-list" class="picture-list" aria-label="Picture" hidden>
@@ -235,6 +236,7 @@
         <section id="film-list" class="picture-list film-list" aria-label="Film" hidden>
           <button
             id="flight-open"
+            data-live
             type="button"
             title="A run log, as Save flight and mjk run --log write it"
             disabled
@@ -243,20 +245,20 @@
           </button>
           <input id="flight-file" type="file" accept=".json,application/json" hidden />
           <h2>Camera path</h2>
-          <label class="choice" title="Whether the path stays where it is or goes along">
+          <label class="choice" data-live title="Whether the path stays where it is or goes along">
             <span>Fixed to</span>
             <select id="anchor" disabled>
               <option value="ground">The ground</option>
               <option value="vehicle">The vehicle</option>
             </select>
           </label>
-          <div class="keys">
+          <div class="keys" data-live>
             <table>
               <tbody id="path-keys"></tbody>
             </table>
           </div>
           <p id="film-note" class="note" role="status"></p>
-          <div class="pairs">
+          <div class="pairs" data-live>
             <button
               id="path-key"
               type="button"
@@ -270,8 +272,35 @@
             <button id="path-save" type="button" disabled>Save path</button>
           </div>
           <input id="path-file" type="file" accept=".json,application/json" hidden />
+          <h2>Video</h2>
+          <label class="choice" data-live>
+            <span>Size</span>
+            <select id="film-size" disabled>
+              <option value="1280x720">1280 × 720</option>
+              <option value="1920x1080" selected>1920 × 1080</option>
+              <option value="3840x2160">3840 × 2160</option>
+            </select>
+          </label>
+          <label class="choice" data-live>
+            <span>Pictures a second</span>
+            <select id="film-rate" disabled>
+              <option value="25">25</option>
+              <option value="30" selected>30</option>
+              <option value="50">50</option>
+              <option value="60">60</option>
+            </select>
+          </label>
+          <button
+            id="film-export"
+            type="button"
+            title="All of the flight, through the camera that is chosen, with what is on the scene"
+            disabled
+          >
+            Export video
+          </button>
+          <p id="film-progress" class="note" role="status"></p>
         </section>
-        <section id="overlay-list" class="overlay-list" aria-label="Overlays" hidden>
+        <section id="overlay-list" class="overlay-list" aria-label="Overlays" data-live hidden>
           <table>
             <thead>
               <tr>
@@ -510,7 +539,7 @@
         <div id="plots" class="plots"></div>
       </aside>
     </main>
-    <section class="bar timeline" aria-label="Time">
+    <section class="bar timeline" aria-label="Time" data-live>
       <button id="run" type="button" title="Space" disabled>Pause</button>
       <button id="tick" type="button" title="1 ms: the key . (Shift: 20 ms)" disabled>Step</button>
       <label class="choice">

@@ -1,7 +1,18 @@
 /** The list behind the button "Film" (#70): opens a saved flight, and lays the camera's path through a flight. */
-import { button, element, field, isWrittenIn, menu, offerDownload, write } from '../page.ts';
+import {
+  button,
+  element,
+  field,
+  isWrittenIn,
+  jsonFile,
+  menu,
+  offerDownload,
+  write,
+} from '../page.ts';
 import { ANCHORS, NO_PATH, withKey, withoutKey } from './camera-path.ts';
 import type { CameraPath, PathKey } from './camera-path.ts';
+import type { Format, PictureSize } from './encoder.ts';
+import type { Order } from './export.ts';
 import { keepPath, keptPath } from './kept.ts';
 import { pathText, readPath } from './path-file.ts';
 
@@ -15,6 +26,8 @@ export interface FilmActions {
   readonly lay: (path: CameraPath) => void;
   /** Go to this moment of the flight. */
   readonly seek: (timeS: number) => void;
+  /** Film the flight. */
+  readonly film: (format: Format, order: Omit<Order, 'format'>) => Promise<Blob>;
 }
 
 /** What is wrong, in words. */
@@ -30,11 +43,24 @@ export class Film {
   readonly #note = element('film-note');
   readonly #save = button('path-save');
   readonly #clear = button('path-clear');
+  readonly #size = menu('film-size');
+  readonly #rate = menu('film-rate');
+  readonly #export = button('film-export');
+  readonly #progress = element('film-progress');
   #path: CameraPath = NO_PATH;
+  /** Stops the film that is being made. */
+  #filming: AbortController | undefined;
 
-  constructor(scenario: string, actions: FilmActions) {
+  /** `size` is offered for videos before the others, if the address asks for one. */
+  constructor(scenario: string, actions: FilmActions, size: PictureSize | undefined) {
     this.#scenario = scenario;
     this.#actions = actions;
+    if (size !== undefined) {
+      const [width, height] = [size.width, size.height].map(String);
+      const own = new Option(`${width ?? ''} × ${height ?? ''}`, `${width ?? ''}x${height ?? ''}`);
+      this.#size.prepend(own);
+      this.#size.value = own.value;
+    }
   }
 
   /** Starts to listen. The path that was laid through this scenario in this tab is there again. */
@@ -44,8 +70,68 @@ export class Film {
     this.#opens('path-open', 'path-file', (text) => {
       this.#lay(readPath(text));
     });
+    this.#offerVideo();
     const kept = keptPath(this.#scenario);
     this.#lay(kept === undefined ? NO_PATH : readPath(kept));
+  }
+
+  /** The button starts a film, and stops it. */
+  #offerVideo(): void {
+    for (const choice of [this.#size, this.#rate]) {
+      choice.disabled = false;
+    }
+    this.#export.addEventListener('click', () => {
+      if (this.#filming !== undefined) {
+        this.#filming.abort(new Error('Stopped. There is no video.'));
+        return;
+      }
+      this.#shoot().catch((error: unknown) => {
+        write(this.#progress, reasonOf(error));
+      });
+    });
+    this.#export.disabled = false;
+    // What the keys change would show in the film.
+    addEventListener(
+      'keydown',
+      (event) => {
+        if (this.#filming !== undefined) {
+          event.stopImmediatePropagation();
+        }
+      },
+      { capture: true },
+    );
+  }
+
+  /** Films the flight and offers the file. */
+  async #shoot(): Promise<void> {
+    const [width = 0, height = 0] = this.#size.value.split('x').map(Number);
+    const format = { width, height, framesPerSecond: Number(this.#rate.value) };
+    this.#filming = new AbortController();
+    const { signal } = this.#filming;
+    this.#hold(true);
+    write(this.#progress, 'Flying to the end');
+    try {
+      const film = await this.#actions.film(format, {
+        signal,
+        progress: (taken, total): void => {
+          write(this.#progress, `Picture ${String(taken)} of ${String(total)}`);
+        },
+      });
+      const size = (film.size / 1e6).toFixed(1);
+      write(this.#progress, `${this.#scenario}.webm, ${size} MB`);
+      offerDownload(`${this.#scenario}.webm`, film);
+    } finally {
+      this.#filming = undefined;
+      this.#hold(false);
+    }
+  }
+
+  /** Keeps the rest of the page from changing the film, or no longer. */
+  #hold(isHeld: boolean): void {
+    write(this.#export, isHeld ? 'Stop' : 'Export video');
+    for (const part of document.querySelectorAll<HTMLElement>('[data-live]')) {
+      part.inert = isHeld;
+    }
   }
 
   #lay(path: CameraPath): void {
@@ -122,7 +208,7 @@ export class Film {
       this.#lay({ ...this.#path, keys: [] });
     });
     this.#save.addEventListener('click', () => {
-      offerDownload(`${this.#scenario}-path.json`, pathText(this.#path));
+      offerDownload(`${this.#scenario}-path.json`, jsonFile(pathText(this.#path)));
     });
     this.#anchor.addEventListener('change', () => {
       const anchor = ANCHORS.find((name) => name === this.#anchor.value) ?? NO_PATH.anchor;

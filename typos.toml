@@ -25,6 +25,8 @@ shepperd = "shepperd"
 # three.js's name for how metallic a material is.
 metalness = "metalness"
 metalnessNode = "metalnessNode"
+# The event of a video that has gone to a moment.
+seeked = "seeked"
 
 [files]
 extend-exclude = ["*.png", "*.glb", "Cargo.lock", "package-lock.json", "*.proptest-regressions"]

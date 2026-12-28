@@ -54,12 +54,17 @@ export function isWrittenIn(event: Event): boolean {
   return isFilledIn(event) && !(target instanceof HTMLInputElement && target.type === 'range');
 }
 
-/** Offers `text` as a download called `name`. */
-export function offerDownload(name: string, text: string): void {
+/** Offers `contents` as a download called `name`. */
+export function offerDownload(name: string, contents: Blob): void {
   const link = document.createElement('a');
-  const address = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const address = URL.createObjectURL(contents);
   link.href = address;
   link.download = name;
   link.click();
   URL.revokeObjectURL(address);
+}
+
+/** A JSON file with this `text`. */
+export function jsonFile(text: string): Blob {
+  return new Blob([text], { type: 'application/json' });
 }
