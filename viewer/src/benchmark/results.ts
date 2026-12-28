@@ -9,8 +9,8 @@ export interface Result {
   readonly report: DrawingReport | undefined;
 }
 
-/** What a picture may take at 60 a second. */
-const LIMIT_MS = 1000 / 60;
+/** Pictures a second that count as 60: a screen that shows 60 seldom shows quite as many. */
+const ENOUGH_PER_S = 59;
 
 /** The table's columns. */
 export const COLUMNS = [
@@ -24,13 +24,9 @@ export const COLUMNS = [
   'Graphics by part, ms',
 ] as const;
 
-/** Whether the processor and the graphics card, which work side by side, both keep up. */
-function keepsUp(report: DrawingReport): string {
-  const card = graphicsMs(report);
-  if (card === undefined) {
-    return 'not known';
-  }
-  return Math.max(card, report.processorMs) <= LIMIT_MS ? 'yes' : 'no';
+/** Whether 60 pictures a second were drawn. The page never gets far ahead of the graphics card, so all were seen. */
+function keepsUp({ framesPerSecond }: DrawingReport): string {
+  return framesPerSecond >= ENOUGH_PER_S ? 'yes' : 'no';
 }
 
 /** A result as the texts of its row. */

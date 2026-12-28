@@ -18,10 +18,11 @@ export interface Step {
 /** The picture's size everywhere, whatever the screen. */
 export const SIZE = '1920x1080';
 
-/** A multirotor and a wing from behind, and the view that is drawn twice to bend it. */
+/** A multirotor and a wing from behind, one right above the hills (#62), and the view that is drawn twice to bend it. */
 const VIEWS: readonly View[] = [
   { name: 'Quadrotor, chase', query: 'scenario=square' },
   { name: 'Fixed wing, chase', query: 'scenario=fixed-wing/x8-rectangle' },
+  { name: 'Fixed wing, foothills', query: 'scenario=fixed-wing/x8-foothills' },
   { name: 'Quadrotor, fisheye', query: 'scenario=square&camera=fpv&lens=fisheye' },
 ];
 

@@ -5,7 +5,9 @@ import { test } from 'node:test';
 import { STEPS, addressOfStep } from '../../src/benchmark/plan.ts';
 import { COLUMNS, cellsOf, textOf } from '../../src/benchmark/results.ts';
 import { readOptions } from '../../src/options.ts';
-import { PassTimes, partOf } from '../../src/quality/pass-times.ts';
+import { SpanReader, spansOf } from '../../src/quality/pass-spans.ts';
+import type { PassSpan } from '../../src/quality/pass-spans.ts';
+import { BusyTime, PassTimes, partOf } from '../../src/quality/pass-times.ts';
 import { graphicsMs, isDrawingReport, meanOf } from '../../src/quality/report.ts';
 import type { DrawingReport } from '../../src/quality/report.ts';
 import { TIERS, qualityOf, tierCalled } from '../../src/quality/tiers.ts';
@@ -72,6 +74,88 @@ void test('the times are means over the pictures, the longest first, and start a
   assert.deepEqual(times.take(), []);
 });
 
+/** Passes called a, b and so on, from their starts and ends. */
+function spans(...moments: readonly (readonly [number, number])[]): readonly PassSpan[] {
+  return moments.map(([startMs, endMs], index) => ({
+    pass: String.fromCharCode(97 + index),
+    startMs,
+    endMs,
+  }));
+}
+
+/** What `busy` shares among them, in the order of their starts. */
+function shared(busy: BusyTime, ...moments: readonly (readonly [number, number])[]): string {
+  return busy
+    .share(spans(...moments))
+    .map(({ pass, gpuMs }) => `${pass} ${String(gpuMs)}`)
+    .join(', ');
+}
+
+void test('what the graphics card does at once counts once', () => {
+  // One after another, and with a rest between.
+  assert.equal(shared(new BusyTime(), [10, 14], [14, 15], [20, 22]), 'a 4, b 1, c 2');
+  // Each begins before the last is done, as on the cards of phones and of Apple's computers.
+  assert.equal(shared(new BusyTime(), [10, 14], [11, 16], [12, 19]), 'a 4, b 2, c 3');
+  // One within another, and out of order.
+  assert.equal(shared(new BusyTime(), [12, 13], [10, 20], [19, 21]), 'b 10, a 0, c 1');
+  // Without a time.
+  assert.equal(shared(new BusyTime(), [0, 0], [10, 9], [10, 12]), 'c 2');
+});
+
+void test('nor does the end of one picture count again for the next', () => {
+  const busy = new BusyTime();
+  assert.equal(shared(busy, [100, 110]), 'a 10');
+  assert.equal(shared(busy), '');
+  assert.equal(shared(busy, [105, 112], [111, 118]), 'a 2, b 6');
+  assert.equal(shared(busy, [5, 9]), 'a 4', "the card's clock began again");
+});
+
+/** A graphics card that has written `moments`, for three.js that has asked for them if `isAsked`. */
+function backend(
+  moments: BigUint64Array,
+  isAsked: boolean,
+): readonly [object, () => Promise<void>] {
+  const queryOffsets = new Map([
+    ['r:1:f1', 0],
+    ['r:2:f1', 2],
+  ]);
+  const buffer = {
+    mapAsync: async (): Promise<void> => Promise.resolve(),
+    getMappedRange: (offset: number, size: number): ArrayBufferLike =>
+      moments.buffer.slice(offset, offset + size),
+    unmap: (): void => undefined,
+  };
+  const encoder = { copyBufferToBuffer: (): void => undefined, finish: (): object => ({}) };
+  const device = {
+    createBuffer: (): object => buffer,
+    createCommandEncoder: (): object => encoder,
+    queue: { submit: (): void => undefined },
+  };
+  const ask = async (): Promise<void> => {
+    if (isAsked) {
+      queryOffsets.clear();
+    }
+    return Promise.resolve();
+  };
+  const timestampQueryPool = { render: { queryOffsets, resolveBuffer: {} }, compute: null };
+  return [{ isWebGPUBackend: true, device, timestampQueryPool }, ask];
+}
+
+void test('the moments of each pass are read from what three.js asked for', async () => {
+  const moments = new BigUint64Array([5_000_000n, 7_500_000n, 6_000_000n, 9_000_000n]);
+  const [graphics, ask] = backend(moments, true);
+  const reader = SpanReader.of(graphics);
+  assert.deepEqual(await reader?.read('render', ask), [
+    { pass: 'r:1:f1', startMs: 5, endMs: 7.5 },
+    { pass: 'r:2:f1', startMs: 6, endMs: 9 },
+  ]);
+  assert.deepEqual(await reader?.read('compute', ask), [], 'there were none of that kind');
+  const [busy, late] = backend(moments, false);
+  assert.deepEqual(await SpanReader.of(busy)?.read('render', late), [], 'three.js still waits');
+  assert.equal(SpanReader.of({ isWebGLBackend: true }), undefined);
+  assert.deepEqual(spansOf(new Map([['a', 4]]), moments), [{ pass: 'a', startMs: 0, endMs: 0 }]);
+});
+
 void test('several seconds make one report', () => {
   const other = {
     ...REPORT,
@@ -119,15 +203,17 @@ void test('the benchmark draws every level at one size, in views that exist', ()
   }
 });
 
-void test('a result says whether both the processor and the graphics card keep up', () => {
+void test('a result says whether 60 pictures a second were drawn', () => {
   const [step] = STEPS;
   assert.ok(step !== undefined);
   const verdict = (change: Partial<DrawingReport>): string | undefined =>
     cellsOf({ step, report: { ...REPORT, ...change } })[COLUMNS.indexOf('60 fps')];
   assert.equal(verdict({}), 'yes');
-  assert.equal(verdict({ processorMs: 17 }), 'no');
-  assert.equal(verdict({ passes: [{ name: 'Scene', gpuMs: 17 }] }), 'no');
-  assert.equal(verdict({ passes: undefined }), 'not known');
+  assert.equal(verdict({ framesPerSecond: 59.4 }), 'yes', 'as many as the screen shows');
+  assert.equal(verdict({ framesPerSecond: 58 }), 'no');
+  // What parts of a picture take does not say how many are drawn.
+  assert.equal(verdict({ framesPerSecond: 120, passes: [{ name: 'Scene', gpuMs: 40 }] }), 'yes');
+  assert.equal(verdict({ passes: undefined }), 'yes');
 });
 
 void test('the results are a table, with a row for what did not draw', () => {

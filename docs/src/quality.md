@@ -53,9 +53,13 @@ still is always drawn with every point, and so are [films](film.md) and pictures
 The graphics card and the processor work side by side. To draw 60 pictures a second, each has to finish within
 16.7 ms.
 
-The graphics card times itself, and three.js passes the times on. A browser that keeps them back shows *not known*.
-With WebGL2, only one time can be taken at once, so the shadows are counted with the scene. Browsers round these
-times to 0.1 ms, which the average evens out.
+The graphics card times itself. A browser that keeps the times back shows *not known*. With WebGL2, only one time can be
+taken at once, so the shadows are counted with the scene. Browsers round these times to 0.1 ms, which the average
+evens out.
+
+With WebGPU, the viewer reads when each step of a picture began and ended. Many graphics cards, Apple's among them, begin a step
+before the last one is done, so the lengths of the steps can't be added up. Each moment counts once instead, for the step that
+began first. Together, the parts are the time that the card was busy.
 
 WebGPU takes as many pictures as it is given, so a page that draws faster than the graphics card does would show
 the flight later and later. The viewer never has more than three pictures waiting: while the card catches up it
@@ -83,7 +87,7 @@ How much there is to draw in one picture, everything counted that the shadows an
 
 These are from `?timing=on` with WebGL2, for `x500-hover` after 8 s with the orbiting camera and for `x8-foothills` after 62 s, in
 pictures of 320 × 180 points. The numbers of drawings and triangles say little about clouds, shade and focus: those take their time for each point of the picture.
-The time that each part takes on a real graphics card [has not been measured yet](#what-ci-checks).
+How fast they are drawn on a real graphics card is [below](#measured).
 
 ## WebGPU and WebGL2
 
@@ -106,16 +110,33 @@ The files are in `viewer/tests/browser/`. CI's Chromium draws both in software.
 
 ## The benchmark
 
-**[Run the benchmark](demo/benchmark.html)** on your own computer: it draws every level at 1920 × 1080 in three
-views, a quadrotor, a fixed wing and a fisheye, which takes about two minutes. **Copy results** then puts a table
-into the clipboard, with the names of the graphics card and the browser. Nothing is sent anywhere.
+**[Run the benchmark](demo/benchmark.html)** on your own computer: it draws every level at 1920 × 1080 in four
+views, which takes about three minutes: a quadrotor, a fixed wing, another one right above the
+[foothills](hills.md), and a fisheye. **Copy results** then puts a table into the clipboard, with the names of the graphics card and the browser. Nothing is sent anywhere.
 
 Add `?graphics=webgl2` to its address to measure WebGL2 instead of WebGPU.
 
 - **Keep the page in front.** Browsers slow down a page that is hidden.
 - **Frames/s** can't be higher than the screen's own rate. The columns with milliseconds show how much
   is left.
+- **60 fps** says *yes* from 59 pictures a second, since a screen that shows 60 seldom shows quite as many.
 - **Plug a laptop in.** Many draw more slowly on the battery.
+
+### Measured
+
+Pictures a second on an Apple M2 Pro, whose graphics are part of its processor, with WebGPU in Chrome 157 at 1920 × 1080,
+on a screen that shows 120:
+
+| Level | Quadrotor | Fixed wing | Fisheye | Longest wait for a picture |
+|---|---|---|---|---|
+| `low` | 120 | 120 | 120 | 9 ms |
+| `medium` | 120 | 120 | 120 | 10 ms |
+| `high` | 120 | 120 | 114 | 18 ms |
+| `ultra` | 89 | 120 | 71 | 33 ms |
+
+The goal is 60 pictures a second at `medium` on a computer without a graphics card of its own. This one draws twice as many. The view above
+the foothills has not been measured yet, nor has the time of each part of a picture: that run still added up the lengths of steps
+that overlap.
 
 ## What CI checks
 
@@ -125,11 +146,10 @@ Add `?graphics=webgl2` to its address to measure WebGL2 instead of WebGPU.
 | The viewer flies with WebGPU | the same file, which also reads the times of the picture's parts |
 | Another level shows the same flight | the same file, and `viewer/tests/unit/address.test.ts` |
 | The benchmark measures | the same file runs its first step |
-| Levels ask for more from one to the next, and times are added up correctly | `viewer/tests/unit/quality.test.ts` |
+| Levels ask for more from one to the next, and what a graphics card does at once counts once | `viewer/tests/unit/quality.test.ts` |
 | The page takes as few points as it needs, tries more now and then, and is not misled by a slow screen or one late picture | `viewer/tests/unit/pacer.test.ts`, with made-up graphics cards |
 | A computer that is too slow gets fewer points, then a lower level, and the same flight | `viewer/tests/browser/graphics.spec.ts`, on CI's machines, which are |
 | No more than three pictures wait for the graphics card | `viewer/tests/unit/quality.test.ts` |
 | A flight that stands still is drawn a few times, and again when something changes | the same file |
 
-CI has no graphics card, so it can't say how fast any level is. The goal is 60 pictures a second at `medium` and 1920 × 1080 on a
-computer without a graphics card of its own. **That has not been measured yet.**
+CI has no graphics card, so it can't say how fast any level is. That takes [the benchmark](#the-benchmark) on a computer with one.
