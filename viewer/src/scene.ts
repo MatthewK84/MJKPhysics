@@ -12,14 +12,16 @@ import { frameOf, straightness } from './cameras/lens.ts';
 import type { CameraName } from './cameras/names.ts';
 import { CameraRig } from './cameras/rig.ts';
 import { NO_STEERING } from './cameras/view.ts';
-import type { Subject } from './cameras/view.ts';
+import type { Subject, View } from './cameras/view.ts';
 import { toRenderAttitude, toRenderPosition } from './frames.ts';
 import type { Pose } from './interpolate.ts';
-import { exposure, withShutter } from './light/camera.ts';
-import type { Shutter } from './light/camera.ts';
+import { exposure, withAperture, withShutter } from './light/camera.ts';
+import type { CameraSettings, Shutter } from './light/camera.ts';
 import { Outdoors, startRenderer, tilt } from './outdoors.ts';
 import type { Graphics, Weather } from './outdoors.ts';
 import { PicturePipeline } from './picture/pipeline.ts';
+import { takenBy } from './picture/taken.ts';
+import type { Taken } from './picture/taken.ts';
 import { STILL_AIR } from './plants/flow.ts';
 import { PassTimer } from './quality/pass-timer.ts';
 import { Unfinished, doneOf } from './quality/unfinished.ts';
@@ -52,6 +54,10 @@ export interface Look {
   readonly weather: Weather;
   /** How long the camera's shutter is open, in seconds, if not as usual. */
   readonly shutterS: number | undefined;
+  /** The lens opening as an f-number, if not as usual. */
+  readonly aperture: number | undefined;
+  /** The distance the lens is focused on, in meters; what flies if there is none. */
+  readonly focusM: number | undefined;
   /** How long the camera takes to read a picture, in seconds. */
   readonly readoutS: number;
   /** The camera to begin with. */
@@ -67,13 +73,16 @@ export interface PictureSize {
   readonly height: number;
 }
 
+/** Where the lens is focused when what flies is behind it, in meters. */
+const FAR_FOCUS_M = 100;
+
 /** Draws a flight on a canvas, with WebGPU, or with WebGL2 where the browser has no WebGPU. */
 export class FlightScene {
   readonly #renderer: WebGPURenderer;
   readonly #canvas: HTMLCanvasElement;
   readonly #camera = new PerspectiveCamera(45, 1, NEAR_M, FAR_M);
   readonly #outdoors: Outdoors;
-  readonly #look: Pick<Look, 'readoutS' | 'shutterS'>;
+  readonly #look: Pick<Look, 'readoutS' | 'shutterS' | 'aperture' | 'focusM'>;
   readonly #input: CameraInput;
   readonly #rig: CameraRig;
   readonly #picture: PicturePipeline;
@@ -98,6 +107,9 @@ export class FlightScene {
   #shownMs: number | undefined;
   /** The moment of the flight that is shown, in seconds. */
   #timeS = 0;
+  /** The moment of the picture before. */
+  #drawnS = 0;
+  #settings: CameraSettings = { aperture: 8, shutterS: 0.002, iso: 100 };
 
   private constructor(
     renderer: WebGPURenderer,
@@ -161,8 +173,10 @@ export class FlightScene {
   /** Changes the light and the air to those of `weather`, and sets the camera for it. */
   weather(weather: Weather): void {
     const usual = this.#outdoors.show(weather);
-    const { readoutS, shutterS } = this.#look;
-    const settings = shutterS === undefined ? usual : withShutter(usual, shutterS);
+    const { readoutS, shutterS, aperture } = this.#look;
+    const timed = shutterS === undefined ? usual : withShutter(usual, shutterS);
+    const settings = aperture === undefined ? timed : withAperture(timed, aperture);
+    this.#settings = settings;
     this.#shutter = { openS: settings.shutterS, readoutS };
     this.#renderer.toneMappingExposure = exposure(settings);
     this.#stillness.stir();
@@ -306,10 +320,21 @@ export class FlightScene {
     }
     this.#camera.position.copy(view.position);
     this.#camera.quaternion.copy(view.attitude);
-    this.#picture.render(view, (fovDeg) => {
+    const widen = (fovDeg: number): void => {
       this.#widen(fovDeg);
       this.#outdoors.look(this.#camera);
-    });
+    };
+    this.#picture.render(view, widen, this.#taken(view));
+    this.#drawnS = this.#timeS;
+  }
+
+  /** How the picture of `view` is taken, with the lens focused on what flies. */
+  #taken({ position, attitude, fovDeg }: View): Taken {
+    const ahead = new Vector3(0, 0, -1).applyQuaternion(attitude);
+    const away = this.#subject.place.clone().sub(position).dot(ahead);
+    const focusM = this.#look.focusM ?? (away > 0 ? away : FAR_FOCUS_M);
+    const isTiny = this.#rig.name === 'fpv';
+    return takenBy({ ...this.#settings, focusM }, { fovDeg, isTiny }, this.#timeS - this.#drawnS);
   }
 
   /** Has the camera see `fovDeg` from bottom to top. */

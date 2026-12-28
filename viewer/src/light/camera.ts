@@ -10,6 +10,31 @@ export interface CameraSettings {
   readonly iso: number;
 }
 
+/** A camera that takes pictures: how bright, how smeared and how sharp they are all follows from it (#66). */
+export interface PhysicalCamera extends CameraSettings {
+  /** The distance that is sharp, in meters. */
+  readonly focusM: number;
+}
+
+/** The height of the picture on the sensor of a full-frame camera, in millimeters. */
+const SENSOR_MM = 24;
+
+/** The focal length with which a lens sees `fovDeg` from the picture's bottom to its top, in millimeters. */
+export function focalLengthMm(fovDeg: number): number {
+  return SENSOR_MM / 2 / Math.tan((fovDeg * Math.PI) / 360);
+}
+
+/**
+ * How wide a point infinitely far away becomes, as a share of the picture's height, if the lens is focused
+ * on `focusM`: Eq. (PIC-2).
+ */
+export function farBlur({ aperture, focusM }: PhysicalCamera, fovDeg: number): number {
+  const focal = focalLengthMm(fovDeg);
+  // No lens is sharp nearer than its own focal length.
+  const beyond = Math.max(1000 * focusM - focal, focal);
+  return focal ** 2 / (aperture * beyond * SENSOR_MM);
+}
+
 /**
  * The luminance that fills the sensor at exposure value 0, in candela per square meter:
  * 78 / (100 q), with q = 0.65 for a usual lens. The book's Daylight page derives both.
@@ -40,4 +65,9 @@ export interface Shutter {
 /** `settings` with the shutter open for `shutterS`, and the sensitivity that keeps the brightness. */
 export function withShutter(settings: CameraSettings, shutterS: number): CameraSettings {
   return { ...settings, shutterS, iso: (settings.iso * settings.shutterS) / shutterS };
+}
+
+/** `settings` with the lens opened to `aperture`, and the sensitivity that keeps the brightness. */
+export function withAperture(settings: CameraSettings, aperture: number): CameraSettings {
+  return { ...settings, aperture, iso: settings.iso * (aperture / settings.aperture) ** 2 };
 }

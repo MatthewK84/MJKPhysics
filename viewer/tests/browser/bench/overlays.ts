@@ -28,6 +28,7 @@ import { FROM_MS, PICTURES, PICTURE_MS, answerWith, flown, layOut, summary } fro
 import { levels } from './picture.ts';
 import { ARROWS_PICTURE, AWAY_M, MADE_UP } from './results.ts';
 import type { ArrowView, OverlayCost } from './results.ts';
+import { PLAIN } from './still.ts';
 
 /** Large enough for an arrow to be a few points wide. */
 const { width: WIDTH, height: HEIGHT } = ARROWS_PICTURE;
@@ -95,7 +96,7 @@ function painted(canvas: HTMLCanvasElement, token: string): readonly (readonly [
 }
 
 /** Smooth edges, and no other effect. */
-const PLAIN = { edges: 'samples', occlusionSamples: 0, glare: false } as const;
+const SMOOTH = { ...PLAIN, edges: 'samples' } as const;
 
 interface Stage {
   readonly renderer: WebGPURenderer;
@@ -109,7 +110,7 @@ function stageOf(renderer: WebGPURenderer, aspect: number): Stage {
   scene.background = new Color(0, 0, 0);
   const camera = new PerspectiveCamera(60, aspect, 0.05, 6000);
   camera.position.set(0, 0, AWAY_M);
-  const picture = new PicturePipeline(renderer, scene, camera, PLAIN);
+  const picture = new PicturePipeline(renderer, scene, camera, SMOOTH);
   return { renderer, scene, camera, picture };
 }
 

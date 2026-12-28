@@ -8,6 +8,8 @@ import type { Lens, Mounted } from './cameras/fpv.ts';
 import type { CameraName } from './cameras/names.ts';
 import { overlaysCalled } from './overlays/names.ts';
 import type { OverlayName } from './overlays/names.ts';
+import { effectsCalled } from './picture/names.ts';
+import type { EffectName } from './picture/names.ts';
 import { USUAL_TIER, tierCalled } from './quality/tiers.ts';
 import type { Tier } from './quality/tiers.ts';
 
@@ -26,6 +28,10 @@ export interface Options {
   readonly shutterS: number | undefined;
   /** How long the camera takes to read a picture from top to bottom, in seconds. */
   readonly readoutS: number;
+  /** The lens opening as an f-number, if not as usual. */
+  readonly aperture: number | undefined;
+  /** The distance the lens is focused on, in meters; what flies if there is none. */
+  readonly focusM: number | undefined;
   /** The camera to begin with. */
   readonly camera: CameraName;
   readonly mounted: Mounted;
@@ -35,6 +41,8 @@ export interface Options {
   readonly overlays: readonly OverlayName[];
   /** How much work goes into a picture. */
   readonly tier: Tier;
+  /** Effects of that level to leave out. */
+  readonly left: readonly EffectName[];
   /** Show what each part of a picture takes. */
   readonly timing: boolean;
   /** The picture's size in points, if it isn't to fit the page. */
@@ -45,6 +53,10 @@ const DEFAULT_SCENARIO = 'square';
 const DEFAULT_LIGHT = 'afternoon';
 /** Longer than any video camera takes. */
 const SLOWEST_READOUT_MS = 100;
+/** As far as lenses that one can buy open and close. */
+const WIDEST_APERTURE = 1;
+const SMALLEST_APERTURE = 32;
+const NEAREST_FOCUS_M = 0.1;
 const DEFAULT_CAMERA = 'chase';
 const DEFAULT_TILT_DEG = 10;
 
@@ -75,6 +87,26 @@ function shutter(text: string): number {
     throw new Error(`"shutter" must be a number from 1, such as 500 for 1/500 s, not "${text}"`);
   }
   return 1 / value;
+}
+
+/** An f-number, such as 2.8. */
+function aperture(text: string): number {
+  const value = Number(text);
+  if (!(value >= WIDEST_APERTURE && value <= SMALLEST_APERTURE)) {
+    const range = `from ${String(WIDEST_APERTURE)} to ${String(SMALLEST_APERTURE)}`;
+    throw new Error(`"aperture" must be a number ${range}, such as 2.8 for f/2.8, not "${text}"`);
+  }
+  return value;
+}
+
+/** The distance that is sharp. */
+function focus(text: string): number {
+  const value = Number(text);
+  if (!(value >= NEAREST_FOCUS_M && Number.isFinite(value))) {
+    const least = String(NEAREST_FOCUS_M);
+    throw new Error(`"focus" must be a number of meters from ${least}, not "${text}"`);
+  }
+  return value;
 }
 
 /** A readout time in milliseconds. */
@@ -129,30 +161,31 @@ function given<T, U>(text: string | undefined, read: (text: string) => T, otherw
 /** Reads the options from the address's query. Throws if a number makes no sense. */
 export function readOptions(query: string): Options {
   const values = new URLSearchParams(query);
-  const [at, open, read, up, own, size] = ['at', 'shutter', 'readout', 'tilt', 'seed', 'size'].map(
-    (name) => values.get(name) ?? undefined,
-  );
+  const text = (name: string): string | undefined => values.get(name) ?? undefined;
   return {
     scenario: values.get('scenario') ?? DEFAULT_SCENARIO,
-    seed: seed(own),
+    seed: seed(text('seed')),
     forceWebGl2: values.get('graphics') === 'webgl2',
     weather: {
       hour: hourOf(values.get('light') ?? DEFAULT_LIGHT),
       fog: fogCalled(values.get('fog') ?? 'none'),
       clouds: cloudsCalled(values.get('clouds') ?? 'few'),
     },
-    pauseAtS: given(at, seconds, undefined),
-    shutterS: given(open, shutter, undefined),
-    readoutS: given(read, readout, 0),
+    pauseAtS: given(text('at'), seconds, undefined),
+    shutterS: given(text('shutter'), shutter, undefined),
+    readoutS: given(text('readout'), readout, 0),
+    aperture: given(text('aperture'), aperture, undefined),
+    focusM: given(text('focus'), focus, undefined),
     camera: cameraCalled(values.get('camera') ?? DEFAULT_CAMERA),
     mounted: {
-      tiltDeg: given(up, tilt, DEFAULT_TILT_DEG),
+      tiltDeg: given(text('tilt'), tilt, DEFAULT_TILT_DEG),
       lens: lens(values.get('lens') ?? 'ordinary'),
     },
     instruments: isOn('instruments', values.get('instruments') ?? 'on'),
     overlays: overlaysCalled(values.get('overlays')),
     tier: tierCalled(values.get('quality') ?? USUAL_TIER),
+    left: effectsCalled(values.get('without')),
     timing: isOn('timing', values.get('timing') ?? 'off'),
-    size: given(size, pictureSize, undefined),
+    size: given(text('size'), pictureSize, undefined),
   };
 }

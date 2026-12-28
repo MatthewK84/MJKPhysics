@@ -24,7 +24,10 @@ function changed(href: string, change: (values: URLSearchParams) => void): strin
   const address = new URL(href);
   change(address.searchParams);
   // A slash and a colon may stand in this part of an address, and are easier to read as they are.
-  address.search = address.search.replaceAll('%2F', '/').replaceAll('%3A', ':');
+  address.search = address.search
+    .replaceAll('%2F', '/')
+    .replaceAll('%3A', ':')
+    .replaceAll('%2C', ',');
   return address.href;
 }
 
@@ -49,6 +52,17 @@ export function linkTo(href: string, { scenario, seed }: FlightName): string {
 export function addressWithQuality(href: string, tier: string): string {
   return changed(href, (values) => {
     values.set('quality', tier);
+  });
+}
+
+/** The address of the same flight, drawn without the effects in `left`. */
+export function addressWithout(href: string, left: readonly string[]): string {
+  return changed(href, (values) => {
+    if (left.length === 0) {
+      values.delete('without');
+    } else {
+      values.set('without', left.join(','));
+    }
   });
 }
 

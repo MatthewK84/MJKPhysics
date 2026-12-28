@@ -507,6 +507,18 @@ input[type='range']::-moz-range-thumb {
   display: none;
 }
 
+/* Two to a row. */
+.effects {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-1);
+}
+
+.effects button {
+  border-left: var(--focus-width) solid transparent;
+  text-align: left;
+}
+
 .picture-list .choice {
   justify-content: space-between;
 }
@@ -564,6 +576,7 @@ input[type='range']::-moz-range-thumb {
 }
 
 /* On is said by a bar as well as by the text's color. */
+.effects button[aria-pressed='true']:enabled,
 .overlay-list button[aria-pressed='true']:enabled {
   border-left: var(--focus-width) solid var(--focus-ring);
   color: var(--text-primary);

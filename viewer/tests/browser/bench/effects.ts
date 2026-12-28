@@ -1,80 +1,21 @@
 /** Draws simple things whose light is known, with each effect, for effects.spec.ts (#66). */
 import {
   Color,
-  DataUtils,
-  HalfFloatType,
   HemisphereLight,
-  LinearSRGBColorSpace,
   Mesh,
   MeshBasicNodeMaterial,
   MeshLambertNodeMaterial,
-  NoToneMapping,
-  PerspectiveCamera,
   PlaneGeometry,
-  RenderTarget,
   Scene,
   SphereGeometry,
 } from 'three/webgpu';
 import type { WebGPURenderer } from 'three/webgpu';
 import { fract, positionLocal, step, vec3 } from 'three/tsl';
 
-import '../../../src/styles/tokens.css';
-import { startRenderer } from '../../../src/outdoors.ts';
-import type { Effects } from '../../../src/picture/effects.ts';
-import { PicturePipeline } from '../../../src/picture/pipeline.ts';
 import { qualityOf } from '../../../src/quality/tiers.ts';
 import type { EffectsSeen } from './results.ts';
-
-const WIDTH = 384;
-const HEIGHT = 256;
-const AWAY_M = 2;
-/** From the middle to the picture's upper edge, in meters, for things `AWAY_M` away. */
-const UP_M = 0.5;
-const FOV_DEG = (Math.atan(UP_M / AWAY_M) * 360) / Math.PI;
-/** How large a point of the picture is there, in meters. */
-const POINT_M = (2 * UP_M) / HEIGHT;
-const PLAIN: Effects = { edges: 'rough', occlusionSamples: 0, glare: false };
-const HISTORY: Effects = { ...PLAIN, edges: 'history' };
-/** Pictures until those before the first no longer show. */
-const SETTLED = 40;
-
-/** Meters right of the middle and above it. */
-type Place = readonly [number, number];
-
-const places: readonly Place[] = Array.from({ length: WIDTH * HEIGHT }, (_, point) => [
-  ((point % WIDTH) + 0.5 - WIDTH / 2) * POINT_M,
-  (HEIGHT / 2 - Math.floor(point / WIDTH) - 0.5) * POINT_M,
-]);
-
-/** The light of each point of the picture in `target`, row by row from the top. */
-async function lightIn(renderer: WebGPURenderer, target: RenderTarget): Promise<Float64Array> {
-  const values = await renderer.readRenderTargetPixelsAsync(target, 0, 0, WIDTH, HEIGHT);
-  // WebGL2 has the lowest row first.
-  return Float64Array.from({ length: WIDTH * HEIGHT }, (_, point) => {
-    const row = HEIGHT - 1 - Math.floor(point / WIDTH);
-    return DataUtils.fromHalfFloat(values[4 * (row * WIDTH + (point % WIDTH))] ?? Number.NaN);
-  });
-}
-
-/** Draws `count` pictures of things with `effects`, `move` before each, and returns the last's light. */
-async function drawn(
-  renderer: WebGPURenderer,
-  scene: Scene,
-  effects: Effects,
-  move: (picture: number) => void = (): void => undefined,
-): Promise<Float64Array> {
-  const camera = new PerspectiveCamera(FOV_DEG, WIDTH / HEIGHT, 0.1, 10);
-  camera.position.z = AWAY_M;
-  const target = new RenderTarget(WIDTH, HEIGHT, { type: HalfFloatType });
-  const pipeline = new PicturePipeline(renderer, scene, camera, effects);
-  renderer.setRenderTarget(target);
-  for (let picture = 0; picture < SETTLED; picture += 1) {
-    await new Promise(requestAnimationFrame);
-    move(picture);
-    pipeline.render({ bend: 0, fovDeg: FOV_DEG }, () => undefined);
-  }
-  return lightIn(renderer, target);
-}
+import { HISTORY, PLAIN, POINT_M, SETTLED, drawn, places, started } from './still.ts';
+import type { Place } from './still.ts';
 
 function mean(values: readonly number[]): number {
   return values.reduce((sum, value) => sum + value, 0) / values.length;
@@ -98,7 +39,7 @@ async function shadeOfBall(renderer: WebGPURenderer): Promise<EffectsSeen['shade
   ball.position.z = radiusM;
   scene.add(new HemisphereLight(0xffffff, 0xffffff, 3), wall(matte), ball);
   const { occlusionSamples } = qualityOf('high');
-  const light = await drawn(renderer, scene, { ...HISTORY, occlusionSamples });
+  const light = await drawn(renderer, { scene, effects: { ...HISTORY, occlusionSamples } });
   const around = (radii: number): number =>
     meanWhere(light, ([right, up]) => Math.abs(Math.hypot(right, up) / radiusM - radii) < 0.06);
   const open = meanWhere(light, ([right, up]) => Math.hypot(right, up) > 0.5);
@@ -137,8 +78,8 @@ async function edgesOf(renderer: WebGPURenderer): Promise<EffectsSeen['edges']> 
   const off = (light: Float64Array): number =>
     mean(exact.map((value, point) => Math.abs(value - (light[point] ?? 0))));
   return {
-    rough: off(await drawn(renderer, scene, PLAIN)),
-    history: off(await drawn(renderer, scene, HISTORY)),
+    rough: off(await drawn(renderer, { scene, effects: PLAIN })),
+    history: off(await drawn(renderer, { scene, effects: HISTORY })),
   };
 }
 
@@ -157,7 +98,7 @@ async function trailOf(
   stepRad: number,
 ): Promise<EffectsSeen['trails'][0]> {
   const scene = new Scene();
-  const plain = await drawn(renderer, scene.add(stripes()), HISTORY);
+  const plain = await drawn(renderer, { scene: scene.add(stripes()), effects: HISTORY });
   const bar = new Mesh(
     new PlaneGeometry(2 * BAR.halfLengthM, 2 * BAR.halfWidthM),
     new MeshBasicNodeMaterial({
@@ -169,8 +110,12 @@ async function trailOf(
   );
   bar.position.z = 0.001;
   scene.add(bar);
-  const light = await drawn(renderer, scene, HISTORY, (picture) => {
-    bar.rotation.z = picture * stepRad;
+  const light = await drawn(renderer, {
+    scene,
+    effects: HISTORY,
+    move: (picture) => {
+      bar.rotation.z = picture * stepRad;
+    },
   });
   const nowRad = (SETTLED - 1) * stepRad;
   const isNow = (place: Place): boolean => isUnderBar(place, nowRad, -2 * POINT_M);
@@ -192,8 +137,8 @@ async function glareOf(renderer: WebGPURenderer): Promise<EffectsSeen['glare']> 
   const total = (light: Float64Array): number => light.reduce((sum, value) => sum + value, 0);
   const inSpot = ([right, up]: Place): boolean =>
     Math.max(Math.abs(right), Math.abs(up)) < halfM + POINT_M;
-  const plain = await drawn(renderer, scene, PLAIN);
-  const light = await drawn(renderer, scene, { ...PLAIN, glare: true });
+  const plain = await drawn(renderer, { scene, effects: PLAIN });
+  const light = await drawn(renderer, { scene, effects: { ...PLAIN, glare: true } });
   return {
     total: total(light) / total(plain),
     kept: meanWhere(light, inSpot) / meanWhere(plain, inSpot),
@@ -201,18 +146,7 @@ async function glareOf(renderer: WebGPURenderer): Promise<EffectsSeen['glare']> 
 }
 
 async function run(): Promise<EffectsSeen> {
-  const canvas = document.querySelector('canvas');
-  if (canvas === null) {
-    throw new Error('no canvas');
-  }
-  const renderer = await startRenderer(canvas, {
-    forceWebGl2: true,
-    quality: { ...qualityOf('low') },
-    timing: false,
-  });
-  renderer.setSize(WIDTH, HEIGHT, false);
-  // The light itself, not what a screen would need.
-  Object.assign(renderer, { toneMapping: NoToneMapping, outputColorSpace: LinearSRGBColorSpace });
+  const renderer = await started(true);
   return {
     shade: await shadeOfBall(renderer),
     edges: await edgesOf(renderer),

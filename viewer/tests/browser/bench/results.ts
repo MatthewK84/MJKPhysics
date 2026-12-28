@@ -276,3 +276,25 @@ export interface CloudView {
   /** The least of the sky that shows through after the clouds are taken away again. */
   readonly cleared: number;
 }
+
+/** How light lands beside its place, for spread.spec.ts (#66). All in points of the picture. */
+export interface SpreadSeen {
+  /** For a bright bar that moves in front of a dark wall. */
+  readonly motion: {
+    /** The mean difference from a bar smeared by as far as it goes, over the bar's light. */
+    readonly off: number;
+    /** The light of the whole picture over that without motion blur. */
+    readonly total: number;
+  };
+  /** How much light a dark, still bar has where something bright moves behind it, over that thing's light. */
+  readonly leaked: number;
+  /** For a bright line, how wide its disk is and should be, nearer and farther than what is sharp. */
+  readonly focus: readonly {
+    readonly awayM: number;
+    readonly radius: number;
+    readonly expected: number;
+    readonly total: number;
+  }[];
+  /** What a line that is in focus loses to its neighbors. */
+  readonly sharp: number;
+}
