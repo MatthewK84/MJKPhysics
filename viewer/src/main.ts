@@ -44,7 +44,11 @@ import { without } from './picture/names.ts';
 import { DrawingTimes } from './quality/drawing-times.ts';
 import { qualityOf } from './quality/tiers.ts';
 import type { PathKey } from './replay/camera-path.ts';
+import type { Format, PictureSize } from './replay/encoder.ts';
+import { exportVideo } from './replay/export.ts';
+import type { Order } from './replay/export.ts';
 import { Film } from './replay/film.ts';
+import type { FilmActions } from './replay/film.ts';
 import { keepFlight, keptFlight } from './replay/kept.ts';
 import { readRunLog, shortened } from './replay/run-log.ts';
 import { FlightScene } from './scene.ts';
@@ -64,6 +68,15 @@ interface Parts {
   readonly overlays: Overlays;
   /** None unless the address asks for them. */
   readonly times: DrawingTimes | undefined;
+}
+
+/** So long before a film's first picture the cameras come to rest, in milliseconds of the page's clock. */
+const SETTLE_MS = 10_000;
+
+/** Who waits for a flight's end. */
+interface Waiting {
+  readonly ended: (fingerprint: string) => void;
+  readonly failed: (reason: Error) => void;
 }
 
 /** One flight at a time, from the worker to the screen. */
@@ -89,6 +102,15 @@ class Viewer {
   #hasVehicle = false;
   /** The worker sends the loads of the rotors and the wing. */
   #hearsLoads = false;
+  /** The seed that the flight has. */
+  #seed = 0n;
+  /** The fingerprint that the flight ends with, once it is known. */
+  #final: string | undefined;
+  #waiting: Waiting | undefined;
+  /** The photos and hills have come, or will not. */
+  #detailed: Promise<void> = Promise.resolve();
+  /** The pictures belong to a film. */
+  #isFilmed = false;
 
   constructor(flight: FlyMessage, parts: Parts) {
     const { scene, strip, chooser, instruments, overlays, times } = parts;
@@ -102,6 +124,7 @@ class Viewer {
     scene.annotate(overlays.group);
     this.#cockpit = new Cockpit(flight.scenario, {
       command: (command): void => {
+        this.#final = undefined;
         this.#tell({ kind: 'command', command });
       },
       end: (): void => {
@@ -120,6 +143,7 @@ class Viewer {
   fly(): void {
     this.#worker?.terminate();
     this.#playback = undefined;
+    this.#final = undefined;
     this.#silence.heard(performance.now(), false);
     this.#strip.loading();
     this.#cockpit.loading();
@@ -138,10 +162,14 @@ class Viewer {
 
   /** Draws the flight as it is at `timeMs` on the page's clock. */
   draw(timeMs: number): void {
+    if (this.#isFilmed) {
+      return;
+    }
     const started = performance.now();
     this.#askForLoads();
     if (this.#playback !== undefined) {
-      this.#show(this.#playback, timeMs);
+      const flightMs = this.#playback.timeAt(performance.timeOrigin + timeMs);
+      this.#show(this.#playback, flightMs, timeMs);
     }
     this.#cockpit.frame(timeMs);
     const { flownMs = 0, loadsHeard = 0 } = this.#playback ?? {};
@@ -166,23 +194,70 @@ class Viewer {
     }
   }
 
-  #show(playback: Playback, timeMs: number): void {
-    const flightMs = playback.timeAt(performance.timeOrigin + timeMs);
+  /**
+   * Films all of the flight in pictures of `format`, flying what is left of it first. The page's own clock
+   * waits meanwhile, and the flight stands afterward where it was before.
+   */
+  async film(format: Format, order: Omit<Order, 'format'>): Promise<Blob> {
+    const playback = this.#playback;
+    if (playback === undefined || this.#cockpit.isPiloted) {
+      throw new Error('End the flight first: a film needs all of it.');
+    }
+    const wasMs = playback.timeAt(performance.timeOrigin + performance.now());
+    const fingerprint = await this.#flownOut(playback);
+    await this.#detailed;
+    const beginsMs = performance.now() + SETTLE_MS;
+    const { scenario } = this.#flight;
+    this.#isFilmed = true;
+    this.#scene.film(format);
+    try {
+      const stage = {
+        canvas: this.#scene.canvas,
+        lengthMs: playback.flownMs,
+        tags: { TITLE: scenario, SEED: String(this.#seed), FINGERPRINT: fingerprint },
+        draw: (flightMs: number, filmMs: number): void => {
+          this.#show(playback, flightMs, beginsMs + filmMs);
+          this.#scene.stir();
+          this.#scene.draw([]);
+        },
+      };
+      return await exportVideo(stage, { ...order, format });
+    } finally {
+      this.#scene.film(undefined);
+      this.#isFilmed = false;
+      this.seek(wasMs);
+    }
+  }
+
+  /** Has the worker fly to the end at once if it has not yet, and gives the fingerprint there. */
+  async #flownOut({ lengthMs }: Playback): Promise<string> {
+    if (this.#final !== undefined) {
+      return this.#final;
+    }
+    return new Promise((ended, failed) => {
+      this.#waiting = { ended, failed };
+      this.#tell({ kind: 'step', ticks: lengthMs });
+    });
+  }
+
+  /** Shows the moment `flightMs` in a picture whose clock is at `pictureMs`. */
+  #show(playback: Playback, flightMs: number, pictureMs: number): void {
     const pose = playback.poseAt(flightMs);
-    if (pose !== undefined) {
-      const { flownMs, lengthMs } = playback;
-      this.#scene.show(pose, timeMs, (timeS) => playback.poseAt(1000 * timeS));
-      this.#sound.frame({ pose, ear: this.#scene.ear, rate: playback.speed });
-      this.#strip.showTime(pose.timeS);
-      this.#time.showMoment({ timeMs: flightMs, flownMs, lengthMs });
-      const { history } = playback;
-      this.#instruments.frame(timeMs, history, flightMs);
-      const row = history.before(flightMs);
-      if (row !== undefined) {
-        const { perPixel } = this.#scene;
-        const loads = playback.loadsAt(flightMs);
-        this.#overlays.frame(timeMs, { row, pose, history, loads, flightMs, perPixel });
-      }
+    if (pose === undefined) {
+      return;
+    }
+    const { flownMs, lengthMs, history } = playback;
+    const nowMs = performance.now();
+    this.#scene.show(pose, pictureMs, (timeS) => playback.poseAt(1000 * timeS));
+    this.#sound.frame({ pose, ear: this.#scene.ear, rate: playback.speed });
+    this.#strip.showTime(pose.timeS);
+    this.#time.showMoment({ timeMs: flightMs, flownMs, lengthMs });
+    this.#instruments.frame(nowMs, history, flightMs);
+    const row = history.before(flightMs);
+    if (row !== undefined) {
+      const { perPixel } = this.#scene;
+      const loads = playback.loadsAt(flightMs);
+      this.#overlays.frame(nowMs, { row, pose, history, loads, flightMs, perPixel });
     }
   }
 
@@ -252,13 +327,15 @@ class Viewer {
   #begin(message: ReadyMessage): void {
     const { airframe, fields, scenery, seed } = message;
     this.#chooser.flying({ scenario: this.#flight.scenario, seed });
+    this.#seed = seed;
     this.#playback = new Playback(message);
     this.#instruments.begin(airframe, fields);
     const { slots } = this.#playback.history;
     this.#overlays.begin(airframe, { fields, slots, loading: message.loading });
     this.#cockpit.flying(!hasWings(airframe));
     if (this.#flight.recorded !== undefined) {
-      this.#cockpit.opened(this.#flight.recorded.fingerprint);
+      this.#final = this.#flight.recorded.fingerprint;
+      this.#cockpit.opened(this.#final);
     }
     this.#sound.begin(airframe);
     this.#tell({ kind: 'speed', speed: this.#time.speed });
@@ -269,6 +346,9 @@ class Viewer {
 
   #end({ fingerprint, piloted }: EndedMessage): void {
     this.#strip.ended(fingerprint);
+    this.#final = fingerprint;
+    this.#waiting?.ended(fingerprint);
+    this.#waiting = undefined;
     this.#time.show('ended');
     try {
       this.#cockpit.ended(fingerprint, piloted);
@@ -280,6 +360,8 @@ class Viewer {
   #fail(reason: string): void {
     this.#silence.heard(performance.now(), false);
     this.#strip.failed(reason);
+    this.#waiting?.failed(new Error(reason));
+    this.#waiting = undefined;
     this.#cockpit.failed();
     this.#time.show('absent');
   }
@@ -297,7 +379,7 @@ class Viewer {
     this.#scene.expect(shape, scenery);
     this.#scene.furnish(shape, scenery, sceneryColors());
     // The first picture does not wait for the photos and the hills either.
-    this.#detail(scenery.terrain === undefined).catch((error: unknown) => {
+    this.#detailed = this.#detail(scenery.terrain === undefined).catch((error: unknown) => {
       this.#strip.showDetail(error instanceof Error ? error.message : String(error));
     });
     this.#scene.place(await loadAirframe(shape, airframeColors()));
@@ -375,10 +457,13 @@ function offerCameras(scene: FlightScene, strip: Strip, first: CameraName): void
   });
 }
 
+/** The size that the address asks for, if it does. */
+type Size = PictureSize | undefined;
+
 /** Lets the page open a saved flight, and lay a camera's path through this one. */
-function offerFilm(scene: FlightScene, viewer: Viewer, scenario: string): void {
+function offerFilm(scene: FlightScene, viewer: Viewer, scenario: string, size: Size): void {
   // A path belongs to the flight, whether it was opened from a file or from the menu.
-  const film = new Film(scenario.split('/').at(-1) ?? scenario, {
+  const actions: FilmActions = {
     open: (text): void => {
       readRunLog(text);
       keepFlight(shortened(text));
@@ -388,11 +473,12 @@ function offerFilm(scene: FlightScene, viewer: Viewer, scenario: string): void {
     lay: (path): void => {
       scene.lay(path);
     },
+    film: async (format, order): Promise<Blob> => viewer.film(format, order),
     seek: (timeS): void => {
       viewer.seek(1000 * timeS);
     },
-  });
-  film.begin();
+  };
+  new Film(scenario.split('/').at(-1) ?? scenario, actions, size).begin();
 }
 
 /** Reads what the address asks for, starts the graphics, then the flight. */
@@ -428,7 +514,7 @@ async function start(strip: Strip): Promise<void> {
   offerWeather(scene, overlays, weather);
   const times = timing ? new DrawingTimes(scene) : undefined;
   const viewer = new Viewer(flight, { scene, strip, chooser, instruments, overlays, times });
-  offerFilm(scene, viewer, scenario);
+  offerFilm(scene, viewer, scenario, options.size);
   openWithButtons();
   strip.onAgain(() => {
     viewer.fly();

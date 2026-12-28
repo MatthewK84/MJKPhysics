@@ -177,7 +177,7 @@ does not arrive, the page uses the reader's own.
 | Instruments and plots show the engine's numbers, in less than 1 ms of a picture | see [Instruments and telemetry](instruments.md#what-ci-checks) |
 | Overlays show the engine's forces, in less than 1 ms of a picture | see [Debug overlays](overlays.md#what-ci-checks) |
 | The sound's pitch is that of the blades | see [Sound](sound.md#what-ci-checks) |
-| A saved flight ends as it did, and a camera path goes through its keys | see [Saved flights and film](film.md#what-ci-checks) |
+| A saved flight ends as it did, a camera path goes through its keys, and a film has every picture | see [Saved flights and film](film.md#what-ci-checks) |
 | The page brings its fonts, and flies without them if it must | `viewer/tests/browser/viewer.spec.ts` |
 | Obstacles, loads and lost parts are drawn where the engine has them | `viewer/tests/unit/scenery.test.ts`, `loose.test.ts` and `viewer/tests/engine.test.ts` |
 | The viewer looks as it did | see [Expected pictures](pictures.md) |

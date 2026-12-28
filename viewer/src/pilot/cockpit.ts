@@ -5,7 +5,7 @@ import { PilotBar } from './bar.ts';
 import type { Hands } from './bar.ts';
 import { Controls, KEYBOARD } from './controls.ts';
 import type { Reading } from './controls.ts';
-import { offerDownload } from '../page.ts';
+import { jsonFile, offerDownload } from '../page.ts';
 import { SetupPanel } from './panel.ts';
 import { HOLD, sameCommand } from './pilot.ts';
 import { MODE_NAMES } from './sticks.ts';
@@ -54,6 +54,11 @@ export class Cockpit {
   flying(isSteerable: boolean): void {
     this.#isSteerable = isSteerable;
     this.#hand('mission');
+  }
+
+  /** True while a pilot flies. */
+  get isPiloted(): boolean {
+    return this.#hands === 'pilot';
   }
 
   /** A saved flight flies again, and has to end with `fingerprint`. */
@@ -170,7 +175,7 @@ export class Cockpit {
     this.#bar.onReplay(this.#actions.replay);
     this.#bar.onSave(() => {
       if (this.#flown?.log !== undefined) {
-        offerDownload(`${this.#scenario}-flight.json`, this.#flown.log);
+        offerDownload(`${this.#scenario}-flight.json`, jsonFile(this.#flown.log));
       }
     });
   }
