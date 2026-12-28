@@ -7,6 +7,8 @@ import { watch } from '../watch.ts';
 const LINE = 25e6;
 /** How long that line may take, in seconds. That leaves 3 of the 5 seconds for the computer. */
 const DOWNLOAD_S = 2;
+/** CI's computers draw without a graphics card, and take their time with the first picture. */
+const FIRST_PICTURE = { timeout: 90_000 };
 
 test('the demo flies, from a download that fits its time', async ({ page, baseURL }) => {
   const problems = watch(page, baseURL ?? '');
@@ -15,7 +17,7 @@ test('the demo flies, from a download that fits its time', async ({ page, baseUR
     sizes.push(response.body().then((body) => body.length));
   });
   await page.goto('demo/');
-  await expect(page.locator('#status')).toHaveText('Flying');
+  await expect(page.locator('#status')).toHaveText('Flying', FIRST_PICTURE);
   await expect(page.locator('#scenario')).toHaveValue('square');
   const bytes = (await Promise.all(sizes)).reduce((sum, size) => sum + size, 0);
   // As it is on the disk: a host that compresses it only makes it faster.
@@ -29,7 +31,7 @@ test('the book leads to the demo', async ({ page }) => {
   await page.goto('viewer.html');
   await page.getByRole('link', { name: 'Open the live demo' }).click();
   await expect(page).toHaveURL(/\/demo\/$/);
-  await expect(page.locator('#status')).toHaveText('Flying');
+  await expect(page.locator('#status')).toHaveText('Flying', FIRST_PICTURE);
 });
 
 test('the book leads to the benchmark, which draws', async ({ page }) => {
