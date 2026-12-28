@@ -1,7 +1,9 @@
 /** The real airframes with sharp blades, for the book's Airframe shapes page (#36). */
 import { fileURLToPath } from 'node:url';
 
-import { expect, test } from '@playwright/test';
+import { test } from '@playwright/test';
+
+import { settled } from '../settled.ts';
 
 const PICTURES = fileURLToPath(new URL('../../../docs/src/images/', import.meta.url));
 /** The middle of the page, where the vehicle is. At two points a pixel it is 800 points wide. */
@@ -17,8 +19,7 @@ for (const [scenario, name] of [
 ] as const) {
   test(`picture of the ${name}`, async ({ page }) => {
     await page.goto(`?scenario=${scenario}&at=2.5&${STILL}`);
-    await expect(page.locator('#status')).toHaveText('Paused', { timeout: 60_000 });
-    await expect(page.locator('#rate')).toHaveText(/^\d+ fps$/, { timeout: 60_000 });
+    await settled(page);
     await page.screenshot({ path: `${PICTURES}airframe-${name}.png`, clip: MIDDLE });
   });
 }
@@ -30,7 +31,7 @@ for (const [scenario, name] of [
 ] as const) {
   test(`picture of the ${name}`, async ({ page }) => {
     await page.goto(`?scenario=fixed-wing/${scenario}&at=5&camera=orbit&${STILL}`);
-    await expect(page.locator('#status')).toHaveText('Paused', { timeout: 60_000 });
+    await settled(page);
     const [x, y] = [MIDDLE.x + MIDDLE.width / 2, MIDDLE.y + MIDDLE.height / 2];
     await page.mouse.move(x, y);
     await page.mouse.wheel(0, -3000);
@@ -38,7 +39,7 @@ for (const [scenario, name] of [
     await page.mouse.move(x - 230, y + 20, { steps: 4 });
     await page.mouse.up();
     await page.evaluate(async () => {
-      for (let frame = 0; frame < 20; frame += 1) {
+      for (let frame = 0; frame < 8; frame += 1) {
         await new Promise(requestAnimationFrame);
       }
     });

@@ -1,7 +1,9 @@
 /** The effects around an aircraft on the ground, for the book's page The picture (#66). */
 import { fileURLToPath } from 'node:url';
 
-import { expect, test } from '@playwright/test';
+import { test } from '@playwright/test';
+
+import { settled } from '../settled.ts';
 
 const PICTURES = fileURLToPath(new URL('../../../docs/src/images/', import.meta.url));
 /** Pictures over which edges and shade settle. */
@@ -13,7 +15,7 @@ test('picture of the X500 on the ground', async ({ page }) => {
   await page.goto(
     '?scenario=x500-landing&at=15&camera=orbit&quality=high&instruments=off&graphics=webgl2',
   );
-  await expect(page.locator('#status')).toHaveText('Paused', { timeout: 60_000 });
+  await settled(page);
   await page.locator('#scene').hover();
   await page.mouse.wheel(0, -2000);
   await page.evaluate(async (pictures) => {

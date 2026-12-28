@@ -94,6 +94,15 @@ export class Strip {
     write(this.#graphics, graphics);
   }
 
+  /** Says whether the scene has its photos, or why it has to do without them. */
+  showDetail(missing?: string): void {
+    this.#graphics.dataset['detail'] = missing === undefined ? 'loaded' : 'missing';
+    if (missing !== undefined) {
+      write(this.#graphics, `${this.#graphics.textContent}, plain ground`);
+      this.#graphics.title = `The ground's photos did not load: ${missing}`;
+    }
+  }
+
   showRate({ framesPerSecond, slowestMs }: FrameRate): void {
     write(this.#rate, `${framesPerSecond.toFixed(0)} fps`);
     write(this.#slowest, `${slowestMs.toFixed(0)} ms`);

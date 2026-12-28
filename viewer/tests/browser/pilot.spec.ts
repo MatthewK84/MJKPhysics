@@ -46,7 +46,7 @@ test('a flight flown from the keyboard replays to the same fingerprint, here and
 }) => {
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(error.message));
-  await page.goto('?scenario=crazyflie-hover');
+  await page.goto('?scenario=crazyflie-hover&quality=low');
   await expect(page.locator('#mode')).toHaveText('Mission');
   await page.getByRole('button', { name: 'Take control' }).click();
   await expect(page.locator('#mode')).toHaveText('Position');
@@ -85,7 +85,7 @@ test('a gamepad is chosen when it appears, changes modes, and holds the place wh
   page,
 }) => {
   await simulateDevices(page);
-  await page.goto('?scenario=crazyflie-hover');
+  await page.goto('?scenario=crazyflie-hover&quality=low');
   await expect(page.locator('#mode')).toHaveText('Mission');
   await connect(page, GAMEPAD);
   await expect(page.locator('#input option:checked')).toHaveText('Test pad');
@@ -108,7 +108,7 @@ test('a gamepad is chosen when it appears, changes modes, and holds the place wh
 
 test('a radio is calibrated, given a switch for its modes, and known again', async ({ page }) => {
   await simulateDevices(page);
-  await page.goto('?scenario=crazyflie-hover');
+  await page.goto('?scenario=crazyflie-hover&quality=low');
   await connect(page, RADIO);
   await page.getByRole('button', { name: 'Setup' }).click();
   const calibrate = page.locator('#calibrate');
@@ -146,7 +146,7 @@ test('a radio is calibrated, given a switch for its modes, and known again', asy
 test('with the free camera the letters move the camera and the arrows still fly', async ({
   page,
 }) => {
-  await page.goto('?scenario=crazyflie-hover&camera=free');
+  await page.goto('?scenario=crazyflie-hover&camera=free&quality=low');
   await expect(page.locator('#mode')).toHaveText('Mission');
   await page.getByRole('button', { name: 'Take control' }).click();
   await page.keyboard.down('KeyW');
@@ -159,7 +159,7 @@ test('with the free camera the letters move the camera and the arrows still fly'
 });
 
 test('a flight that comes down ends there, and says how fast it was', async ({ page }) => {
-  await page.goto('?scenario=crazyflie-hover');
+  await page.goto('?scenario=crazyflie-hover&quality=low');
   await expect(page.locator('#mode')).toHaveText('Mission');
   await page.getByRole('button', { name: 'Take control' }).click();
   await page.keyboard.press('KeyM');
@@ -171,7 +171,7 @@ test('a flight that comes down ends there, and says how fast it was', async ({ p
 });
 
 test('a page that is hidden asks the vehicle to hold its place', async ({ page }) => {
-  await page.goto('?scenario=crazyflie-hover');
+  await page.goto('?scenario=crazyflie-hover&quality=low');
   await expect(page.locator('#mode')).toHaveText('Mission');
   await page.getByRole('button', { name: 'Take control' }).click();
   await page.keyboard.press('KeyM');
@@ -202,7 +202,7 @@ test('a radio and a press that come before the page is ready are not lost', asyn
     await held;
     await route.continue();
   });
-  await page.goto('?scenario=crazyflie-hover', { waitUntil: 'commit' });
+  await page.goto('?scenario=crazyflie-hover&quality=low', { waitUntil: 'commit' });
   await expect(page.locator('#input')).toBeDisabled();
   await connect(page, RADIO);
   const pressing = page.getByRole('button', { name: 'Setup' }).click();
@@ -216,7 +216,7 @@ test('a radio and a press that come before the page is ready are not lost', asyn
 test('an aircraft on a route says that it cannot be flown by hand, and goes on', async ({
   page,
 }) => {
-  await page.goto('?scenario=fixed-wing/x8-rectangle');
+  await page.goto('?scenario=fixed-wing/x8-rectangle&quality=low');
   await expect(page.locator('#status')).toHaveText('Flying');
   await expect(page.locator('#note')).toHaveText(/^This aircraft flies its route by itself\./);
   await expect(page.getByRole('button', { name: 'Take control' })).toBeHidden();

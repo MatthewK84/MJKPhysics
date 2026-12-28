@@ -2,7 +2,8 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
-import { drawn, expectPage, open } from './compare.ts';
+import { drawn } from '../settled.ts';
+import { expectPage, open } from './compare.ts';
 
 const DISPLAYS = [
   { width: 1366, height: 768 },

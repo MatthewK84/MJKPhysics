@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 import { frameOf, lensAngle, lensLight, lensRadius, straightness } from '../../src/cameras/lens.ts';
+import { settled } from '../settled.ts';
 import type { LensView, LensViews } from './bench/results.ts';
 
 async function measure(page: Page): Promise<LensViews> {
@@ -54,14 +55,12 @@ test('the address turns the fisheye on', async ({ page }) => {
   await page.goto(
     '?scenario=x500-hover&at=8&graphics=webgl2&camera=fpv&instruments=off&quality=medium',
   );
-  await expect(page.locator('#status')).toHaveText('Paused');
-  await expect(page.locator('#rate')).toHaveText(/^\d+ fps$/);
+  await settled(page);
   const ordinary = await page.locator('#scene').screenshot();
   await page.goto(
     '?scenario=x500-hover&at=8&graphics=webgl2&camera=fpv&lens=fisheye&instruments=off&quality=medium',
   );
-  await expect(page.locator('#status')).toHaveText('Paused');
-  await expect(page.locator('#rate')).toHaveText(/^\d+ fps$/);
+  await settled(page);
   expect((await page.locator('#scene').screenshot()).equals(ordinary)).toBe(false);
   await expect(page.locator('#status')).toHaveText('Paused');
 });

@@ -144,7 +144,7 @@ sun is half a degree wide. The viewer's edges don't widen with distance.
 
 ## The ground
 
-The ground is generated in code: no pictures are downloaded. The apron's joints are 1 m apart, along
+[The ground](ground.md) describes its materials. The apron's joints are 1 m apart, along
 north and east through the start. The cones are 0.45 m tall and the post is 1.8 m, in 0.3 m bands. The
 circle of the helipad has a radius of 3 m around the start, and the runway is 18 m wide, 40 m to the
 east. None of it is part of the physics: a vehicle flies through a cone.

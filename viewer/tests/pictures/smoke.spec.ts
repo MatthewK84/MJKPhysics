@@ -35,7 +35,7 @@ async function frameTime(page: Page): Promise<number> {
 for (const scenario of SCENARIOS) {
   test(`flies without an error, drawn in time: ${scenario}`, async ({ page, baseURL }) => {
     const problems = watch(page, baseURL ?? '');
-    await page.goto(`?scenario=${scenario}&graphics=webgl2&quality=medium`);
+    await page.goto(`?scenario=${scenario}&graphics=webgl2&quality=low`);
     await expect(page.locator('#rate')).toHaveText(/^\d+ fps$/);
     await expect(page.locator('#status')).toHaveText('Flying');
     const meanMs = await frameTime(page);

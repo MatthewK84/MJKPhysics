@@ -30,7 +30,7 @@ async function seek(page: Page, ms: number): Promise<void> {
 test('a flight whose time is paused, stepped, slowed and turned back is still the same', async ({
   page,
 }) => {
-  await page.goto(`?scenario=${SCENARIO}`);
+  await page.goto(`?scenario=${SCENARIO}&quality=low`);
   await expect(page.locator('#status')).toHaveText('Flying');
   await page.keyboard.press('Space');
   await expect(page.locator('#status')).toHaveText('Paused');
@@ -66,7 +66,7 @@ test('a flight whose time is paused, stepped, slowed and turned back is still th
 test('a pilot can take over from an earlier moment, and the flight saved is the new one', async ({
   page,
 }) => {
-  await page.goto(`?scenario=${SCENARIO}`);
+  await page.goto(`?scenario=${SCENARIO}&quality=low`);
   await expect(page.locator('#mode')).toHaveText('Mission');
   const take = page.getByRole('button', { name: 'Take control' });
   await take.click();

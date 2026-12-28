@@ -2,6 +2,8 @@
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 
+import { drawn, settled } from '../settled.ts';
+
 /**
  * How much a picture may differ. Drawn twice by the same browser it does not differ at all, so this
  * is only for processors that round differently. The threshold is Playwright's measure of a color
@@ -21,20 +23,12 @@ const WITHOUT_MEASURED = '#rate, #slowest, #age, #overlay-cost, #cost { display:
  */
 export async function open(page: Page, query: string, status = 'Paused'): Promise<void> {
   await page.goto(`?graphics=webgl2&quality=medium&${query}`);
+  if (status === 'Paused') {
+    await settled(page);
+    return;
+  }
   await expect(page.locator('#status')).toHaveText(status);
   await drawn(page);
-}
-
-/** Waits until the page has drawn what it has. */
-export async function drawn(page: Page): Promise<void> {
-  // The rate shows after a second of frames.
-  await expect(page.locator('#rate')).toHaveText(/^\d+ fps$/);
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    for (let frame = 0; frame < 3; frame += 1) {
-      await new Promise(requestAnimationFrame);
-    }
-  });
 }
 
 /**
