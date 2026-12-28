@@ -20,7 +20,8 @@ void test('an empty address flies the square in the afternoon', () => {
     mounted: { tiltDeg: 10, lens: 'ordinary' },
     instruments: true,
     overlays: [],
-    tier: 'high',
+    tier: undefined,
+    isWhole: false,
     left: [],
     timing: false,
     size: undefined,
@@ -30,7 +31,7 @@ void test('an empty address flies the square in the afternoon', () => {
 void test('every option is read', () => {
   assert.deepEqual(
     readOptions(
-      '?scenario=hover&seed=7&graphics=webgl2&light=6:15&fog=mist&clouds=scattered&at=12.5&shutter=500&readout=16&aperture=2.8&focus=4&without=glare,motion&camera=fpv&tilt=-5&lens=fisheye&instruments=off&quality=low&timing=on&size=1920x1080',
+      '?scenario=hover&seed=7&graphics=webgl2&light=6:15&fog=mist&clouds=scattered&at=12.5&shutter=500&readout=16&aperture=2.8&focus=4&without=glare,motion&camera=fpv&tilt=-5&lens=fisheye&instruments=off&quality=low&points=all&timing=on&size=1920x1080',
     ),
     {
       scenario: 'hover',
@@ -48,6 +49,7 @@ void test('every option is read', () => {
       instruments: false,
       overlays: [],
       tier: 'low',
+      isWhole: true,
       left: ['glare', 'motion'],
       timing: true,
       size: { width: 1920, height: 1080 },

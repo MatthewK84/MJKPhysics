@@ -79,6 +79,12 @@ export interface PictureSize {
 /** Where the lens is focused when what flies is behind it, in meters. */
 const FAR_FOCUS_M = 100;
 
+/** How much there was to draw in a picture, in all of its passes together. */
+export interface PictureLoad {
+  readonly drawCalls: number;
+  readonly triangles: number;
+}
+
 /** Draws a flight on a canvas, with WebGPU, or with WebGL2 where the browser has no WebGPU. */
 export class FlightScene {
   readonly #renderer: WebGPURenderer;
@@ -91,6 +97,8 @@ export class FlightScene {
   readonly #picture: PicturePipeline;
   readonly #quality: Quality;
   readonly #size: PictureSize | undefined;
+  /** The share of its points across and down that a picture has. */
+  #share = 1;
   /** The size of the pictures of a film, while there is one. */
   #filmed: PictureSize | undefined;
   readonly #timer: PassTimer | undefined;
@@ -115,6 +123,7 @@ export class FlightScene {
   #timeS = 0;
   /** The moment of the picture before. */
   #drawnS = 0;
+  #load: PictureLoad = { drawCalls: 0, triangles: 0 };
   #settings: CameraSettings = { aperture: 8, shutterS: 0.002, iso: 100 };
 
   private constructor(
@@ -170,10 +179,25 @@ export class FlightScene {
     return { width, height };
   }
 
+  /** What the graphics card was given for the last picture. */
+  get load(): PictureLoad {
+    return this.#load;
+  }
+
   /** Loads what the scene is drawn without at first: the photos of the ground. */
   async detail(): Promise<void> {
     await this.#outdoors.ground.detail();
     this.#stillness.stir();
+  }
+
+  /** Points across for each point of the page, if none are left out. */
+  get fullRatio(): number {
+    return Math.min(devicePixelRatio, this.#quality.maxPixelRatio);
+  }
+
+  /** Draws only this share of the points across and down, unless the picture has a size of its own. */
+  thin(share: number): void {
+    this.#share = share;
   }
 
   /** Draws pictures of `size` for a film from now on, or of the page's size again. */
@@ -367,6 +391,9 @@ export class FlightScene {
     };
     this.#picture.render(view, widen, this.#taken(view));
     this.#drawnS = this.#timeS;
+    // three.js begins to count again before the next picture, drawn or not.
+    const { drawCalls, triangles } = this.#renderer.info.render;
+    this.#load = { drawCalls, triangles };
   }
 
   /** How the picture of `view` is taken, with the lens focused on what flies. */
@@ -399,7 +426,7 @@ export class FlightScene {
       return { ...size, ratio: 1 };
     }
     const { clientWidth: width, clientHeight: height } = this.#canvas;
-    return { width, height, ratio: Math.min(devicePixelRatio, this.#quality.maxPixelRatio) };
+    return { width, height, ratio: this.fullRatio * this.#share };
   }
 
   #fit(): void {

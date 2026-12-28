@@ -59,10 +59,14 @@ export function addressOfOpened(href: string): string {
   });
 }
 
-/** The address of the same flight, drawn with the quality called `tier`. */
-export function addressWithQuality(href: string, tier: string): string {
+/** The address of the same flight, drawn with the quality called `tier`, or with the one that the page chooses. */
+export function addressWithQuality(href: string, tier: string | undefined): string {
   return changed(href, (values) => {
-    values.set('quality', tier);
+    if (tier === undefined) {
+      values.delete('quality');
+    } else {
+      values.set('quality', tier);
+    }
   });
 }
 

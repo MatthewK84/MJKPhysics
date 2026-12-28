@@ -19,6 +19,9 @@ function menuOf(id: string, names: readonly string[]): HTMLSelectElement {
 /** Shown where there is no value yet. */
 const NONE = '–';
 
+/** The entry of the menu that leaves the level to the page. */
+const AUTOMATIC = 'auto';
+
 /** Writes the flight's status. Everything it shows is given to it. */
 export class Strip {
   readonly #status = element('status');
@@ -29,7 +32,7 @@ export class Strip {
   readonly #graphics = element('graphics');
   readonly #fingerprint = element('fingerprint');
   readonly #camera = menuOf('camera', CAMERA_NAMES);
-  readonly #quality = menuOf('quality', TIERS);
+  readonly #quality = menuOf('quality', [AUTOMATIC, ...TIERS]);
   readonly #again = element('again');
   readonly #message = element('message');
   readonly #reason = element('reason');
@@ -121,11 +124,22 @@ export class Strip {
     this.#camera.disabled = false;
   }
 
-  /** Shows the level of quality in use, and calls `action` with another one that is chosen. */
-  offerQuality(tier: Tier, action: (tier: Tier) => void): void {
-    this.#quality.value = tier;
+  /**
+   * Shows the level of quality in use, and calls `action` with another one that is chosen. None stands for the one
+   * that the page chooses.
+   */
+  offerQuality(
+    { asked, used }: Readonly<{ asked: Tier | undefined; used: Tier }>,
+    action: (tier: Tier | undefined) => void,
+  ): void {
+    const [automatic] = this.#quality.options;
+    if (asked === undefined && automatic !== undefined) {
+      automatic.text = `Automatic: ${used}`;
+    }
+    this.#quality.value = asked ?? AUTOMATIC;
     this.#quality.addEventListener('change', () => {
-      action(tierCalled(this.#quality.value));
+      const { value } = this.#quality;
+      action(value === AUTOMATIC ? undefined : tierCalled(value));
     });
     this.#quality.disabled = false;
   }
