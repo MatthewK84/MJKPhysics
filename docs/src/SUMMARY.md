@@ -16,6 +16,7 @@
 - [Browser bindings](bindings.md)
 - [Viewer](viewer.md)
   - [Daylight](daylight.md)
+  - [Clouds](clouds.md)
   - [The ground](ground.md)
   - [Hills](hills.md)
   - [Plants](plants.md)

@@ -7,10 +7,15 @@ import {
   Vector3,
   WebGPURenderer,
 } from 'three/webgpu';
+import type { Node, PerspectiveCamera } from 'three/webgpu';
 
-import type { RenderVector } from './frames.ts';
+import type { AirframeShape } from './airframe/shape.ts';
+import { Clouds } from './clouds/clouds.ts';
+import type { CloudName } from './clouds/cover.ts';
 import { toRenderPosition } from './frames.ts';
+import type { RenderVector } from './frames.ts';
 import { Ground } from './ground/ground.ts';
+import type { Pose } from './interpolate.ts';
 import type { CameraSettings } from './light/camera.ts';
 import { buildSunlight } from './light/shadows.ts';
 import type { Sunlight } from './light/shadows.ts';
@@ -18,6 +23,8 @@ import { cameraFor, sunAt } from './light/time-of-day.ts';
 import type { SunPlace } from './light/time-of-day.ts';
 import { buildMarkers } from './markers.ts';
 import { developed } from './picture/film.ts';
+import { STILL_AIR } from './plants/flow.ts';
+import type { Wind } from './plants/flow.ts';
 import { Plants } from './plants/plants.ts';
 import type { Quality } from './quality/tiers.ts';
 import { throughTheAir } from './sky/between.ts';
@@ -25,7 +32,7 @@ import { Air, ClearSky } from './sky/clear-sky.ts';
 import { SkyDome } from './sky/dome.ts';
 import { FogLight } from './sky/fog-light.ts';
 import type { FogName } from './sky/fog.ts';
-import type { Rise } from './terrain/land.ts';
+import type { Land, Rise } from './terrain/land.ts';
 import { sceneColor } from './tokens.ts';
 
 /** The direction of the sun on the screen's axes, of length 1. */
@@ -38,6 +45,12 @@ export function sunDirection({ altitudeDeg, azimuthDeg }: SunPlace): RenderVecto
     -Math.sin(altitude),
   ]);
 }
+
+/**
+ * How many times as fast as 2 m above the ground the wind is where the clouds are. Friction slows it to about
+ * 0.7 of that at 10 m, and by the logarithmic law over grass to 0.5 at 2 m.
+ */
+const FASTER_ALOFT = 2;
 
 /** What the graphics are started for. */
 export interface Graphics {
@@ -74,6 +87,7 @@ export interface Weather {
   /** The time of day, in hours after midnight. */
   readonly hour: number;
   readonly fog: FogName;
+  readonly clouds: CloudName;
 }
 
 /** Tilts what stands on the `ground` about the start so that it rises as `rise` says. */
@@ -87,7 +101,8 @@ export class Outdoors {
   readonly scene = new Scene();
   readonly sunlight: Sunlight;
   readonly ground: Ground;
-  readonly plants: Plants;
+  readonly #plants: Plants;
+  readonly #clouds: Clouds | undefined;
   /** What stands on the apron. */
   readonly markers: Group;
   readonly #air = new Air();
@@ -96,6 +111,8 @@ export class Outdoors {
   readonly #apron = sceneColor('concrete');
   /** The sky at the hour before. */
   #before: { readonly hour: number; readonly sky: ClearSky } | undefined;
+  #cloudsBefore: CloudName | undefined;
+  #wind: Wind = STILL_AIR;
 
   /** Builds it for `renderer`. It is dark until it is shown a weather. */
   constructor(renderer: WebGPURenderer, quality: Quality) {
@@ -118,16 +135,27 @@ export class Outdoors {
       shrub: sceneColor('shrub'),
       bark: sceneColor('bark'),
     };
-    this.plants = new Plants(renderer, this.ground, grown, quality);
+    this.#plants = new Plants(renderer, this.ground, grown, quality);
     this.markers = buildMarkers(sceneColor('marker'), paint);
+    if (quality.clouds !== undefined) {
+      const hazeToward = (away: Node<'vec3'>): Node<'vec3'> => this.#dome.hazeToward(away);
+      const clouds = new Clouds(renderer, quality.clouds, hazeToward);
+      this.sunlight.shade((place) => clouds.field.sunAt(place));
+      this.#clouds = clouds;
+    }
     this.scene.fogNode = throughTheAir(this.#dome, this.#fog);
     const { lamp } = this.sunlight;
-    const things = [this.ground.mesh, this.plants.group, this.markers];
-    this.scene.add(this.#dome.build(this.#fog), lamp, lamp.target, ...things);
+    const things = [this.ground.mesh, this.#plants.group, this.markers];
+    this.scene.add(
+      this.#dome.build(this.#fog, this.#clouds?.picture),
+      lamp,
+      lamp.target,
+      ...things,
+    );
   }
 
   /** Changes the light and the air to those of a weather. Gives the settings of a camera out in it. */
-  show({ hour, fog }: Weather): CameraSettings {
+  show({ hour, fog, clouds }: Weather): CameraSettings {
     const place = sunAt(hour);
     const sun = sunDirection(place);
     const before = this.#before?.hour === hour ? this.#before.sky : undefined;
@@ -139,6 +167,33 @@ export class Outdoors {
       // Flights stay over the apron, so its concrete is what lights a vehicle from below.
       this.scene.environment = this.#dome.show(sky, sun, this.#apron);
     }
+    if (before === undefined || clouds !== this.#cloudsBefore) {
+      this.#cloudsBefore = clouds;
+      this.#clouds?.show(clouds, sky, sun);
+    }
     return cameraFor(sky.groundKlx);
+  }
+
+  /** Has the ground be `land`, on which there may be an apron and a runway, and `wind` blow over it. */
+  lay(land: Land, isPaved: boolean, wind: Wind = this.#wind): void {
+    this.ground.show(land, isPaved);
+    this.#plants.grow();
+    this.#wind = wind;
+    this.#plants.wind = wind;
+  }
+
+  /** Moves the plants and the clouds to how they are when an aircraft of `shape` is at `pose`. */
+  move(shape: AirframeShape, pose: Pose): void {
+    this.#plants.move(shape, pose);
+    const [north, east] = this.#wind.steadyMS;
+    const farther = FASTER_ALOFT * pose.timeS;
+    this.#clouds?.drift([north * farther, east * farther]);
+  }
+
+  /** Gets ready for a picture from `camera`. */
+  look(camera: PerspectiveCamera): void {
+    this.ground.look(camera);
+    this.#plants.look(camera);
+    this.#clouds?.look(camera);
   }
 }

@@ -1,6 +1,7 @@
 import { SEED_RULE, seedOf } from './address.ts';
 import { hourOf } from './light/time-of-day.ts';
 import type { Weather } from './outdoors.ts';
+import { cloudsCalled } from './clouds/cover.ts';
 import { fogCalled } from './sky/fog.ts';
 import { cameraCalled } from './cameras/names.ts';
 import type { Lens, Mounted } from './cameras/fpv.ts';
@@ -138,6 +139,7 @@ export function readOptions(query: string): Options {
     weather: {
       hour: hourOf(values.get('light') ?? DEFAULT_LIGHT),
       fog: fogCalled(values.get('fog') ?? 'none'),
+      clouds: cloudsCalled(values.get('clouds') ?? 'few'),
     },
     pauseAtS: given(at, seconds, undefined),
     shutterS: given(open, shutter, undefined),

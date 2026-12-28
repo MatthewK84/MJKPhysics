@@ -14,7 +14,8 @@ No level changes a flight: the fingerprint is the same in all of them.
 
 [The picture](picture.md) says what the middle columns are, and [Hills](hills.md) the last one. *Points for each
 point of the page* matters on screens with fine points, such as most laptops': at 2, the viewer draws four times as
-many points as at 1. `viewer/src/quality/tiers.ts` has the levels.
+many points as at 1. `viewer/src/quality/tiers.ts` has the levels. The pages about [plants](plants.md) and [clouds](clouds.md) say how
+many of them each level draws.
 
 ## What a picture takes
 

@@ -217,14 +217,13 @@ export class FlightScene {
 
   /** Puts what is around a flight of `shape` in the scene: obstacles, and what moves on its own. */
   furnish(shape: AirframeShape, scenery: SceneryShape, colors: SceneryColors): void {
-    const { scene, ground, markers } = this.#outdoors;
+    const { scene, markers } = this.#outdoors;
     const { rise, terrain, wind = STILL_AIR } = scenery;
     tilt(markers, rise);
     markers.visible = terrain === undefined;
-    ground.show(terrain === undefined ? clearing(rise) : new Land(terrain), terrain === undefined);
-    this.#outdoors.plants.grow();
+    const land = terrain === undefined ? clearing(rise) : new Land(terrain);
+    this.#outdoors.lay(land, terrain === undefined, wind);
     this.#rise = rise;
-    this.#outdoors.plants.wind = wind;
     this.#loose = buildLoose(shape, scenery, colors, this.#subject.groundM);
     scene.add(buildObstacles(scenery, colors), this.#loose.group);
     this.#stillness.stir();
@@ -232,8 +231,7 @@ export class FlightScene {
 
   /** Has `hills` around a flight over even ground. */
   surround(hills: Landscape): void {
-    this.#outdoors.ground.show(clearing(this.#rise, hills), true);
-    this.#outdoors.plants.grow();
+    this.#outdoors.lay(clearing(this.#rise, hills), true);
     this.#stillness.stir();
   }
 
@@ -260,7 +258,7 @@ export class FlightScene {
     const attitude = new Quaternion(...toRenderAttitude(pose.attitude));
     this.#subject = { ...this.#subject, place, attitude };
     if (this.#shape !== undefined) {
-      this.#outdoors.plants.move(this.#shape, pose);
+      this.#outdoors.move(this.#shape, pose);
     }
     if (this.#vehicle !== undefined) {
       const { group, turn, deflect, holdBattery } = this.#vehicle;
@@ -310,8 +308,7 @@ export class FlightScene {
     this.#camera.quaternion.copy(view.attitude);
     this.#picture.render(view, (fovDeg) => {
       this.#widen(fovDeg);
-      this.#outdoors.ground.look(this.#camera);
-      this.#outdoors.plants.look(this.#camera);
+      this.#outdoors.look(this.#camera);
     });
   }
 

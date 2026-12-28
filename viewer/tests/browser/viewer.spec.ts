@@ -245,7 +245,9 @@ test('a moment past the end shows the end', async ({ page }) => {
   await expect(page.locator('#fingerprint')).toHaveText(nativeFingerprint('crazyflie-hover'));
 });
 
-test('the time of day and the fog change in flight, and so does the address', async ({ page }) => {
+test('the time of day, the fog and the clouds change in flight, and so does the address', async ({
+  page,
+}) => {
   await page.goto('?scenario=hover&at=1&light=noon');
   await expect(page.locator('#status')).toHaveText('Paused');
   await page.keyboard.press('p');
@@ -255,7 +257,8 @@ test('the time of day and the fog change in flight, and so does the address', as
   await page.getByRole('slider', { name: 'Daylight' }).fill('18.2');
   await expect(shown).toHaveText('18:15');
   await page.getByLabel('Fog').selectOption('mist');
-  await expect(page).toHaveURL(/\?scenario=hover&at=1&light=18:15&fog=mist$/);
+  await page.getByLabel('Clouds').selectOption('broken');
+  await expect(page).toHaveURL(/\?scenario=hover&at=1&light=18:15&fog=mist&clouds=broken$/);
   await expect(page.locator('#status')).toHaveText('Paused');
   expect(before.equals(await page.locator('#scene').screenshot())).toBe(false);
 });
