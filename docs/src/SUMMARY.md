@@ -30,6 +30,7 @@
   - [Debug overlays](overlays.md)
   - [Engineering view](engineering-view.md)
   - [Sound](sound.md)
+  - [Saved flights and film](film.md)
   - [Drawing quality](quality.md)
   - [Expected pictures](pictures.md)
 

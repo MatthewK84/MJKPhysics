@@ -10,6 +10,7 @@ import type { EndedMessage, StateMessage } from './messages.ts';
 import { Pacer, ROW_TICKS } from './pacer.ts';
 import type { FlightClock } from './pacer.ts';
 import { Recorder } from './recording.ts';
+import type { RecordedFlight } from '../replay/run-log.ts';
 
 /** What is needed of the engine's flight. */
 export type Steered = Pick<
@@ -38,11 +39,13 @@ export interface FlightDeck {
   readonly send: (message: StateMessage | EndedMessage) => void;
   /** Send the loads from the start. */
   readonly loads?: boolean;
+  /** A flight that was saved, to be flown again. */
+  readonly recorded?: Pick<RecordedFlight, 'commands' | 'ticks' | 'fingerprint'> | undefined;
 }
 
 export class LiveFlight {
   readonly #deck: FlightDeck;
-  readonly #commands = new Recorder();
+  readonly #commands: Recorder;
   #flight: Steered;
   #tick = 0;
   /** The flight has been given every command from before this tick. */
@@ -62,6 +65,28 @@ export class LiveFlight {
     this.#deck = deck;
     this.#flight = deck.start();
     this.#loads = deck.loads === true;
+    this.#commands = new Recorder(deck.recorded?.commands);
+    if (deck.recorded !== undefined) {
+      this.#foresee(deck.recorded);
+    }
+  }
+
+  /**
+   * Flies a saved flight to its end at once, so that all of it can be looked at, and goes back to its start.
+   * Throws if it ends otherwise than it did.
+   */
+  #foresee({ ticks, fingerprint }: Pick<RecordedFlight, 'ticks' | 'fingerprint'>): void {
+    this.#again = true;
+    this.#flown = ticks;
+    const rows = this.#rowsTo(ticks);
+    if (this.#tick !== ticks || this.#flight.stateHash() !== fingerprint) {
+      throw new Error(
+        'This flight did not end as its log says: another version of the engine flew it, or over other terrain.',
+      );
+    }
+    this.#end = ticks;
+    this.#restart();
+    this.#send(...rows);
   }
 
   /** Goes on from here. At the end there is nothing to go on to. */
@@ -99,10 +124,7 @@ export class LiveFlight {
     this.#pacer = undefined;
     const target = Math.min(Math.max(Math.round(tick), 0), this.#flown);
     if (target < this.#tick) {
-      this.#flight.dispose();
-      this.#flight = this.#deck.start();
-      this.#tick = 0;
-      this.#heard = 0;
+      this.#restart();
     }
     this.#again = !this.#commands.empty;
     this.#flyTo(target);
@@ -154,6 +176,14 @@ export class LiveFlight {
     }
   }
 
+  /** Back to the start. */
+  #restart(): void {
+    this.#flight.dispose();
+    this.#flight = this.#deck.start();
+    this.#tick = 0;
+    this.#heard = 0;
+  }
+
   #run(): void {
     const { nowMs } = this.#deck;
     this.#pacer = new Pacer({ atMs: nowMs(), flightMs: this.#tick, speed: this.#speed });
@@ -166,13 +196,7 @@ export class LiveFlight {
 
   /** Flies up to `ticks` more, sends every row on the way, and stops at the end. */
   #advance(ticks: number): void {
-    const target = Math.min(this.#tick + ticks, this.#limit);
-    const rows: Row[] = [];
-    while (this.#tick < target && !this.#flight.finished()) {
-      const row = (Math.floor(this.#tick / ROW_TICKS) + 1) * ROW_TICKS;
-      this.#flyTo(Math.min(row, target));
-      rows.push(this.#row());
-    }
+    const rows = this.#rowsTo(Math.min(this.#tick + ticks, this.#limit));
     const over = this.#flight.finished() || this.#tick === this.#end;
     if (over || this.#tick >= this.#limit) {
       this.#pacer = undefined;
@@ -181,6 +205,17 @@ export class LiveFlight {
     if (over) {
       this.#finish();
     }
+  }
+
+  /** Flies to `target` or the flight's end, and returns every row on the way. */
+  #rowsTo(target: number): readonly Row[] {
+    const rows: Row[] = [];
+    while (this.#tick < target && !this.#flight.finished()) {
+      const row = (Math.floor(this.#tick / ROW_TICKS) + 1) * ROW_TICKS;
+      this.#flyTo(Math.min(row, target));
+      rows.push(this.#row());
+    }
+    return rows;
   }
 
   /** Flies to `tick` or the flight's end, with each command at the tick it was given at. */

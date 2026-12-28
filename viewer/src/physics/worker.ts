@@ -16,7 +16,10 @@ import {
   scenarioText,
   scenariosByAircraft,
   terrainAddress,
+  terrainCalled,
 } from './scenario-files.ts';
+import type { Files } from './scenario-files.ts';
+import type { RecordedFlight } from '../replay/run-log.ts';
 
 function send(message: WorkerMessage): void {
   self.postMessage(message, { transfer: message.kind === 'state' ? [message.rows.buffer] : [] });
@@ -47,30 +50,55 @@ async function sendHills(engine: Engine): Promise<void> {
   }
 }
 
-/** Starts what the page asks for, and tells the page what will fly. */
-async function fly({ scenario: name, seed, pauseAtS, loads }: FlyMessage): Promise<LiveFlight> {
-  const engine = await loadEngine();
-  const files = builtInFiles();
-  send({ kind: 'library', library: scenariosByAircraft(files, engine) });
+/** What it takes to start a flight. */
+interface FlightFiles {
+  readonly scenario: string;
+  readonly airframe: string;
+  readonly terrain: Uint8Array | undefined;
+}
+
+/** The files of a flight that was saved. A log has all of them but the terrain. */
+async function savedFiles(saved: RecordedFlight): Promise<FlightFiles> {
+  const { scenarioText: scenario, airframeText: airframe, terrainFile } = saved;
+  const terrain =
+    terrainFile === undefined
+      ? undefined
+      : await contents(terrainCalled(terrainAddresses(), terrainFile));
+  return { scenario, airframe, terrain };
+}
+
+/** The files of the scenario called `name`, one of the page's. */
+async function ownFiles(engine: Engine, files: Files, name: string): Promise<FlightFiles> {
   const scenario = scenarioText(files, name);
   const airframe = airframeText(files, name, engine.airframeFile(scenario));
   const file = engine.terrainFile(scenario);
   const terrain =
     file === undefined ? undefined : await contents(terrainAddress(terrainAddresses(), name, file));
-  const start = (): Flight => engine.start(scenario, airframe, seed, terrain);
+  return { scenario, airframe, terrain };
+}
+
+/** Starts what the page asks for, and tells the page what will fly. */
+async function fly(message: FlyMessage): Promise<LiveFlight> {
+  const { scenario: name, seed, pauseAtS, loads, recorded } = message;
+  const engine = await loadEngine();
+  const files = builtInFiles();
+  send({ kind: 'library', library: scenariosByAircraft(files, engine) });
+  const { scenario, airframe, terrain } =
+    recorded === undefined ? await ownFiles(engine, files, name) : await savedFiles(recorded);
+  const start = (): Flight => engine.start(scenario, airframe, recorded?.seed ?? seed, terrain);
   const scenery = engine.scenery(scenario, airframe, terrain);
   const first = start();
   send({
     kind: 'ready',
     fields: [...engine.fields, ...engine.telemetryFields],
-    lengthMs: first.length(),
+    lengthMs: recorded?.ticks ?? first.length(),
     seed: first.seed(),
     airframe: engine.airframeShape(scenario, airframe, terrain),
     scenery,
     loading: engine.loadingShape,
   });
   first.dispose();
-  const live = new LiveFlight({ start, nowMs, send, loads: loads === true });
+  const live = new LiveFlight({ start, nowMs, send, loads: loads === true, recorded });
   if (pauseAtS === undefined) {
     live.resume();
   } else {

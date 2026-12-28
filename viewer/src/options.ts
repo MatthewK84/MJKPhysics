@@ -16,6 +16,8 @@ import type { Tier } from './quality/tiers.ts';
 /** What the page's address asks for, such as `?scenario=hover&graphics=webgl2`. */
 export interface Options {
   readonly scenario: string;
+  /** Fly what was opened from a file in this tab, and not the scenario. */
+  readonly opened: boolean;
   /** The seed to fly with, if not the scenario's own. */
   readonly seed: bigint | undefined;
   /** Draw with WebGL2 even where the browser has WebGPU, to compare the two. */
@@ -145,6 +147,14 @@ function pictureSize(text: string): { readonly width: number; readonly height: n
   return { width, height };
 }
 
+/** Whether the flight is one that was opened. */
+function isOpened(text: string): boolean {
+  if (text !== 'opened') {
+    throw new Error(`"flight" must be opened, not "${text}"`);
+  }
+  return true;
+}
+
 /** Whether something is shown. */
 function isOn(name: string, text: string): boolean {
   if (text !== 'on' && text !== 'off') {
@@ -164,6 +174,7 @@ export function readOptions(query: string): Options {
   const text = (name: string): string | undefined => values.get(name) ?? undefined;
   return {
     scenario: values.get('scenario') ?? DEFAULT_SCENARIO,
+    opened: given(text('flight'), isOpened, false),
     seed: seed(text('seed')),
     forceWebGl2: values.get('graphics') === 'webgl2',
     weather: {

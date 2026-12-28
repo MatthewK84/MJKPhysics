@@ -37,6 +37,7 @@ export function addressOf(href: string, scenario: string): string {
     values.set('scenario', scenario);
     values.delete('seed');
     values.delete('at');
+    values.delete('flight');
   });
 }
 
@@ -45,6 +46,16 @@ export function linkTo(href: string, { scenario, seed }: FlightName): string {
   return changed(href, (values) => {
     values.set('scenario', scenario);
     values.set('seed', String(seed));
+  });
+}
+
+/** The address of the flight that was opened from a file in this tab, from its start. */
+export function addressOfOpened(href: string): string {
+  return changed(href, (values) => {
+    for (const name of ['scenario', 'seed', 'at']) {
+      values.delete(name);
+    }
+    values.set('flight', 'opened');
   });
 }
 

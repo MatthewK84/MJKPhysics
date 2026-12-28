@@ -75,3 +75,13 @@ export function airframeText(files: Files, scenario: string, relative: string): 
 export function terrainAddress(files: Files, scenario: string, relative: string): string {
   return named(files, scenario, relative, 'terrain');
 }
+
+/** The address of the terrain file at `path`, wherever it was when the flight was recorded: its name counts. */
+export function terrainCalled(files: Files, path: string): string {
+  const name = path.split('/').at(-1) ?? path;
+  const found = Object.entries(files).find(([own]) => own.endsWith(`/${name}`));
+  if (found === undefined) {
+    throw new Error(`The flight's terrain file, ${name}, is not built into the page.`);
+  }
+  return found[1];
+}

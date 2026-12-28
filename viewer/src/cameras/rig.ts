@@ -8,6 +8,7 @@ import { free } from './free.ts';
 import type { CameraName } from './names.ts';
 import { observer } from './observer.ts';
 import { orbit } from './orbit.ts';
+import { PathHolder, pathCamera } from './path.ts';
 import { NO_STEERING } from './view.ts';
 import type { CameraKind, Moment, Subject, View } from './view.ts';
 
@@ -50,6 +51,8 @@ function running<State>(kind: CameraKind<State>, { subject, aspect }: Moment): R
 
 /** Every camera, stepped together, so that a switch knows how each was moving. */
 export class CameraRig {
+  /** The path that the camera `path` follows. */
+  readonly path = new PathHolder();
   readonly #cameras: Readonly<Record<CameraName, Running>>;
   #name: CameraName;
   #offset: Offset = NO_OFFSET;
@@ -64,6 +67,7 @@ export class CameraRig {
       fpv: running(fpv(mounted), moment),
       observer: running(observer, moment),
       free: running(free, moment),
+      path: running(pathCamera(this.path), moment),
     };
     this.#name = name;
     this.#moment = moment;

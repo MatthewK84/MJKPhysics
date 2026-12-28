@@ -41,15 +41,16 @@ function nearPoint(actual: Vector3, expected: Vector3, within = 1e-9): void {
 }
 
 /** A vehicle 0.8 m across, in place and attitude at will. */
-function subjectAt(place: Vector3, attitude = new Quaternion()): Subject {
-  return { place, attitude, spanM: 0.8, mount: new Vector3(0, 0.05, -0.1), groundM: () => 0 };
+function subjectAt(place: Vector3, attitude = new Quaternion(), timeS = 0): Subject {
+  const mount = new Vector3(0, 0.05, -0.1);
+  return { place, timeS, attitude, spanM: 0.8, mount, groundM: () => 0 };
 }
 
 /** A vehicle that circles, climbs and sinks, and turns and leans as it goes. */
 function flying(timeS: number): Subject {
   const place = new Vector3(3 * Math.cos(timeS), 5 + Math.sin(2 * timeS), 3 * Math.sin(timeS));
   const attitude = new Euler(0.3 * Math.sin(3 * timeS), -timeS, 0.2 * Math.cos(timeS), 'YXZ');
-  return subjectAt(place, new Quaternion().setFromEuler(attitude));
+  return subjectAt(place, new Quaternion().setFromEuler(attitude), timeS);
 }
 
 function momentAt(subject: Subject, dtS: number): Moment {
@@ -226,9 +227,9 @@ void test('keys fly the free camera where it looks', () => {
 void test('names and keys choose cameras, and others are refused', () => {
   assert.equal(cameraCalled('fpv'), 'fpv');
   assert.throws(() => cameraCalled('drone'), /no camera called "drone".* chase, orbit, fpv/);
-  assert.deepEqual(['1', '5', '6', '0', 'a'].map(cameraOfKey), [
+  assert.deepEqual(['1', '6', '7', '0', 'a'].map(cameraOfKey), [
     'chase',
-    'free',
+    'path',
     undefined,
     undefined,
     undefined,
@@ -329,7 +330,7 @@ const PAIRS = CAMERA_NAMES.flatMap((from) =>
 );
 
 void test('no switch jumps, in place, direction or zoom, nor in how fast they change', () => {
-  assert.equal(PAIRS.length, 20);
+  assert.equal(PAIRS.length, 30);
   for (const [from, to] of PAIRS) {
     for (const switches of [
       [[1, to]],

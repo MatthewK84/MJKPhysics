@@ -49,7 +49,7 @@
           <dd id="fingerprint" class="hash">–</dd>
         </div>
       </dl>
-      <label class="choice stacked" title="Keys 1 to 5 choose too">
+      <label class="choice stacked" title="Keys 1 to 6 choose too">
         <span>Camera</span>
         <select id="camera" disabled>
           <option value="chase">1 Chase</option>
@@ -57,6 +57,7 @@
           <option value="fpv">3 FPV</option>
           <option value="observer">4 Ground observer</option>
           <option value="free">5 Free</option>
+          <option value="path">6 Path</option>
         </select>
       </label>
       <button id="again" type="button" hidden>Fly again</button>
@@ -112,6 +113,16 @@
         disabled
       >
         Overlays
+      </button>
+      <button
+        id="film"
+        type="button"
+        title="Key F"
+        aria-expanded="false"
+        aria-controls="film-list"
+        disabled
+      >
+        Film
       </button>
       <button id="sound" type="button" title="Key N" aria-pressed="false" disabled>Sound</button>
       <button id="setup" type="button" aria-expanded="false" aria-controls="panel" disabled>
@@ -220,6 +231,45 @@
               Color fringes
             </button>
           </div>
+        </section>
+        <section id="film-list" class="picture-list film-list" aria-label="Film" hidden>
+          <button
+            id="flight-open"
+            type="button"
+            title="A run log, as Save flight and mjk run --log write it"
+            disabled
+          >
+            Open flight…
+          </button>
+          <input id="flight-file" type="file" accept=".json,application/json" hidden />
+          <h2>Camera path</h2>
+          <label class="choice" title="Whether the path stays where it is or goes along">
+            <span>Fixed to</span>
+            <select id="anchor" disabled>
+              <option value="ground">The ground</option>
+              <option value="vehicle">The vehicle</option>
+            </select>
+          </label>
+          <div class="keys">
+            <table>
+              <tbody id="path-keys"></tbody>
+            </table>
+          </div>
+          <p id="film-note" class="note" role="status"></p>
+          <div class="pairs">
+            <button
+              id="path-key"
+              type="button"
+              title="Key K. Adds what is on the screen, at this moment of the flight"
+              disabled
+            >
+              Add key
+            </button>
+            <button id="path-clear" type="button" disabled>Clear</button>
+            <button id="path-open" type="button" disabled>Open path…</button>
+            <button id="path-save" type="button" disabled>Save path</button>
+          </div>
+          <input id="path-file" type="file" accept=".json,application/json" hidden />
         </section>
         <section id="overlay-list" class="overlay-list" aria-label="Overlays" hidden>
           <table>
