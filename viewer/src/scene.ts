@@ -18,7 +18,7 @@ import type { Pose } from './interpolate.ts';
 import { exposure, withAperture, withShutter } from './light/camera.ts';
 import type { CameraSettings, Shutter } from './light/camera.ts';
 import { Outdoors, startRenderer, tilt } from './outdoors.ts';
-import type { Graphics, Weather } from './outdoors.ts';
+import type { Graphics, PoseReader, Weather } from './outdoors.ts';
 import { PicturePipeline } from './picture/pipeline.ts';
 import { takenBy } from './picture/taken.ts';
 import type { Taken } from './picture/taken.ts';
@@ -266,13 +266,16 @@ export class FlightScene {
     this.#rig.choose(name, matchMedia('(prefers-reduced-motion: reduce)').matches);
   }
 
-  /** Puts the vehicle at `pose`, and moves the cameras on to `timeMs` on the page's clock. */
-  show(pose: Pose, timeMs: number): void {
+  /**
+   * Puts the vehicle at `pose`, and moves the cameras on to `timeMs` on the page's clock. `poseAt` tells
+   * where the vehicle was before.
+   */
+  show(pose: Pose, timeMs: number, poseAt: PoseReader): void {
     const place = new Vector3(...toRenderPosition(pose.position));
     const attitude = new Quaternion(...toRenderAttitude(pose.attitude));
     this.#subject = { ...this.#subject, place, attitude };
     if (this.#shape !== undefined) {
-      this.#outdoors.move(this.#shape, pose);
+      this.#outdoors.move(this.#shape, pose, poseAt);
     }
     if (this.#vehicle !== undefined) {
       const { group, turn, deflect, holdBattery } = this.#vehicle;

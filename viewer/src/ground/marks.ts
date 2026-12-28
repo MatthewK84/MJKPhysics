@@ -14,6 +14,9 @@ const PAINT_WIDTH_M = 0.3;
 /** The H of the helipad. */
 const LETTER = { height: 3, width: 1.8, stroke: 0.4 } as const;
 
+/** A shallow pond north of the apron, with an uneven shore. */
+export const POND = { north: 28, east: -7, radiusM: 6, unevenM: 1.5 } as const;
+
 /** The runway, along north. */
 const RUNWAY = { east: 40, width: 18, length: 400 } as const;
 const DASH = { length: 12, gap: 8, width: 0.45 } as const;
@@ -97,6 +100,11 @@ export function paint(): Float {
   return max(padPaint(), runwayPaint());
 }
 
+/** Meters from the middle of the pond's shore to a place `at`, east and north: less than 0 on the water. */
+export function besidePond(at: Vec2): Float {
+  return length(at.sub(vec2(POND.east, POND.north))).sub(POND.radiusM);
+}
+
 /** Meters outside a rectangle around a place `n` meters north and `e` east, 0 within it. */
 function outside(
   at: Vec2,
@@ -111,7 +119,7 @@ function outside(
   return length(past);
 }
 
-/** The same as `besidePaved` for a place known to the page: `northM` and `eastM` of the start. */
+/** The nearer of `besidePaved` and `besidePond` for a place known to the page: `northM` and `eastM` of the start. */
 export function besideM(northM: number, eastM: number): number {
   const past = (n: number, e: number, height: number, width: number): number =>
     Math.hypot(
@@ -121,6 +129,7 @@ export function besideM(northM: number, eastM: number): number {
   return Math.min(
     past(0, 0, 2 * APRON_M, 2 * APRON_M),
     past(0, RUNWAY.east, RUNWAY.length, RUNWAY.width),
+    Math.max(Math.hypot(northM - POND.north, eastM - POND.east) - POND.radiusM, 0),
   );
 }
 

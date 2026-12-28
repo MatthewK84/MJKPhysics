@@ -12,6 +12,9 @@ import type { Node, PerspectiveCamera } from 'three/webgpu';
 import type { AirframeShape } from './airframe/shape.ts';
 import { Clouds } from './clouds/clouds.ts';
 import type { CloudName } from './clouds/cover.ts';
+import { ringsAt } from './downwash/raised.ts';
+import { Raising } from './downwash/raising.ts';
+import { washUnder } from './downwash/under.ts';
 import { toRenderPosition } from './frames.ts';
 import type { RenderVector } from './frames.ts';
 import { Ground } from './ground/ground.ts';
@@ -82,6 +85,9 @@ export async function startRenderer(
   return renderer;
 }
 
+/** Tells where the aircraft was at a moment before, if it is known. */
+export type PoseReader = (timeS: number) => Pose | undefined;
+
 /** What it is like outdoors. */
 export interface Weather {
   /** The time of day, in hours after midnight. */
@@ -103,6 +109,7 @@ export class Outdoors {
   readonly ground: Ground;
   readonly #plants: Plants;
   readonly #clouds: Clouds | undefined;
+  readonly #raising: Raising;
   /** What stands on the apron. */
   readonly markers: Group;
   readonly #air = new Air();
@@ -136,6 +143,7 @@ export class Outdoors {
       bark: sceneColor('bark'),
     };
     this.#plants = new Plants(renderer, this.ground, grown, quality);
+    this.#raising = new Raising(this.ground, colors, quality.raised);
     this.markers = buildMarkers(sceneColor('marker'), paint);
     if (quality.clouds !== undefined) {
       const hazeToward = (away: Node<'vec3'>): Node<'vec3'> => this.#dome.hazeToward(away);
@@ -145,7 +153,7 @@ export class Outdoors {
     }
     this.scene.fogNode = throughTheAir(this.#dome, this.#fog);
     const { lamp } = this.sunlight;
-    const things = [this.ground.mesh, this.#plants.group, this.markers];
+    const things = [this.ground.mesh, this.#plants.group, this.markers, this.#raising.mesh];
     this.scene.add(
       this.#dome.build(this.#fog, this.#clouds?.picture),
       lamp,
@@ -182,9 +190,22 @@ export class Outdoors {
     this.#plants.wind = wind;
   }
 
-  /** Moves the plants and the clouds to how they are when an aircraft of `shape` is at `pose`. */
-  move(shape: AirframeShape, pose: Pose): void {
+  /**
+   * Moves the plants, the clouds and the dust to how they are when an aircraft of `shape` is at `pose`.
+   * `poseAt` tells where it was before.
+   */
+  move(shape: AirframeShape, pose: Pose, poseAt: PoseReader): void {
     this.#plants.move(shape, pose);
+    const { heightM } = this.ground.land;
+    const rings = ringsAt(pose.timeS, (timeS) => {
+      const then = poseAt(timeS);
+      if (then === undefined) {
+        return undefined;
+      }
+      const [north, east] = then.air.windMS;
+      return { wash: washUnder(shape, then, heightM), windMS: [north, east] };
+    });
+    this.#raising.show(rings);
     const [north, east] = this.#wind.steadyMS;
     const farther = FASTER_ALOFT * pose.timeS;
     this.#clouds?.drift([north * farther, east * farther]);
