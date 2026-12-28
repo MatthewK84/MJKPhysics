@@ -39,6 +39,15 @@ pub fn read(path: &str) -> Result<String, Failure> {
     })
 }
 
+/// The bytes in the file at `path`.
+///
+/// # Errors
+///
+/// An [`Exit::Io`] failure naming the file.
+pub fn read_bytes(path: &str) -> Result<Vec<u8>, Failure> {
+    fs::read(path).map_err(|error| Failure::new(Exit::Io, format!("cannot read {path}: {error}")))
+}
+
 /// Writes `text` to `path`, or to standard output for `-`.
 ///
 /// # Errors

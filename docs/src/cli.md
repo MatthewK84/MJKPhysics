@@ -19,6 +19,7 @@ reads and writes every file and turns engine errors into messages and exit codes
 | `mjk trace <scenario.toml> <file>` | Flies a scenario file and writes its fingerprint and state at every tick, to [compare builds](#traces); a route file too. |
 | `mjk airframe <file.toml>` | Loads an airframe file and prints its page: every parameter with its unit, SI value, uncertainty and source ([Configuration files](configuration.md#the-airframe-format)). Warnings go to standard error. |
 | `mjk modes <airframe.toml> <m/s> [<m/s>]` | Trims a [fixed-wing](models/trim.md) airframe in level flight in sea-level air and prints its [natural motions](models/modes.md) as a table, or, with a second airspeed, the points of a root locus as CSV. |
+| `mjk terrain import <survey.tif> <out.terrain>` | Turns a survey of real ground into a [terrain file](terrain.md). |
 | `mjk random <seed> <name>... --bytes <n>` | Writes named random streams for statistical test suites ([Determinism](determinism.md#random-numbers)). |
 
 A file named `-` is standard input or standard output. When a log goes to standard output, the
@@ -70,7 +71,7 @@ A run log is one JSON document holding what it takes to fly the run again and ch
 | `seed` | The master seed of every random stream |
 | `physics_hz`, `ticks` | The physics rate and the run's length in steps: 1000 Hz, and 10 000 for the reference run. A piloted flight may be shorter than its scenario |
 | `sample_hz` | Rows of the state log per second: 100 |
-| `source` | A scenario file's run only: `scenario_file`, `scenario_text`, `airframe_file` and `airframe_text`, the names and text of the files it was flown from |
+| `source` | A scenario file's run only: `scenario_file`, `scenario_text`, `airframe_file` and `airframe_text`, the names and text of the files it was flown from. Over a [terrain file](terrain.md) also `terrain`, with the file's name and its fingerprint: the heights are too many for a log, so a replay reads the file again and refuses another |
 | `inputs` | Each command, in order: the `tick` it was applied at and the `command`, named by its mode. A scenario nobody took over has none: its events are in its text. |
 | `checkpoints` | The state fingerprint once a second: `tick` and `hash` |
 | `final_hash` | The fingerprint after the last step |

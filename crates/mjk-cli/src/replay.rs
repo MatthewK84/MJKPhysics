@@ -17,7 +17,7 @@ use crate::files;
 pub fn run(path: &str) -> Result<Exit, Failure> {
     let document = files::input_name(path);
     let text = files::read(path)?;
-    let log = parse(document, &text)?;
+    let log = with_terrain(parse(document, &text)?)?;
     let report = replay_run(document, &log).map_err(|error| match error {
         ReplayError::Log(error) => Failure::engine(&error),
         ReplayError::Scenario(error) => Failure::simulation(error),
@@ -36,6 +36,15 @@ pub fn run(path: &str) -> Result<Exit, Failure> {
             Ok(Exit::Failed)
         }
     }
+}
+
+/// The `log` with the contents of its terrain file, if it names one.
+fn with_terrain(mut log: RunLog) -> Result<RunLog, Failure> {
+    let source = log.source.as_mut();
+    if let Some(own) = source.and_then(|own| own.terrain.as_mut()) {
+        own.bytes = files::read_bytes(&own.file)?;
+    }
+    Ok(log)
 }
 
 /// The way to a field of a run log.

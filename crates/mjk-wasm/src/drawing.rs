@@ -9,11 +9,10 @@ use mjk_sim::config::{CrossSection, Cuboid, load_airframe};
 use mjk_sim::drawing::{
     Drawing, DrawnPropeller, DrawnRotor, DrawnSurface, DrawnWing, SceneDrawing, Section, Strip,
 };
-use mjk_sim::flyable::Flyable;
 use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::failure::Failure;
-use crate::sim::SCENARIO_NAME;
+use crate::sim::{SCENARIO_NAME, source};
 
 /// An airframe's shape.
 #[wasm_bindgen]
@@ -56,8 +55,9 @@ pub struct Scenery(SceneDrawing);
 pub fn airframe_drawing(
     scenario_toml: &str,
     airframe_toml: &str,
+    terrain: Option<Vec<u8>>,
 ) -> Result<AirframeDrawing, Failure> {
-    let flyable = Flyable::load(SCENARIO_NAME, scenario_toml)?;
+    let flyable = source(scenario_toml, terrain).flyable(SCENARIO_NAME)?;
     let loaded = load_airframe(flyable.airframe(), airframe_toml)?;
     Ok(AirframeDrawing(Drawing::new(&loaded.airframe)))
 }
@@ -68,8 +68,12 @@ pub fn airframe_drawing(
 ///
 /// As [`airframe_drawing`].
 #[wasm_bindgen]
-pub fn scenery(scenario_toml: &str, airframe_toml: &str) -> Result<Scenery, Failure> {
-    let flyable = Flyable::load(SCENARIO_NAME, scenario_toml)?;
+pub fn scenery(
+    scenario_toml: &str,
+    airframe_toml: &str,
+    terrain: Option<Vec<u8>>,
+) -> Result<Scenery, Failure> {
+    let flyable = source(scenario_toml, terrain).flyable(SCENARIO_NAME)?;
     let loaded = load_airframe(flyable.airframe(), airframe_toml)?;
     Ok(Scenery(SceneDrawing::new(&flyable, &loaded.airframe)))
 }

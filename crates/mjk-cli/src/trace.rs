@@ -5,7 +5,7 @@
 //! find the first tick at which two builds of the engine differ, and in what, CI compares traces.
 
 use mjk_sim::config::load_airframe;
-use mjk_sim::flyable::{AnySession, Flyable};
+use mjk_sim::flyable::AnySession;
 
 use crate::exit::{Exit, Failure};
 use crate::files;
@@ -23,7 +23,8 @@ use crate::run::{fly_failure, source};
 /// I/O failure if a file cannot be read or written.
 pub fn run(scenario: &str, out: &str) -> Result<Exit, Failure> {
     let source = source(scenario)?;
-    let loaded = Flyable::load(&source.scenario_file, &source.scenario_text)
+    let loaded = source
+        .flyable(&source.scenario_file)
         .map_err(|error| Failure::engine(&error))?;
     let airframe = load_airframe(&source.airframe_file, &source.airframe_text)
         .map_err(|error| Failure::engine(&error))?

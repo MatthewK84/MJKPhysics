@@ -17,6 +17,7 @@ import init, {
   scenery,
   snapshot_fields,
   telemetry_fields,
+  terrain_file,
 } from './wasm/mjk_wasm.js';
 import type { InitInput } from './wasm/mjk_wasm.js';
 
@@ -226,6 +227,11 @@ export class Engine {
     }
   }
 
+  /** The terrain file a scenario names, relative to the scenario's own file, if it names one. */
+  terrainFile(scenarioToml: string): string | undefined {
+    return terrain_file(scenarioToml);
+  }
+
   /** What the aircraft in an airframe file is called. */
   airframeName(airframeToml: string): string {
     try {
@@ -235,19 +241,19 @@ export class Engine {
     }
   }
 
-  /** The shape of the airframe a scenario names, from the text of both files. */
-  airframeShape(scenarioToml: string, airframeToml: string): AirframeShape {
+  /** The shape of the airframe a scenario names, from the files. */
+  airframeShape(scenarioToml: string, airframeToml: string, terrain?: Uint8Array): AirframeShape {
     try {
-      return readDrawing(airframe_drawing(scenarioToml, airframeToml));
+      return readDrawing(airframe_drawing(scenarioToml, airframeToml, terrain));
     } catch (error) {
       throw converted(error);
     }
   }
 
-  /** What is around the flight, from the text of both files. */
-  scenery(scenarioToml: string, airframeToml: string): SceneryShape {
+  /** What is around the flight, from the files. */
+  scenery(scenarioToml: string, airframeToml: string, terrain?: Uint8Array): SceneryShape {
     try {
-      return readScenery(scenery(scenarioToml, airframeToml));
+      return readScenery(scenery(scenarioToml, airframeToml, terrain));
     } catch (error) {
       throw converted(error);
     }
@@ -255,12 +261,12 @@ export class Engine {
 
   /**
    * Starts a scenario from the text of its file and of the airframe file it names, with `seed` in
-   * place of its own if given.
+   * place of its own if given, over the ground in `terrain`, the terrain file it names, if any.
    */
-  start(scenarioToml: string, airframeToml: string, seed?: bigint): Flight {
+  start(scenarioToml: string, airframeToml: string, seed?: bigint, terrain?: Uint8Array): Flight {
     try {
       const sizes = { state: this.fields.length, telemetry: this.telemetryFields.length };
-      return new Flight(new Sim(scenarioToml, airframeToml, seed), this.#memory, sizes);
+      return new Flight(new Sim(scenarioToml, airframeToml, seed, terrain), this.#memory, sizes);
     } catch (error) {
       throw converted(error);
     }

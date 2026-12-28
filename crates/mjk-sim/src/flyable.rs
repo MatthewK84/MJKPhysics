@@ -5,7 +5,8 @@ use mjk_core::EngineError;
 use mjk_dynamics::InputLog;
 
 use crate::config::{
-    Airframe, DocumentKind, RouteScenario, Scenario, is_kind, load_route, load_scenario,
+    Airframe, DocumentKind, Elevations, RouteConfig, RouteScenario, Scenario, ScenarioConfig,
+    is_kind, load_route_over, load_scenario_over, parse_document,
 };
 use crate::route::{RouteSession, fly_route};
 use crate::scenario::{Flown, FlyError, Session, Touchdown, fly_recorded};
@@ -21,17 +22,51 @@ pub enum Flyable {
     Route(Box<RouteScenario>),
 }
 
+/// The airframe file that the scenario or route in `text` names, relative to its own. It needs no
+/// terrain, so a menu of many scenarios can be made without reading any; only the way the file is
+/// written is checked.
+///
+/// # Errors
+///
+/// An [`EngineError`] if a field is missing, unknown or of another type.
+pub fn airframe_file(document: &str, text: &str) -> Result<String, EngineError> {
+    if is_kind(text, DocumentKind::Route) {
+        let route = parse_document::<RouteConfig>(document, text, DocumentKind::Route);
+        route.map(|own| own.airframe)
+    } else {
+        let scenario = parse_document::<ScenarioConfig>(document, text, DocumentKind::Scenario);
+        scenario.map(|own| own.airframe)
+    }
+}
+
 impl Flyable {
     /// The route in `text` if its header names one, and otherwise the scenario.
     ///
     /// # Errors
     ///
-    /// As [`load_route`] and [`load_scenario`].
+    /// As [`load_route`](crate::config::load_route) and
+    /// [`load_scenario`](crate::config::load_scenario).
     pub fn load(document: &str, text: &str) -> Result<Self, EngineError> {
+        Self::load_over(document, text, None)
+    }
+
+    /// As [`Flyable::load`], over the `terrain` in the file that `text` names
+    /// ([`terrain_file`](crate::config::terrain_file)), if it names one.
+    ///
+    /// # Errors
+    ///
+    /// As [`load_route_over`] and [`load_scenario_over`].
+    pub fn load_over(
+        document: &str,
+        text: &str,
+        terrain: Option<&Elevations>,
+    ) -> Result<Self, EngineError> {
         if is_kind(text, DocumentKind::Route) {
-            load_route(document, text).map(|route| Self::Route(Box::new(route)))
+            let route = load_route_over(document, text, terrain);
+            route.map(|own| Self::Route(Box::new(own)))
         } else {
-            load_scenario(document, text).map(|scenario| Self::Scenario(Box::new(scenario)))
+            let scenario = load_scenario_over(document, text, terrain);
+            scenario.map(|own| Self::Scenario(Box::new(own)))
         }
     }
 

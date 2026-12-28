@@ -7,6 +7,8 @@ use mjk_core::{EngineError, FieldPath};
 use mjk_math::{EulerAngles, Frame, Rotation, Vec3, World};
 use serde::Deserialize;
 
+use super::terrain::Elevations;
+
 /// The largest coefficient of friction a file may give.
 const MAX_FRICTION: f64 = 5.0;
 
@@ -35,16 +37,22 @@ pub struct GroundConfig {
     pub terrain: Option<TerrainConfig>,
 }
 
-/// Uneven ground as written: heights on a square grid.
+/// Uneven ground as written: heights on a square grid, in a terrain file with `file` and `origin_m`, or
+/// here with the other three.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TerrainConfig {
-    /// The southwest corner: north, east, m.
-    pub southwest_m: [f64; 2],
-    /// The distance between two heights, to the north and to the east, m.
-    pub spacing_m: f64,
+    /// The terrain file, relative to the file that names it.
+    pub file: Option<String>,
+    /// The place in the terrain file where the world's origin is: north and east of its southwest
+    /// corner, m. The origin is on the ground.
+    pub origin_m: Option<[f64; 2]>,
+    /// The southwest corner of the heights here: north, east, m.
+    pub southwest_m: Option<[f64; 2]>,
+    /// The distance between two heights here, to the north and to the east, m.
+    pub spacing_m: Option<f64>,
     /// The heights, m: rows from the south, each from west to east.
-    pub heights_m: Vec<Vec<f64>>,
+    pub heights_m: Option<Vec<Vec<f64>>>,
 }
 
 /// A scenario's ground, checked.
@@ -91,7 +99,11 @@ impl GroundConfig {
     /// # Errors
     ///
     /// An [`EngineError::Config`] naming the field that cannot be used.
-    pub(super) fn resolve(&self, document: &str) -> Result<Ground, EngineError> {
+    pub(super) fn resolve(
+        &self,
+        document: &str,
+        terrain: Option<&Elevations>,
+    ) -> Result<Ground, EngineError> {
         let fields = [
             ("friction", self.friction, MAX_FRICTION),
             ("restitution", self.restitution, 1.0),
@@ -118,12 +130,16 @@ impl GroundConfig {
             },
             rise: [rise * libm::cos(uphill_rad), rise * libm::sin(uphill_rad)],
             standing: self.standing,
-            terrain: self.terrain(document)?,
+            terrain: self.terrain(document, terrain)?,
         })
     }
 
     /// Its heights, checked.
-    fn terrain(&self, document: &str) -> Result<Option<HeightField>, EngineError> {
+    fn terrain(
+        &self,
+        document: &str,
+        read: Option<&Elevations>,
+    ) -> Result<Option<HeightField>, EngineError> {
         let Some(own) = &self.terrain else {
             return Ok(None);
         };
@@ -137,22 +153,76 @@ impl GroundConfig {
             return Err(EngineError::config(document, path.key(name), reason));
         }
         let path = path.key("terrain");
-        let east = own.heights_m.first().map_or(0, Vec::len);
-        if let Some(row) = own.heights_m.iter().position(|row| row.len() != east) {
+        let field = match &own.file {
+            Some(file) => own.in_file(document, &path, (file, read)),
+            None => own.written(document, &path),
+        };
+        field.map(Some)
+    }
+}
+
+/// The value of a field of the table at `path`, which has to be there.
+fn given<'a, T>(
+    (document, path): (&str, &FieldPath),
+    name: &'static str,
+    value: Option<&'a T>,
+) -> Result<&'a T, EngineError> {
+    let reason = "is missing: uneven ground needs `file` and `origin_m`, or `southwest_m`, `spacing_m` \
+                  and `heights_m`";
+    value.ok_or_else(|| EngineError::config(document, path.key(name), reason))
+}
+
+impl TerrainConfig {
+    /// The heights in `file`, which a front end has `read`, around the world's origin.
+    fn in_file(
+        &self,
+        document: &str,
+        path: &FieldPath,
+        (file, read): (&str, Option<&Elevations>),
+    ) -> Result<HeightField, EngineError> {
+        let others = [
+            ("southwest_m", self.southwest_m.is_some()),
+            ("spacing_m", self.spacing_m.is_some()),
+            ("heights_m", self.heights_m.is_some()),
+        ];
+        if let Some((name, _)) = others.into_iter().find(|(_, is_given)| *is_given) {
+            let reason = "is in the terrain file, so it must not be here too";
+            return Err(EngineError::config(document, path.key(name), reason));
+        }
+        let origin_m = *given((document, path), "origin_m", self.origin_m.as_ref())?;
+        let Some(own) = read else {
+            let reason = format!("the heights in {file} were not given to the engine");
+            return Err(EngineError::config(document, path.key("file"), reason));
+        };
+        own.around(origin_m).ok_or_else(|| {
+            let [north_m, east_m] = own.points().map(|count| {
+                own.spacing_m() * f64::from(u32::try_from(count).unwrap_or(1).saturating_sub(1))
+            });
+            let reason = format!("must be on the terrain, which is {north_m} m by {east_m} m");
+            EngineError::config(document, path.key("origin_m"), reason)
+        })
+    }
+
+    /// The heights written here, checked.
+    fn written(&self, document: &str, path: &FieldPath) -> Result<HeightField, EngineError> {
+        if self.origin_m.is_some() {
+            let reason = "is a place in a terrain file, so it needs `file`";
+            return Err(EngineError::config(document, path.key("origin_m"), reason));
+        }
+        let table = (document, path);
+        let [south_m, west_m] = *given(table, "southwest_m", self.southwest_m.as_ref())?;
+        let spacing_m = *given(table, "spacing_m", self.spacing_m.as_ref())?;
+        let rows = given(table, "heights_m", self.heights_m.as_ref())?;
+        let east = rows.first().map_or(0, Vec::len);
+        if let Some(row) = rows.iter().position(|row| row.len() != east) {
             let at = path.key("heights_m").index(row);
             let reason = format!("every row needs as many heights as the first, {east}");
             return Err(EngineError::config(document, at, reason));
         }
-        let [south_m, west_m] = own.southwest_m;
         let origin_m = Vec3::new(south_m, west_m, 0.0);
-        let heights: Vec<f64> = own.heights_m.iter().flatten().copied().collect();
-        let field = HeightField::new(
-            origin_m,
-            own.spacing_m,
-            [own.heights_m.len(), east],
-            &heights,
-        );
-        field.map(Some).map_err(|error| {
+        let heights: Vec<f64> = rows.iter().flatten().copied().collect();
+        let field = HeightField::new(origin_m, spacing_m, [rows.len(), east], &heights);
+        field.map_err(|error| {
             let name = if matches!(error, TerrainError::Spacing(_)) {
                 "spacing_m"
             } else {
