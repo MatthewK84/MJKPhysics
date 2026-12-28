@@ -218,6 +218,29 @@ fn a_gust_starts_on_time_and_is_crossed_at_the_airspeed() -> Result<(), WindErro
     Ok(())
 }
 
+/// A gust says what it is, and a wind how far each of its gusts has got: what is drawn follows from that.
+#[test]
+fn a_wind_tells_of_its_gusts() -> Result<(), WindError> {
+    let mut field = WindField::new(SteadyWind::calm(), None, vec![gust(GustShape::Pulse)?], 0.1);
+    let crossed =
+        |wind: &WindField| -> Vec<f64> { wind.gusts().iter().map(Gust::crossed_m).collect() };
+    let told: Vec<_> = field.gusts().iter().collect();
+    let [only] = told.as_slice() else {
+        panic!("one gust, not {}", told.len());
+    };
+    close(only.start_s(), 0.5, 1e-15);
+    close(only.length_m(), 20.0, 1e-15);
+    assert_eq!(only.peak_m_s(), PEAK);
+    assert_eq!(only.shape(), GustShape::Pulse);
+    // Nothing until 0.5 s, then 4 m at every step.
+    for (time_s, expected) in [(0.4, 0.0), (0.5, 4.0), (0.6, 8.0)] {
+        field.step(time_s, 5.0, Vec3::new(0.0, 40.0, 0.0));
+        let [crossed_m] = crossed(&field).try_into().unwrap_or([f64::NAN]);
+        close(crossed_m, expected, 1e-12);
+    }
+    Ok(())
+}
+
 #[test]
 fn gusts_add_up_and_pass_even_a_vehicle_that_drifts() -> Result<(), WindError> {
     let two = vec![gust(GustShape::Step)?, gust(GustShape::Step)?];

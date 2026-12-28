@@ -18,6 +18,7 @@
   - [Daylight](daylight.md)
   - [The ground](ground.md)
   - [Hills](hills.md)
+  - [Plants](plants.md)
   - [The picture](picture.md)
   - [Airframe shapes](airframe-shapes.md)
   - [Rotor appearance](rotor-appearance.md)

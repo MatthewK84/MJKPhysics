@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { poseAt, poseLayout, readPose } from '../../src/interpolate.ts';
+import { NO_AIR, poseAt, poseLayout, readPose } from '../../src/interpolate.ts';
 import type { Pose } from '../../src/interpolate.ts';
 import { UPDATE_MS } from '../../src/physics/pacer.ts';
 import { Playback } from '../../src/playback.ts';
@@ -32,7 +32,15 @@ const FIELDS = [
     ...['north', 'east', 'down'].map((axis) => `part_${axis}_${part}`),
     ...['w', 'x', 'y', 'z'].map((axis) => `part_attitude_${axis}_${part}`),
   ]),
+  'velocity_east',
+  'velocity_down',
+  ...['north', 'east', 'down'].map((axis) => `wind_${axis}`),
+  'gust_crossed_0',
+  'rotor_thrust_0',
+  'rotor_thrust_1',
 ];
+/** The vehicle's velocity to the east and down, the wind, and the rotors' air. */
+const AIR = [98, 97, 1, 8, 0, 12, 5, 6];
 /** A whole vehicle without a load. */
 const NOTHING_LOOSE = [0, 0, 0, ...Array.from({ length: 27 }, () => Number.NaN)];
 
@@ -46,6 +54,7 @@ function pose(timeS: number, degrees: number): Pose {
     rotors: [{ angleRad: 100 * timeS, speedRadS: 100 + timeS }],
     surfaces: [0.1 * timeS, -0.2 * timeS],
     loose: { parts: [] },
+    air: NO_AIR,
   };
 }
 
@@ -72,6 +81,7 @@ void test("a pose is read from the state by its fields' names", () => {
     0.1,
     -0.2,
     ...NOTHING_LOOSE,
+    ...AIR,
   );
   assert.deepEqual(readPose(state, poseLayout(FIELDS)), {
     timeS: 0.25,
@@ -83,6 +93,7 @@ void test("a pose is read from the state by its fields' names", () => {
     ],
     surfaces: [0.1, -0.2],
     loose: { parts: [undefined, undefined] },
+    air: { windMS: [1, 8, 0], velocityMS: [99, 98, 97], crossedM: [12], thrustsN: [5, 6] },
   });
   assert.throws(() => poseLayout(['time', 'north']), /no field called east/);
   assert.throws(() => readPose(new Float64Array(3), poseLayout(FIELDS)), RangeError);
@@ -130,7 +141,7 @@ void test('outside the two states, the nearer one is drawn unchanged', () => {
 /** A row whose vehicle is `ms` milliseconds into the flight, and as many meters north. */
 function rowAt(ms: number): Float64Array<ArrayBuffer> {
   const state = [ms / 1000, ms, 0, -1, 0, 1, 0, 0, 0, 400, 400, ms, ms, 0, 0];
-  return Float64Array.of(...state, ...NOTHING_LOOSE);
+  return Float64Array.of(...state, ...NOTHING_LOOSE, ...AIR);
 }
 
 function rowsAt(...times: readonly number[]): Float64Array<ArrayBuffer> {

@@ -27,6 +27,8 @@ export interface GroundLay {
   readonly rise: Vec2;
   /** 1 where there are an apron and a runway, 0 on a land without them. */
   readonly paving: Float;
+  /** The place, east and north of the start. */
+  readonly place: Vec2;
 }
 
 /** How the ground is at a place. */
@@ -38,7 +40,7 @@ export interface GroundSurface {
 }
 
 /** Patches of a size, as `uneven` gives them. */
-type Patchy = (sizeM: number) => Float;
+export type Patchy = (sizeM: number) => Float;
 
 /** Uneven brightness around 1, in patches of about `sizeM`, fading out where they get tiny. */
 function patches(patchy: Patchy, sizeM: number, strength: number): Float {
@@ -46,7 +48,7 @@ function patches(patchy: Patchy, sizeM: number, strength: number): Float {
 }
 
 /** What covers the land at a place: grass, but for these shares. */
-interface Cover {
+export interface Cover {
   readonly soil: Float;
   readonly forest: Float;
   readonly rock: Float;
@@ -58,22 +60,22 @@ const ROCKY = { some: 0.7, all: 1.05 } as const;
 const WOODED = { some: 0.1, all: 0.3 } as const;
 
 /** What covers the land: rock where it is steep, and woods on the hills. */
-function coverOf(patchy: Patchy, { rise, paving }: GroundLay): Cover {
+export function coverOf(patchy: Patchy, { rise, paving, place }: GroundLay): Cover {
   const steep = length(rise);
   const ragged = patchy(7).mul(0.5).add(patchy(31).mul(0.4));
   const hilly = smoothstep(WOODED.some, WOODED.all, steep.add(patchy(240).mul(0.1)));
   const dense = smoothstep(-0.25, 0.15, patchy(17).mul(0.6).add(patchy(110)));
   return {
-    soil: bare(patchy, paving),
+    soil: bare(patchy, paving, place),
     forest: hilly.mul(dense),
     rock: smoothstep(ROCKY.some, ROCKY.all, steep.add(ragged.mul(0.35))),
   };
 }
 
 /** Where the grass is worn down to the soil: in patches, and beside what is paved. */
-function bare(patchy: Patchy, paving: Float): Float {
+function bare(patchy: Patchy, paving: Float, place: Vec2): Float {
   const ragged = patchy(0.35).mul(0.5).add(patchy(1.7).mul(0.5));
-  const beside = smoothstep(0.55, 0.05, besidePaved().add(ragged.mul(0.4))).mul(paving);
+  const beside = smoothstep(0.55, 0.05, besidePaved(place).add(ragged.mul(0.4))).mul(paving);
   const worn = smoothstep(0.42, 0.62, patchy(9).add(ragged.mul(0.35)));
   return max(beside, worn.mul(0.85));
 }
@@ -88,6 +90,11 @@ function slabs(patchy: Patchy): Float {
     .mul(joints().mul(-0.6).add(1));
 }
 
+/** The mean color of the grass at each place. */
+export function grassColor({ r, g, b }: Color, patchy: Patchy): Vec3 {
+  return vec3(r, g, b).mul(patches(patchy, 1.3, 0.12).mul(patches(patchy, 23, 0.2)));
+}
+
 /** The mean color at each place. Its edges are exact shares, so they are smooth from afar. */
 function meanColor(
   { grass, soil, forest, rock, concrete, asphalt }: GroundColors,
@@ -96,11 +103,7 @@ function meanColor(
   paving: Float,
 ): Vec3 {
   const light = ({ r, g, b }: Color, by: Float): Vec3 => vec3(r, g, b).mul(by);
-  const open = mix(
-    light(grass, patches(patchy, 1.3, 0.12).mul(patches(patchy, 23, 0.2))),
-    light(soil, patches(patchy, 3, 0.1)),
-    cover.soil,
-  );
+  const open = mix(grassColor(grass, patchy), light(soil, patches(patchy, 3, 0.1)), cover.soil);
   const wooded = mix(open, light(forest, patches(patchy, 5, 0.4)), cover.forest);
   const land = mix(wooded, light(rock, patches(patchy, 40, 0.25)), cover.rock);
   const beside = mix(land, light(concrete, slabs(patchy)), apron().mul(paving));

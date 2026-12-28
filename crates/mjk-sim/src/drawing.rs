@@ -17,7 +17,7 @@ use crate::config::{
     Airframe, CrossSection, Cuboid, FrameMaterial, Fuselage, LandingGear, Propeller, Spin,
 };
 
-pub use scene::{DrawnSolid, SceneDrawing, SolidKind, TerrainDrawing};
+pub use scene::{DrawnGust, DrawnSolid, SceneDrawing, SolidKind, TerrainDrawing, WindDrawing};
 pub use wings::{DrawnSurface, DrawnWing, Flap, Section, Strip};
 
 /// The body's size over the distance from its center to the farthest hub, if `[visual]` has none.

@@ -213,3 +213,24 @@ export interface GroundView {
   /** For each level: the worst error in meters, and in points of a picture 1080 high. */
   readonly levels: readonly { readonly errorM: number; readonly points: number }[];
 }
+
+/** What `bench/plants.ts` measured (#63). */
+export interface PlantView {
+  /** The most that the graphics card's air differs from `airAt`, in m/s, at each moment. */
+  readonly airErrorsMS: readonly number[];
+  /** The fastest air on those maps, in m/s. */
+  readonly fastestMS: number;
+  /** Blades at places along the wind while a gust passes. */
+  readonly gust: readonly GustPassed[];
+}
+
+/** What the grass does at one place while a gust passes. */
+export interface GustPassed {
+  /** Downwind of the aircraft, in meters. */
+  readonly beyondM: number;
+  /** The middle of the time in which the blades are lower, in seconds. */
+  readonly middleS: number;
+  /** The height of the blades' tips before the gust and at its peak, in meters. */
+  readonly beforeM: number;
+  readonly lowestM: number;
+}

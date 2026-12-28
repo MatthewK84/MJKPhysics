@@ -52,6 +52,36 @@ impl Gust {
         })
     }
 
+    /// When it is met, s.
+    #[must_use]
+    pub const fn start_s(&self) -> f64 {
+        self.start_s
+    }
+
+    /// Its velocity at its peak, m/s.
+    #[must_use]
+    pub const fn peak_m_s(&self) -> Vec3<World> {
+        self.peak_m_s
+    }
+
+    /// The air from its start to its peak, m.
+    #[must_use]
+    pub const fn length_m(&self) -> f64 {
+        self.length_m
+    }
+
+    /// What it does once it has risen.
+    #[must_use]
+    pub const fn shape(&self) -> GustShape {
+        self.shape
+    }
+
+    /// The air crossed since its start, m; 0 before it.
+    #[must_use]
+    pub const fn crossed_m(&self) -> f64 {
+        self.crossed_m
+    }
+
     /// The gust's velocity after `crossed_m` of its air, Eqs. (WIND-18) and (WIND-19).
     #[must_use]
     pub fn velocity_m_s(&self, crossed_m: f64) -> Vec3<World> {

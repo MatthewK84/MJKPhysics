@@ -110,7 +110,7 @@ keeping its result.
 
 ## The telemetry
 
-`flight.telemetry()` returns a second view, of 94 floats that follow from the state and the controller,
+`flight.telemetry()` returns a second view, of 101 floats that follow from the state and the controller,
 and of what is around the vehicle.
 They are computed once for each call of `flight.step`, and never change the flight.
 
@@ -146,6 +146,8 @@ They are computed once for each call of `flight.step`, and never change the flig
 | `part_attitude_w_3`, `part_attitude_x_3`, `part_attitude_y_3`, `part_attitude_z_3` | its attitude | 1 |
 | `part_north_4`, `part_east_4`, `part_down_4` | the same of the battery | m |
 | `part_attitude_w_4`, `part_attitude_x_4`, `part_attitude_y_4`, `part_attitude_z_4` | its attitude | 1 |
+| `wind_north`, `wind_east`, `wind_down` | the wind at the center of mass, 0 without one | m/s |
+| `gust_crossed_0`, `gust_crossed_1`, `gust_crossed_2`, `gust_crossed_3` | how much air of each of the first four gusts the aircraft has crossed: 0 before it, NaN if there is no such gust | m |
 
 The loads are the ones the flight is computed with, Eqs. (BODY-7) and (BODY-8) of
 [body aerodynamics](models/body-aero.md). A rotor's thrust is the part of its force along its axis.
@@ -174,7 +176,8 @@ its `rotor_speed_` field, and a surface's the number in its `surface_angle_` fie
 
 `engine.scenery` returns the obstacles as solids, each with its kind, center, size and attitude in world axes, the
 sides of the load and of the battery that can come off, the rope's length and the slope of the ground
-(`viewer/src/scenery/shape.ts`), or its heights if it is uneven. They stand still, so they are read once; what moves is in the telemetry.
+(`viewer/src/scenery/shape.ts`), or its heights if it is uneven. They stand still, so they are read once; what moves is in the telemetry. It also has
+the steady wind 2 m above the ground and the scenario's gusts, which move [the plants](plants.md).
 
 ## Errors
 

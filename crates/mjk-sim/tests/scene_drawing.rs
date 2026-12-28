@@ -3,13 +3,15 @@
 
 use mjk_math::{Vec3, World};
 use mjk_sim::config::{Airframe, Elevations, load_airframe, load_scenario};
-use mjk_sim::drawing::{DrawnSolid, SceneDrawing, SolidKind, TerrainDrawing};
+use mjk_sim::drawing::{DrawnGust, DrawnSolid, SceneDrawing, SolidKind, TerrainDrawing};
 use mjk_sim::flyable::{AnySession, Flyable};
 use mjk_sim::scenario::Session;
 use mjk_sim::snapshot::fields;
 use mjk_sim::telemetry::TELEMETRY_FIELDS;
 
 const X500: &str = include_str!("../../../airframes/holybro-x500-v2.toml");
+const QUADROTOR: &str = include_str!("../../../airframes/example-quadrotor.toml");
+const WINDY: &str = include_str!("../../../scenarios/windy-hover.toml");
 const X8: &str = include_str!("../../../airframes/skywalker-x8.toml");
 const CRASH: &str = include_str!("../../../scenarios/x500-crash.toml");
 const SLOPE: &str = include_str!("../../../scenarios/x500-slope.toml");
@@ -56,6 +58,11 @@ fn is_close(found: [f64; 3], expected: [f64; 3]) -> bool {
         .iter()
         .zip(expected)
         .all(|(a, b)| (a - b).abs() < 1e-9)
+}
+
+fn is_near<const N: usize>(found: [f64; N], expected: [f64; N], within: f64) -> bool {
+    let mut pairs = found.iter().zip(expected);
+    pairs.all(|(a, b)| (a - b).abs() <= within)
 }
 
 /// Kind, center and size of the solids.
@@ -113,6 +120,58 @@ fn a_net_and_a_bare_scene_are_drawn() -> Result<(), Failure> {
     ];
     let expected = ["building", "pole", "trunk", "crown", "net"];
     assert_eq!(names.map(SolidKind::name), expected);
+    Ok(())
+}
+
+/// The wind is drawn as it blows near the ground, with its gusts.
+#[test]
+fn the_wind_is_drawn() -> Result<(), Failure> {
+    let step = "\n[[wind.gusts]]\nstep = { time_s = 20.0, velocity_m_s = [1.0, 0.0, -2.0], length_m = 8.0 }\n";
+    let scene = scene(&format!("{WINDY}{step}"), QUADROTOR)?;
+    let wind = scene.wind.ok_or("a wind")?;
+    // The logarithmic profile of a roughness of 3 cm, 2 m up.
+    let low_m_s = 8.0 * libm::log(2.0 / 0.03) / libm::log(10.0 / 0.03);
+    assert!(is_close(wind.low_m_s.to_array(), [0.0, low_m_s, 0.0]));
+    let expected = [
+        DrawnGust {
+            start_s: 15.0,
+            peak_m_s: Vec3::new(0.0, 5.0, 0.0),
+            length_m: 20.0,
+            falls: true,
+        },
+        DrawnGust {
+            start_s: 20.0,
+            peak_m_s: Vec3::new(1.0, 0.0, -2.0),
+            length_m: 8.0,
+            falls: false,
+        },
+    ];
+    assert_eq!(wind.gusts, expected);
+    Ok(())
+}
+
+/// The telemetry has the wind at the vehicle, and how much of each gust it has crossed.
+#[test]
+fn the_air_that_a_vehicle_meets_is_told() -> Result<(), Failure> {
+    let even: String = WINDY
+        .lines()
+        .filter(|line| !line.starts_with("profile") && !line.starts_with("turbulence"))
+        .flat_map(|line| [line, "\n"])
+        .collect();
+    let scenario = load_scenario("scene.toml", &even)?;
+    let mut windy = Session::new(&scenario, &airframe(QUADROTOR)?)?;
+    let names = ["wind_north", "wind_east", "wind_down", "gust_crossed_0"];
+    windy.step(14_000)?;
+    assert!(is_near(shown(&windy, names), [0.0, 8.0, 0.0, 0.0], 1e-9));
+    // 2.5 s at 8 m/s is all of the way to the peak, but for what the vehicle itself moves.
+    windy.step(3500)?;
+    assert!(is_near(shown(&windy, names), [0.0, 13.0, 0.0, 20.0], 0.1));
+    let [second] = shown(&windy, ["gust_crossed_1"]);
+    assert!(second.is_nan());
+    // Without a wind the air stands still.
+    let still = session(SLUNG)?;
+    let wind = ["wind_north", "wind_east", "wind_down"];
+    assert!(is_near(shown(&still, wind), [0.0; 3], 0.0));
     Ok(())
 }
 
@@ -209,16 +268,28 @@ fn lost_parts_are_where_they_fly() -> Result<(), Failure> {
     Ok(())
 }
 
-/// A fixed-wing aircraft's flight has the same numbers, all of them for what is not there.
+/// A fixed-wing aircraft's flight has the same numbers, all of them for what is not there. Its wind is a
+/// headwind.
 #[test]
 fn a_route_has_no_loose_things() -> Result<(), Failure> {
     let flyable = Flyable::load("route.toml", HAND_LAUNCH)?;
     let session = AnySession::new(&flyable, &airframe(X8)?)?;
     let around: Vec<f64> = session.telemetry().into_iter().skip(43).collect();
-    assert_eq!(around.len(), 51);
-    let (shift, rest) = around.split_at(3);
-    assert!(shift.iter().all(|value| value.to_bits() == 0));
-    assert!(rest.iter().all(|value| value.is_nan()));
+    assert_eq!(around.len(), 58);
+    let (own, air) = around.split_at(51);
+    for (numbers, expected) in [(own, [0.0; 3]), (air, [-5.0, 0.0, 0.0])] {
+        let (first, rest) = numbers.split_at(3);
+        assert!(is_close(first.try_into()?, expected), "{first:?}");
+        assert!(rest.iter().all(|value| value.is_nan()));
+    }
+    // With a gust ahead, there is one that it has crossed nothing of.
+    let gust = "\n[[wind.gusts]]\npulse = { time_s = 5.0, velocity_m_s = [0.0, 3.0, 0.0], length_m = 9.0 }\n";
+    let gusty = Flyable::load("route.toml", &format!("{HAND_LAUNCH}{gust}"))?;
+    let telemetry = AnySession::new(&gusty, &airframe(X8)?)?.telemetry();
+    let crossed: Vec<f64> = telemetry.into_iter().skip(43 + 51 + 3).collect();
+    let (first, others) = crossed.split_first().ok_or("gusts")?;
+    assert!(is_near([*first], [0.0], 0.0));
+    assert!(others.iter().all(|value| value.is_nan()));
     Ok(())
 }
 

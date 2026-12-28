@@ -1,5 +1,6 @@
 /** Reads what is around a flight out of the engine's memory into plain objects a worker can send. */
 import { oneOf, rows, vector } from '../airframe/read-drawing.ts';
+import type { Wind } from '../plants/flow.ts';
 import type { Landscape } from '../terrain/land.ts';
 import type { Landscape as EngineLandscape, Scenery } from '../wasm/mjk_wasm.js';
 import type { SceneryShape, Solid, SolidKind } from './shape.ts';
@@ -15,6 +16,23 @@ function solid(kind: string, row: readonly number[]): Solid {
     center: vector(row.slice(0, 3)),
     size: vector(row.slice(3, 6)),
     attitude: [w, x, y, z],
+  };
+}
+
+/** A gust's start, its velocity, its length, and whether it falls again. */
+const NUMBERS_OF_A_GUST = 6;
+
+function wind([north = 0, east = 0]: Float64Array, gusts: Float64Array): Wind {
+  return {
+    steadyMS: [north, east],
+    gusts: rows(gusts, NUMBERS_OF_A_GUST).map(
+      ([startS = 0, toNorth = 0, toEast = 0, , lengthM = 1, falls = 0]) => ({
+        startS,
+        peakMS: [toNorth, toEast],
+        lengthM,
+        falls: falls === 1,
+      }),
+    ),
   };
 }
 
@@ -35,6 +53,7 @@ export function readLandscape(landscape: EngineLandscape): Landscape {
 /** Reads `scenery` and frees its memory in the engine. */
 export function readScenery(scenery: Scenery): SceneryShape {
   const { kinds, solids, load, rope: ropeM, battery, rise } = scenery;
+  const { wind: steady, gusts } = scenery;
   const terrain = scenery.take_terrain();
   scenery.free();
   const numbers = rows(solids, NUMBERS_OF_A_SOLID);
@@ -45,6 +64,7 @@ export function readScenery(scenery: Scenery): SceneryShape {
     ...(ropeM === undefined ? {} : { ropeM }),
     ...(battery === undefined ? {} : { battery: vector(battery) }),
     rise: { north, east },
+    ...(steady === undefined ? {} : { wind: wind(steady, gusts) }),
     ...(terrain === undefined ? {} : { terrain: readLandscape(terrain) }),
   };
 }

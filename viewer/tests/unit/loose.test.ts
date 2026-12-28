@@ -11,6 +11,7 @@ const FIELDS = [
   'time',
   ...PLACE,
   ...TURN,
+  ...PLACE.flatMap((axis) => [`wind_${axis}`, `velocity_${axis}`]),
   'rotor_speed_0',
   'rotor_angle_0',
   'mass_center_x',

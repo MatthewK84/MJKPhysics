@@ -5,19 +5,20 @@
  *
  * The apron's joints are 1 m apart, along north and east through the start, to judge distances by.
  */
-import { transformNormalToView, uniform } from 'three/tsl';
+import { transformNormalToView, uniform, vec2 } from 'three/tsl';
 import { Mesh, MeshStandardNodeMaterial } from 'three/webgpu';
-import type { PerspectiveCamera } from 'three/webgpu';
+import type { Node, PerspectiveCamera } from 'three/webgpu';
 
 import { clearing } from '../terrain/land.ts';
 import type { Land } from '../terrain/land.ts';
 import { TerrainMesh } from '../terrain/mesh.ts';
 import type { TerrainQuality } from '../terrain/mesh.ts';
+import { east, north } from './marks.ts';
 import { loadPhotos, plainPhotos } from './photos.ts';
 import { photoNodes } from './sampling.ts';
 import type { PhotoNodes } from './sampling.ts';
 import { facing, groundSurface } from './surface.ts';
-import type { GroundColors } from './surface.ts';
+import type { GroundColors, GroundLay } from './surface.ts';
 
 /** How much work goes into the ground. */
 export interface GroundQuality {
@@ -43,7 +44,7 @@ export class Ground {
     this.#slantSamples = slantSamples;
     this.#photos = photoNodes(plainPhotos());
     this.#terrain = new TerrainMesh(this.#land, terrain);
-    const lay = { rise: this.#terrain.rise, paving: this.#paving };
+    const lay = { rise: this.#terrain.rise, paving: this.#paving, place: vec2(east, north) };
     const surface = groundSurface(colors, this.#photos, isVaried, lay);
     const material = new MeshStandardNodeMaterial();
     material.positionNode = this.#terrain.position;
@@ -54,6 +55,21 @@ export class Ground {
     this.mesh.receiveShadow = true;
     // The squares out of sight are left out one by one.
     this.mesh.frustumCulled = false;
+  }
+
+  /** The pictures that the ground is drawn from. */
+  get photos(): PhotoNodes {
+    return this.#photos;
+  }
+
+  /** The lay of the land at a `place`, east and north of the start, for what grows there. */
+  layAt(place: Node<'vec2'>): GroundLay {
+    return { rise: this.#terrain.riseAt(place), paving: this.#paving, place };
+  }
+
+  /** The height of the ground there. */
+  heightAt(place: Node<'vec2'>): Node<'float'> {
+    return this.#terrain.heightAt(place);
   }
 
   /** The land that is drawn. */

@@ -3,9 +3,13 @@ import {
   Fn,
   attribute,
   clamp,
+  float,
   floor,
+  fract,
   ivec2,
   length,
+  max,
+  min,
   mix,
   positionGeometry,
   positionPrevious,
@@ -173,6 +177,26 @@ export class TerrainMesh {
     const isSeen = (patch: Patch, width: number): boolean =>
       seen.intersectsBox(this.#box(patch, width));
     this.#fill(patchesFor(this.#plan, corner, eye, isSeen));
+  }
+
+  /** The height of the ground at a place, east and north of the start. As `Land.heightM`. */
+  heightAt(place: Vec2): Float {
+    const cell = place.sub(this.#southwest).div(this.#spacing);
+    const corner = floor(cell).toVar();
+    const { x: east, y: north } = fract(cell);
+    const isNorthern = north.greaterThan(east);
+    const low = this.#height(corner);
+    const side = this.#height(corner.add(select(isNorthern, vec2(0, 1), vec2(1, 0))));
+    const high = this.#height(corner.add(1));
+    const [first, second] = [max(north, east), min(north, east)];
+    return low.add(side.sub(low).mul(first)).add(high.sub(side).mul(second));
+  }
+
+  /** How steeply the ground rises there. */
+  riseAt(place: Vec2): Vec2 {
+    const cell = place.sub(this.#southwest).div(this.#spacing);
+    const rise = this.#rises.sample(cell.add(0.5).div(this.#points)).level(float(0)).xy;
+    return rise.mul(this.#beyond(cell).oneMinus());
   }
 
   /** The number of triangles in the picture. */

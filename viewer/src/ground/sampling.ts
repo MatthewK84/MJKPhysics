@@ -87,6 +87,12 @@ export function uneven({ patches }: PhotoNodes, sizeM: number): Float {
   return own.x.mul(2).sub(1);
 }
 
+/** The same at any `place`, east and north of the start. It does not fade, so it is for what is near. */
+export function unevenAt({ patches }: PhotoNodes, sizeM: number, place: Vec2): Float {
+  const own = patches.sample(place.div(sizeM * PATCHES).add(sizeM * 7.31)).level(float(0));
+  return own.x.mul(2).sub(1);
+}
+
 /** The choice of `layer` everywhere. */
 export function only(layer: Layer): Choice {
   const { sizeM, mean, roughness }: GroundMaterial = MATERIALS[layer];

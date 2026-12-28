@@ -75,8 +75,32 @@ export function patchesFor(
   eye: Eye,
   isSeen: (patch: Patch, width: number) => boolean,
 ): readonly Patch[] {
+  return split(plan, [{ row: corner[0], column: corner[1], level: plan.levels - 1 }], eye, isSeen);
+}
+
+/** The squares of the last level that lie within its reach of `eye`, wherever that is. */
+export function lastLevelAround(plan: LevelPlan, eye: Eye): readonly Patch[] {
+  const level = plan.levels - 1;
+  const [width, reach] = [plan.side * 2 ** level, plan.reach * 2 ** level];
+  const along = (at: number): readonly number[] => {
+    const first = Math.floor((at - reach) / width);
+    const count = Math.floor((at + reach) / width) - first + 1;
+    return Array.from({ length: count }, (_, index) => (first + index) * width);
+  };
+  const columns = along(eye.column);
+  const all = along(eye.row).flatMap((row) => columns.map((column) => ({ row, column, level })));
+  return all.filter((patch) => nearest(eye, patch, width) < reach);
+}
+
+/** `from`, squares of the last level, and in their place finer ones where `eye` is near. */
+export function split(
+  plan: LevelPlan,
+  from: readonly Patch[],
+  eye: Eye,
+  isSeen: (patch: Patch, width: number) => boolean,
+): readonly Patch[] {
   const chosen: Patch[] = [];
-  let open: readonly Patch[] = [{ row: corner[0], column: corner[1], level: plan.levels - 1 }];
+  let open = from;
   for (let level = plan.levels - 1; level >= 0; level -= 1) {
     const width = plan.side * 2 ** level;
     const finer = plan.reach * 2 ** (level - 1);

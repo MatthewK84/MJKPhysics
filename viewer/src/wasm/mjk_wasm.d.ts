@@ -189,6 +189,11 @@ export class Scenery {
      */
     readonly battery: Float64Array | undefined;
     /**
+     * Each gust's start, its velocity at its peak (north, east, down), the air until then, and 1 if it
+     * falls again or 0 if it stays: six numbers.
+     */
+    readonly gusts: Float64Array;
+    /**
      * What each solid is: `building`, `pole`, `trunk`, `crown` or `net`.
      */
     readonly kinds: string[];
@@ -209,6 +214,10 @@ export class Scenery {
      * first: ten numbers.
      */
     readonly solids: Float64Array;
+    /**
+     * The steady wind 2 m above the ground, north, east and down; none without a wind.
+     */
+    readonly wind: Float64Array | undefined;
 }
 
 /**
@@ -472,12 +481,14 @@ export interface InitOutput {
     readonly rotordrawing_spin: (a: number) => [number, number];
     readonly scenery: (a: number, b: number, c: number, d: number, e: number, f: number) => [number, number, number];
     readonly scenery_battery: (a: number) => [number, number];
+    readonly scenery_gusts: (a: number) => [number, number];
     readonly scenery_kinds: (a: number) => [number, number];
     readonly scenery_load: (a: number) => [number, number];
     readonly scenery_rise: (a: number) => [number, number];
     readonly scenery_rope: (a: number) => [number, number];
     readonly scenery_solids: (a: number) => [number, number];
     readonly scenery_take_terrain: (a: number) => number;
+    readonly scenery_wind: (a: number) => [number, number];
     readonly sim_command: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly sim_finished: (a: number) => number;
     readonly sim_length: (a: number) => number;
