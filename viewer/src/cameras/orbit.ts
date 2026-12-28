@@ -31,13 +31,13 @@ export const orbit: CameraKind<Orbit> = {
     pitchRad: between(pitchRad + drag[1], -STEEPEST_RAD, STEEPEST_RAD),
     spans: between(spans * Math.exp(zoom), NEAREST_SPANS, FARTHEST_SPANS),
   }),
-  view: ({ yawRad, pitchRad, spans }, { place, spanM }) => {
+  view: ({ yawRad, pitchRad, spans }, { place, spanM, groundM }) => {
     const away = new Vector3(
       Math.sin(yawRad) * Math.cos(pitchRad),
       Math.sin(pitchRad),
       Math.cos(yawRad) * Math.cos(pitchRad),
     );
-    const position = aboveGround(away.multiplyScalar(spans * spanM).add(place));
+    const position = aboveGround(away.multiplyScalar(spans * spanM).add(place), groundM);
     return { position, attitude: lookingAt(position, place), ...USUAL_LENS };
   },
 };

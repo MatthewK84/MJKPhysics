@@ -2,8 +2,7 @@
 import { between } from '../airframe/solids.ts';
 import { minus, moved } from '../airframe/vectors.ts';
 import type { NedVector } from '../frames.ts';
-import { groundHeightM } from './shape.ts';
-import type { Rise } from './shape.ts';
+import type { GroundHeight } from '../terrain/land.ts';
 
 /** The straight pieces a rope is drawn in. */
 export const PIECES = 24;
@@ -34,7 +33,7 @@ function lengthM(points: readonly NedVector[]): number {
 export function ropeCurve(
   [top, end]: readonly [NedVector, NedVector],
   ropeM: number,
-  rise: Rise,
+  heightM: GroundHeight,
 ): readonly NedVector[] {
   const isTaut = Math.hypot(...minus(end, top)) >= ropeM * (1 - TAUT);
   let [least, most] = [0, isTaut ? 0 : ropeM];
@@ -46,9 +45,5 @@ export function ropeCurve(
       most = middle;
     }
   }
-  return hanging(top, end, least).map(([x, y, z]) => [
-    x,
-    y,
-    Math.min(z, 0 - groundHeightM(rise, [x, y, z])),
-  ]);
+  return hanging(top, end, least).map(([x, y, z]) => [x, y, Math.min(z, 0 - heightM(x, y))]);
 }

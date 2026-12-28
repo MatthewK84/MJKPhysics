@@ -192,3 +192,17 @@ export interface EffectsSeen {
     readonly kept: number;
   };
 }
+
+/** The ground from one place, next to the heights that the engine has. */
+export interface GroundView {
+  /** Above the ground, in meters. */
+  readonly eyeM: number;
+  /** Points of the picture with ground. */
+  readonly points: number;
+  /** Points without ground that have some above them. */
+  readonly holes: number;
+  /** The worst error where the finest level is drawn as it is, in meters. */
+  readonly nearM: number;
+  /** For each level: the worst error in meters, and in points of a picture 1080 high. */
+  readonly levels: readonly { readonly errorM: number; readonly points: number }[];
+}

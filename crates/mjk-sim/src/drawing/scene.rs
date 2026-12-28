@@ -2,7 +2,7 @@
 //! ([#83](https://github.com/MatthewK84/MJKPhysics/issues/83)). What is drawn is what is touched: every
 //! size and place is that of a shape of the contact solver.
 
-use mjk_contact::Shape;
+use mjk_contact::{HeightField, Shape};
 use mjk_math::{Part, Rotation, Vec3, World};
 
 use crate::config::{Airframe, Obstacle, ObstacleKind};
@@ -50,6 +50,31 @@ pub struct DrawnSolid {
     pub q_wp: Rotation<World, Part>,
 }
 
+/// Uneven ground: the heights that things come to rest on.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TerrainDrawing {
+    /// The southwest corner: north and east of the world's origin, m.
+    pub southwest_m: [f64; 2],
+    /// The distance between two heights, m.
+    pub spacing_m: f64,
+    /// Heights to the north and to the east.
+    pub points: [usize; 2],
+    /// The heights, m above the world's origin, in rows from the south, each from west to east. Each
+    /// cell between them is two triangles that meet along its diagonal toward the northeast.
+    pub heights_m: Vec<f64>,
+}
+
+impl From<&HeightField> for TerrainDrawing {
+    fn from(field: &HeightField) -> Self {
+        Self {
+            southwest_m: field.southwest_m(),
+            spacing_m: field.spacing_m(),
+            points: field.points(),
+            heights_m: field.heights_m().collect(),
+        }
+    }
+}
+
 /// What a flight's surroundings look like.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SceneDrawing {
@@ -61,9 +86,10 @@ pub struct SceneDrawing {
     pub rope_m: Option<f64>,
     /// The sides of the battery that can come off, m.
     pub battery_m: Option<[f64; 3]>,
-    /// How much the ground rises for each meter north, and for each meter east, m. Uneven ground is
-    /// not drawn: its slope is 0.
+    /// How much the ground rises for each meter north, and for each meter east, m; 0 if it is uneven.
     pub rise: [f64; 2],
+    /// The heights of uneven ground.
+    pub terrain: Option<TerrainDrawing>,
 }
 
 /// How far `shape` reaches along its own axes, from side to side, m. Every shape here is the same on
@@ -113,6 +139,7 @@ impl SceneDrawing {
             Flyable::Route(own) => (&own.obstacles, &own.ground, None),
         };
         let crash = airframe.crash.as_ref();
+        let terrain = ground.as_ref().and_then(|own| own.terrain.as_ref());
         let battery = crash.and_then(|own| own.battery.as_ref());
         Self {
             solids: obstacles.iter().flat_map(solids).collect(),
@@ -120,6 +147,7 @@ impl SceneDrawing {
             rope_m: payload.map(|own| own.rope_m),
             battery_m: battery.map(|own| size_m(&own.shape)),
             rise: ground.as_ref().map_or([0.0; 2], |own| own.rise),
+            terrain: terrain.map(TerrainDrawing::from),
         }
     }
 }

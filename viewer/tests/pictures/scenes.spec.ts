@@ -23,6 +23,8 @@ const SCENES = {
   wreck: 'scenario=x500-crash&at=11&camera=orbit',
   'slung-load': 'scenario=x500-slung-load&at=2.2',
   slope: 'scenario=x500-slope&at=25&camera=orbit',
+  hillside: 'scenario=x500-hillside&at=72&camera=orbit',
+  foothills: 'scenario=fixed-wing/x8-foothills&at=60',
 } as const;
 
 for (const [name, query] of Object.entries(SCENES)) {

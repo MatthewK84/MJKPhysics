@@ -42,7 +42,7 @@ function nearPoint(actual: Vector3, expected: Vector3, within = 1e-9): void {
 
 /** A vehicle 0.8 m across, in place and attitude at will. */
 function subjectAt(place: Vector3, attitude = new Quaternion()): Subject {
-  return { place, attitude, spanM: 0.8, mount: new Vector3(0, 0.05, -0.1) };
+  return { place, attitude, spanM: 0.8, mount: new Vector3(0, 0.05, -0.1), groundM: () => 0 };
 }
 
 /** A vehicle that circles, climbs and sinks, and turns and leans as it goes. */

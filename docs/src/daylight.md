@@ -149,8 +149,8 @@ north and east through the start. The cones are 0.45 m tall and the post is 1.8 
 circle of the helipad has a radius of 3 m around the start, and the runway is 18 m wide, 40 m to the
 east. None of it is part of the physics: a vehicle flies through a cone.
 
-The ground ends 4 km away. It fades into the color of the horizon behind it, as on a day on which one sees
-10 km. That is hazier than the air the sky is worked out from, and hides where the ground ends.
+The farther something is, the more of it fades into the color of the horizon, as on a day on which one sees 40 km:
+at that distance 2% of it is left. The ground ends just beyond.
 
 ## What was measured
 

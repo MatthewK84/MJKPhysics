@@ -221,8 +221,7 @@ The origin is on the ground, so heights and altitudes count from the ground ther
 
 Between four heights lie two triangles ([Collision detection](models/collision.md)). There is nothing beyond the grid, so a
 vehicle falls past its edge. The flight has to start above the grid. `land` and `takeoff` count from the
-ground below the vehicle, and are refused where there is none. The [viewer](viewer.md) draws it flat for now
-([#62](https://github.com/MatthewK84/MJKPhysics/issues/62)).
+ground below the vehicle, and are refused where there is none. The [viewer](hills.md) draws the same ground.
 
 ## Obstacles
 
@@ -387,6 +386,9 @@ from the runs; the tests fly all of them and require every assertion to pass.
 | `x500-slope.toml` (30 s) | Takes off standing on a slope of 10°, flies up it, lands on it and stands there | standing on the slope, 20–30 s | 0.05 m | 0.002 m |
 | | | tilt while it stands, 20–30 s | 10.1° | 10.076° |
 | | | tilt, whole run | 17° | 15.8° |
+| `x500-hillside.toml` (75 s) | Flies 300 m over [real ground](terrain.md) that rises 41 m, and lands on a hillside | standing on the hillside, 70–75 s | 0.05 m | 0.028 m |
+| | | tilt while it stands, 70–75 s | 9.9° | 9.749° |
+| | | tilt, whole run | 12° | 10.3° |
 | `x500-slung-load.toml` (20 s) | Carries a 0.5 kg box 10 m on a 1.5 m rope, damping its swing | swing, whole run | 12° | 10.7° |
 | | | swing, 14–20 s | 0.5° | 0.127° |
 | | | position, 14–20 s | 0.05 m | 0.013 m |
@@ -469,7 +471,7 @@ Launch into the wind, as a throw gives less speed than the aircraft needs to fly
 | `height` | `max_m` | Height above or below it, m |
 | `airspeed` | `max_m_s` | Difference from the airspeed asked for, m/s |
 
-Each takes `from_s` and `to_s` as above. The five examples are in `scenarios/fixed-wing/`. The
+Each takes `from_s` and `to_s` as above. The six examples are in `scenarios/fixed-wing/`. The
 [viewer](viewer.md) flies them as `?scenario=fixed-wing/x8-rectangle` and `?scenario=fixed-wing/aerosonde-speeds`.
 
 | Route | Flies | Assertion | Limit | Worst |
@@ -485,6 +487,9 @@ Each takes `from_s` and `to_s` as above. The five examples are in `scenarios/fix
 | | | cross-track | 15 m | 11.141 m |
 | | | height | 2 m | 1.038 m |
 | | | airspeed | 1.5 m/s | 0.562 m/s |
+| `x8-foothills.toml` (280 s) | The X8 around 5 km of [foothills](terrain.md), 85 m or more above them | cross-track | 3.5 m | 2.807 m |
+| | | height | 1.2 m | 0.961 m |
+| | | airspeed | 0.3 m/s | 0.268 m/s |
 | `x8-bungee.toml` (60 s) | The X8 off a ramp by bungee cord, up to 40 m and around a circle | height | 2.5 m | 1.354 m |
 | | | height, from 30 s | 1 m | 0.233 m |
 | | | cross-track | 3 m | 1.384 m |

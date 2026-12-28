@@ -39,6 +39,7 @@ Here `text`, `resolve` and `draw` stand for the page's own code.
 | `engine.airframeName(airframe)` | the name in an airframe file, for a menu |
 | `engine.terrainFile(scenario)` | the [terrain file](terrain.md) the scenario names, relative to the scenario, if it names one |
 | `engine.start(scenario, airframe, seed?, terrain?)` | a flight at tick 0, in trimmed hover, or trimmed level flight on a route; its random streams start from `seed`, or from the scenario's own if left out. `terrain` is what is in the terrain file, as bytes, which a scenario that names one needs, here and below |
+| `engine.landscape(terrain, [north, east])` | the ground in a terrain file as heights to draw, with the start at a place north and east of its southwest corner |
 | `engine.airframeShape(scenario, airframe, terrain?)` | the airframe's shape, to draw it |
 | `engine.fields`, `engine.fieldIndex(name)` | the state's field names in order, and one field's place |
 | `flight.step(ticks)` | advances 1 ms a tick, stops at the scenario's end, returns the ticks flown |
@@ -173,7 +174,7 @@ its `rotor_speed_` field, and a surface's the number in its `surface_angle_` fie
 
 `engine.scenery` returns the obstacles as solids, each with its kind, center, size and attitude in world axes, the
 sides of the load and of the battery that can come off, the rope's length and the slope of the ground
-(`viewer/src/scenery/shape.ts`). They stand still, so they are read once; what moves is in the telemetry.
+(`viewer/src/scenery/shape.ts`), or its heights if it is uneven. They stand still, so they are read once; what moves is in the telemetry.
 
 ## Errors
 

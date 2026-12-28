@@ -28,6 +28,7 @@ import { isFilledIn } from './page.ts';
 import type {
   EndedMessage,
   FlyMessage,
+  HillsMessage,
   PageMessage,
   ReadyMessage,
   StateMessage,
@@ -71,6 +72,8 @@ class Viewer {
   #worker: Worker | undefined;
   /** None until the worker says what flies. */
   #playback: Playback | undefined;
+  /** What to do with the hills, once a flight waits for them. */
+  #hills: ((hills: HillsMessage['hills']) => void) | undefined;
   /** One page flies one airframe, so a flight flown again has its vehicle already. */
   #hasVehicle = false;
 
@@ -204,6 +207,9 @@ class Viewer {
       case 'ready':
         this.#begin(message);
         break;
+      case 'hills':
+        this.#hills?.(message.hills);
+        break;
       case 'state':
         this.#receiveState(message);
         break;
@@ -258,16 +264,28 @@ class Viewer {
     this.#hasVehicle = true;
     this.#scene.expect(shape, scenery);
     this.#scene.furnish(shape, scenery, sceneryColors());
-    // The first picture does not wait for the photos either.
-    this.#detail().catch((error: unknown) => {
+    // The first picture does not wait for the photos and the hills either.
+    this.#detail(scenery.terrain === undefined).catch((error: unknown) => {
       this.#strip.showDetail(error instanceof Error ? error.message : String(error));
     });
     this.#scene.place(await loadAirframe(shape, airframeColors()));
   }
 
-  async #detail(): Promise<void> {
-    await this.#scene.detail();
+  async #detail(isEven: boolean): Promise<void> {
+    const hills = isEven ? this.#hillsCome() : Promise.resolve();
+    await Promise.all([this.#scene.detail(), hills]);
     this.#strip.showDetail();
+  }
+
+  /** Puts the hills around the flight when they come. Fails if they can't be loaded. */
+  async #hillsCome(): Promise<void> {
+    const hills = await new Promise<HillsMessage['hills']>((resolve) => {
+      this.#hills = resolve;
+    });
+    if ('missing' in hills) {
+      throw new Error(hills.missing);
+    }
+    this.#scene.surround(hills);
   }
 
   /** Ends the flight because of `reason`. */

@@ -51,8 +51,8 @@ export const chase: CameraKind<Chase> = {
       headingRad: heading,
     };
   },
-  view: ({ spring }, { place }) => {
-    const position = aboveGround(spring.value);
+  view: ({ spring }, { place, groundM }) => {
+    const position = aboveGround(spring.value, groundM);
     return { position, attitude: lookingAt(position, place), ...USUAL_LENS };
   },
 };

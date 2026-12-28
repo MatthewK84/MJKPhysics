@@ -5,15 +5,16 @@ they manage ([#71](https://github.com/MatthewK84/MJKPhysics/issues/71)). Choose 
 `?quality=` in the address. Another level opens the page again and flies the same flight. No level changes a flight:
 the fingerprint is the same in all of them.
 
-| Level | Smooth edges | Shade between things | Glare | Points for each point of the page | Shadow maps | Shadows reach |
-|---|---|---|---|---|---|---|
-| `low` | no | no | no | 1 | one of 1024 × 1024 | 12 m |
-| `medium` | from 4 samples | no | yes | 1 | two of 1024 × 1024 | 60 m |
-| `high`, the usual one | from the pictures before | 16 samples | yes | up to 2 | three of 2048 × 2048 | 300 m |
-| `ultra` | from the pictures before | 24 samples | yes | up to 2 | three of 4096 × 4096 | 300 m |
+| Level | Smooth edges | Shade between things | Glare | Points for each point of the page | Shadow maps | Shadows reach | Every height of the ground drawn up to |
+|---|---|---|---|---|---|---|---|
+| `low` | no | no | no | 1 | one of 1024 × 1024 | 12 m | 800 m |
+| `medium` | from 4 samples | no | yes | 1 | two of 1024 × 1024 | 60 m | 1.3 km |
+| `high`, the usual one | from the pictures before | 16 samples | yes | up to 2 | three of 2048 × 2048 | 300 m | 1.9 km |
+| `ultra` | from the pictures before | 24 samples | yes | up to 2 | three of 4096 × 4096 | 300 m | 3.0 km |
 
-[The picture](picture.md) says what the middle columns are. *Points for each point of the page* matters on screens with fine points, such as most laptops': at 2, the viewer
-draws four times as many points as at 1. `viewer/src/quality/tiers.ts` has the levels.
+[The picture](picture.md) says what the middle columns are, and [Hills](hills.md) the last one. *Points for each
+point of the page* matters on screens with fine points, such as most laptops': at 2, the viewer draws four times as
+many points as at 1. `viewer/src/quality/tiers.ts` has the levels.
 
 ## What a picture takes
 

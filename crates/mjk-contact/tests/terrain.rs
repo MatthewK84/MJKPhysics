@@ -188,6 +188,27 @@ fn the_height_runs_straight_between_the_points() -> Result<(), Failure> {
     Ok(())
 }
 
+/// What a picture of the ground is drawn from. `viewer/tests/unit/terrain.test.ts` has the same field.
+#[test]
+fn a_field_tells_its_heights_above_the_origin() -> Result<(), Failure> {
+    let origin = Vec3::new(10.0, 20.0, -3.0);
+    let field = HeightField::new(origin, 2.0, [2, 3], &[0.0, 1.0, 2.0, 4.0, 3.0, 8.0])?;
+    let [north_m, east_m] = field.southwest_m();
+    assert!((north_m - 10.0).abs() < 1e-12 && (east_m - 20.0).abs() < 1e-12);
+    assert!((field.spacing_m() - 2.0).abs() < 1e-12);
+    assert_eq!(field.points(), [2, 3]);
+    let heights: Vec<f64> = field.heights_m().collect();
+    let wanted = [3.0, 4.0, 5.0, 7.0, 6.0, 11.0];
+    assert_eq!(heights.len(), wanted.len());
+    assert!(
+        heights
+            .iter()
+            .zip(wanted)
+            .all(|(own, wanted_m)| (own - wanted_m).abs() < 1e-12)
+    );
+    Ok(())
+}
+
 /// A ball in a gutter touches both sides, and one on a ridge pushes straight up.
 #[test]
 fn a_ball_rests_in_a_gutter_and_on_a_ridge() -> Result<(), Failure> {

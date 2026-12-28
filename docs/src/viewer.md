@@ -70,8 +70,8 @@ What a scenario puts around its flight is drawn as the engine has it, so what lo
 
 - **Obstacles** are the shapes the solver uses: a building is a box, a pole a bar with round ends, a tree a
   trunk under a ball, and a net a sheet of threads in the middle of its box.
-- **A slope** tilts the ground and the markers on it. [Uneven ground](scenarios.md#uneven-ground) is drawn flat
-  for now ([#62](https://github.com/MatthewK84/MJKPhysics/issues/62)).
+- **A slope** tilts the ground and the markers on it, and [uneven ground](scenarios.md#uneven-ground) has its own
+  heights. Around a flight over level ground there are [hills](hills.md) in the distance.
 - **A load** hangs on its rope, and the cameras stand back far enough for both. A load without a size is a ball
   of 5 cm radius. The engine only knows the ends of a slack rope, which pulls at nothing: the curve between them
   has the rope's length and stops at the ground.

@@ -67,7 +67,7 @@ async function run(): Promise<GraphicsPicture> {
   renderer.setSize(WIDTH, HEIGHT, false);
   // The light itself, not what a screen would need.
   Object.assign(renderer, { toneMapping: NoToneMapping, outputColorSpace: LinearSRGBColorSpace });
-  const { scene } = buildOutdoors(renderer, daylight, quality);
+  const { scene, ground } = buildOutdoors(renderer, daylight, quality);
   const engine = await loadEngine();
   const files = builtInFiles();
   const scenario = scenarioText(files, SCENARIO);
@@ -81,6 +81,7 @@ async function run(): Promise<GraphicsPicture> {
   const camera = new PerspectiveCamera(45, WIDTH / HEIGHT, 0.05, 6000);
   camera.position.set(0.9, 1.6, 1.6);
   camera.lookAt(new Vector3(0, 0.8, 0));
+  ground.look(camera);
   const target = new RenderTarget(WIDTH, HEIGHT, { type: HalfFloatType });
   renderer.setRenderTarget(target);
   const picture = new PicturePipeline(renderer, scene, camera, quality);

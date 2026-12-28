@@ -52,7 +52,7 @@ test('a link shares the scenario and the seed, which is the flight mjk run flies
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('?scenario=hover&at=1&light=noon');
   const scenarios = page.locator('#scenario');
-  await expect(scenarios.locator('optgroup[label="Skywalker X8"] option')).toHaveCount(4);
+  await expect(scenarios.locator('optgroup[label="Skywalker X8"] option')).toHaveCount(5);
   await scenarios.selectOption('windy-hover');
   await expect(page).toHaveURL(/\?scenario=windy-hover&light=noon$/);
   const seed = page.locator('#seed');

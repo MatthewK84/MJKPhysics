@@ -94,12 +94,12 @@ export class Strip {
     write(this.#graphics, graphics);
   }
 
-  /** Says whether the scene has its photos, or why it has to do without them. */
+  /** Says whether the scene has its photos and hills, or why it has to do without them. */
   showDetail(missing?: string): void {
     this.#graphics.dataset['detail'] = missing === undefined ? 'loaded' : 'missing';
     if (missing !== undefined) {
       write(this.#graphics, `${this.#graphics.textContent}, plain ground`);
-      this.#graphics.title = `The ground's photos did not load: ${missing}`;
+      this.#graphics.title = `Some of the ground did not load: ${missing}`;
     }
   }
 

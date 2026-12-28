@@ -16,8 +16,8 @@ mod failure;
 mod sim;
 
 pub use drawing::{
-    AirframeDrawing, FuselageDrawing, PropellerDrawing, RotorDrawing, Scenery, StripDrawing,
-    SurfaceDrawing, WingDrawing, airframe_drawing, scenery,
+    AirframeDrawing, FuselageDrawing, Landscape, PropellerDrawing, RotorDrawing, Scenery,
+    StripDrawing, SurfaceDrawing, WingDrawing, airframe_drawing, landscape, scenery,
 };
 pub use failure::{Failure, FailureKind};
 pub use sim::{Sim, airframe_file, airframe_name, snapshot_fields, telemetry_fields, terrain_file};

@@ -3,7 +3,7 @@
  * one of which way the surface faces (red and green) and how rough it is (blue).
  *
  * The page starts without them: a plain color stands in until they arrive, so the first picture does not
- * wait for 2 MB.
+ * wait for 3 MB.
  */
 import {
   DataArrayTexture,
@@ -43,6 +43,10 @@ const FILES: Readonly<Record<Layer, { readonly color: URL; readonly detail: URL 
   asphalt: {
     color: new URL('./photos/asphalt-color.webp', import.meta.url),
     detail: new URL('./photos/asphalt-detail.jpg', import.meta.url),
+  },
+  rock: {
+    color: new URL('./photos/rock-color.webp', import.meta.url),
+    detail: new URL('./photos/rock-detail.jpg', import.meta.url),
   },
 };
 

@@ -4,10 +4,12 @@
 //! radians; positions and directions are in body axes, from the center of mass. A box is six
 //! numbers: its center, then its size.
 
+use mjk_core::{EngineError, FieldPath};
 use mjk_math::Vec3;
-use mjk_sim::config::{CrossSection, Cuboid, load_airframe};
+use mjk_sim::config::{CrossSection, Cuboid, Elevations, load_airframe};
 use mjk_sim::drawing::{
     Drawing, DrawnPropeller, DrawnRotor, DrawnSurface, DrawnWing, SceneDrawing, Section, Strip,
+    TerrainDrawing,
 };
 use wasm_bindgen::prelude::wasm_bindgen;
 
@@ -46,6 +48,13 @@ pub struct FuselageDrawing(Vec<CrossSection>);
 #[wasm_bindgen]
 pub struct Scenery(SceneDrawing);
 
+/// Uneven ground.
+#[wasm_bindgen]
+pub struct Landscape(TerrainDrawing);
+
+/// What errors call the terrain file, whose own name the engine never sees.
+const TERRAIN_NAME: &str = "terrain";
+
 /// The shape of the airframe a scenario names, from the text of both files.
 ///
 /// # Errors
@@ -78,8 +87,60 @@ pub fn scenery(
     Ok(Scenery(SceneDrawing::new(&flyable, &loaded.airframe)))
 }
 
+/// The ground in the contents of a `terrain` file, with the start on it, `north_m` and `east_m` of its
+/// southwest corner: what a flight over flat ground sees in the distance.
+///
+/// # Errors
+///
+/// Throws a `ConfigError` if it is no terrain file, or the start is not on it.
+#[wasm_bindgen]
+pub fn landscape(terrain: &[u8], north_m: f64, east_m: f64) -> Result<Landscape, Failure> {
+    let field = Elevations::read(TERRAIN_NAME, terrain)?.around([north_m, east_m]);
+    let field = field.ok_or_else(|| {
+        let reason = "ends before the start of the flight";
+        EngineError::config(TERRAIN_NAME, FieldPath::root(), reason)
+    })?;
+    Ok(Landscape(TerrainDrawing::from(&field)))
+}
+
+#[wasm_bindgen]
+impl Landscape {
+    /// The southwest corner, north and east of the start.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn southwest(&self) -> Vec<f64> {
+        self.0.southwest_m.to_vec()
+    }
+
+    /// The distance between two heights.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn spacing(&self) -> f64 {
+        self.0.spacing_m
+    }
+
+    /// How many heights there are to the north and to the east.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn points(&self) -> Vec<usize> {
+        self.0.points.to_vec()
+    }
+
+    /// The heights above the start, in rows from the south, each from west to east.
+    #[wasm_bindgen(getter)]
+    #[must_use]
+    pub fn heights(&self) -> Vec<f64> {
+        self.0.heights_m.clone()
+    }
+}
+
 #[wasm_bindgen]
 impl Scenery {
+    /// The ground, if it is uneven. The second call has none: its heights take 8 MB.
+    pub fn take_terrain(&mut self) -> Option<Landscape> {
+        self.0.terrain.take().map(Landscape)
+    }
+
     /// What each solid is: `building`, `pole`, `trunk`, `crown` or `net`.
     #[wasm_bindgen(getter)]
     #[must_use]

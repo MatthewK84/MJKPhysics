@@ -48,7 +48,7 @@ test('the photos give the ground its grain, and leave its color', async ({ page 
   const graphics = page.locator('#graphics');
   await expect(graphics).toHaveAttribute('data-detail', 'missing');
   await expect(graphics).toHaveText('WebGL2, plain ground');
-  await expect(graphics).toHaveAttribute('title', /^The ground's photos did not load: /);
+  await expect(graphics).toHaveAttribute('title', /^Some of the ground did not load: /);
   await expect(page.locator('#status')).toHaveText('Paused');
   await expect(page.locator('#rate')).toHaveText(/^\d+ fps$/);
   const plain = await groundLook(page);

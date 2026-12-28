@@ -3,30 +3,25 @@
  * actuator at. The angle is measured from the corners of what is drawn, for every example route.
  */
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
-import path from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 
 import { Vector3 } from 'three/webgpu';
 
 import { buildAirframe } from '../src/airframe/build.ts';
 import type { Vehicle } from '../src/airframe/build.ts';
 import type { AirframeShape, SurfaceShape } from '../src/airframe/shape.ts';
-import { loadEngine } from '../src/engine.ts';
 import type { Flight } from '../src/engine.ts';
 import { toRenderPosition } from '../src/frames.ts';
 import { poseAt, poseLayout, readPose } from '../src/interpolate.ts';
 import { surfaceLine } from '../src/overlays/surface-line.ts';
 import { GRAY, cornersOf } from './drawn.ts';
+import { EXAMPLES, engine, example } from './examples.ts';
 
-const ROUTES = fileURLToPath(new URL('../../scenarios/fixed-wing/', import.meta.url));
-const WASM = new URL('../src/wasm/mjk_wasm_bg.wasm', import.meta.url);
+const ROUTES = EXAMPLES.filter((name) => name.startsWith('fixed-wing/'));
 /** Far less than one can see, and what 32-bit places are good for. */
 const WITHIN_RAD = 1e-5;
 const FLOWN_S = 60;
 
-const engine = await loadEngine(readFileSync(WASM));
 const layout = poseLayout([...engine.fields, ...engine.telemetryFields]);
 
 /** The state and the telemetry of `flight` now, as the worker sends them. */
@@ -59,13 +54,12 @@ function overlayAngle(shape: AirframeShape, surface: SurfaceShape, angleRad: num
   return Math.atan2(from.clone().cross(to).dot(about), from.dot(to));
 }
 
-for (const file of readdirSync(ROUTES)) {
+for (const file of ROUTES) {
   void test(`${file}: every surface is drawn at its actuator's angle`, () => {
-    const route = readFileSync(path.join(ROUTES, file), 'utf8');
-    const airframe = readFileSync(path.join(ROUTES, engine.airframeFile(route)), 'utf8');
-    const shape = engine.airframeShape(route, airframe);
+    const { scenario, airframe, terrain } = example(file);
+    const shape = engine.airframeShape(scenario, airframe, terrain);
     const vehicle = buildAirframe(shape, GRAY);
-    const flight = engine.start(route, airframe);
+    const flight = engine.start(scenario, airframe, undefined, terrain);
     const largest = shape.surfaces.map(() => 0);
     let before = readPose(rowOf(flight), layout);
     for (let second = 0; second < FLOWN_S; second += 1) {

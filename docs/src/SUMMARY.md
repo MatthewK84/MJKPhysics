@@ -17,6 +17,7 @@
 - [Viewer](viewer.md)
   - [Daylight](daylight.md)
   - [The ground](ground.md)
+  - [Hills](hills.md)
   - [The picture](picture.md)
   - [Airframe shapes](airframe-shapes.md)
   - [Rotor appearance](rotor-appearance.md)

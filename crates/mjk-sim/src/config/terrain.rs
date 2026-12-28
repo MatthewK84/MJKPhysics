@@ -132,7 +132,8 @@ impl Elevations {
 
     /// The ground with the world's origin on it, `origin_m` north and east of its southwest corner;
     /// `None` if that is beyond it.
-    pub(super) fn around(&self, origin_m: [f64; 2]) -> Option<HeightField> {
+    #[must_use]
+    pub fn around(&self, origin_m: [f64; 2]) -> Option<HeightField> {
         let [north_m, east_m] = origin_m;
         let field = |corner_m| {
             HeightField::new(corner_m, self.spacing_m, self.points, &self.heights_m).ok()

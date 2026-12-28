@@ -24,6 +24,7 @@ import type { NedVector } from '../frames.ts';
 import type { Loose, Placement } from '../interpolate.ts';
 import { PIECES, ropeCurve } from './rope.ts';
 import type { SceneryShape } from './shape.ts';
+import type { GroundHeight } from '../terrain/land.ts';
 
 export interface LooseColors {
   readonly rope: Color;
@@ -89,7 +90,7 @@ interface Rope {
 }
 
 /** A rope of rods, which are nowhere near the place that three.js would look for them at. */
-function buildRope({ ropeM = 0, rise }: SceneryShape, base: Color): Rope {
+function buildRope({ ropeM = 0 }: SceneryShape, heightM: GroundHeight, base: Color): Rope {
   const rod = new CylinderGeometry(ROPE_RADIUS_M, ROPE_RADIUS_M, 1, ROPE_SIDES);
   const mesh = new InstancedMesh(rod, plastic(base, 0.9), PIECES);
   mesh.name = 'rope';
@@ -101,7 +102,7 @@ function buildRope({ ropeM = 0, rise }: SceneryShape, base: Color): Rope {
     if (ends === undefined) {
       return;
     }
-    const points = ropeCurve(ends, ropeM, rise);
+    const points = ropeCurve(ends, ropeM, heightM);
     points.slice(1).forEach((to, index) => {
       mesh.setMatrixAt(index, piece(points[index] ?? to, to));
     });
@@ -145,13 +146,17 @@ function looseParts(
   return [...blades, { part: movable('loose-battery', meshes), place: -1 }];
 }
 
-/** Builds the load, its rope, and the parts of the vehicle of `shape` that can come off. */
+/**
+ * Builds the load, its rope, and the parts of the vehicle of `shape` that can come off, over ground of the
+ * height that `heightM` gives.
+ */
 export function buildLoose(
   shape: AirframeShape,
   scenery: SceneryShape,
   colors: LooseColors,
+  heightM: GroundHeight,
 ): LooseThings {
-  const rope = buildRope(scenery, colors.rope);
+  const rope = buildRope(scenery, heightM, colors.rope);
   const load = movable('load', [new Mesh(loadGeometry(scenery), plastic(colors.load, 0.8))]);
   const parts = looseParts(shape, scenery, colors.vehicle);
   const group = new Group();

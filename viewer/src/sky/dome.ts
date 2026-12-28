@@ -39,8 +39,8 @@ import { VIEWS } from './clear-sky.ts';
 import type { ClearSky } from './clear-sky.ts';
 import { colorOf } from './color.ts';
 
-/** How far away the sky is drawn, in meters. */
-const SKY_REACH_M = 5000;
+/** How far from the start the sky is drawn, in meters: behind the last of the ground. */
+const SKY_REACH_M = 58_000;
 /** The widest ground in the picture that lights the scene, in meters. */
 const GROUND_REACH_M = 4000;
 /** Half the angle that the sun's disk fills, in radians, and how much of its edge is blurred. */
