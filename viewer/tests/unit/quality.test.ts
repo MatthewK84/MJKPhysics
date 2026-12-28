@@ -9,6 +9,7 @@ import { PassTimes, partOf } from '../../src/quality/pass-times.ts';
 import { graphicsMs, isDrawingReport, meanOf } from '../../src/quality/report.ts';
 import type { DrawingReport } from '../../src/quality/report.ts';
 import { TIERS, qualityOf, tierCalled } from '../../src/quality/tiers.ts';
+import { EFFECT_NAMES, effectsCalled, has, without } from '../../src/picture/names.ts';
 import { Stillness } from '../../src/quality/stillness.ts';
 import { Unfinished, doneOf } from '../../src/quality/unfinished.ts';
 
@@ -193,4 +194,20 @@ void test('a flight that stands still is drawn until it looks its best, and agai
   for (let moment = 0; moment < 10; moment += 1) {
     assert.equal(stillness.isStill([moment]), false);
   }
+});
+
+void test('each effect can be left out, and leaving out what a level lacks changes nothing', () => {
+  const [low, high] = [qualityOf('low'), qualityOf('high')];
+  for (const name of EFFECT_NAMES) {
+    assert.equal(has(high, name), true, name);
+    const rest = without(high, [name]);
+    assert.deepEqual(
+      EFFECT_NAMES.filter((other) => !has(rest, other)),
+      [name],
+    );
+  }
+  assert.deepEqual(without(low, EFFECT_NAMES), low);
+  assert.deepEqual(effectsCalled('glare,focus'), ['glare', 'focus']);
+  assert.deepEqual([effectsCalled(null), effectsCalled('')], [[], []]);
+  assert.throws(() => effectsCalled('glare,bloom'), /no effect called "bloom".*fringes/);
 });

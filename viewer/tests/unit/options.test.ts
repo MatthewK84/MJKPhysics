@@ -13,11 +13,14 @@ void test('an empty address flies the square in the afternoon', () => {
     pauseAtS: undefined,
     shutterS: undefined,
     readoutS: 0,
+    aperture: undefined,
+    focusM: undefined,
     camera: 'chase',
     mounted: { tiltDeg: 10, lens: 'ordinary' },
     instruments: true,
     overlays: [],
     tier: 'high',
+    left: [],
     timing: false,
     size: undefined,
   });
@@ -26,7 +29,7 @@ void test('an empty address flies the square in the afternoon', () => {
 void test('every option is read', () => {
   assert.deepEqual(
     readOptions(
-      '?scenario=hover&seed=7&graphics=webgl2&light=6:15&fog=mist&clouds=scattered&at=12.5&shutter=500&readout=16&camera=fpv&tilt=-5&lens=fisheye&instruments=off&quality=low&timing=on&size=1920x1080',
+      '?scenario=hover&seed=7&graphics=webgl2&light=6:15&fog=mist&clouds=scattered&at=12.5&shutter=500&readout=16&aperture=2.8&focus=4&without=glare,motion&camera=fpv&tilt=-5&lens=fisheye&instruments=off&quality=low&timing=on&size=1920x1080',
     ),
     {
       scenario: 'hover',
@@ -36,11 +39,14 @@ void test('every option is read', () => {
       pauseAtS: 12.5,
       shutterS: 1 / 500,
       readoutS: 0.016,
+      aperture: 2.8,
+      focusM: 4,
       camera: 'fpv',
       mounted: { tiltDeg: -5, lens: 'fisheye' },
       instruments: false,
       overlays: [],
       tier: 'low',
+      left: ['glare', 'motion'],
       timing: true,
       size: { width: 1920, height: 1080 },
     },
@@ -59,6 +65,15 @@ void test('a shutter or readout that no camera has is refused', () => {
   }
   for (const readout of ['', 'slow', '-1', '101', 'Infinity']) {
     assert.throws(() => readOptions(`?readout=${readout}`), /"readout" must be .* from 0 to 100/);
+  }
+});
+
+void test('a lens opening or a focus that no lens has is refused', () => {
+  for (const aperture of ['', 'wide', '0', '0.9', '33', 'Infinity']) {
+    assert.throws(() => readOptions(`?aperture=${aperture}`), /"aperture" must be .* from 1 to 32/);
+  }
+  for (const focus of ['', 'far', '0', '-2', 'Infinity']) {
+    assert.throws(() => readOptions(`?focus=${focus}`), /"focus" must be .* meters from 0.1/);
   }
 });
 

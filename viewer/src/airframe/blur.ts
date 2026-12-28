@@ -15,7 +15,6 @@ import {
   dFdy,
   float,
   floor,
-  fract,
   length,
   max,
   min,
@@ -28,6 +27,7 @@ import {
 
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+import { evenNoise } from '../picture/noise.ts';
 import { QUARTER_CHORD, bladeRings, bladeSpacing, widthAt } from './coverage.ts';
 import type { PropellerShape } from './shape.ts';
 
@@ -139,13 +139,9 @@ function beside({ swept, still }: Cover, shown: Node<'float'>): Node<'float'> {
   return min(exact, shown.mul(FASTEST_START));
 }
 
-/**
- * True for a share `opacity` of the points of a shadow map, evenly spread: J. Jimenez's noise for
- * shadow filters ("Next Generation Post Processing in Call of Duty," SIGGRAPH 2014 course).
- */
+/** True for a share `opacity` of the points of a shadow map, evenly spread. */
 export function dotted(opacity: Node<'float'>): Node<'bool'> {
-  const noise = fract(fract(screenCoordinate.xy.dot(vec2(0.06711056, 0.00583715))).mul(52.9829189));
-  return noise.lessThan(opacity);
+  return evenNoise(screenCoordinate.xy).lessThan(opacity);
 }
 
 /** The blur of blades of `base` color. */

@@ -3,6 +3,9 @@ import { CLOUD_NAMES, cloudsCalled } from './clouds/cover.ts';
 import { HOURS, clock } from './light/time-of-day.ts';
 import type { Weather } from './outdoors.ts';
 import { button, element, field, isFilledIn, menu, write } from './page.ts';
+import { EFFECT_NAMES, has } from './picture/names.ts';
+import type { EffectName } from './picture/names.ts';
+import type { Quality } from './quality/tiers.ts';
 import { FOG_NAMES, fogCalled } from './sky/fog.ts';
 
 /** The menu called `id`, which has to offer `names`. */
@@ -40,6 +43,25 @@ export function offerWeathers(first: Weather, change: (weather: Weather) => void
   for (const choice of [fog, clouds]) {
     choice.addEventListener('change', tell);
     choice.disabled = false;
+  }
+}
+
+/**
+ * Shows the effects of a picture of `quality` without those in `left`, and calls `change` with what to leave out
+ * when one is turned on or off.
+ */
+export function offerEffects(
+  quality: Quality,
+  left: readonly EffectName[],
+  change: (left: readonly EffectName[]) => void,
+): void {
+  for (const name of EFFECT_NAMES) {
+    const [toggle, isLeft] = [button(`effect-${name}`), left.includes(name)];
+    toggle.setAttribute('aria-pressed', String(has(quality, name) && !isLeft));
+    toggle.disabled = !has(quality, name);
+    toggle.addEventListener('click', () => {
+      change(isLeft ? left.filter((other) => other !== name) : [...left, name]);
+    });
   }
 }
 

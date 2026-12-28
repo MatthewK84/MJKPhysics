@@ -8,7 +8,7 @@ import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/shell.css';
 
-import { addressWithQuality, addressWithWeather } from './address.ts';
+import { addressWithQuality, addressWithWeather, addressWithout } from './address.ts';
 import { loadAirframe } from './airframe/load.ts';
 import { hasWings } from './airframe/shape.ts';
 import type { AirframeShape } from './airframe/shape.ts';
@@ -32,9 +32,10 @@ import type {
   StateMessage,
   WorkerMessage,
 } from './physics/messages.ts';
-import { offerWeathers, openWithButton } from './picture-list.ts';
+import { offerEffects, offerWeathers, openWithButton } from './picture-list.ts';
 import { Cockpit } from './pilot/cockpit.ts';
 import { Playback } from './playback.ts';
+import { without } from './picture/names.ts';
 import { DrawingTimes } from './quality/drawing-times.ts';
 import { qualityOf } from './quality/tiers.ts';
 import { FlightScene } from './scene.ts';
@@ -348,13 +349,17 @@ async function start(strip: Strip): Promise<void> {
   const { scenario, seed, pauseAtS, camera, weather, tier, timing } = options;
   const chooser = new Chooser();
   chooser.begin(scenario);
-  const graphics = { forceWebGl2: options.forceWebGl2, quality: qualityOf(tier), timing };
+  const [whole, { left, forceWebGl2 }] = [qualityOf(tier), options];
+  const graphics = { forceWebGl2, quality: without(whole, left), timing };
   const scene = await FlightScene.create(sceneCanvas(), options, graphics);
   strip.showGraphics(scene.graphics);
   offerCameras(scene, strip, camera);
   // Some of a level can only be chosen as the graphics start, so another one opens the page again.
   strip.offerQuality(tier, (chosen) => {
     location.assign(addressWithQuality(location.href, chosen));
+  });
+  offerEffects(whole, left, (chosen) => {
+    location.assign(addressWithout(location.href, chosen));
   });
   const flight: FlyMessage = {
     kind: 'fly',

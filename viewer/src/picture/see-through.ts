@@ -32,20 +32,26 @@ function depthFiller(depth: TextureNode): Mesh {
   return filler;
 }
 
+/** What to draw it from. */
+interface Layer {
+  readonly scene: Scene;
+  readonly camera: PerspectiveCamera;
+  readonly depth: TextureNode;
+  readonly samples: number;
+  /** Points for each of the canvas's. */
+  readonly pointRatio: number;
+}
+
 /**
  * What is transparent in `scene` as `camera` sees it, behind the things whose `depth` is given, with
  * edges from `samples` samples. Its color is already weighed with its opacity.
  */
-export function seeThrough(
-  scene: Scene,
-  camera: PerspectiveCamera,
-  depth: TextureNode,
-  samples: number,
-): Node<'vec4'> {
+export function seeThrough({ scene, camera, depth, samples, pointRatio }: Layer): Node<'vec4'> {
   scene.add(depthFiller(depth));
   const layer = pass(scene, camera, { samples });
   layer.name = 'Transparent';
   layer.opaque = false;
+  layer.setResolutionScale(pointRatio);
   const seen = new Layers();
   seen.enable(FILLER_LAYER);
   layer.setLayers(seen);

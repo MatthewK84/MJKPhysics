@@ -38,6 +38,11 @@ export class LensMap {
     return (Math.atan(drawn) * 360) / Math.PI;
   }
 
+  /** How much the lens bends straight lines, from 0 to 1. */
+  get bend(): Node<'float'> {
+    return this.#bend;
+  }
+
   /** Each point looks up the straight picture at the same angle from the middle. */
   find(): Found {
     const k = this.#k;

@@ -2,10 +2,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { exposure, exposureValue, withShutter } from '../../src/light/camera.ts';
+import {
+  exposure,
+  exposureValue,
+  farBlur,
+  focalLengthMm,
+  withAperture,
+  withShutter,
+} from '../../src/light/camera.ts';
 import { cascadeShares } from '../../src/light/cascades.ts';
 import { HOURS, cameraFor, clock, hourOf, sunAt } from '../../src/light/time-of-day.ts';
 import { Air, ClearSky } from '../../src/sky/clear-sky.ts';
+import { SHARP, takenBy } from '../../src/picture/taken.ts';
 import { luminance } from '../../src/sky/color.ts';
 
 function sine(deg: number): number {
@@ -68,4 +76,36 @@ void test('the shadow maps end one after another, at the farthest shadow', () =>
   const ends = [8, 40, 300];
   assert.deepEqual(cascadeShares(ends, 300), [8 / 300, 40 / 300, 1]);
   assert.deepEqual(cascadeShares(ends, 20), [0.4, 1, 1]);
+});
+
+void test('a wide lens opening blurs what is far away, at the same brightness', () => {
+  const usual = { aperture: 8, shutterS: 1 / 500, iso: 100 };
+  const open = withAperture(usual, 2);
+  near(exposure(open) / exposure(usual), 1, 1e-12);
+  // The angle of a 50 mm lens on 24 mm of film.
+  near(focalLengthMm(26.991), 50, 1e-3);
+  // 50 mm at f/2 is 25 mm of glass: focused on 5 m, a star's disk is 50 / 4950 of that on the film.
+  near(farBlur({ ...open, focusM: 5 }, 26.991), (25 * (50 / 4950)) / 24, 1e-5);
+  near(
+    farBlur({ ...usual, focusM: 5 }, 26.991) * 4,
+    farBlur({ ...open, focusM: 5 }, 26.991),
+    1e-12,
+  );
+  // Closer than a lens can focus there is still a number.
+  assert.ok(Number.isFinite(farBlur({ ...open, focusM: 0 }, 26.991)));
+});
+
+void test('what a picture is taken with follows from the camera and the time since the last one', () => {
+  const camera = { aperture: 4, shutterS: 0.002, iso: 100, focusM: 3 };
+  const lens = { fovDeg: 45, isTiny: false };
+  const usual = takenBy(camera, lens, 1 / 60);
+  near(usual.motionShare, 0.12, 1e-12);
+  assert.equal(usual.focusM, 3);
+  assert.equal(usual.farBlur, farBlur(camera, 45));
+  // A flight that stands still, goes back or jumps has no motion to smear.
+  for (const sinceS of [0, -0.02, 0.3]) {
+    assert.equal(takenBy(camera, lens, sinceS).motionShare, 0);
+  }
+  assert.equal(takenBy(camera, { ...lens, isTiny: true }, 1 / 60).farBlur, 0);
+  assert.equal(SHARP.motionShare + SHARP.farBlur, 0);
 });

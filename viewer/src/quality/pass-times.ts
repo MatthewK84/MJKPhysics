@@ -15,6 +15,10 @@ const PARTS: Readonly<Record<string, string>> = {
   AO: 'Occlusion',
   TRAA: 'Smoothing',
   Bloom: 'Glare',
+  MotionBlur: 'Motion blur',
+  MotionSquares: 'Motion blur',
+  LensFocus: 'Focus',
+  Straight: 'Output',
 };
 /** The part that a pass without a name belongs to: the scene itself. */
 const SCENE = 'Scene';

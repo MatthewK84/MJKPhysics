@@ -14,6 +14,7 @@ import type { WebGPURenderer } from 'three/webgpu';
 import { PicturePipeline } from '../../../src/picture/pipeline.ts';
 import { HEIGHT, WIDTH, levels, luminances } from './picture.ts';
 import type { LensPoint, LensView, LensViews } from './results.ts';
+import { PLAIN } from './still.ts';
 
 const ANGLES_DEG = [10, 25, 40, 50, 58];
 const DIRECTIONS_DEG = [0, 30, 160, 205, 340];
@@ -46,7 +47,7 @@ interface Room {
 }
 
 /** The lens alone, with smooth edges and nothing else. */
-const LENS_ONLY = { edges: 'samples', occlusionSamples: 0, glare: false } as const;
+const LENS_ONLY = { ...PLAIN, edges: 'samples' } as const;
 
 function drawingOf(
   renderer: WebGPURenderer,

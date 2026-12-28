@@ -6,6 +6,7 @@ import {
   addressOf,
   addressWithQuality,
   addressWithWeather,
+  addressWithout,
   linkTo,
   seedOf,
 } from '../../src/address.ts';
@@ -54,6 +55,13 @@ void test('other weather is in the address, as a clock shows it', () => {
     fog: 'mist',
     clouds: 'broken',
   });
+});
+
+void test('effects can be left out of the same flight, and come back', () => {
+  const plain = addressWithout(`${DEMO}?scenario=hover`, ['motion', 'glare']);
+  assert.equal(plain, `${DEMO}?scenario=hover&without=motion,glare`);
+  assert.deepEqual(readOptions(new URL(plain).search).left, ['motion', 'glare']);
+  assert.equal(addressWithout(plain, []), `${DEMO}?scenario=hover`);
 });
 
 void test('another quality shows the same flight', () => {

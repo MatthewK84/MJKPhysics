@@ -20,6 +20,12 @@ export interface Quality {
   readonly occlusionSamples: number;
   /** Whether the lens spreads a little of the light of bright things. */
   readonly glare: boolean;
+  /** Samples for each point to smear what moves while the shutter is open; 0 leaves that out. */
+  readonly motionSamples: number;
+  /** Samples for each point to blur what the lens is not focused on; 0 leaves that out. */
+  readonly focusSamples: number;
+  /** Whether a fisheye's picture is larger in red than in blue, as cheap lenses make it. */
+  readonly fringes: boolean;
   readonly ground: GroundQuality;
   /** The grass near the camera; none leaves it out. */
   readonly grass: GrassQuality | undefined;
@@ -47,6 +53,9 @@ const QUALITIES: Readonly<Record<Tier, Quality>> = {
     edges: 'rough',
     occlusionSamples: 0,
     glare: false,
+    motionSamples: 0,
+    focusSamples: 0,
+    fringes: false,
     ground: { isVaried: false, slantSamples: 1, terrain: { side: 16, reach: 80 } },
     grass: undefined,
     trees: undefined,
@@ -59,6 +68,9 @@ const QUALITIES: Readonly<Record<Tier, Quality>> = {
     edges: 'samples',
     occlusionSamples: 0,
     glare: true,
+    motionSamples: 0,
+    focusSamples: 0,
+    fringes: true,
     ground: { isVaried: true, slantSamples: 4, terrain: { side: 16, reach: 128 } },
     grass: { spacingM: 0.03, reach: 150, levels: 3 },
     trees: { wholeM: 50, reachM: 500 },
@@ -71,6 +83,9 @@ const QUALITIES: Readonly<Record<Tier, Quality>> = {
     edges: 'history',
     occlusionSamples: 16,
     glare: true,
+    motionSamples: 12,
+    focusSamples: 32,
+    fringes: true,
     ground: { isVaried: true, slantSamples: 8, terrain: { side: 32, reach: 192 } },
     grass: { spacingM: 0.02, reach: 300, levels: 4 },
     trees: { wholeM: 100, reachM: 1000 },
@@ -83,6 +98,9 @@ const QUALITIES: Readonly<Record<Tier, Quality>> = {
     edges: 'history',
     occlusionSamples: 24,
     glare: true,
+    motionSamples: 24,
+    focusSamples: 64,
+    fringes: true,
     ground: { isVaried: true, slantSamples: 16, terrain: { side: 32, reach: 300 } },
     grass: { spacingM: 0.016, reach: 500, levels: 4 },
     trees: { wholeM: 180, reachM: 1500 },

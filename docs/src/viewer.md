@@ -32,6 +32,9 @@ Then open the address it prints. The address chooses what to fly and how to draw
 | `?tilt=25` | tilts the camera on the vehicle up by 25° |
 | `?lens=fisheye` | gives the camera on the vehicle a [fisheye](cameras.md#the-fisheye) |
 | `?shutter=2000` | opens the camera's shutter for 1/2000 s, at the same brightness ([Rotor appearance](rotor-appearance.md#two-other-cameras)) |
+| `?aperture=2` | opens the camera's [lens](picture.md#depth-of-field) to f/2, at the same brightness: from 1 to 32 |
+| `?focus=3` | focuses it 3 m away instead of on what flies |
+| `?without=glare,motion` | leaves [effects](picture.md#leaving-effects-out) out: `shade`, `history`, `glare`, `motion`, `focus` or `fringes` |
 | `?readout=16` | reads the picture from top to bottom over 16 ms, as a rolling shutter does |
 | `?instruments=off` | begins without the [instruments and plots](instruments.md) |
 | `?overlays=thrust,trails` | begins with these [overlays](overlays.md) on; `all` is every one |

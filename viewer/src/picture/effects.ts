@@ -4,10 +4,21 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { TextureNode } from 'three/webgpu';
 import type { Node, PerspectiveCamera, Scene } from 'three/webgpu';
-import { builtinAOContext, mix, mrt, normalView, pass, screenUV, velocity } from 'three/tsl';
+import {
+  builtinAOContext,
+  mix,
+  mrt,
+  normalView,
+  pass,
+  reference,
+  screenUV,
+  velocity,
+} from 'three/tsl';
 
 import type { Quality } from '../quality/tiers.ts';
 import { seeThrough } from './see-through.ts';
+import { pictureOf } from './spread.ts';
+import type { Focus, Motion } from './spread.ts';
 
 /** Things nearer than this keep the sky's light from each other, in meters: about a small aircraft. */
 const OCCLUSION_REACH_M = 0.4;
@@ -26,7 +37,10 @@ const EDGE_M = 6;
 const UNCOVERED_M = 3;
 
 /** The part of a level of quality that is about effects. */
-export type Effects = Pick<Quality, 'edges' | 'occlusionSamples' | 'glare'>;
+export type Effects = Pick<
+  Quality,
+  'edges' | 'occlusionSamples' | 'glare' | 'motionSamples' | 'focusSamples' | 'fringes'
+>;
 
 /** What the type declarations of three.js have for `velocity` lacks a node's own functions. */
 function isNode(value: object): value is Node<'vec2'> {
@@ -49,6 +63,8 @@ export interface Shot {
   /** A copy of `camera`, which smoothing never shifts by a part of a point. */
   readonly steady: PerspectiveCamera;
   readonly pointRatio: number;
+  readonly motion: Motion;
+  readonly focus: Focus;
 }
 
 /**
@@ -56,6 +72,9 @@ export interface Shot {
  * has to be the one that is being drawn.
  */
 export type Lookup = (place: Node<'vec2'>) => Node<'vec3'>;
+
+/** A picture as it was drawn, or the sum of several. */
+type Drawn = TextureNode | Node<'vec4'>;
 
 /** One drawing of the scene. */
 type Drawing = ReturnType<typeof pass>;
@@ -95,53 +114,97 @@ function colorsOf(
   return colors.getTextureNode();
 }
 
-/** What is solid with its edges smoothed by the pictures before, and over it what is transparent. */
-function steadied(
-  { scene, camera, steady }: Shot,
-  solid: TextureNode,
-  outline: Drawing,
-): Node<'vec4'> {
+/** What three.js's effects have, under another name than its type declarations say. */
+interface Pictured {
+  readonly getTextureNode: () => TextureNode;
+}
+
+function hasPicture(node: object): node is Pictured {
+  return 'getTextureNode' in node;
+}
+
+/** What is solid with its edges smoothed by the pictures before. */
+function steadied({ camera }: Shot, solid: TextureNode, outline: Drawing): TextureNode {
   const [depth, moved] = [outline.getTextureNode('depth'), outline.getTextureNode('velocity')];
   const smooth = traa(solid, depth, moved, outline.camera);
   const { far } = camera;
   [smooth.edgeDepthDiff, smooth.depthThreshold] = [EDGE_M / far, UNCOVERED_M / far];
-  const over = seeThrough(scene, steady, depth, EDGE_SAMPLES);
-  return smooth.mul(over.a.oneMinus()).add(over);
+  if (!hasPicture(smooth)) {
+    throw new TypeError('the smoothing of three.js is no longer a picture');
+  }
+  return smooth.getTextureNode();
 }
 
-/** What three.js's bloom has, under another name than its type declarations say. */
-interface Blur {
-  readonly getTextureNode: () => TextureNode;
+/** `solid` as the shutter and the lens spread it. What is transparent has its own blur, and is in focus. */
+function spread(shot: Shot, solid: TextureNode, outline: Drawing, effects: Effects): TextureNode {
+  const { camera, pointRatio, motion: moving, focus } = shot;
+  const seen = {
+    depth: outline.getTextureNode('depth'),
+    moved: outline.getTextureNode('velocity'),
+    near: reference('near', 'float', camera),
+    far: reference('far', 'float', camera),
+    pointRatio,
+  };
+  const { motionSamples, focusSamples } = effects;
+  const smeared =
+    motionSamples > 0 ? moving.spread({ ...seen, light: solid }, motionSamples) : solid;
+  return focusSamples > 0 ? focus.spread({ ...seen, light: smeared }, focusSamples) : smeared;
 }
 
-function isBlur(node: object): node is Blur {
-  return 'getTextureNode' in node;
+/** `solid` with what is transparent laid over it. */
+function withTransparent(shot: Shot, solid: TextureNode, outline: Drawing): Drawn {
+  const { scene, steady, pointRatio } = shot;
+  const depth = outline.getTextureNode('depth');
+  const over = seeThrough({ scene, camera: steady, depth, samples: EDGE_SAMPLES, pointRatio });
+  const whole = solid.mul(over.a.oneMinus()).add(over);
+  // A bent lens looks it up at other places than the one that is drawn.
+  return pointRatio === 1 ? whole : pictureOf(whole, 'Straight', { resolutionScale: pointRatio });
 }
 
 /** `picture` with the share of its light that the lens spreads. The blur is made from `source`. */
-function withGlare(picture: Lookup, source: Node<'vec4'>): Lookup {
+function withGlare(picture: Lookup, source: Drawn): Lookup {
   const blur = bloom(source, 1 / GLARE_WEIGHTS);
-  if (!isBlur(blur)) {
+  if (!hasPicture(blur)) {
     throw new TypeError('the bloom of three.js is no longer a picture');
   }
   return (place) => mix(picture(place), blur.getTextureNode().sample(place).rgb, GLARE);
 }
 
+/** How `shot` comes to have the smooth edges and the spread light of `effects`. */
+interface Way {
+  /** Earlier pictures can only be used where they have the canvas's own points. */
+  readonly usesHistory: boolean;
+  /** Whether what is solid is spread, without what is transparent. */
+  readonly isSpread: boolean;
+  /** Samples of each point's edges. */
+  readonly samples: number;
+}
+
+function wayOf({ pointRatio }: Shot, { edges, motionSamples, focusSamples }: Effects): Way {
+  const usesHistory = edges === 'history' && pointRatio === 1;
+  return {
+    usesHistory,
+    isSpread: motionSamples + focusSamples > 0,
+    samples: edges === 'rough' || usesHistory ? 0 : EDGE_SAMPLES,
+  };
+}
+
 /** `shot` without glare: as the drawing itself, or as the sum of several. */
-function withoutGlare(
-  shot: Shot,
-  { edges, occlusionSamples }: Effects,
-): TextureNode | Node<'vec4'> {
-  // Earlier pictures can only be used where they have the canvas's own points.
-  const usesHistory = edges === 'history' && shot.pointRatio === 1;
-  const samples = edges === 'rough' || usesHistory ? 0 : EDGE_SAMPLES;
-  if (!usesHistory && occlusionSamples === 0) {
+function withoutGlare(shot: Shot, effects: Effects): Drawn {
+  const { occlusionSamples } = effects;
+  const { usesHistory, isSpread, samples } = wayOf(shot, effects);
+  const isWhole = !usesHistory && !isSpread;
+  if (isWhole && occlusionSamples === 0) {
     return colorsOf(shot, samples, true, undefined);
   }
   const outline = outlineOf(shot);
   const share = occlusionSamples > 0 ? skyShare(outline, occlusionSamples, usesHistory) : undefined;
-  const colors = colorsOf(shot, samples, !usesHistory, share);
-  return usesHistory ? steadied(shot, colors, outline) : colors;
+  const colors = colorsOf(shot, samples, isWhole, share);
+  if (isWhole) {
+    return colors;
+  }
+  const smooth = usesHistory ? steadied(shot, colors, outline) : colors;
+  return withTransparent(shot, spread(shot, smooth, outline, effects), outline);
 }
 
 /** Draws `shot` with the effects of `quality`, as a picture to look up. */
