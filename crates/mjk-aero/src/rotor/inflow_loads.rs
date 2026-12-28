@@ -185,7 +185,11 @@ impl Propeller {
     }
 
     /// `induced` at every annulus, Eq. (ROTF-16).
-    fn spread(&self, profile: &InflowProfile, induced: &InducedFlow) -> [InducedFlow; MAX_ANNULI] {
+    pub(super) fn spread(
+        &self,
+        profile: &InflowProfile,
+        induced: &InducedFlow,
+    ) -> [InducedFlow; MAX_ANNULI] {
         let mut along = [InducedFlow::default(); MAX_ANNULI];
         let annuli = self.blade().annuli().zip(profile.shape);
         for (slot, (annulus, shape)) in along.iter_mut().zip(annuli) {
@@ -200,7 +204,7 @@ impl Propeller {
     }
 
     /// The flap angles with the induced flow held, Eq. (ROTF-10), and whether they settled.
-    fn flap_in(
+    pub(super) fn flap_in(
         &self,
         hinge: &FlapHinge,
         edge: &Edge,

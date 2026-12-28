@@ -7,6 +7,8 @@
  */
 import { readDrawing } from './airframe/read-drawing.ts';
 import type { AirframeShape } from './airframe/shape.ts';
+import { loadingLength, readLoads, readShape } from './loading/loads.ts';
+import type { Loads, LoadingShape } from './loading/loads.ts';
 import { readLandscape, readScenery } from './scenery/read-scenery.ts';
 import type { SceneryShape } from './scenery/shape.ts';
 import type { Landscape } from './terrain/land.ts';
@@ -16,6 +18,7 @@ import init, {
   airframe_file,
   airframe_name,
   landscape,
+  loading_shape,
   scenery,
   snapshot_fields,
   telemetry_fields,
@@ -79,6 +82,7 @@ function converted(thrown: unknown): Error {
 interface RowSizes {
   readonly state: number;
   readonly telemetry: number;
+  readonly loading: LoadingShape;
 }
 
 /** A scenario in flight. Call `dispose` when done with it, and nothing else after that. */
@@ -136,6 +140,16 @@ export class Flight {
       this.#telemetry = new Float64Array(buffer, this.#sim.telemetry_ptr(), telemetry);
     }
     return this.#telemetry;
+  }
+
+  /**
+   * Where the rotors and the main wing carry their thrust and lift now. The engine takes its models
+   * once more for this, so ask only when it is shown.
+   */
+  loading(): Loads {
+    const { loading } = this.#sizes;
+    const start = this.#sim.loading();
+    return readLoads(new Float64Array(this.#memory.buffer, start, loadingLength(loading)), loading);
   }
 
   /** The seed it flies with. */
@@ -201,14 +215,19 @@ export class Engine {
   /** The names of the telemetry's fields, in order. */
   readonly telemetryFields: readonly string[];
 
+  /** How many rings, sectors and strips a flight's loading has. */
+  readonly loadingShape: LoadingShape;
+
   constructor(
     memory: WebAssembly.Memory,
     fields: readonly string[],
     telemetryFields: readonly string[],
+    loadingShape: LoadingShape,
   ) {
     this.#memory = memory;
     this.fields = fields;
     this.telemetryFields = telemetryFields;
+    this.loadingShape = loadingShape;
   }
 
   /** The place in a flight's state of the field called `name`. */
@@ -276,7 +295,11 @@ export class Engine {
    */
   start(scenarioToml: string, airframeToml: string, seed?: bigint, terrain?: Uint8Array): Flight {
     try {
-      const sizes = { state: this.fields.length, telemetry: this.telemetryFields.length };
+      const sizes = {
+        state: this.fields.length,
+        telemetry: this.telemetryFields.length,
+        loading: this.loadingShape,
+      };
       return new Flight(new Sim(scenarioToml, airframeToml, seed, terrain), this.#memory, sizes);
     } catch (error) {
       throw converted(error);
@@ -287,5 +310,5 @@ export class Engine {
 /** Loads the engine: from beside this module, or from `source`. */
 export async function loadEngine(source?: InitInput): Promise<Engine> {
   const { memory } = await init(source === undefined ? undefined : { module_or_path: source });
-  return new Engine(memory, snapshot_fields(), telemetry_fields());
+  return new Engine(memory, snapshot_fields(), telemetry_fields(), readShape(loading_shape()));
 }

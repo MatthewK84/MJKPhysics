@@ -13,7 +13,7 @@ use mjk_sim::flyable::Flyable;
 use mjk_sim::log::write_csv;
 use mjk_sim::run_log::{
     REFERENCE, RecordScenarioError, RunLog, ScenarioRecord, ScenarioSource, TerrainSource,
-    record_reference, record_scenario,
+    record_loading, record_reference, record_scenario,
 };
 use mjk_sim::scenario::{FlyError, Verdict};
 use mjk_sim::validation::determinism::MASTER_SEED;
@@ -48,6 +48,9 @@ pub fn run(options: &RunOptions) -> Result<Exit, Failure> {
     if let Some(path) = &options.csv {
         files::write(path, &csv(&record.log)?)?;
     }
+    if let Some(path) = &options.loading {
+        files::write(path, &loading(options)?)?;
+    }
     let report = report(&record);
     let stdout_taken = [&options.log, &options.csv]
         .into_iter()
@@ -66,10 +69,24 @@ pub fn run(options: &RunOptions) -> Result<Exit, Failure> {
 
 /// Reads the scenario file at `path` and the airframe it names, and flies them.
 fn fly_file(path: &str, seed: Option<u64>) -> Result<ScenarioRecord, Failure> {
-    record_scenario(&source(path)?, seed).map_err(|error| match error {
-        RecordScenarioError::Config(error) => Failure::engine(&error),
-        RecordScenarioError::Fly(error) => fly_failure(&error),
-    })
+    record_scenario(&source(path)?, seed).map_err(|error| recording(&error))
+}
+
+/// A run that could not be recorded.
+fn recording(error: &RecordScenarioError) -> Failure {
+    match error {
+        RecordScenarioError::Config(error) => Failure::engine(error),
+        RecordScenarioError::Fly(error) => fly_failure(error),
+    }
+}
+
+/// Where the rotors and the wing carried their thrust and lift, as CSV.
+fn loading(options: &RunOptions) -> Result<String, Failure> {
+    let log = record_loading(&source(&options.scenario)?, options.seed)
+        .map_err(|error| recording(&error))?;
+    let mut text = String::new();
+    write_csv(log.channels(), &mut text).map_err(Failure::simulation)?;
+    Ok(text)
 }
 
 /// The contents of the scenario file at `path` and of the airframe and terrain it names, with their

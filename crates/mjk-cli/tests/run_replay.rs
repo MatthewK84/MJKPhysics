@@ -216,7 +216,7 @@ fn command_line_mistakes_exit_with_code_2() {
         ),
         (
             &["run", "reference", "--log", "-", "--csv", "-"],
-            "only one of --log and --csv can write to standard output",
+            "only one of --log, --csv and --loading can write to standard output",
         ),
         (&["replay"], "name one run log to replay"),
         (
@@ -470,4 +470,68 @@ fn scenario_file_failures_exit_with_their_codes() {
     assert_eq!(implausible.status.code(), Some(3), "{complaint}");
     assert!(complaint.contains("quad.toml: "), "{complaint}");
     fs::remove_dir_all(dir).expect("cleaned up");
+}
+
+/// The numbers of the column called `name` in `csv`.
+fn column(csv: &str, name: &str) -> Vec<f64> {
+    let mut lines = csv.lines();
+    let header = lines.next().unwrap_or_default();
+    let place = header.split(',').position(|own| own == name);
+    let at = |line: &str| {
+        let value = line.split(',').nth(place.unwrap_or(usize::MAX));
+        value.and_then(|text| text.parse().ok()).unwrap_or(f64::NAN)
+    };
+    lines.map(at).collect()
+}
+
+#[test]
+fn a_run_says_where_its_wing_and_its_propeller_carry_the_load() {
+    let dir = scratch("loading").expect("a scratch directory");
+    let route = format!(
+        "{}/../../scenarios/fixed-wing/aerosonde-speeds.toml",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let (csv, state) = (dir.join("loading.csv"), dir.join("state.csv"));
+    let run = mjk(&[
+        "run",
+        &route,
+        "--loading",
+        &csv.to_string_lossy(),
+        "--csv",
+        &state.to_string_lossy(),
+    ])
+    .expect("runs");
+    assert!(run.status.success(), "{run:?}");
+    let [found, expected] = [csv, state].map(|path| fs::read_to_string(path).unwrap_or_default());
+    // One row for each row of the state log, at the same times.
+    let times = column(&found, "time (s)");
+    assert!(times.len() > 100);
+    assert_eq!(times, column(&expected, "time (s)"));
+    let lift: Vec<Vec<f64>> = (0..24)
+        .map(|strip| column(&found, &format!("wing_lift_{strip} (N/m)")))
+        .collect();
+    // In trimmed flight at the start the wing carries the aircraft's 11 kg, over 2.9 m.
+    let first: f64 = lift.iter().filter_map(|strip| strip.first()).sum();
+    let carried = first * 2.8956 / 24.0;
+    assert!((105.0..110.0).contains(&carried), "{carried} N");
+    let thrust = column(&found, "rotor_thrust_0 (N)");
+    assert!(thrust.iter().all(|own| own.is_finite()));
+    assert!(fs::remove_dir_all(&dir).is_ok());
+}
+
+#[test]
+fn the_reference_run_has_no_loading_and_one_log_goes_to_standard_output() {
+    let run = mjk(&["run", "reference", "--loading", "-"]).expect("runs");
+    assert_eq!(run.status.code(), Some(2));
+    assert!(text(&run.stderr).contains("--loading takes a scenario file"));
+    for pair in [
+        ["--csv", "--loading"],
+        ["--log", "--loading"],
+        ["--log", "--csv"],
+    ] {
+        let [one, other] = pair;
+        let both = mjk(&["run", "a.toml", one, "-", other, "-"]).expect("runs");
+        assert_eq!(both.status.code(), Some(2));
+        assert!(text(&both.stderr).contains("only one of --log, --csv and --loading"));
+    }
 }

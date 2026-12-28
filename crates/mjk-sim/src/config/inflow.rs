@@ -5,7 +5,7 @@
 //! makes the induced flow a state that lags. Only tier 3, `bemt-oblique`, takes `dynamic`: it
 //! needs blades and the wind across the disk. A run may override both, [`RotorChoice`].
 
-use mjk_aero::rotor::{InflowProfile, RotorTier, calibrate};
+use mjk_aero::rotor::{BladeSpread, InflowProfile, RotorError, RotorTier, calibrate};
 
 use super::airframe::Airframe;
 use super::rotor_model::{RotorModelError, bladed_propeller, hover_thrust_n, sea_level};
@@ -106,6 +106,22 @@ pub fn inflow_profile(
         .and_then(|hover| bladed.inflow_profile(hover.speed_rad_s, &air))
         .map(Some)
         .map_err(refused)
+}
+
+/// How the blades of `rotor` spread its thrust, whatever model it flies; none if its propeller's file
+/// has no blades.
+///
+/// # Errors
+///
+/// A [`RotorError`] if the blades are refused or never carry the hover thrust.
+pub fn blade_spread(airframe: &Airframe, rotor: &Rotor) -> Result<Option<BladeSpread>, RotorError> {
+    let propeller = airframe.propellers.get(&rotor.propeller);
+    let Some(bladed) = propeller.map(bladed_propeller).transpose()?.flatten() else {
+        return Ok(None);
+    };
+    let air = sea_level();
+    let hover = calibrate(&bladed, hover_thrust_n(airframe), &air)?;
+    BladeSpread::new(bladed, hover.speed_rad_s, &air).map(Some)
 }
 
 #[cfg(test)]

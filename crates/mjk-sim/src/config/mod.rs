@@ -67,7 +67,7 @@ pub use fuselage::{
     CrossSection, CrossSectionConfig, Fuselage, FuselageConfig, MAX_CROSS_SECTIONS,
 };
 pub use ground::{Ground, GroundConfig, TerrainConfig};
-pub use inflow::{InflowKind, RotorChoice, inflow_profile};
+pub use inflow::{InflowKind, RotorChoice, blade_spread, inflow_profile};
 pub use launch::{Launch, LaunchConfig, PushConfig};
 pub use mass::{ComponentConfig, MassConfig, ShapeKind};
 pub use obstacle::{

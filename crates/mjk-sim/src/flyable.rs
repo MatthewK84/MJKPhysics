@@ -8,6 +8,7 @@ use crate::config::{
     Airframe, DocumentKind, Elevations, RouteConfig, RouteScenario, Scenario, ScenarioConfig,
     is_kind, load_route_over, load_scenario_over, parse_document,
 };
+use crate::loading::{Carriers, Loading};
 use crate::route::{RouteSession, fly_route};
 use crate::scenario::{Flown, FlyError, Session, Touchdown, fly_recorded};
 use crate::snapshot::Snapshot;
@@ -218,6 +219,15 @@ impl AnySession {
         match self {
             Self::Scenario(session) => session.snapshot(),
             Self::Route(session) => session.snapshot(),
+        }
+    }
+
+    /// Where the rotors and the main wing, if it has one, carry their thrust and lift now.
+    #[must_use]
+    pub fn loading(&self, carriers: &Carriers) -> Loading {
+        match self {
+            Self::Scenario(session) => session.loading(carriers),
+            Self::Route(session) => session.loading(carriers),
         }
     }
 

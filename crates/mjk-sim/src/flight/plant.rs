@@ -18,7 +18,7 @@ use mjk_aero::propulsion::{
     BatteryError, Bus, BusRotor, ConstantLoad, CutoffEvent, DriveInput, Esc, EscState, MotorModel,
     PowerState, PowerSystem,
 };
-use mjk_aero::rotor::Spin;
+use mjk_aero::rotor::{BladeSpread, Spin};
 use mjk_dynamics::mass::MassProperties;
 use mjk_dynamics::{
     Clock, Coordinates, LieSystem, Model, RigidBodyCoordinates, RigidBodyState, RigidBodyTangent,
@@ -32,7 +32,7 @@ use mjk_math::{Quat, StateHash, StateHasher, UnitQuat, Vec3, World};
 use super::breakage::Breakage;
 use crate::config::{Airframe, DriveError, RotorChoice, battery_model, drive_train};
 use crate::rotor_inflow::{RotorInflow, VehicleInflow};
-use crate::vehicle::{Multirotor, VehicleError, VehicleLoads};
+use crate::vehicle::{Multirotor, RotorLoading, VehicleError, VehicleLoads};
 
 /// The state of a vehicle with `N` rotors, Eq. (VEH-1); the same type holds its rate of change.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -391,6 +391,26 @@ impl<const N: usize> VehiclePlant<N> {
             *current = rotor.supply_current_a(speed.speed_rad_s, bus_v);
         }
         currents
+    }
+
+    /// Where on its disk each rotor carries its thrust in state `y`, with its `blades` for the models
+    /// that have none; empty if a model refuses `y`.
+    #[must_use]
+    pub fn rotor_loadings(
+        &self,
+        y: &PlantState<N>,
+        blades: &[Option<BladeSpread>],
+    ) -> Vec<Option<RotorLoading>> {
+        let state = y.body.to_state();
+        let found = state.and_then(|own| Some((own, self.aerodynamics(&own, y).ok()?)));
+        let Some((own, loads)) = found else {
+            return Vec::new();
+        };
+        let speeds = y.power.speeds.map(|speed| speed.speed_rad_s);
+        let flow = y.inflow.0.as_ref().map_or(&[][..], |rotors| &rotors[..]);
+        let air = (&self.air, self.wind.as_ref());
+        self.vehicle
+            .rotor_loadings(&own, (&speeds, flow), air, (&loads.rotors, blades))
     }
 
     /// The aerodynamic loads in state `y`, as [`VehiclePlant::aerodynamics`]; none if a model

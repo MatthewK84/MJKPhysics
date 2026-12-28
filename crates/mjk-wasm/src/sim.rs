@@ -4,7 +4,9 @@ use mjk_control::multirotor::{PilotCommand, Sticks};
 use mjk_math::Vec3;
 use mjk_sim::config::{self, load_airframe};
 use mjk_sim::flyable::{self, AnySession, Flyable};
+use mjk_sim::loading::{Carriers, LOADING_LEN, LOADING_RINGS, LOADING_SECTORS, LoadingRow, STRIPS};
 use mjk_sim::run_log::{ScenarioSource, TerrainSource, hex, record_session};
+use mjk_sim::scenario::ROTORS;
 use mjk_sim::snapshot::{Snapshot, fields};
 use mjk_sim::telemetry::{TELEMETRY_FIELDS, Telemetry};
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -24,6 +26,10 @@ pub struct Sim {
     snapshot: Box<Snapshot>,
     /// As the snapshot.
     telemetry: Box<Telemetry>,
+    /// As the snapshot, but written only when asked for.
+    loading: Box<LoadingRow>,
+    /// The aircraft's blades and wing.
+    carriers: Carriers,
 }
 
 #[wasm_bindgen]
@@ -58,6 +64,8 @@ impl Sim {
             session,
             snapshot,
             telemetry,
+            loading: Box::new([f64::NAN; LOADING_LEN]),
+            carriers: Carriers::of(&airframe),
         })
     }
 
@@ -153,6 +161,15 @@ impl Sim {
         self.telemetry.as_ptr()
     }
 
+    /// Works out where the rotors and the main wing carry their thrust and lift now, and returns the
+    /// address of the numbers, as `snapshot_ptr`. `loading_shape` says how many there are of what. They
+    /// change only at the next call.
+    pub fn loading(&mut self) -> *const f64 {
+        let now = self.session.loading(&self.carriers);
+        now.write(&mut self.loading);
+        self.loading.as_ptr()
+    }
+
     /// The master seed it flies with.
     #[must_use]
     pub fn seed(&self) -> u64 {
@@ -215,6 +232,14 @@ pub fn airframe_file(scenario_toml: &str) -> Result<String, Failure> {
 #[wasm_bindgen]
 pub fn airframe_name(airframe_toml: &str) -> Result<String, Failure> {
     Ok(load_airframe("airframe", airframe_toml)?.airframe.name)
+}
+
+/// What a row of `loading` holds: the numbers for rotors, for each the rings and the sectors of its
+/// disk, and the strips of the main wing.
+#[wasm_bindgen]
+#[must_use]
+pub fn loading_shape() -> Vec<usize> {
+    vec![ROTORS, LOADING_RINGS, LOADING_SECTORS, STRIPS]
 }
 
 /// The names of the snapshot's fields, in order.

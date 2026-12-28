@@ -8,7 +8,7 @@ use mjk_sim::run_log::hex;
 use mjk_sim::scenario::fly;
 use mjk_wasm::{
     Failure, FailureKind, Landscape, Sim, airframe_drawing, airframe_file, airframe_name,
-    landscape, scenery, snapshot_fields, telemetry_fields, terrain_file,
+    landscape, loading_shape, scenery, snapshot_fields, telemetry_fields, terrain_file,
 };
 
 const SCENARIO: &str = include_str!("../../../scenarios/hover.toml");
@@ -411,4 +411,13 @@ fn what_is_around_a_flight_is_listed() {
     assert!(slung.solids().is_empty());
     assert!(slung.wind().is_none() && slung.gusts().is_empty());
     assert!(scenery("kind = 3", X500, None).is_err());
+}
+
+#[test]
+fn a_flight_says_where_its_rotors_and_its_wing_carry_the_load() {
+    assert_eq!(loading_shape(), [4, 8, 24, 24]);
+    let mut sim = Sim::new(ROUTE, X8, None, None).expect("starts");
+    let first = sim.loading();
+    assert_eq!(sim.step(16).expect("finite"), 16);
+    assert_eq!(sim.loading(), first, "read in place");
 }

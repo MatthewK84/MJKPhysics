@@ -158,6 +158,10 @@ exclude_re = [
     # impulse the other way round only turns the whole sum round.
     'flight/breakage\.rs:.*replace \+= with -= in Blades::feel$',
     'flight/breakage\.rs:.*replace \+ with - in Breakage::jolt$',
+    # A sign is 1 or -1: dividing by it is multiplying by it.
+    'rotor/loading\.rs:.*replace \* with / in along$',
+    # Bisection on a residual of exactly zero: either half keeps the root (as in bemt.rs).
+    'rotor/loading\.rs:.*replace < with <= in momentum_induced_m_s$',
 ]
 
 # Tests are fast, so a mutant that makes one loop forever is cut off quickly.
