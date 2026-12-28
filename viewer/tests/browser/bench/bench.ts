@@ -24,10 +24,11 @@ import type { AirframeShape, PropellerShape } from '../../../src/airframe/shape.
 import { loadEngine } from '../../../src/engine.ts';
 import { toRenderPosition } from '../../../src/frames.ts';
 import type { RotorTurn } from '../../../src/interpolate.ts';
-import { daylightCalled } from '../../../src/light/presets.ts';
-import type { Daylight } from '../../../src/light/presets.ts';
-import { buildOutdoors, startRenderer } from '../../../src/outdoors.ts';
-import type { Graphics, Outdoors } from '../../../src/outdoors.ts';
+import { exposure as exposureOf } from '../../../src/light/camera.ts';
+import { hourOf, sunAt } from '../../../src/light/time-of-day.ts';
+import type { SunPlace } from '../../../src/light/time-of-day.ts';
+import { Outdoors, startRenderer } from '../../../src/outdoors.ts';
+import type { Graphics } from '../../../src/outdoors.ts';
 import { builtInFiles } from '../../../src/physics/library.ts';
 import { airframeText, scenarioText } from '../../../src/physics/scenario-files.ts';
 import { USUAL_TIER, qualityOf } from '../../../src/quality/tiers.ts';
@@ -215,7 +216,7 @@ async function viewShadow(bench: Bench, vehicle: Group): Promise<ShadowView> {
  * Watches the shadow from about a meter away while the camera drifts, and then while the vehicle slides,
  * which moves it over the points of the shadow map.
  */
-async function measureShadow(bench: Bench, { altitudeDeg }: Daylight): Promise<ShadowViews> {
+async function measureShadow(bench: Bench, { altitudeDeg }: SunPlace): Promise<ShadowViews> {
   const { group: vehicle } = await vehicleOf('crazyflie-hover');
   vehicle.position.set(...toRenderPosition([0, 0, -VEHICLE_HEIGHT_M]));
   bench.outdoors.scene.add(vehicle);
@@ -308,22 +309,30 @@ async function refusal(pictureUrl: string): Promise<Refusal> {
 type Answer =
   BlurSteps | BlurViews | CardLight | LensViews | ShadowViews | readonly AirframeCalls[] | Refusal;
 
+/** Shows another time of day first, so that what is measured has been changed once. */
+function showWeathers(renderer: WebGPURenderer, outdoors: Outdoors, hour: number): void {
+  outdoors.show({ hour: 9, fog: 'fog' });
+  const settings = outdoors.show({ hour, fog: 'none' });
+  Object.assign(renderer, { toneMappingExposure: exposureOf(settings) });
+}
+
 async function run(): Promise<Answer> {
   const query = new URLSearchParams(location.search);
   const canvas = document.querySelector('canvas');
   if (canvas === null) {
     throw new Error('no canvas');
   }
-  const daylight = daylightCalled(query.get('light') ?? 'noon');
-  const renderer = await startRenderer(canvas, daylight, GRAPHICS);
+  const hour = hourOf(query.get('light') ?? 'noon');
+  const renderer = await startRenderer(canvas, GRAPHICS);
   renderer.setSize(WIDTH, HEIGHT, false);
   const camera = new PerspectiveCamera(45, WIDTH / HEIGHT, 0.05, 6000);
   const bench: Bench = {
     renderer,
     canvas,
     camera,
-    outdoors: buildOutdoors(renderer, daylight, GRAPHICS.quality),
+    outdoors: new Outdoors(renderer, GRAPHICS.quality),
   };
+  showWeathers(renderer, bench.outdoors, hour);
   switch (query.get('measure')) {
     case 'card':
       return measureCard(bench);
@@ -338,7 +347,7 @@ async function run(): Promise<Answer> {
     case 'outside':
       return refusal(query.get('picture') ?? '');
     default:
-      return measureShadow(bench, daylight);
+      return measureShadow(bench, sunAt(hour));
   }
 }
 

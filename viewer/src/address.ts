@@ -23,8 +23,8 @@ export const SEED_RULE = `a whole number from 0 to ${String(LARGEST_SEED)}`;
 function changed(href: string, change: (values: URLSearchParams) => void): string {
   const address = new URL(href);
   change(address.searchParams);
-  // A slash may stand in this part of an address, and a scenario in a folder is easier to read with it.
-  address.search = address.search.replaceAll('%2F', '/');
+  // A slash and a colon may stand in this part of an address, and are easier to read as they are.
+  address.search = address.search.replaceAll('%2F', '/').replaceAll('%3A', ':');
   return address.href;
 }
 
@@ -49,5 +49,13 @@ export function linkTo(href: string, { scenario, seed }: FlightName): string {
 export function addressWithQuality(href: string, tier: string): string {
   return changed(href, (values) => {
     values.set('quality', tier);
+  });
+}
+
+/** The address of the same flight, in the light of the time of day `light` and the fog called `fog`. */
+export function addressWithWeather(href: string, light: string, fog: string): string {
+  return changed(href, (values) => {
+    values.set('light', light);
+    values.set('fog', fog);
   });
 }

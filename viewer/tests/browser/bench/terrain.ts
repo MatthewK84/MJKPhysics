@@ -18,7 +18,6 @@ import {
 import type { WebGPURenderer } from 'three/webgpu';
 
 import { loadEngine } from '../../../src/engine.ts';
-import { daylightCalled } from '../../../src/light/presets.ts';
 import { startRenderer } from '../../../src/outdoors.ts';
 import { terrainAddresses } from '../../../src/physics/library.ts';
 import { qualityOf, tierCalled } from '../../../src/quality/tiers.ts';
@@ -152,7 +151,7 @@ async function run(): Promise<readonly GroundView[]> {
     throw new Error('no canvas');
   }
   const quality = qualityOf(tierCalled(query.get('quality') ?? ''));
-  const renderer = await startRenderer(canvas, daylightCalled('noon'), {
+  const renderer = await startRenderer(canvas, {
     forceWebGl2: query.get('graphics') === 'webgl2',
     quality,
     timing: false,

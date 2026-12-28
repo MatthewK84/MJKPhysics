@@ -1,9 +1,9 @@
 # Drawing quality
 
 The viewer has four levels of quality, so that a small laptop and a large graphics card can each draw as much as
-they manage ([#71](https://github.com/MatthewK84/MJKPhysics/issues/71)). Choose one in the menu **Quality** or with
-`?quality=` in the address. Another level opens the page again and flies the same flight. No level changes a flight:
-the fingerprint is the same in all of them.
+they manage ([#71](https://github.com/MatthewK84/MJKPhysics/issues/71)). Choose one with **Quality** in the list that
+**Picture** opens, or with `?quality=` in the address. Another level opens the page again and flies the same flight.
+No level changes a flight: the fingerprint is the same in all of them.
 
 | Level | Smooth edges | Shade between things | Glare | Points for each point of the page | Shadow maps | Shadows reach | Every height of the ground drawn up to |
 |---|---|---|---|---|---|---|---|

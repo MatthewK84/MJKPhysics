@@ -245,9 +245,26 @@ test('a moment past the end shows the end', async ({ page }) => {
   await expect(page.locator('#fingerprint')).toHaveText(nativeFingerprint('crazyflie-hover'));
 });
 
+test('the time of day and the fog change in flight, and so does the address', async ({ page }) => {
+  await page.goto('?scenario=hover&at=1&light=noon');
+  await expect(page.locator('#status')).toHaveText('Paused');
+  await page.keyboard.press('p');
+  const shown = page.locator('#hour-shown');
+  await expect(shown).toHaveText('12:00');
+  const before = await page.locator('#scene').screenshot();
+  await page.getByRole('slider', { name: 'Daylight' }).fill('18.2');
+  await expect(shown).toHaveText('18:15');
+  await page.getByLabel('Fog').selectOption('mist');
+  await expect(page).toHaveURL(/\?scenario=hover&at=1&light=18:15&fog=mist$/);
+  await expect(page.locator('#status')).toHaveText('Paused');
+  expect(before.equals(await page.locator('#scene').screenshot())).toBe(false);
+});
+
 test('a light that is not there is refused, with the names that are', async ({ page }) => {
   await page.goto('?light=midnight');
   await expect(page.locator('#status')).toHaveText('Failed');
-  await expect(page.getByRole('alert')).toContainText('There is no light called "midnight"');
+  await expect(page.getByRole('alert')).toContainText(
+    'or a time from 05:45 to 18:15, not "midnight"',
+  );
   await expect(page.getByRole('alert')).toContainText('noon, afternoon, evening');
 });

@@ -1,5 +1,4 @@
-/** The outdoors around a flight: sun, sky, ground and markers, seen through a camera's settings. */
-import { exp, float, fog, positionView } from 'three/tsl';
+/** The outdoors around a flight: sun, sky, air, ground and markers, seen through a camera's settings. */
 import {
   CustomToneMapping,
   Group,
@@ -12,23 +11,24 @@ import {
 import type { RenderVector } from './frames.ts';
 import { toRenderPosition } from './frames.ts';
 import { Ground } from './ground/ground.ts';
-import { exposure } from './light/camera.ts';
-import type { Daylight } from './light/presets.ts';
+import type { CameraSettings } from './light/camera.ts';
 import { buildSunlight } from './light/shadows.ts';
 import type { Sunlight } from './light/shadows.ts';
+import { cameraFor, sunAt } from './light/time-of-day.ts';
+import type { SunPlace } from './light/time-of-day.ts';
 import { buildMarkers } from './markers.ts';
 import { developed } from './picture/film.ts';
 import type { Quality } from './quality/tiers.ts';
+import { throughTheAir } from './sky/between.ts';
 import { Air, ClearSky } from './sky/clear-sky.ts';
 import { SkyDome } from './sky/dome.ts';
+import { FogLight } from './sky/fog-light.ts';
+import type { FogName } from './sky/fog.ts';
 import type { Rise } from './terrain/land.ts';
 import { sceneColor } from './tokens.ts';
 
-/** How far one sees on a clear day, in meters: dark things there keep 2% of their contrast. */
-const VISIBILITY_M = 40_000;
-
 /** The direction of the sun on the screen's axes, of length 1. */
-export function sunDirection({ altitudeDeg, azimuthDeg }: Daylight): RenderVector {
+export function sunDirection({ altitudeDeg, azimuthDeg }: SunPlace): RenderVector {
   const altitude = (altitudeDeg * Math.PI) / 180;
   const azimuth = (azimuthDeg * Math.PI) / 180;
   return toRenderPosition([
@@ -47,13 +47,9 @@ export interface Graphics {
   readonly timing: boolean;
 }
 
-/**
- * Starts the graphics on `canvas`, set to show luminance in kcd/m² as a camera set for `daylight`
- * would. Fails if the browser has neither WebGPU nor WebGL2.
- */
+/** Starts the graphics on `canvas`. Fails if the browser has neither WebGPU nor WebGL2. */
 export async function startRenderer(
   canvas: HTMLCanvasElement,
-  daylight: Daylight,
   { forceWebGl2, quality, timing }: Graphics,
 ): Promise<WebGPURenderer> {
   const renderer = new WebGPURenderer({
@@ -67,19 +63,16 @@ export async function startRenderer(
   await renderer.init();
   renderer.library.addToneMapping(developed, CustomToneMapping);
   renderer.toneMapping = CustomToneMapping;
-  renderer.toneMappingExposure = exposure(daylight.camera);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   return renderer;
 }
 
-/** A lit scene, ready for a vehicle. */
-export interface Outdoors {
-  readonly scene: Scene;
-  readonly sunlight: Sunlight;
-  readonly ground: Ground;
-  /** What stands on the apron. */
-  readonly markers: Group;
+/** What it is like outdoors. */
+export interface Weather {
+  /** The time of day, in hours after midnight. */
+  readonly hour: number;
+  readonly fog: FogName;
 }
 
 /** Tilts what stands on the `ground` about the start so that it rises as `rise` says. */
@@ -88,34 +81,54 @@ export function tilt(ground: Group, { north, east }: Rise): void {
   ground.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), up);
 }
 
-/** Builds the scene around a flight, lit for `daylight`. */
-export function buildOutdoors(
-  renderer: WebGPURenderer,
-  daylight: Daylight,
-  quality: Quality,
-): Outdoors {
-  const sun = sunDirection(daylight);
-  const sky = new ClearSky(new Air(), daylight.altitudeDeg);
-  const dome = new SkyDome(sky, sun);
-  const concrete = sceneColor('concrete');
-  const paint = sceneColor('paint');
-  const sunlight = buildSunlight(sun, sky.sunKlx, quality);
-  const scene = new Scene();
-  // Flights stay over the apron, so its concrete is what lights a vehicle from below.
-  scene.environment = dome.light(renderer, concrete);
-  const clear = exp(positionView.length().mul(Math.log(0.02) / VISIBILITY_M));
-  scene.fogNode = fog(dome.haze, float(1).sub(clear));
-  const colors = {
-    grass: sceneColor('grass'),
-    soil: sceneColor('soil'),
-    forest: sceneColor('forest'),
-    rock: sceneColor('rock'),
-    concrete,
-    asphalt: sceneColor('asphalt'),
-    paint,
-  };
-  const ground = new Ground(colors, quality.ground);
-  const markers = buildMarkers(sceneColor('marker'), paint);
-  scene.add(dome.build(), sunlight.lamp, sunlight.lamp.target, ground.mesh, markers);
-  return { scene, sunlight, ground, markers };
+/** The scene around a flight, ready for a vehicle. */
+export class Outdoors {
+  readonly scene = new Scene();
+  readonly sunlight: Sunlight;
+  readonly ground: Ground;
+  /** What stands on the apron. */
+  readonly markers: Group;
+  readonly #air = new Air();
+  readonly #dome: SkyDome;
+  readonly #fog = new FogLight();
+  readonly #apron = sceneColor('concrete');
+  /** The sky at the hour before. */
+  #before: { readonly hour: number; readonly sky: ClearSky } | undefined;
+
+  /** Builds it for `renderer`. It is dark until it is shown a weather. */
+  constructor(renderer: WebGPURenderer, quality: Quality) {
+    const paint = sceneColor('paint');
+    const colors = {
+      grass: sceneColor('grass'),
+      soil: sceneColor('soil'),
+      forest: sceneColor('forest'),
+      rock: sceneColor('rock'),
+      concrete: this.#apron,
+      asphalt: sceneColor('asphalt'),
+      paint,
+    };
+    this.#dome = new SkyDome(renderer);
+    this.sunlight = buildSunlight(quality);
+    this.ground = new Ground(colors, quality.ground);
+    this.markers = buildMarkers(sceneColor('marker'), paint);
+    this.scene.fogNode = throughTheAir(this.#dome, this.#fog);
+    const { lamp } = this.sunlight;
+    this.scene.add(this.#dome.build(this.#fog), lamp, lamp.target, this.ground.mesh, this.markers);
+  }
+
+  /** Changes the light and the air to those of a weather. Gives the settings of a camera out in it. */
+  show({ hour, fog }: Weather): CameraSettings {
+    const place = sunAt(hour);
+    const sun = sunDirection(place);
+    const before = this.#before?.hour === hour ? this.#before.sky : undefined;
+    const sky = before ?? new ClearSky(this.#air, place.altitudeDeg);
+    this.#fog.show(fog, sky, sun);
+    if (before === undefined) {
+      this.#before = { hour, sky };
+      this.sunlight.shine(sun, sky.sunKlx);
+      // Flights stay over the apron, so its concrete is what lights a vehicle from below.
+      this.scene.environment = this.#dome.show(sky, sun, this.#apron);
+    }
+    return cameraFor(sky.groundKlx);
+  }
 }

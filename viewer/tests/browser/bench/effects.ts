@@ -19,7 +19,6 @@ import type { WebGPURenderer } from 'three/webgpu';
 import { fract, positionLocal, step, vec3 } from 'three/tsl';
 
 import '../../../src/styles/tokens.css';
-import { daylightCalled } from '../../../src/light/presets.ts';
 import { startRenderer } from '../../../src/outdoors.ts';
 import type { Effects } from '../../../src/picture/effects.ts';
 import { PicturePipeline } from '../../../src/picture/pipeline.ts';
@@ -206,7 +205,7 @@ async function run(): Promise<EffectsSeen> {
   if (canvas === null) {
     throw new Error('no canvas');
   }
-  const renderer = await startRenderer(canvas, daylightCalled('noon'), {
+  const renderer = await startRenderer(canvas, {
     forceWebGl2: true,
     quality: { ...qualityOf('low') },
     timing: false,

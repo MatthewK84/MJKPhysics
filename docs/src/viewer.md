@@ -24,7 +24,8 @@ Then open the address it prints. The address chooses what to fly and how to draw
 | nothing | flies `scenarios/square.toml` |
 | `?scenario=hover` | flies `scenarios/hover.toml`; any file in `scenarios/` works, and `fixed-wing/x8-rectangle` for one in a folder there |
 | `?seed=7` | flies with another [seed](scenarios.md) than the scenario's own: another turbulence, if it has any |
-| `?light=noon` | sets the time of day: `noon`, `afternoon` or `evening` |
+| `?light=17:30` | sets the [time of day](daylight.md#the-time-of-day): from `05:45` to `18:15`, or `noon`, `afternoon`, `evening` or `sunset` |
+| `?fog=mist` | puts [fog](daylight.md#fog) on the ground: `none`, `mist` or `fog` |
 | `?at=12` | shows the flight standing still, 12 s after its start |
 | `?camera=orbit` | begins with another [camera](cameras.md): `chase`, `orbit`, `fpv`, `observer` or `free` |
 | `?tilt=25` | tilts the camera on the vehicle up by 25° |

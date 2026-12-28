@@ -4,11 +4,13 @@ import { test } from 'node:test';
 
 import { exposure, exposureValue, withShutter } from '../../src/light/camera.ts';
 import { cascadeShares } from '../../src/light/cascades.ts';
-import { daylightCalled } from '../../src/light/presets.ts';
+import { HOURS, cameraFor, clock, hourOf, sunAt } from '../../src/light/time-of-day.ts';
 import { Air, ClearSky } from '../../src/sky/clear-sky.ts';
 import { luminance } from '../../src/sky/color.ts';
 
-const PRESETS = ['noon', 'afternoon', 'evening'] as const;
+function sine(deg: number): number {
+  return Math.sin((deg * Math.PI) / 180);
+}
 
 function near(actual: number, expected: number, within: number): void {
   assert.ok(Math.abs(actual - expected) <= within, `${String(actual)} is not ${String(expected)}`);
@@ -27,15 +29,39 @@ void test('exposure follows the camera: one stop less light is half the brightne
   near(exposure(short) / exposure(wide), 1, 1e-12);
 });
 
-void test('each time of day exposes a gray card as a gray', () => {
-  const air = new Air();
-  for (const name of PRESETS) {
-    const { altitudeDeg, camera } = daylightCalled(name);
-    const { groundKlx } = new ClearSky(air, altitudeDeg);
-    const card = ((0.18 * luminance(groundKlx)) / Math.PI) * exposure(camera);
-    assert.ok(card > 0.18 && card < 0.32, `${name}: ${String(card)}`);
+void test('the sun is where an almanac has it over Boulder on April 16', () => {
+  const noon = sunAt(12);
+  near(noon.altitudeDeg, 60, 1e-9);
+  near(noon.azimuthDeg, 180, 1e-9);
+  // The day is 2 acos(-tan 40° tan 10°) / 15° = 13.14 h long, and the sun sets north of west.
+  const sunset = sunAt(12 + 13.135 / 2);
+  near(sunset.altitudeDeg, 0, 0.02);
+  near(sunset.azimuthDeg, 360 - (Math.acos(sine(10) / sine(50)) * 180) / Math.PI, 0.02);
+  // Morning and evening mirror each other.
+  near(sunAt(8).altitudeDeg, sunAt(16).altitudeDeg, 1e-9);
+  near(sunAt(8).azimuthDeg, 360 - sunAt(16).azimuthDeg, 1e-9);
+  for (const hour of [HOURS.first, HOURS.last]) {
+    assert.ok(sunAt(hour).altitudeDeg > 1, 'the sky needs the sun 1° up');
   }
-  assert.throws(() => daylightCalled('midnight'), /noon, afternoon, evening/);
+});
+
+void test('a time of day is a name or what a clock shows', () => {
+  assert.deepEqual(['noon', 'evening', '6:30', '17:45'].map(hourOf), [12, 17.5, 6.5, 17.75]);
+  assert.deepEqual([12, 6.5, 17.75, HOURS.last].map(clock), ['12:00', '06:30', '17:45', '18:15']);
+  for (const text of ['midnight', '23:00', '5:44', '12:60', '12', '']) {
+    assert.throws(() => hourOf(text), /noon, afternoon, evening, sunset, or a time from 05:45 to/);
+  }
+});
+
+void test('the camera shows a gray card as the same gray at any time of day', () => {
+  const air = new Air();
+  for (const hour of [12, 15.5, 17.5, HOURS.last]) {
+    const { groundKlx } = new ClearSky(air, sunAt(hour).altitudeDeg);
+    const camera = cameraFor(groundKlx);
+    const card = ((0.18 * luminance(groundKlx)) / Math.PI) * exposure(camera);
+    near(card, 0.236, 0.001);
+    assert.ok(camera.aperture >= 4 && camera.iso >= 99.9, clock(hour));
+  }
 });
 
 void test('the shadow maps end one after another, at the farthest shadow', () => {

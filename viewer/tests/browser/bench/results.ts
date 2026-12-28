@@ -7,6 +7,13 @@ export interface CardLight {
   readonly sunKlx: number;
 }
 
+/** The light of black cards at some distances, in kcd/m²: all of it is the air's. */
+export interface AirLight {
+  readonly red: readonly number[];
+  readonly green: readonly number[];
+  readonly blue: readonly number[];
+}
+
 /** The draw calls an airframe adds to a picture. */
 export interface AirframeCalls {
   readonly scenario: string;

@@ -50,6 +50,14 @@ export function lost({ air, haze, ozone }: Density, channel: Channel): number {
   return AIR.scattered[channel] * air + HAZE_LOST[channel] * haze + OZONE.lost[channel] * ozone;
 }
 
+/** What a kilometer of air and of haze at the ground take from each color. */
+export const LOST_AT_GROUND = {
+  air: AIR.scattered,
+  airHeightKm: AIR.heightKm,
+  haze: HAZE_LOST,
+  hazeHeightKm: HAZE.heightKm,
+} as const;
+
 /** The part of it that goes on in other directions, by air and by haze. */
 export function scattered(
   { air, haze }: Density,

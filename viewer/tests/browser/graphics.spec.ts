@@ -63,6 +63,7 @@ test('the viewer flies with WebGPU, and tells what each part of a picture takes'
 test('another quality opens the same flight again', async ({ page }) => {
   await page.goto('?scenario=hover&graphics=webgl2');
   await expect(page.locator('#quality')).toHaveValue('high');
+  await page.getByRole('button', { name: 'Picture' }).click();
   await page.locator('#quality').selectOption('low');
   await expect(page).toHaveURL(/scenario=hover&graphics=webgl2&quality=low$/);
   await expect(page.locator('#quality')).toHaveValue('low');

@@ -8,7 +8,7 @@ import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/shell.css';
 
-import { addressWithQuality } from './address.ts';
+import { addressWithQuality, addressWithWeather } from './address.ts';
 import { loadAirframe } from './airframe/load.ts';
 import { hasWings } from './airframe/shape.ts';
 import type { AirframeShape } from './airframe/shape.ts';
@@ -18,11 +18,9 @@ import { Chooser } from './chooser.ts';
 import { Instruments } from './instruments.ts';
 import { fontsLoaded } from './fonts.ts';
 import { FrameRateMeter } from './frame-rate.ts';
-import { exposure, withShutter } from './light/camera.ts';
-import { daylightCalled } from './light/presets.ts';
-import type { Daylight } from './light/presets.ts';
+import { clock } from './light/time-of-day.ts';
 import { readOptions } from './options.ts';
-import type { Options } from './options.ts';
+import type { Weather } from './outdoors.ts';
 import { Overlays } from './overlays.ts';
 import { isFilledIn } from './page.ts';
 import type {
@@ -34,6 +32,7 @@ import type {
   StateMessage,
   WorkerMessage,
 } from './physics/messages.ts';
+import { offerWeathers, openWithButton } from './picture-list.ts';
 import { Cockpit } from './pilot/cockpit.ts';
 import { Playback } from './playback.ts';
 import { DrawingTimes } from './quality/drawing-times.ts';
@@ -316,12 +315,14 @@ function sceneCanvas(): HTMLCanvasElement {
   return canvas;
 }
 
-/** The daylight that the options name, for a camera with their shutter time. */
-function daylightFor({ light, shutterS }: Options): Daylight {
-  const daylight = daylightCalled(light);
-  return shutterS === undefined
-    ? daylight
-    : { ...daylight, camera: withShutter(daylight.camera, shutterS) };
+/** Lets the page change the weather, which its address then has as well. */
+function offerWeather(scene: FlightScene, overlays: Overlays, first: Weather): void {
+  offerWeathers(first, (weather) => {
+    scene.weather(weather);
+    overlays.expose(scene.exposure);
+    const { hour, fog } = weather;
+    history.replaceState(null, '', addressWithWeather(location.href, clock(hour), fog));
+  });
 }
 
 /** Lets the menu and the keys 1 to 5 change from the camera called `first`. */
@@ -344,13 +345,11 @@ function offerCameras(scene: FlightScene, strip: Strip, first: CameraName): void
 /** Reads what the address asks for, starts the graphics, then the flight. */
 async function start(strip: Strip): Promise<void> {
   const options = readOptions(location.search);
-  const { scenario, seed, readoutS, pauseAtS, camera, mounted, tier, size, timing } = options;
+  const { scenario, seed, pauseAtS, camera, weather, tier, timing } = options;
   const chooser = new Chooser();
   chooser.begin(scenario);
-  const daylight = daylightFor(options);
-  const look = { daylight, readoutS, camera, mounted, size };
   const graphics = { forceWebGl2: options.forceWebGl2, quality: qualityOf(tier), timing };
-  const scene = await FlightScene.create(sceneCanvas(), look, graphics);
+  const scene = await FlightScene.create(sceneCanvas(), options, graphics);
   strip.showGraphics(scene.graphics);
   offerCameras(scene, strip, camera);
   // Some of a level can only be chosen as the graphics start, so another one opens the page again.
@@ -365,9 +364,11 @@ async function start(strip: Strip): Promise<void> {
   };
   await fontsLoaded();
   const instruments = new Instruments(options.instruments);
-  const overlays = new Overlays(exposure(daylight.camera), options.overlays);
+  const overlays = new Overlays(scene.exposure, options.overlays);
+  offerWeather(scene, overlays, weather);
   const times = timing ? new DrawingTimes(scene) : undefined;
   const viewer = new Viewer(flight, { scene, strip, chooser, instruments, overlays, times });
+  openWithButton();
   strip.onAgain(() => {
     viewer.fly();
   });

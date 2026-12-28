@@ -1,4 +1,7 @@
 import { SEED_RULE, seedOf } from './address.ts';
+import { hourOf } from './light/time-of-day.ts';
+import type { Weather } from './outdoors.ts';
+import { fogCalled } from './sky/fog.ts';
 import { cameraCalled } from './cameras/names.ts';
 import type { Lens, Mounted } from './cameras/fpv.ts';
 import type { CameraName } from './cameras/names.ts';
@@ -14,11 +17,11 @@ export interface Options {
   readonly seed: bigint | undefined;
   /** Draw with WebGL2 even where the browser has WebGPU, to compare the two. */
   readonly forceWebGl2: boolean;
-  /** The time of day, by name. */
-  readonly light: string;
+  /** The time of day and the fog to begin with. */
+  readonly weather: Weather;
   /** Show the flight standing still at this many seconds, instead of flying it. */
   readonly pauseAtS: number | undefined;
-  /** How long the camera's shutter is open, in seconds, if not as the time of day has it. */
+  /** How long the camera's shutter is open, in seconds, if not as usual. */
   readonly shutterS: number | undefined;
   /** How long the camera takes to read a picture from top to bottom, in seconds. */
   readonly readoutS: number;
@@ -132,7 +135,10 @@ export function readOptions(query: string): Options {
     scenario: values.get('scenario') ?? DEFAULT_SCENARIO,
     seed: seed(own),
     forceWebGl2: values.get('graphics') === 'webgl2',
-    light: values.get('light') ?? DEFAULT_LIGHT,
+    weather: {
+      hour: hourOf(values.get('light') ?? DEFAULT_LIGHT),
+      fog: fogCalled(values.get('fog') ?? 'none'),
+    },
     pauseAtS: given(at, seconds, undefined),
     shutterS: given(open, shutter, undefined),
     readoutS: given(read, readout, 0),

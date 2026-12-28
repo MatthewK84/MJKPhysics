@@ -7,7 +7,7 @@
 import { expect, test } from '@playwright/test';
 
 import { DRAW_CALL_BUDGET } from '../../src/airframe/build.ts';
-import { daylightCalled } from '../../src/light/presets.ts';
+import { hourOf, sunAt } from '../../src/light/time-of-day.ts';
 import { USUAL_TIER, qualityOf } from '../../src/quality/tiers.ts';
 import { Air, ClearSky } from '../../src/sky/clear-sky.ts';
 import { luminance } from '../../src/sky/color.ts';
@@ -16,9 +16,9 @@ import { measured } from './measured.ts';
 
 const SHADOW_MAPS = qualityOf(USUAL_TIER).shadowEndsM.length;
 
-for (const name of ['noon', 'afternoon', 'evening']) {
+for (const name of ['noon', 'afternoon', 'evening', 'sunset']) {
   test(`a card outdoors gets the light of the sun and the sky: ${name}`, async ({ page }) => {
-    const { altitudeDeg } = daylightCalled(name);
+    const { altitudeDeg } = sunAt(hourOf(name));
     const light = (await measured(page, `measure=card&light=${name}`)) as CardLight;
     const sky = new ClearSky(new Air(), altitudeDeg);
     expect(light.sunKlx / (luminance(sky.sunKlx) * sky.sunUp)).toBeCloseTo(1, 1);
@@ -38,7 +38,7 @@ test("a Crazyflie's shadow from 2 m up is visible, steady and in place", async (
   const seen = (await measured(page, 'measure=shadow&light=noon')) as ShadowViews;
   const { drifting, slid } = seen;
   // The board, which casts most of the shadow, is 10 mm below the center of mass.
-  const north = (2 - 0.01) / Math.tan((daylightCalled('noon').altitudeDeg * Math.PI) / 180);
+  const north = (2 - 0.01) / Math.tan((sunAt(12).altitudeDeg * Math.PI) / 180);
   // Sunlight is parallel, so the shadow is as wide as the vehicle: from motor to motor at least,
   // and from tip to tip at most, since the tips are finer than the shadow map can show.
   const [motorsM, tipsM] = [0.072, 0.111];

@@ -13,7 +13,6 @@ import { frameOf, straightness } from '../../../src/cameras/lens.ts';
 import { PicturePipeline } from '../../../src/picture/pipeline.ts';
 import type { Pose } from '../../../src/interpolate.ts';
 import { exposure } from '../../../src/light/camera.ts';
-import { daylightCalled } from '../../../src/light/presets.ts';
 import { startRenderer } from '../../../src/outdoors.ts';
 import { Overlays } from '../../../src/overlays.ts';
 import { Figure } from '../../../src/overlays/figure.ts';
@@ -31,7 +30,8 @@ import type { ArrowView, OverlayCost } from './results.ts';
 
 /** Large enough for an arrow to be a few points wide. */
 const { width: WIDTH, height: HEIGHT } = ARROWS_PICTURE;
-const DAYLIGHT = daylightCalled('noon');
+/** The brightness that a camera set for noon gives a picture. */
+const EXPOSURE = exposure({ aperture: 13, shutterS: 1 / 125, iso: 100 });
 /** Pictures before the first one timed: shaders take a few to be ready. */
 const WARM_UP = 20;
 /** Levels of red, green or blue that a point may be from a color to count as painted with it. */
@@ -130,7 +130,7 @@ async function findArrows(
   const history = new History(1000, fields.length, fields.indexOf('time'));
   const row = madeUpRow(fields);
   history.add(row);
-  const palette = paletteFor(exposure(DAYLIGHT.camera), 4);
+  const palette = paletteFor(EXPOSURE, 4);
   const figure = new Figure(shape, fields, history.slots, palette);
   stage.scene.add(figure.group);
   const views: ArrowView[] = [];
@@ -157,7 +157,7 @@ async function findArrows(
 async function time(renderer: WebGPURenderer): Promise<OverlayCost> {
   const { playback, fields, shape } = await flown();
   const { history } = playback;
-  const overlays = new Overlays(exposure(DAYLIGHT.camera), OVERLAYS);
+  const overlays = new Overlays(EXPOSURE, OVERLAYS);
   document.querySelector<HTMLButtonElement>('#overlays')?.click();
   overlays.begin(shape, fields, history.slots);
   // As the instruments' bench has it: without a graphics card, filling a large picture keeps the
@@ -194,11 +194,12 @@ async function measure(): Promise<readonly ArrowView[] | OverlayCost> {
   const canvas = document.createElement('canvas');
   layOut();
   document.body.append(canvas);
-  const renderer = await startRenderer(canvas, DAYLIGHT, {
+  const renderer = await startRenderer(canvas, {
     forceWebGl2: true,
     quality: qualityOf(USUAL_TIER),
     timing: false,
   });
+  renderer.toneMappingExposure = EXPOSURE;
   if (new URLSearchParams(location.search).get('measure') === 'cost') {
     return time(renderer);
   }

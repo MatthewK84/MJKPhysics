@@ -11,10 +11,17 @@ import type { OverlayName } from './overlays/names.ts';
 import { paletteFor } from './overlays/palette.ts';
 import { button, element, isFilledIn, write } from './page.ts';
 
+/** A flight to draw over. */
+interface Flight {
+  readonly shape: AirframeShape;
+  readonly fields: readonly string[];
+  readonly slots: number;
+}
+
 export class Overlays {
   /** To put into the scene. */
   readonly group = new Group();
-  readonly #exposure: number;
+  #exposure: number;
   readonly #on: Set<OverlayName>;
   readonly #menu: Menu;
   readonly #list = element('overlay-list');
@@ -22,6 +29,8 @@ export class Overlays {
   readonly #meter = new CostMeter();
   readonly #cost = element('overlay-cost');
   #figure: Figure | undefined;
+  /** What the flight's drawing is made of, to make it again in other light. */
+  #flight: Flight | undefined;
   #isOpen = false;
   #changes = 0;
 
@@ -48,11 +57,24 @@ export class Overlays {
 
   /** A flight of `shape` begins, whose rows have these `fields`, and `slots` of them at most. */
   begin(shape: AirframeShape, fields: readonly string[], slots: number): void {
+    this.#flight = { shape, fields, slots };
+    this.#draw(this.#flight);
+    this.#menu.begin(shape, fields);
+  }
+
+  /** Has the drawings look the same to a camera that now has this `exposure`. */
+  expose(exposure: number): void {
+    this.#exposure = exposure;
+    if (this.#flight !== undefined) {
+      this.#draw(this.#flight);
+    }
+  }
+
+  #draw({ shape, fields, slots }: Flight): void {
     this.#figure?.dispose();
     const palette = paletteFor(this.#exposure, rotorsOf(shape).length);
     this.#figure = new Figure(shape, fields, slots, palette);
     this.group.add(this.#figure.group);
-    this.#menu.begin(shape, fields);
   }
 
   /** Shows the flight at `moment`, in the picture at `nowMs`. */
