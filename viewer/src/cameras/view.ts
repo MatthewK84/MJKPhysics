@@ -18,6 +18,8 @@ export interface View {
 export interface Subject {
   /** The vehicle's center of mass. */
   readonly place: Vector3;
+  /** The flight's time, in seconds. */
+  readonly timeS: number;
   readonly attitude: Quaternion;
   /** The distance across the vehicle, by which cameras keep theirs. */
   readonly spanM: number;

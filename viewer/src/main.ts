@@ -8,7 +8,12 @@ import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/shell.css';
 
-import { addressWithQuality, addressWithWeather, addressWithout } from './address.ts';
+import {
+  addressOfOpened,
+  addressWithQuality,
+  addressWithWeather,
+  addressWithout,
+} from './address.ts';
 import { loadAirframe } from './airframe/load.ts';
 import { hasWings } from './airframe/shape.ts';
 import type { AirframeShape } from './airframe/shape.ts';
@@ -22,7 +27,7 @@ import { clock } from './light/time-of-day.ts';
 import { readOptions } from './options.ts';
 import type { Weather } from './outdoors.ts';
 import { Overlays } from './overlays.ts';
-import { isFilledIn } from './page.ts';
+import { isWrittenIn } from './page.ts';
 import type {
   EndedMessage,
   FlyMessage,
@@ -32,12 +37,16 @@ import type {
   StateMessage,
   WorkerMessage,
 } from './physics/messages.ts';
-import { offerEffects, offerWeathers, openWithButton } from './picture-list.ts';
+import { offerEffects, offerWeathers, openWithButtons } from './picture-list.ts';
 import { Cockpit } from './pilot/cockpit.ts';
 import { Playback } from './playback.ts';
 import { without } from './picture/names.ts';
 import { DrawingTimes } from './quality/drawing-times.ts';
 import { qualityOf } from './quality/tiers.ts';
+import type { PathKey } from './replay/camera-path.ts';
+import { Film } from './replay/film.ts';
+import { keepFlight, keptFlight } from './replay/kept.ts';
+import { readRunLog, shortened } from './replay/run-log.ts';
 import { FlightScene } from './scene.ts';
 import type { SceneryShape } from './scenery/shape.ts';
 import { SilenceMeter } from './silence.ts';
@@ -99,7 +108,7 @@ class Viewer {
         this.#tell({ kind: 'end' });
       },
       replay: (): void => {
-        this.#seek(0);
+        this.seek(0);
         this.#tell({ kind: 'resume' });
       },
       cameraHasLetters: (): boolean => scene.camera === 'free',
@@ -195,7 +204,7 @@ class Viewer {
         this.#look(timeMs);
       },
       seek: (timeMs): void => {
-        this.#seek(timeMs);
+        this.seek(timeMs);
       },
     });
   }
@@ -209,7 +218,7 @@ class Viewer {
   }
 
   /** Has the flight itself go back or forth to `timeMs`, and stand still there. */
-  #seek(timeMs: number): void {
+  seek(timeMs: number): void {
     const tick = this.#playback?.seek(timeMs);
     if (tick !== undefined) {
       this.#cockpit.sought();
@@ -248,6 +257,9 @@ class Viewer {
     const { slots } = this.#playback.history;
     this.#overlays.begin(airframe, { fields, slots, loading: message.loading });
     this.#cockpit.flying(!hasWings(airframe));
+    if (this.#flight.recorded !== undefined) {
+      this.#cockpit.opened(this.#flight.recorded.fingerprint);
+    }
     this.#sound.begin(airframe);
     this.#tell({ kind: 'speed', speed: this.#time.speed });
     this.#place(airframe, scenery).catch((error: unknown) => {
@@ -346,7 +358,7 @@ function offerWeather(scene: FlightScene, overlays: Overlays, first: Weather): v
   });
 }
 
-/** Lets the menu and the keys 1 to 5 change from the camera called `first`. */
+/** Lets the menu and the keys 1 to 6 change from the camera called `first`. */
 function offerCameras(scene: FlightScene, strip: Strip, first: CameraName): void {
   const choose = (name: CameraName): void => {
     scene.choose(name);
@@ -357,17 +369,39 @@ function offerCameras(scene: FlightScene, strip: Strip, first: CameraName): void
   addEventListener('keydown', (event) => {
     const { key, ctrlKey, metaKey, altKey } = event;
     const name = cameraOfKey(key);
-    if (name !== undefined && !ctrlKey && !metaKey && !altKey && !isFilledIn(event)) {
+    if (name !== undefined && !ctrlKey && !metaKey && !altKey && !isWrittenIn(event)) {
       choose(name);
     }
   });
 }
 
+/** Lets the page open a saved flight, and lay a camera's path through this one. */
+function offerFilm(scene: FlightScene, viewer: Viewer, scenario: string): void {
+  // A path belongs to the flight, whether it was opened from a file or from the menu.
+  const film = new Film(scenario.split('/').at(-1) ?? scenario, {
+    open: (text): void => {
+      readRunLog(text);
+      keepFlight(shortened(text));
+      location.assign(addressOfOpened(location.href));
+    },
+    view: (): PathKey | undefined => scene.key,
+    lay: (path): void => {
+      scene.lay(path);
+    },
+    seek: (timeS): void => {
+      viewer.seek(1000 * timeS);
+    },
+  });
+  film.begin();
+}
+
 /** Reads what the address asks for, starts the graphics, then the flight. */
 async function start(strip: Strip): Promise<void> {
   const options = readOptions(location.search);
-  const { scenario, seed, pauseAtS, camera, weather, tier, timing } = options;
-  const chooser = new Chooser();
+  const { seed, pauseAtS, camera, weather, tier, timing } = options;
+  const recorded = options.opened ? readRunLog(keptFlight()) : undefined;
+  const scenario = recorded?.scenario ?? options.scenario;
+  const chooser = new Chooser(options.opened);
   chooser.begin(scenario);
   const [whole, { left, forceWebGl2 }] = [qualityOf(tier), options];
   const graphics = { forceWebGl2, quality: without(whole, left), timing };
@@ -386,6 +420,7 @@ async function start(strip: Strip): Promise<void> {
     scenario,
     ...(seed === undefined ? {} : { seed }),
     ...(pauseAtS === undefined ? {} : { pauseAtS }),
+    ...(recorded === undefined ? {} : { recorded }),
   };
   await fontsLoaded();
   const instruments = new Instruments(options.instruments);
@@ -393,7 +428,8 @@ async function start(strip: Strip): Promise<void> {
   offerWeather(scene, overlays, weather);
   const times = timing ? new DrawingTimes(scene) : undefined;
   const viewer = new Viewer(flight, { scene, strip, chooser, instruments, overlays, times });
-  openWithButton();
+  offerFilm(scene, viewer, scenario);
+  openWithButtons();
   strip.onAgain(() => {
     viewer.fly();
   });

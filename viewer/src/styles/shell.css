@@ -523,6 +523,56 @@ input[type='range']::-moz-range-thumb {
   justify-content: space-between;
 }
 
+.film-list {
+  width: calc(20 * var(--space-4));
+}
+
+.film-list h2 {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* As many as fit in a third of the page. */
+.film-list .keys {
+  overflow-y: auto;
+  max-height: 33vh;
+}
+
+.film-list .pairs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-1);
+}
+
+.film-list table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.film-list tr + tr {
+  border-top: var(--border-width) solid var(--border-subtle);
+}
+
+.film-list td {
+  height: var(--row-h);
+  padding: 0 var(--space-1);
+  text-align: right;
+}
+
+.film-list td button {
+  height: var(--row-h-dense);
+}
+
+.film-list .note {
+  white-space: normal;
+}
+
 .overlay-list {
   left: var(--space-3);
 }

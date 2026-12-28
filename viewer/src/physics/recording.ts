@@ -8,7 +8,12 @@ export interface TimedCommand {
 
 /** Keeps a pilot's commands. Of several at one tick, the last counts, as it does in the engine. */
 export class Recorder {
-  readonly #commands: TimedCommand[] = [];
+  readonly #commands: TimedCommand[];
+
+  /** Begins with `commands`, in order: those of a flight that was saved. */
+  constructor(commands: readonly TimedCommand[] = []) {
+    this.#commands = [...commands];
+  }
 
   /** True if there are none. */
   get empty(): boolean {

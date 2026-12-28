@@ -7,6 +7,7 @@ import { readOptions } from '../../src/options.ts';
 void test('an empty address flies the square in the afternoon', () => {
   assert.deepEqual(readOptions(''), {
     scenario: 'square',
+    opened: false,
     seed: undefined,
     forceWebGl2: false,
     weather: { hour: 15.5, fog: 'none', clouds: 'few' },
@@ -33,6 +34,7 @@ void test('every option is read', () => {
     ),
     {
       scenario: 'hover',
+      opened: false,
       seed: 7n,
       forceWebGl2: true,
       weather: { hour: 6.25, fog: 'mist', clouds: 'scattered' },
@@ -92,6 +94,11 @@ void test('overlays are named in the address, and one that is not there is refus
   for (const overlays of ['', 'wind', 'thrust,', 'Thrust']) {
     assert.throws(() => readOptions(`?overlays=${overlays}`), /"overlays" must be all or some of/);
   }
+});
+
+void test('a flight that was opened is asked for as such', () => {
+  assert.equal(readOptions('?flight=opened').opened, true);
+  assert.throws(() => readOptions('?flight=mine'), /"flight" must be opened/);
 });
 
 void test('a seed that is none is refused', () => {

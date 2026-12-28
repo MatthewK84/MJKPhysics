@@ -47,3 +47,19 @@ export function write(target: HTMLElement, text: string): void {
 export function isFilledIn({ target }: Event): boolean {
   return target instanceof HTMLInputElement || target instanceof HTMLSelectElement;
 }
+
+/** True if a letter or digit pressed now belongs to a field or menu. A slider has no use for them. */
+export function isWrittenIn(event: Event): boolean {
+  const { target } = event;
+  return isFilledIn(event) && !(target instanceof HTMLInputElement && target.type === 'range');
+}
+
+/** Offers `text` as a download called `name`. */
+export function offerDownload(name: string, text: string): void {
+  const link = document.createElement('a');
+  const address = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  link.href = address;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(address);
+}

@@ -2,6 +2,7 @@
 import type { AirframeShape } from '../airframe/shape.ts';
 import type { PilotCommand } from '../engine.ts';
 import type { Loads, LoadingShape } from '../loading/loads.ts';
+import type { RecordedFlight } from '../replay/run-log.ts';
 import type { SceneryShape } from '../scenery/shape.ts';
 import type { Landscape } from '../terrain/land.ts';
 import type { FlightClock } from './pacer.ts';
@@ -17,6 +18,8 @@ export interface FlyMessage {
   readonly pauseAtS?: number;
   /** Send the loads of the rotors and the wing too, from the start. */
   readonly loads?: boolean;
+  /** Fly this again, and not the scenario among the page's files. */
+  readonly recorded?: RecordedFlight;
 }
 
 /** From the page: stand still, or go on. */

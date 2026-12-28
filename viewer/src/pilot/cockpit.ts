@@ -5,6 +5,7 @@ import { PilotBar } from './bar.ts';
 import type { Hands } from './bar.ts';
 import { Controls, KEYBOARD } from './controls.ts';
 import type { Reading } from './controls.ts';
+import { offerDownload } from '../page.ts';
 import { SetupPanel } from './panel.ts';
 import { HOLD, sameCommand } from './pilot.ts';
 import { MODE_NAMES } from './sticks.ts';
@@ -20,18 +21,10 @@ export interface CockpitActions {
 }
 
 /** A piloted flight that is over, and its fingerprint. */
-interface Flown extends PilotedFlight {
+interface Flown extends Omit<PilotedFlight, 'log'> {
   readonly fingerprint: string;
-}
-
-/** Offers `text` as a download called `name`. */
-function download(name: string, text: string): void {
-  const link = document.createElement('a');
-  const address = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
-  link.href = address;
-  link.download = name;
-  link.click();
-  URL.revokeObjectURL(address);
+  /** None for a flight that was opened from its file. */
+  readonly log?: string;
 }
 
 export class Cockpit {
@@ -61,6 +54,12 @@ export class Cockpit {
   flying(isSteerable: boolean): void {
     this.#isSteerable = isSteerable;
     this.#hand('mission');
+  }
+
+  /** A saved flight flies again, and has to end with `fingerprint`. */
+  opened(fingerprint: string): void {
+    this.#flown = { fingerprint, touchdownMS: undefined };
+    this.#hand('recording');
   }
 
   /** A new flight is about to load. */
@@ -118,7 +117,7 @@ export class Cockpit {
     this.#asked = undefined;
     this.#controls.fly(hands === 'pilot');
     this.#bar.show(hands, this.#isSteerable);
-    this.#bar.showFlown(this.#flown !== undefined, this.#flown?.touchdownMS);
+    this.#bar.showFlown(this.#flown);
     this.#bar.showNote(this.#isSteerable ? 'device' : 'route');
   }
 
@@ -170,8 +169,8 @@ export class Cockpit {
     this.#bar.onEnd(this.#actions.end);
     this.#bar.onReplay(this.#actions.replay);
     this.#bar.onSave(() => {
-      if (this.#flown !== undefined) {
-        download(`${this.#scenario}-flight.json`, this.#flown.log);
+      if (this.#flown?.log !== undefined) {
+        offerDownload(`${this.#scenario}-flight.json`, this.#flown.log);
       }
     });
   }

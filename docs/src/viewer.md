@@ -27,8 +27,9 @@ Then open the address it prints. The address chooses what to fly and how to draw
 | `?light=17:30` | sets the [time of day](daylight.md#the-time-of-day): from `05:45` to `18:15`, or `noon`, `afternoon`, `evening` or `sunset` |
 | `?fog=mist` | puts [fog](daylight.md#fog) on the ground: `none`, `mist` or `fog` |
 | `?clouds=scattered` | puts [clouds](clouds.md) in the sky: `none`, `few`, `scattered` or `broken` |
+| `?flight=opened` | flies the [saved flight](film.md) that was opened in this tab, and no scenario |
 | `?at=12` | shows the flight standing still, 12 s after its start |
-| `?camera=orbit` | begins with another [camera](cameras.md): `chase`, `orbit`, `fpv`, `observer` or `free` |
+| `?camera=orbit` | begins with another [camera](cameras.md): `chase`, `orbit`, `fpv`, `observer`, `free` or `path` |
 | `?tilt=25` | tilts the camera on the vehicle up by 25° |
 | `?lens=fisheye` | gives the camera on the vehicle a [fisheye](cameras.md#the-fisheye) |
 | `?shutter=2000` | opens the camera's shutter for 1/2000 s, at the same brightness ([Rotor appearance](rotor-appearance.md#two-other-cameras)) |
@@ -176,6 +177,7 @@ does not arrive, the page uses the reader's own.
 | Instruments and plots show the engine's numbers, in less than 1 ms of a picture | see [Instruments and telemetry](instruments.md#what-ci-checks) |
 | Overlays show the engine's forces, in less than 1 ms of a picture | see [Debug overlays](overlays.md#what-ci-checks) |
 | The sound's pitch is that of the blades | see [Sound](sound.md#what-ci-checks) |
+| A saved flight ends as it did, and a camera path goes through its keys | see [Saved flights and film](film.md#what-ci-checks) |
 | The page brings its fonts, and flies without them if it must | `viewer/tests/browser/viewer.spec.ts` |
 | Obstacles, loads and lost parts are drawn where the engine has them | `viewer/tests/unit/scenery.test.ts`, `loose.test.ts` and `viewer/tests/engine.test.ts` |
 | The viewer looks as it did | see [Expected pictures](pictures.md) |

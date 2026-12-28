@@ -1,5 +1,5 @@
-/** The cameras' names, in the order of the menu and of the keys 1 to 5. */
-export const CAMERA_NAMES = ['chase', 'orbit', 'fpv', 'observer', 'free'] as const;
+/** The cameras' names, in the order of the menu and of the keys 1 to 6. */
+export const CAMERA_NAMES = ['chase', 'orbit', 'fpv', 'observer', 'free', 'path'] as const;
 
 export type CameraName = (typeof CAMERA_NAMES)[number];
 

@@ -29,6 +29,8 @@ import { Unfinished, doneOf } from './quality/unfinished.ts';
 import type { PassTime } from './quality/pass-times.ts';
 import { Stillness } from './quality/stillness.ts';
 import type { Quality } from './quality/tiers.ts';
+import { keyOf } from './replay/camera-path.ts';
+import type { CameraPath, PathKey } from './replay/camera-path.ts';
 import { buildLoose } from './scenery/loose.ts';
 import type { LooseColors, LooseThings } from './scenery/loose.ts';
 import { buildObstacles } from './scenery/obstacles.ts';
@@ -94,6 +96,7 @@ export class FlightScene {
   #shutter: Shutter = { openS: 0, readoutS: 0 };
   #subject: Subject = {
     place: new Vector3(),
+    timeS: 0,
     attitude: new Quaternion(),
     spanM: USUAL_SPAN_M,
     mount: new Vector3(),
@@ -268,6 +271,17 @@ export class FlightScene {
     return (2 * frameOf(fovDeg, this.#camera.aspect, k).shown) / this.#canvas.clientHeight;
   }
 
+  /** What is on the screen now, as a key of a camera's path; none before the flight. */
+  get key(): PathKey | undefined {
+    const { timeS } = this.#subject;
+    return this.#shownMs === undefined ? undefined : keyOf(timeS, this.#rig.view, this.#subject);
+  }
+
+  /** Has the camera called `path` follow this one. */
+  lay(path: CameraPath): void {
+    this.#rig.path.lay(path);
+  }
+
   /** Looks through the camera called `name` from now on. */
   choose(name: CameraName): void {
     this.#rig.choose(name, matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -280,7 +294,7 @@ export class FlightScene {
   show(pose: Pose, timeMs: number, poseAt: PoseReader): void {
     const place = new Vector3(...toRenderPosition(pose.position));
     const attitude = new Quaternion(...toRenderAttitude(pose.attitude));
-    this.#subject = { ...this.#subject, place, attitude };
+    this.#subject = { ...this.#subject, place, attitude, timeS: pose.timeS };
     if (this.#shape !== undefined) {
       this.#outdoors.move(this.#shape, pose, poseAt);
     }

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import {
   addressOf,
+  addressOfOpened,
   addressWithQuality,
   addressWithWeather,
   addressWithout,
@@ -41,6 +42,12 @@ void test('another scenario starts from its beginning with its own seed', () => 
     addressOf(`${DEMO}?scenario=hover&seed=5&at=12&light=noon`, 'square'),
     `${DEMO}?scenario=square&light=noon`,
   );
+});
+
+void test('a flight from a file has an address in this tab, and any other scenario leaves it', () => {
+  const opened = addressOfOpened(`${DEMO}?scenario=hover&seed=5&at=12&camera=path`);
+  assert.equal(opened, `${DEMO}?camera=path&flight=opened`);
+  assert.equal(addressOf(opened, 'square'), `${DEMO}?camera=path&scenario=square`);
 });
 
 void test('other weather is in the address, as a clock shows it', () => {

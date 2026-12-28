@@ -10,7 +10,7 @@ fingerprint.
 3. Fly. The flight ends when you press **End flight**, at the scenario's end, or where the vehicle comes
    down to height 0; the bar then shows how fast it was.
 4. **Replay** flies it again from the start. Any camera can watch. **Save flight** downloads it as a
-   [run log](cli.md#run-logs), which the command line flies again and checks:
+   [run log](cli.md#run-logs), which the page [opens again](film.md) and the command line flies again and checks:
 
 ```bash
 mjk replay hover-flight.json

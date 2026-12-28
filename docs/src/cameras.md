@@ -1,6 +1,6 @@
 # Cameras
 
-Five cameras watch a flight. The menu at the top right and the keys 1 to 5 change between them, also
+Six cameras watch a flight. The menu at the top right and the keys 1 to 6 change between them, also
 while the vehicle flies or stands still, and `?camera=` in the address chooses the first.
 
 | Key | `?camera=` | Where it is | What moves it |
@@ -10,6 +10,7 @@ while the vehicle flies or stands still, and `?camera=` in the address chooses t
 | 3 | `fpv` | on the vehicle's nose, turning with it | nothing |
 | 4 | `observer` | 8 m southwest of the start, at 1.7 m, looking at the vehicle and zooming in on it | nothing |
 | 5 | `free` | anywhere; it starts from the view on the screen | drag, W A S D, E up, Q down |
+| 6 | `path` | on [the path](film.md#a-cameras-path) that you lay for it; until then, where `orbit` begins | nothing |
 
 ![An X500 seen from ahead by the orbiting camera](images/camera-orbit.png)
 
@@ -124,7 +125,7 @@ the bending enlarges its middle. Without a bend the viewer draws in one step, as
 | Property | Check |
 |---|---|
 | The spring is the solution of (CAM-1), whatever the length of its steps | `viewer/tests/unit/cameras.test.ts`, against 200,000 small steps |
-| No switch jumps, for all 20 pairs of cameras around a moving vehicle, also when switched back in the middle | the same file: with half the time between two pictures, a jump would double the greatest speed, and a jump in speed the greatest acceleration |
+| No switch jumps, for all 30 pairs of cameras around a moving vehicle, also when switched back in the middle | the same file: with half the time between two pictures, a jump would double the greatest speed, and a jump in speed the greatest acceleration |
 | Each camera is where the table says, and points where it should | the same file |
 | The lens formulas agree with the ordinary lens, the fisheye and the area of a ring of the picture | the same file |
 | The lens puts things where (CAM-3) says and darkens as (CAM-4) says | `viewer/tests/browser/lens.spec.ts`: small balls at 25 places, within 0.25 points; an even sky, within 2% |

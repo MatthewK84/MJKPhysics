@@ -2,7 +2,7 @@
 import { CLOUD_NAMES, cloudsCalled } from './clouds/cover.ts';
 import { HOURS, clock } from './light/time-of-day.ts';
 import type { Weather } from './outdoors.ts';
-import { button, element, field, isFilledIn, menu, write } from './page.ts';
+import { button, element, field, isWrittenIn, menu, write } from './page.ts';
 import { EFFECT_NAMES, has } from './picture/names.ts';
 import type { EffectName } from './picture/names.ts';
 import type { Quality } from './quality/tiers.ts';
@@ -65,19 +65,35 @@ export function offerEffects(
   }
 }
 
-/** Has the button and the key P open and close the list. */
-export function openWithButton(): void {
-  const [toggle, list] = [button('picture'), element('picture-list')];
-  const turn = (): void => {
-    list.hidden = !list.hidden;
-    toggle.setAttribute('aria-expanded', String(!list.hidden));
+/** The lists at the right edge of the scene, of which one is open at a time, by their buttons, and their keys. */
+const LISTS = [
+  ['picture', 'KeyP'],
+  ['film', 'KeyF'],
+] as const;
+
+/** Has the buttons "Picture" and "Film" and their keys open and close their lists. */
+export function openWithButtons(): void {
+  const show = (name: string, isOpen: boolean): void => {
+    element(`${name}-list`).hidden = !isOpen;
+    button(name).setAttribute('aria-expanded', String(isOpen));
   };
-  toggle.addEventListener('click', turn);
+  const turn = (name: string): void => {
+    const isOpen = element(`${name}-list`).hidden !== false;
+    for (const [other] of LISTS) {
+      show(other, other === name && isOpen);
+    }
+  };
+  for (const [name] of LISTS) {
+    button(name).addEventListener('click', () => {
+      turn(name);
+    });
+    button(name).disabled = false;
+  }
   addEventListener('keydown', (event) => {
     const { code, ctrlKey, metaKey, altKey, repeat } = event;
-    if (code === 'KeyP' && !(ctrlKey || metaKey || altKey || repeat) && !isFilledIn(event)) {
-      turn();
+    const [name] = LISTS.find(([, own]) => own === code) ?? [];
+    if (name !== undefined && !(ctrlKey || metaKey || altKey || repeat) && !isWrittenIn(event)) {
+      turn(name);
     }
   });
-  toggle.disabled = false;
 }

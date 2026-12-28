@@ -61,9 +61,12 @@ export class PilotBar {
   }
 
   /** Shows a piloted flight's landing speed, and whether there is a flight to replay and save. */
-  showFlown(flown: boolean, touchdownMS?: number): void {
-    this.#replay.hidden = !flown;
-    this.#save.hidden = !flown;
+  showFlown(
+    flown: { readonly log?: string; readonly touchdownMS: number | undefined } | undefined,
+  ): void {
+    this.#replay.hidden = flown === undefined;
+    this.#save.hidden = flown?.log === undefined;
+    const touchdownMS = flown?.touchdownMS;
     const text = touchdownMS === undefined ? '' : `Came down at ${touchdownMS.toFixed(1)} m/s`;
     write(this.#touchdown, text);
   }

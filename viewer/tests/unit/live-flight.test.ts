@@ -246,3 +246,46 @@ void test('loads come with each state while they are wanted, and at once where t
   bench.live.step(1);
   assert.ok(!('loads' in bench.last));
 });
+
+/** What a saved flight says when it is opened. */
+function opened(fingerprint: string): { live: LiveFlight; said: (StateMessage | EndedMessage)[] } {
+  const said: (StateMessage | EndedMessage)[] = [];
+  const commands = [
+    { tick: 20, command: command(0.5) },
+    { tick: 40, command: command(-0.5) },
+  ];
+  const live = new LiveFlight({
+    start: notebook,
+    nowMs: (): number => 0,
+    send: (message): void => {
+      said.push(message);
+    },
+    recorded: { commands, ticks: 60, fingerprint },
+  });
+  return { live, said };
+}
+
+void test('a saved flight can be looked at from its start to its end at once, and then flies', () => {
+  const { live, said } = opened('20:0.5 40:-0.5 end 60');
+  const [first] = said;
+  assert.ok(first?.kind === 'state');
+  assert.deepEqual([first.flownMs, first.clock.flightMs, first.clock.speed], [60, 0, 0]);
+  assert.deepEqual(Array.from(first.rows.slice(-2)), [0.06, -60]);
+  assert.equal(said.length, 1);
+  live.seek(30);
+  live.step(1000);
+  const ended = said.at(-1);
+  assert.deepEqual(ended, { kind: 'ended', fingerprint: '20:0.5 40:-0.5 end 60' });
+});
+
+void test('a pilot can take over a saved flight, and one that ends otherwise is refused', () => {
+  const { live, said } = opened('20:0.5 40:-0.5 end 60');
+  live.seek(30);
+  live.command(command(1));
+  live.step(1000);
+  const ended = said.at(-1);
+  assert.ok(ended?.kind === 'ended');
+  assert.equal(ended.fingerprint, '20:0.5 30:1 end 100');
+  assert.equal(ended.piloted?.log, 'log of 20:0.5 30:1');
+  assert.throws(() => opened('20:0.5 end 60'), /did not end as its log says/);
+});

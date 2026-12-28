@@ -21,10 +21,13 @@ export class Chooser {
   readonly #seed = field('seed');
   readonly #link = button('link');
   readonly #says = this.#link.textContent;
+  /** The flight was opened from a file, so neither another seed nor a link leads to it. */
+  readonly #opened: boolean;
   #flight: FlightName | undefined;
   #told: number | undefined;
 
-  constructor() {
+  constructor(opened: boolean) {
+    this.#opened = opened;
     this.#scenario.addEventListener('change', () => {
       location.assign(addressOf(location.href, this.#scenario.value));
     });
@@ -53,6 +56,10 @@ export class Chooser {
     this.#scenario.replaceChildren(...library.map(groupOf));
     // A name that is not in the menu leaves it blank, for another choice.
     this.#scenario.value = value;
+    if (this.#opened) {
+      const own = new Option(`${value} (opened)`, value, true, true);
+      this.#scenario.prepend(own);
+    }
     this.#scenario.disabled = false;
   }
 
@@ -60,8 +67,8 @@ export class Chooser {
   flying(flight: FlightName): void {
     this.#flight = flight;
     this.#seed.value = String(flight.seed);
-    this.#seed.disabled = false;
-    this.#link.disabled = false;
+    this.#seed.disabled = this.#opened;
+    this.#link.disabled = this.#opened;
   }
 
   /** Flies the same scenario with the seed in the field. */
