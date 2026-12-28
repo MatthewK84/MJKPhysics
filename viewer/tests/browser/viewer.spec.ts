@@ -50,11 +50,11 @@ test('a link shares the scenario and the seed, which is the flight mjk run flies
   context,
 }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.goto('?scenario=hover&at=1&light=noon');
+  await page.goto('?scenario=hover&at=1&light=noon&quality=low');
   const scenarios = page.locator('#scenario');
   await expect(scenarios.locator('optgroup[label="Skywalker X8"] option')).toHaveCount(5);
   await scenarios.selectOption('windy-hover');
-  await expect(page).toHaveURL(/\?scenario=windy-hover&light=noon$/);
+  await expect(page).toHaveURL(/\?scenario=windy-hover&light=noon&quality=low$/);
   const seed = page.locator('#seed');
   await expect(seed).toHaveValue('14');
   await seed.fill('7');
@@ -76,7 +76,7 @@ test('a link shares the scenario and the seed, which is the flight mjk run flies
 });
 
 test('a seed that is none is refused where it is typed', async ({ page }) => {
-  await page.goto('?scenario=hover&at=1');
+  await page.goto('?scenario=hover&at=1&quality=low');
   const seed = page.locator('#seed');
   await expect(seed).toBeEnabled();
   await seed.fill('seven');
@@ -87,7 +87,7 @@ test('a seed that is none is refused where it is typed', async ({ page }) => {
 });
 
 test('a scenario that is not there is refused, with the names that are', async ({ page }) => {
-  await page.goto('?scenario=hovr');
+  await page.goto('?scenario=hovr&quality=low');
   await expect(page.locator('#status')).toHaveText('Failed');
   await expect(page.getByRole('alert')).toContainText('There is no scenario called "hovr"');
   await expect(page.getByRole('alert')).toContainText('square');
@@ -136,7 +136,7 @@ test('switching through every camera in flight changes nothing about the flight'
 });
 
 test('a camera chosen from the menu ends up where the address would put it', async ({ page }) => {
-  const still = '?scenario=hover&at=12&instruments=off&quality=medium';
+  const still = '?scenario=hover&at=12&instruments=off&quality=low';
   const views: string[] = [];
   for (const query of [`${still}&camera=observer`, still]) {
     await page.goto(query);
@@ -153,7 +153,7 @@ test('a camera chosen from the menu ends up where the address would put it', asy
 });
 
 test('dragging turns the orbit', async ({ page }) => {
-  await page.goto('?scenario=hover&at=12&camera=orbit&instruments=off&quality=medium');
+  await page.goto('?scenario=hover&at=12&camera=orbit&instruments=off&quality=low');
   await settled(page);
   const before = await picture(page);
   await page.mouse.move(300, 200);
@@ -165,7 +165,7 @@ test('dragging turns the orbit', async ({ page }) => {
 
 test('an engine that does not load is reported, and trying again flies', async ({ page }) => {
   await page.route('**/*.wasm', (route) => route.abort());
-  await page.goto('');
+  await page.goto('?quality=low');
   await expect(page.locator('#status')).toHaveText('Failed');
   await expect(page.getByRole('alert')).toContainText('The flight failed');
   await page.unroute('**/*.wasm');
@@ -177,7 +177,7 @@ test('an engine that does not load is reported, and trying again flies', async (
 test('graphics that the browser takes away are reported, and trying again flies', async ({
   page,
 }) => {
-  await page.goto('');
+  await page.goto('?quality=low');
   await expect(page.locator('#status')).toHaveText('Flying');
   await page.locator('#scene').evaluate((canvas: HTMLCanvasElement) => {
     canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
@@ -203,7 +203,7 @@ test('the page brings its own fonts, and flies without them if it must', async (
     page.evaluate(() =>
       Array.from(document.fonts, ({ family, status: state }) => `${family} ${state}`),
     );
-  await page.goto('?scenario=hover');
+  await page.goto('?scenario=hover&quality=low');
   await expect(status).toHaveText('Flying');
   expect(await loaded()).toEqual(['Inter loaded', 'JetBrains Mono loaded']);
   await page.route(fonts, (route) => route.abort());
@@ -214,7 +214,7 @@ test('the page brings its own fonts, and flies without them if it must', async (
 
 test('a flight that is not heard from is stale, until it is heard again', async ({ page }) => {
   const [status, age] = [page.locator('#status'), page.locator('#age')];
-  await page.goto('?scenario=hover');
+  await page.goto('?scenario=hover&quality=low');
   await expect(status).toHaveText('Flying');
   await expect(age).toBeEmpty();
   const silence = hang(page, 8000);
