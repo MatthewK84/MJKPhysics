@@ -77,6 +77,11 @@ export class Ground {
     return this.#land;
   }
 
+  /** Whether it has an apron and a runway. */
+  get isPaved(): boolean {
+    return this.#paving.value === 1;
+  }
+
   /** Draws `land` from now on, with an apron and a runway if it `isPaved`. */
   show(land: Land, isPaved: boolean): void {
     this.#land = land;

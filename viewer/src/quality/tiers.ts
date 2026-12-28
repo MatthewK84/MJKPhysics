@@ -1,6 +1,7 @@
 /** How much work goes into a picture: four levels, from a small laptop to a large graphics card (#71). */
 import type { GroundQuality } from '../ground/ground.ts';
 import type { GrassQuality } from '../plants/grass.ts';
+import type { TreeQuality } from '../plants/stand.ts';
 
 /** From the least work to the most, as in the menu. */
 export const TIERS = ['low', 'medium', 'high', 'ultra'] as const;
@@ -21,6 +22,8 @@ export interface Quality {
   readonly ground: GroundQuality;
   /** The grass near the camera; none leaves it out. */
   readonly grass: GrassQuality | undefined;
+  /** Trees and shrubs; none leaves them out. */
+  readonly trees: TreeQuality | undefined;
   /** Points drawn for each point of the page, across and down, at most. */
   readonly maxPixelRatio: number;
   /** Points along each side of a shadow map. */
@@ -43,6 +46,7 @@ const QUALITIES: Readonly<Record<Tier, Quality>> = {
     glare: false,
     ground: { isVaried: false, slantSamples: 1, terrain: { side: 16, reach: 80 } },
     grass: undefined,
+    trees: undefined,
     maxPixelRatio: 1,
     shadowPoints: 1024,
     shadowEndsM: [12],
@@ -53,6 +57,7 @@ const QUALITIES: Readonly<Record<Tier, Quality>> = {
     glare: true,
     ground: { isVaried: true, slantSamples: 4, terrain: { side: 16, reach: 128 } },
     grass: { spacingM: 0.03, reach: 150, levels: 3 },
+    trees: { wholeM: 50, reachM: 500 },
     maxPixelRatio: 1,
     shadowPoints: 1024,
     shadowEndsM: [8, 60],
@@ -63,6 +68,7 @@ const QUALITIES: Readonly<Record<Tier, Quality>> = {
     glare: true,
     ground: { isVaried: true, slantSamples: 8, terrain: { side: 32, reach: 192 } },
     grass: { spacingM: 0.02, reach: 300, levels: 4 },
+    trees: { wholeM: 100, reachM: 1000 },
     maxPixelRatio: 2,
     shadowPoints: 2048,
     shadowEndsM: [8, 40, 300],
@@ -73,6 +79,7 @@ const QUALITIES: Readonly<Record<Tier, Quality>> = {
     glare: true,
     ground: { isVaried: true, slantSamples: 16, terrain: { side: 32, reach: 300 } },
     grass: { spacingM: 0.016, reach: 500, levels: 4 },
+    trees: { wholeM: 180, reachM: 1500 },
     maxPixelRatio: 2,
     shadowPoints: 4096,
     shadowEndsM: [8, 40, 300],

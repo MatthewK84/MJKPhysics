@@ -222,6 +222,20 @@ export interface PlantView {
   readonly fastestMS: number;
   /** Blades at places along the wind while a gust passes. */
   readonly gust: readonly GustPassed[];
+  /** Shrubs and trees beside the aircraft while the gust passes. */
+  readonly leaning: readonly Leaning[];
+  /** The most that painted woods differ from those with trees, and how much of the ground they cover. */
+  readonly woods: readonly number[];
+}
+
+/** How a row of plants leans while a gust passes. */
+export interface Leaning {
+  readonly kind: string;
+  /** The middle of the time in which they lean more, in seconds. */
+  readonly middleS: number;
+  /** How far the tops are downwind in each picture, in plant heights: drawn whole, and as flat pictures. */
+  readonly whole: readonly number[];
+  readonly flat: readonly number[];
 }
 
 /** What the grass does at one place while a gust passes. */

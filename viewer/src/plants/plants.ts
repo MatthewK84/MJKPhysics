@@ -1,6 +1,6 @@
 /** What grows around a flight, and the air that moves it (#63). */
 import { Group } from 'three/webgpu';
-import type { Color, PerspectiveCamera } from 'three/webgpu';
+import type { Color, PerspectiveCamera, WebGPURenderer } from 'three/webgpu';
 
 import type { AirframeShape } from '../airframe/shape.ts';
 import { turned } from '../airframe/vectors.ts';
@@ -8,13 +8,16 @@ import type { MapVector } from '../downwash/wash.ts';
 import { washOf } from '../downwash/wash.ts';
 import type { Wash } from '../downwash/wash.ts';
 import type { Ground } from '../ground/ground.ts';
+import { patchReader } from '../ground/noise.ts';
 import type { Pose } from '../interpolate.ts';
+import type { Quality } from '../quality/tiers.ts';
 import type { GroundHeight } from '../terrain/land.ts';
 import { FlowNodes } from './flow-nodes.ts';
 import { STILL_AIR, flowOf } from './flow.ts';
 import type { Wind } from './flow.ts';
 import { Grass } from './grass.ts';
-import type { GrassQuality } from './grass.ts';
+import type { PlantColors } from './foliage.ts';
+import { Trees } from './trees.ts';
 
 /** The air that the rotors of an aircraft of `shape` at `pose` drive over the ground. */
 export function washUnder(shape: AirframeShape, pose: Pose, groundM: GroundHeight): Wash {
@@ -45,20 +48,37 @@ export class Plants {
   readonly #ground: Ground;
   readonly #flow: FlowNodes;
   readonly #grass: Grass | undefined;
+  readonly #trees: Trees | undefined;
+  readonly #patchAt = patchReader();
   #wind: Wind = STILL_AIR;
 
-  constructor(ground: Ground, color: Color, quality: GrassQuality | undefined) {
+  constructor(
+    renderer: WebGPURenderer,
+    ground: Ground,
+    colors: PlantColors & { readonly grass: Color },
+    { grass, trees }: Pick<Quality, 'grass' | 'trees'>,
+  ) {
     this.#ground = ground;
     this.#flow = new FlowNodes(ground.photos);
-    if (quality !== undefined) {
-      this.#grass = new Grass(ground, this.#flow, color, quality);
+    if (grass !== undefined) {
+      this.#grass = new Grass(ground, this.#flow, colors.grass, grass);
       this.group.add(this.#grass.mesh);
+    }
+    if (trees !== undefined) {
+      this.#trees = new Trees(renderer, this.#flow, colors, trees);
+      this.group.add(this.#trees.group);
     }
   }
 
   /** Has `wind` blow from now on. */
   set wind(wind: Wind) {
     this.#wind = wind;
+  }
+
+  /** Has everything grow on the ground as it is now. */
+  grow(): void {
+    const { land, isPaved } = this.#ground;
+    this.#trees?.growOn({ heightM: land.heightM, patchAt: this.#patchAt, isPaved });
   }
 
   /** Moves everything as the air at `pose` does, with the rotors of an aircraft of `shape`. */
@@ -72,5 +92,6 @@ export class Plants {
   /** Gets ready for a picture from `camera`. */
   look(camera: PerspectiveCamera): void {
     this.#grass?.look(camera);
+    this.#trees?.look(camera);
   }
 }

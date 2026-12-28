@@ -29,7 +29,7 @@ import type { Node, TextureNode } from 'three/webgpu';
 import { MATERIALS, layerIndex } from './materials.ts';
 import type { GroundMaterial, Layer } from './materials.ts';
 import { east, north } from './marks.ts';
-import { PATCHES, patchPicture } from './noise.ts';
+import { PATCHES, beginning, patchPicture } from './noise.ts';
 import type { GroundPhotos } from './photos.ts';
 
 type Float = Node<'float'>;
@@ -82,14 +82,13 @@ export function photoNodes({ colors, details }: GroundPhotos): PhotoNodes {
  */
 export function uneven({ patches }: PhotoNodes, sizeM: number): Float {
   const place = vec2(east, north).div(sizeM * PATCHES);
-  // Patches of another size begin elsewhere, so that no place has the middle of them all.
-  const own = patches.sample(place.add(sizeM * 7.31));
+  const own = patches.sample(place.add(beginning(sizeM)));
   return own.x.mul(2).sub(1);
 }
 
 /** The same at any `place`, east and north of the start. It does not fade, so it is for what is near. */
 export function unevenAt({ patches }: PhotoNodes, sizeM: number, place: Vec2): Float {
-  const own = patches.sample(place.div(sizeM * PATCHES).add(sizeM * 7.31)).level(float(0));
+  const own = patches.sample(place.div(sizeM * PATCHES).add(beginning(sizeM))).level(float(0));
   return own.x.mul(2).sub(1);
 }
 

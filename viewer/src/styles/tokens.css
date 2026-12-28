@@ -91,6 +91,9 @@
   --scene-grass: #59693f;
   --scene-soil: #7d6a50;
   --scene-forest: #3c4a30; /* pines on the hills, from afar */
+  --scene-pine: #4a5a37; /* needles from close by */
+  --scene-shrub: #6d7547;
+  --scene-bark: #6b5747;
   --scene-rock: #7d766c;
   --scene-concrete: #a09f9a;
   --scene-asphalt: #595a5b;

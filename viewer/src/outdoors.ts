@@ -112,7 +112,13 @@ export class Outdoors {
     this.#dome = new SkyDome(renderer);
     this.sunlight = buildSunlight(quality);
     this.ground = new Ground(colors, quality.ground);
-    this.plants = new Plants(this.ground, colors.grass, quality.grass);
+    const grown = {
+      grass: colors.grass,
+      pine: sceneColor('pine'),
+      shrub: sceneColor('shrub'),
+      bark: sceneColor('bark'),
+    };
+    this.plants = new Plants(renderer, this.ground, grown, quality);
     this.markers = buildMarkers(sceneColor('marker'), paint);
     this.scene.fogNode = throughTheAir(this.#dome, this.#fog);
     const { lamp } = this.sunlight;

@@ -111,6 +111,19 @@ function outside(
   return length(past);
 }
 
+/** The same as `besidePaved` for a place known to the page: `northM` and `eastM` of the start. */
+export function besideM(northM: number, eastM: number): number {
+  const past = (n: number, e: number, height: number, width: number): number =>
+    Math.hypot(
+      Math.max(Math.abs(northM - n) - height / 2, 0),
+      Math.max(Math.abs(eastM - e) - width / 2, 0),
+    );
+  return Math.min(
+    past(0, 0, 2 * APRON_M, 2 * APRON_M),
+    past(0, RUNWAY.east, RUNWAY.length, RUNWAY.width),
+  );
+}
+
 /** Meters from the nearest edge of the apron and the runway, on the grass beside them, `at` east and north. */
 export function besidePaved(at: Vec2): Float {
   return min(

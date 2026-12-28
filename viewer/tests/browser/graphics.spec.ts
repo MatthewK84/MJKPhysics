@@ -1,32 +1,9 @@
 /** WebGPU and WebGL2 draw the same picture, and the time of each part of one is measured (#71). */
-import { chromium, expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 import type { GraphicsPicture } from './bench/results.ts';
 import { measured } from './measured.ts';
-
-/**
- * WebGPU without a graphics card: Chromium draws with its own software Vulkan. The last switch puts the
- * canvas there too. With `vulkan` in its place Chromium looks for a window system, and on a machine
- * without one, such as CI's, it takes the graphics away at the first picture.
- */
-const WEBGPU = [
-  '--enable-unsafe-webgpu',
-  '--use-webgpu-adapter=swiftshader',
-  '--enable-features=Vulkan',
-  '--use-vulkan=swiftshader',
-  '--use-angle=swiftshader',
-];
-
-/** Does `work` on a page of a browser that has WebGPU. */
-async function withWebGpu<T>(baseURL: string, work: (page: Page) => Promise<T>): Promise<T> {
-  const browser = await chromium.launch({ args: WEBGPU });
-  try {
-    return await work(await browser.newPage({ baseURL }));
-  } finally {
-    await browser.close();
-  }
-}
+import { withWebGpu } from './webgpu.ts';
 
 test('WebGPU draws the picture that WebGL2 does', async ({ page, baseURL }) => {
   const query = (graphics: string): string => `graphics=${graphics}`;
