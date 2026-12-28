@@ -617,6 +617,18 @@ input[type='range']::-moz-range-thumb {
   text-align: right;
 }
 
+/* A scale of colors, between the numbers at its ends. */
+.scale-key {
+  display: inline-flex;
+  border: var(--border-width) solid var(--border-strong);
+}
+
+.scale-key i {
+  width: var(--space-3);
+  height: var(--space-2);
+  background: var(--line);
+}
+
 .overlay-scale {
   color: var(--text-muted);
   font-family: var(--font-mono);

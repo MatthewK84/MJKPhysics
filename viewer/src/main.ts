@@ -76,6 +76,8 @@ class Viewer {
   #hills: ((hills: HillsMessage['hills']) => void) | undefined;
   /** One page flies one airframe, so a flight flown again has its vehicle already. */
   #hasVehicle = false;
+  /** The worker sends the loads of the rotors and the wing. */
+  #hearsLoads = false;
 
   constructor(flight: FlyMessage, parts: Parts) {
     const { scene, strip, chooser, instruments, overlays, times } = parts;
@@ -119,17 +121,20 @@ class Viewer {
       this.#fail(event.message || 'The physics worker could not be loaded.');
     });
     this.#worker = worker;
-    this.#tell(this.#flight);
+    this.#hearsLoads = this.#overlays.needsLoads;
+    this.#tell({ ...this.#flight, loads: this.#hearsLoads });
   }
 
   /** Draws the flight as it is at `timeMs` on the page's clock. */
   draw(timeMs: number): void {
     const started = performance.now();
+    this.#askForLoads();
     if (this.#playback !== undefined) {
       this.#show(this.#playback, timeMs);
     }
     this.#cockpit.frame(timeMs);
-    this.#scene.draw([this.#overlays.changes, this.#playback?.flownMs ?? 0]);
+    const { flownMs = 0, loadsHeard = 0 } = this.#playback ?? {};
+    this.#scene.draw([this.#overlays.changes, flownMs, loadsHeard]);
     const rate = this.#rate.frame(timeMs);
     this.#times?.frame(performance.now() - started, rate);
     if (rate !== undefined) {
@@ -138,6 +143,15 @@ class Viewer {
     const ageMs = this.#silence.frame(timeMs);
     if (ageMs !== undefined) {
       this.#strip.stale(ageMs);
+    }
+  }
+
+  /** Has the worker send the loads while an overlay shows them. They take it a millisecond each time. */
+  #askForLoads(): void {
+    const wanted = this.#overlays.needsLoads;
+    if (wanted !== this.#hearsLoads) {
+      this.#hearsLoads = wanted;
+      this.#tell({ kind: 'loads', wanted });
     }
   }
 
@@ -154,7 +168,8 @@ class Viewer {
       const row = history.before(flightMs);
       if (row !== undefined) {
         const { perPixel } = this.#scene;
-        this.#overlays.frame(timeMs, { row, pose, history, flightMs, perPixel });
+        const loads = playback.loadsAt(flightMs);
+        this.#overlays.frame(timeMs, { row, pose, history, loads, flightMs, perPixel });
       }
     }
   }
@@ -227,7 +242,8 @@ class Viewer {
     this.#chooser.flying({ scenario: this.#flight.scenario, seed });
     this.#playback = new Playback(message);
     this.#instruments.begin(airframe, fields);
-    this.#overlays.begin(airframe, fields, this.#playback.history.slots);
+    const { slots } = this.#playback.history;
+    this.#overlays.begin(airframe, { fields, slots, loading: message.loading });
     this.#cockpit.flying(!hasWings(airframe));
     this.#tell({ kind: 'speed', speed: this.#time.speed });
     this.#place(airframe, scenery).catch((error: unknown) => {

@@ -12,6 +12,10 @@ export const OVERLAYS = [
   'surfaces',
   'centers',
   'trails',
+  'disks',
+  'flow',
+  'lift',
+  'tufts',
 ] as const;
 
 export type OverlayName = (typeof OVERLAYS)[number];

@@ -5,7 +5,8 @@ import { rotorsOf } from './airframe/shape.ts';
 import type { AirframeShape } from './airframe/shape.ts';
 import { CostMeter } from './cost.ts';
 import { Figure } from './overlays/figure.ts';
-import type { Moment } from './overlays/figure.ts';
+import type { Layout, Moment } from './overlays/figure.ts';
+import { LOAD_OVERLAYS } from './loading/figure.ts';
 import { Menu } from './overlays/menu.ts';
 import type { OverlayName } from './overlays/names.ts';
 import { paletteFor } from './overlays/palette.ts';
@@ -14,8 +15,7 @@ import { button, element, isFilledIn, write } from './page.ts';
 /** A flight to draw over. */
 interface Flight {
   readonly shape: AirframeShape;
-  readonly fields: readonly string[];
-  readonly slots: number;
+  readonly layout: Layout;
 }
 
 export class Overlays {
@@ -55,11 +55,11 @@ export class Overlays {
     });
   }
 
-  /** A flight of `shape` begins, whose rows have these `fields`, and `slots` of them at most. */
-  begin(shape: AirframeShape, fields: readonly string[], slots: number): void {
-    this.#flight = { shape, fields, slots };
+  /** A flight of `shape` begins, laid out as `layout`. */
+  begin(shape: AirframeShape, layout: Layout): void {
+    this.#flight = { shape, layout };
     this.#draw(this.#flight);
-    this.#menu.begin(shape, fields);
+    this.#menu.begin(shape, layout.fields);
   }
 
   /** Has the drawings look the same to a camera that now has this `exposure`. */
@@ -70,10 +70,10 @@ export class Overlays {
     }
   }
 
-  #draw({ shape, fields, slots }: Flight): void {
+  #draw({ shape, layout }: Flight): void {
     this.#figure?.dispose();
     const palette = paletteFor(this.#exposure, rotorsOf(shape).length);
-    this.#figure = new Figure(shape, fields, slots, palette);
+    this.#figure = new Figure(shape, layout, palette);
     this.group.add(this.#figure.group);
   }
 
@@ -82,7 +82,7 @@ export class Overlays {
     const started = performance.now();
     this.#figure?.show(this.#on, moment);
     if (this.#isOpen) {
-      this.#menu.show(nowMs, moment.row);
+      this.#menu.show(nowMs, moment.row, moment.loads);
     }
     const mean = this.#meter.add(nowMs, performance.now() - started);
     if (mean !== undefined) {
@@ -96,6 +96,11 @@ export class Overlays {
     }
     this.#menu.mark(this.#on);
     this.#changes += 1;
+  }
+
+  /** True while something is shown that needs the loads of the rotors and the wing. */
+  get needsLoads(): boolean {
+    return LOAD_OVERLAYS.some((name) => this.#on.has(name));
   }
 
   /** How often other overlays were chosen, which changes what is drawn at the same moment. */

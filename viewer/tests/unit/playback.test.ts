@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import type { Loads } from '../../src/loading/loads.ts';
 import { NO_AIR, poseAt, poseLayout, readPose } from '../../src/interpolate.ts';
 import type { Pose } from '../../src/interpolate.ts';
 import { UPDATE_MS } from '../../src/physics/pacer.ts';
@@ -217,4 +218,35 @@ void test('when less has been flown than before, the rest is forgotten', () => {
   assert.equal(playback.flownMs, 16);
   assert.equal(playback.history.after(17), undefined);
   assert.equal(playback.poseAt(30)?.position[0], 16);
+});
+
+void test('the loads shown are those nearest the moment, and none from far away', () => {
+  const playback = new Playback({ fields: FIELDS, lengthMs: 1000 });
+  const clock = { atMs: 0, flightMs: 0, speed: 0 };
+  const hear = (timeMs: number): void => {
+    const loads: Loads = { rotors: [], wing: { widthM: timeMs, strips: [] } };
+    playback.receive({
+      rows: new Float64Array(0),
+      clock,
+      flownMs: timeMs,
+      loads: { timeMs, loads },
+    });
+  };
+  assert.equal(playback.loadsAt(0), undefined);
+  for (const timeMs of [100, 116, 132]) {
+    hear(timeMs);
+  }
+  const widthAt = (timeMs: number): number | undefined => playback.loadsAt(timeMs)?.wing?.widthM;
+  assert.deepEqual([90, 107, 109, 131, 232, 233].map(widthAt), [
+    100,
+    100,
+    116,
+    132,
+    132,
+    undefined,
+  ]);
+  // Going back and taking over there forgets what will not happen.
+  hear(116);
+  assert.equal(widthAt(140), 116);
+  assert.equal(playback.loadsHeard, 4);
 });

@@ -28,6 +28,7 @@
   - [Pilot input](pilot-input.md)
   - [Instruments and telemetry](instruments.md)
   - [Debug overlays](overlays.md)
+  - [Engineering view](engineering-view.md)
   - [Drawing quality](quality.md)
   - [Expected pictures](pictures.md)
 

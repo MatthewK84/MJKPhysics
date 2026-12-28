@@ -83,6 +83,21 @@
   --overlay-world: #a1aab8;
   --overlay-trail: #e3e7ed;
 
+  /*
+   * Scales of color for loads in the scene, with their numbers beside them in the list. From little to
+   * much in one hue; and from one side of zero over gray to the other. The lightness goes one way.
+   */
+  --scale-load-0: #102e52;
+  --scale-load-1: #1c5293;
+  --scale-load-2: #377bce;
+  --scale-load-3: #77abec;
+  --scale-load-4: #cbe0fc;
+  --scale-angle-0: #1f68bc;
+  --scale-angle-1: #73a1dc;
+  --scale-angle-2: #d7d7d7;
+  --scale-angle-3: #e39761;
+  --scale-angle-4: #cf5604;
+
   /* The attitude indicator: what is above the horizon, and what is below */
   --hud-sky: #2b5c8a;
   --hud-ground: #6a5038;

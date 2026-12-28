@@ -18,6 +18,7 @@ export type Steered = Pick<
   | 'command'
   | 'state'
   | 'telemetry'
+  | 'loading'
   | 'finished'
   | 'stateHash'
   | 'runLog'
@@ -35,6 +36,8 @@ export interface FlightDeck {
   /** Milliseconds on the clock that the page counts by too. */
   readonly nowMs: () => number;
   readonly send: (message: StateMessage | EndedMessage) => void;
+  /** Send the loads from the start. */
+  readonly loads?: boolean;
 }
 
 export class LiveFlight {
@@ -53,10 +56,12 @@ export class LiveFlight {
   #speed = 1;
   /** There is one while the flight runs. */
   #pacer: Pacer | undefined;
+  #loads: boolean;
 
   constructor(deck: FlightDeck) {
     this.#deck = deck;
     this.#flight = deck.start();
+    this.#loads = deck.loads === true;
   }
 
   /** Goes on from here. At the end there is nothing to go on to. */
@@ -121,6 +126,14 @@ export class LiveFlight {
     this.#flown = this.#tick;
     this.#end = undefined;
     this.#again = false;
+  }
+
+  /** Sends the loads with each state from now on, or no more. */
+  sendLoads(wanted: boolean): void {
+    this.#loads = wanted;
+    if (wanted && this.#pacer === undefined) {
+      this.#send(this.#row());
+    }
   }
 
   /** Ends the flight where it is, and reports it. */
@@ -219,6 +232,7 @@ export class LiveFlight {
       rows: together,
       clock: this.#clock(),
       flownMs: this.#flown,
+      ...(this.#loads ? { loads: { timeMs: this.#tick, loads: this.#flight.loading() } } : {}),
     });
   }
 }
