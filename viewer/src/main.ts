@@ -8,12 +8,7 @@ import './styles/fonts.css';
 import './styles/tokens.css';
 import './styles/shell.css';
 
-import {
-  addressOfOpened,
-  addressWithQuality,
-  addressWithWeather,
-  addressWithout,
-} from './address.ts';
+import { addressOfOpened, addressWithWeather, addressWithout } from './address.ts';
 import { loadAirframe } from './airframe/load.ts';
 import { hasWings } from './airframe/shape.ts';
 import type { AirframeShape } from './airframe/shape.ts';
@@ -25,6 +20,7 @@ import { fontsLoaded } from './fonts.ts';
 import { FrameRateMeter } from './frame-rate.ts';
 import { clock } from './light/time-of-day.ts';
 import { readOptions } from './options.ts';
+import type { Options } from './options.ts';
 import type { Weather } from './outdoors.ts';
 import { Overlays } from './overlays.ts';
 import { isWrittenIn } from './page.ts';
@@ -42,6 +38,10 @@ import { Cockpit } from './pilot/cockpit.ts';
 import { Playback } from './playback.ts';
 import { without } from './picture/names.ts';
 import { DrawingTimes } from './quality/drawing-times.ts';
+import { keeperOf, lowering, offerQuality } from './quality/automatic.ts';
+import { chosenTier, ownStore } from './quality/choice.ts';
+import type { Keeper } from './quality/keeper.ts';
+import { repaintIntervals } from './quality/keeper.ts';
 import { qualityOf } from './quality/tiers.ts';
 import type { PathKey } from './replay/camera-path.ts';
 import type { Format, PictureSize } from './replay/encoder.ts';
@@ -68,7 +68,14 @@ interface Parts {
   readonly overlays: Overlays;
   /** None unless the address asks for them. */
   readonly times: DrawingTimes | undefined;
+  /** None if every point has to be drawn. */
+  readonly keeper: Keeper | undefined;
+  /** Called if this computer can't draw so much. `isEarly` if a flight may still begin again unnoticed. */
+  readonly tooMuch: (isEarly: boolean) => void;
 }
+
+/** So long after the page opened, a flight may begin again with another quality, in milliseconds. */
+const EARLY_MS = 30_000;
 
 /** So long before a film's first picture the cameras come to rest, in milliseconds of the page's clock. */
 const SETTLE_MS = 10_000;
@@ -90,6 +97,8 @@ class Viewer {
   readonly #instruments: Instruments;
   readonly #overlays: Overlays;
   readonly #times: DrawingTimes | undefined;
+  readonly #keeper: Keeper | undefined;
+  readonly #tooMuch: Parts['tooMuch'];
   readonly #rate = new FrameRateMeter();
   readonly #silence = new SilenceMeter();
   readonly #sound = new Sound();
@@ -121,6 +130,8 @@ class Viewer {
     this.#instruments = instruments;
     this.#overlays = overlays;
     this.#times = times;
+    this.#keeper = parts.keeper;
+    this.#tooMuch = parts.tooMuch;
     scene.annotate(overlays.group);
     this.#cockpit = new Cockpit(flight.scenario, {
       command: (command): void => {
@@ -169,6 +180,7 @@ class Viewer {
     this.#askForLoads();
     if (this.#playback !== undefined) {
       const flightMs = this.#playback.timeAt(performance.timeOrigin + timeMs);
+      this.#keepUp(timeMs, flightMs);
       this.#show(this.#playback, flightMs, timeMs);
     }
     this.#cockpit.frame(timeMs);
@@ -182,6 +194,13 @@ class Viewer {
     const ageMs = this.#silence.frame(timeMs);
     if (ageMs !== undefined) {
       this.#strip.stale(ageMs);
+    }
+  }
+
+  /** Draws as many points as the graphics card manages, and says so if it manages none. */
+  #keepUp(timeMs: number, flightMs: number): void {
+    if (this.#keeper?.frame(timeMs, flightMs) === true) {
+      this.#tooMuch(!this.#cockpit.isPiloted && timeMs < EARLY_MS);
     }
   }
 
@@ -389,6 +408,7 @@ class Viewer {
     const hills = isEven ? this.#hillsCome() : Promise.resolve();
     await Promise.all([this.#scene.detail(), hills]);
     this.#strip.showDetail();
+    this.#keeper?.begin();
   }
 
   /** Puts the hills around the flight when they come. Fails if they can't be loaded. */
@@ -481,10 +501,27 @@ function offerFilm(scene: FlightScene, viewer: Viewer, scenario: string, size: S
   new Film(scenario.split('/').at(-1) ?? scenario, actions, size).begin();
 }
 
+/** What the worker is to fly. */
+function flightOf(
+  { seed, pauseAtS }: Options,
+  scenario: string,
+  recorded: FlyMessage['recorded'] | undefined,
+): FlyMessage {
+  return {
+    kind: 'fly',
+    scenario,
+    ...(seed === undefined ? {} : { seed }),
+    ...(pauseAtS === undefined ? {} : { pauseAtS }),
+    ...(recorded === undefined ? {} : { recorded }),
+  };
+}
+
 /** Reads what the address asks for, starts the graphics, then the flight. */
 async function start(strip: Strip): Promise<void> {
   const options = readOptions(location.search);
-  const { seed, pauseAtS, camera, weather, tier, timing } = options;
+  const { camera, weather, timing } = options;
+  const tier = options.tier ?? chosenTier(ownStore(), Date.now());
+  const repaints = repaintIntervals();
   const recorded = options.opened ? readRunLog(keptFlight()) : undefined;
   const scenario = recorded?.scenario ?? options.scenario;
   const chooser = new Chooser(options.opened);
@@ -494,26 +531,26 @@ async function start(strip: Strip): Promise<void> {
   const scene = await FlightScene.create(sceneCanvas(), options, graphics);
   strip.showGraphics(scene.graphics);
   offerCameras(scene, strip, camera);
-  // Some of a level can only be chosen as the graphics start, so another one opens the page again.
-  strip.offerQuality(tier, (chosen) => {
-    location.assign(addressWithQuality(location.href, chosen));
-  });
+  offerQuality(strip, options.tier, tier);
   offerEffects(whole, left, (chosen) => {
     location.assign(addressWithout(location.href, chosen));
   });
-  const flight: FlyMessage = {
-    kind: 'fly',
-    scenario,
-    ...(seed === undefined ? {} : { seed }),
-    ...(pauseAtS === undefined ? {} : { pauseAtS }),
-    ...(recorded === undefined ? {} : { recorded }),
-  };
   await fontsLoaded();
   const instruments = new Instruments(options.instruments);
   const overlays = new Overlays(scene.exposure, options.overlays);
   offerWeather(scene, overlays, weather);
   const times = timing ? new DrawingTimes(scene) : undefined;
-  const viewer = new Viewer(flight, { scene, strip, chooser, instruments, overlays, times });
+  const keeper = keeperOf(scene, options, await repaints);
+  const viewer = new Viewer(flightOf(options, scenario, recorded), {
+    scene,
+    strip,
+    chooser,
+    instruments,
+    overlays,
+    times,
+    keeper,
+    tooMuch: lowering(options.tier, tier),
+  });
   offerFilm(scene, viewer, scenario, options.size);
   openWithButtons();
   strip.onAgain(() => {

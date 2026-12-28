@@ -10,7 +10,7 @@ import { overlaysCalled } from './overlays/names.ts';
 import type { OverlayName } from './overlays/names.ts';
 import { effectsCalled } from './picture/names.ts';
 import type { EffectName } from './picture/names.ts';
-import { USUAL_TIER, tierCalled } from './quality/tiers.ts';
+import { tierCalled } from './quality/tiers.ts';
 import type { Tier } from './quality/tiers.ts';
 
 /** What the page's address asks for, such as `?scenario=hover&graphics=webgl2`. */
@@ -41,8 +41,10 @@ export interface Options {
   readonly instruments: boolean;
   /** The debug overlays to begin with. */
   readonly overlays: readonly OverlayName[];
-  /** How much work goes into a picture. */
-  readonly tier: Tier;
+  /** How much work goes into a picture; the page chooses if there is none. */
+  readonly tier: Tier | undefined;
+  /** Always draw every point, also if that takes long. */
+  readonly isWhole: boolean;
   /** Effects of that level to leave out. */
   readonly left: readonly EffectName[];
   /** Show what each part of a picture takes. */
@@ -163,6 +165,14 @@ function isOn(name: string, text: string): boolean {
   return text === 'on';
 }
 
+/** Whether every point is drawn, however long it takes. */
+function isWhole(text: string): boolean {
+  if (text !== 'all' && text !== 'auto') {
+    throw new Error(`"points" must be all or auto, not "${text}"`);
+  }
+  return text === 'all';
+}
+
 /** What `read` makes of `text`, or `otherwise` if the address has none. */
 function given<T, U>(text: string | undefined, read: (text: string) => T, otherwise: U): T | U {
   return text === undefined ? otherwise : read(text);
@@ -194,7 +204,8 @@ export function readOptions(query: string): Options {
     },
     instruments: isOn('instruments', values.get('instruments') ?? 'on'),
     overlays: overlaysCalled(values.get('overlays')),
-    tier: tierCalled(values.get('quality') ?? USUAL_TIER),
+    tier: given(text('quality'), tierCalled, undefined),
+    isWhole: given(text('points'), isWhole, false),
     left: effectsCalled(values.get('without')),
     timing: isOn('timing', values.get('timing') ?? 'off'),
     size: given(text('size'), pictureSize, undefined),

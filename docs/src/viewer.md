@@ -40,7 +40,8 @@ Then open the address it prints. The address chooses what to fly and how to draw
 | `?instruments=off` | begins without the [instruments and plots](instruments.md) |
 | `?overlays=thrust,trails` | begins with these [overlays](overlays.md) on; `all` is every one |
 | `?graphics=webgl2` | draws with WebGL2 even where the browser has WebGPU |
-| `?quality=low` | draws with another [quality](quality.md): `low`, `medium`, `high` or `ultra` |
+| `?quality=low` | draws with this [quality](quality.md), and not with the one that the page finds: `low`, `medium`, `high` or `ultra` |
+| `?points=all` | draws every point of the page, also if that is [too slow](quality.md#what-the-page-finds-by-itself) |
 | `?timing=on` | lists [what a picture takes](quality.md#what-a-picture-takes) |
 | `?size=1920x1080` | draws a picture of this size and fits it into the page |
 

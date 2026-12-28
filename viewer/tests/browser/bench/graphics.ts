@@ -17,7 +17,9 @@ import {
 import '../../../src/styles/tokens.css';
 import { loadAirframe } from '../../../src/airframe/load.ts';
 import { loadEngine } from '../../../src/engine.ts';
+import { hourOf } from '../../../src/light/time-of-day.ts';
 import { Outdoors, startRenderer } from '../../../src/outdoors.ts';
+import type { Weather } from '../../../src/outdoors.ts';
 import { builtInFiles } from '../../../src/physics/library.ts';
 import { airframeText, scenarioText } from '../../../src/physics/scenario-files.ts';
 import { PicturePipeline } from '../../../src/picture/pipeline.ts';
@@ -50,12 +52,19 @@ function squares(values: ArrayLike<number>, isBottomUp: boolean): readonly numbe
   return sums;
 }
 
+/** Without clouds, which clouds.spec.ts compares: they take the longest. */
+function weatherOf(light: string | null): Weather {
+  const isEvening = light === 'evening';
+  return { hour: hourOf(light ?? 'noon'), fog: isEvening ? 'mist' : 'none', clouds: 'none' };
+}
+
 async function run(): Promise<GraphicsPicture> {
   const canvas = document.querySelector('canvas');
   if (canvas === null) {
     throw new Error('no canvas');
   }
-  const wantsWebGl2 = new URLSearchParams(location.search).get('graphics') === 'webgl2';
+  const query = new URLSearchParams(location.search);
+  const wantsWebGl2 = query.get('graphics') === 'webgl2';
   const quality = qualityOf(USUAL_TIER);
   const renderer = await startRenderer(canvas, {
     forceWebGl2: wantsWebGl2,
@@ -66,7 +75,7 @@ async function run(): Promise<GraphicsPicture> {
   // The light itself, not what a screen would need.
   Object.assign(renderer, { toneMapping: NoToneMapping, outputColorSpace: LinearSRGBColorSpace });
   const outdoors = new Outdoors(renderer, quality);
-  outdoors.show({ hour: 12, fog: 'none', clouds: 'none' });
+  outdoors.show(weatherOf(query.get('light')));
   const { scene, ground } = outdoors;
   const engine = await loadEngine();
   const files = builtInFiles();

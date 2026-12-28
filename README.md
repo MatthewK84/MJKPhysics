@@ -14,7 +14,7 @@
   <a href="https://github.com/MatthewK84/MJKPhysics/actions/workflows/ci.yml?query=branch%3Amain"><img alt="CI" src="https://github.com/MatthewK84/MJKPhysics/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="https://matthewk84.github.io/MJKPhysics/"><img alt="Docs" src="https://github.com/MatthewK84/MJKPhysics/actions/workflows/docs.yml/badge.svg?branch=main"></a>
   <a href="https://matthewk84.github.io/MJKPhysics/engineering-standards.html"><img alt="Standards: Power of Ten, mutation-tested" src="https://img.shields.io/badge/standards-Power%20of%20Ten%20%C2%B7%20mutation--tested-b79bff"></a>
-  <a href="https://github.com/MatthewK84/MJKPhysics/issues/1"><img alt="Roadmap: 25 open issues" src="https://img.shields.io/badge/roadmap-25%20open%20issues-5ee1ff"></a>
+  <a href="https://github.com/MatthewK84/MJKPhysics/issues/1"><img alt="Roadmap: 17 open issues" src="https://img.shields.io/badge/roadmap-17%20open%20issues-5ee1ff"></a>
   <a href="https://matthewk84.github.io/MJKPhysics/demo/"><img alt="Live demo" src="https://img.shields.io/badge/live%20demo-fly%20it-7cf29c"></a>
   <img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-ffb547">
   <img alt="Rust 1.97" src="https://img.shields.io/badge/rust-1.97-cfe0ff">
@@ -59,11 +59,21 @@ to install. Pick an aircraft and a scenario, watch the forces, or
 >   gear and slopes, launches, loads on ropes, and crashes that break propellers and shake parts loose, with the
 >   [contact solver checked](https://matthewk84.github.io/MJKPhysics/validation/contact-report.html) on textbook scenes.
 >
+> - [M6 · Visual fidelity](https://github.com/MatthewK84/MJKPhysics/milestone/7): sky, weather and light from physics,
+>   real hills, grass and trees that move in the simulated wind, dust and spray under rotors, a camera with real optics,
+>   the rotors' sound, a view of the loads on rotors and wings, and flights exported as video. What is left
+>   is to measure how fast it draws on an ordinary laptop ([#71](https://github.com/MatthewK84/MJKPhysics/issues/71)).
+>
 > The banner above is a concept illustration generated from code in [`assets/readme/`](assets/readme/):
 > a true perspective projection whose frames, vectors and rotor spin directions follow the project's
-> conventions. Screenshots from the engine will replace it
-> ([#84](https://github.com/MatthewK84/MJKPhysics/issues/84)); the book's
-> [viewer page](https://matthewk84.github.io/MJKPhysics/viewer.html) has some already.
+> conventions. The pictures below are the viewer's own.
+
+| | |
+|---|---|
+| ![The Skywalker X8 over the foothills of the Rocky Mountains](assets/readme/x8-foothills.png) | ![The Holybro X500 V2, half a meter above worn soil and grass](assets/readme/x500-low.png) |
+| **Skywalker X8** over [real hills](https://matthewk84.github.io/MJKPhysics/hills.html) near Boulder, Colorado | **Holybro X500 V2** over worn soil and [grass that bends](https://matthewk84.github.io/MJKPhysics/plants.html) under its rotors |
+| ![The Aerosonde on its way in the evening](assets/readme/aerosonde-evening.png) | ![The X500's rotor disks in the color of their thrust, with the air on its way through them](assets/readme/x500-loads.png) |
+| **Aerosonde** in the [evening light](https://matthewk84.github.io/MJKPhysics/daylight.html) | The [engineering view](https://matthewk84.github.io/MJKPhysics/engineering-view.html): thrust over the disks, and the air through them |
 
 ## Contents
 
@@ -249,8 +259,8 @@ The viewer aims for the look of a modern game engine while staying honest to the
 
 ## Roadmap
 
-25 issues remain open, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1): the
-24 of milestones M2 and M6 to M8, and the roadmap issue itself. Each issue lists its scope, acceptance
+17 issues remain open, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1): the
+16 of milestones M2 and M6 to M8, and the roadmap issue itself. Each issue lists its scope, acceptance
 criteria, references and dependencies.
 
 | Milestone | Delivers | Issues in total |
@@ -265,7 +275,7 @@ criteria, references and dependencies.
 | [M7 · Sensors, SITL and tooling](https://github.com/MatthewK84/MJKPhysics/milestone/8) | Sensor models, ArduPilot and PX4 SITL, fault injection, Monte Carlo, Python, MCAP logs | 8 |
 | [M8 · Showcase and release](https://github.com/MatthewK84/MJKPhysics/milestone/9) | Validation report, benchmarks, live demo, v0.1.0 | 6 |
 
-The [live demo](https://matthewk84.github.io/MJKPhysics/demo/) has everything up to M5.
+The [live demo](https://matthewk84.github.io/MJKPhysics/demo/) has everything up to M6.
 
 ## Getting started
 

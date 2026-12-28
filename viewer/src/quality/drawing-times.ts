@@ -6,7 +6,7 @@ import type { PassTime } from './pass-times.ts';
 import { graphicsMs } from './report.ts';
 import type { DrawingReport } from './report.ts';
 
-type Drawn = Pick<FlightScene, 'graphics' | 'pictureSize' | 'takePassTimes'>;
+type Drawn = Pick<FlightScene, 'graphics' | 'load' | 'pictureSize' | 'takePassTimes'>;
 
 function row(name: string, value: string, isTotal: boolean): HTMLTableRowElement {
   const line = document.createElement('tr');
@@ -27,6 +27,7 @@ export class DrawingTimes {
   readonly #scene: Drawn;
   readonly #rows = element('timing-rows');
   readonly #size = element('timing-size');
+  readonly #load = element('timing-load');
   /** The last that came: a slow graphics card may not have any for each report. */
   #passes: readonly PassTime[] = [];
   #processorMs = 0;
@@ -66,6 +67,10 @@ export class DrawingTimes {
     const { width, height, processorMs, passes = [] } = report;
     this.#passes = passes.length === 0 ? this.#passes : passes;
     const card = graphicsMs({ passes: this.#passes });
+    const { drawCalls, triangles } = this.#scene.load;
+    this.#load.replaceChildren(
+      `${String(drawCalls)} drawings, ${(triangles / 1e6).toFixed(2)} million triangles`,
+    );
     this.#size.replaceChildren(`${String(width)} × ${String(height)}`);
     this.#rows.replaceChildren(
       ...this.#passes.map(partRow),
