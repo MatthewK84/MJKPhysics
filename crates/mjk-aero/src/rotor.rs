@@ -19,6 +19,7 @@ mod blade;
 mod dynamic_inflow;
 mod flapping;
 mod inflow_loads;
+mod loading;
 mod oblique;
 mod polynomial;
 mod tiers;
@@ -33,6 +34,7 @@ pub use dynamic_inflow::{
 };
 pub use flapping::{FlapHinge, Flapping, LOCK_DENSITY_KG_M3, LOCK_LIFT_SLOPE};
 pub use inflow_loads::{InflowLoads, InflowProfile, LEAST_FLOW};
+pub use loading::{BladeSpread, DiskLoading, LOADING_RINGS, LOADING_SECTORS, momentum_induced_m_s};
 pub use oblique::{
     ADVANCE_RATIO_LIMIT, AZIMUTHS, FLAP_PASSES, ObliqueValidity, RelativeWind, RotorLoads, Spin,
 };

@@ -15,6 +15,7 @@ usage: mjk --version | --help
                      | skywalker-x8 | aerosonde | turbulence | contact | tier-mission)
        mjk validate --suite multirotor
        mjk run (reference | <scenario.toml>) [--seed <n>] [--log <file.json>] [--csv <file.csv>]
+               [--loading <file.csv>]
        mjk replay <file.json>
        mjk trace <scenario.toml> <file>
        mjk airframe <file.toml>
@@ -180,6 +181,8 @@ pub struct RunOptions {
     pub log: Option<String>,
     /// Where to write the state log as CSV.
     pub csv: Option<String>,
+    /// Where to write, as CSV, where the rotors and the wing carried their thrust and lift.
+    pub loading: Option<String>,
 }
 
 /// An airspeed as written on the command line, checked to be a number: comparing the text keeps
@@ -362,24 +365,39 @@ fn run(words: &[&str]) -> Result<RunOptions, Failure> {
         seed: None,
         log: None,
         csv: None,
+        loading: None,
     };
     for pair in rest.chunks(2) {
         match pair {
             ["--seed", value] => options.seed = Some(seed(value)?),
             ["--log", path] => options.log = Some((*path).to_owned()),
             ["--csv", path] => options.csv = Some((*path).to_owned()),
+            ["--loading", path] => options.loading = Some((*path).to_owned()),
             _ => {
                 let option = pair.join(" ");
                 return Err(Failure::usage(format!("unknown option to run: `{option}`")));
             }
         }
     }
-    if options.log.as_deref() == Some(STDIO) && options.csv.as_deref() == Some(STDIO) {
+    check(&options)?;
+    Ok(options)
+}
+
+/// Whether the options go together.
+fn check(options: &RunOptions) -> Result<(), Failure> {
+    let files = [&options.log, &options.csv, &options.loading];
+    let to_stdout = files.iter().filter(|file| file.as_deref() == Some(STDIO));
+    if to_stdout.count() > 1 {
         return Err(Failure::usage(
-            "only one of --log and --csv can write to standard output",
+            "only one of --log, --csv and --loading can write to standard output",
         ));
     }
-    Ok(options)
+    if options.scenario == REFERENCE && options.loading.is_some() {
+        return Err(Failure::usage(
+            "the reference run has no rotors and no wing: --loading takes a scenario file",
+        ));
+    }
+    Ok(())
 }
 
 fn seed(value: &str) -> Result<u64, Failure> {

@@ -18,7 +18,7 @@ use crate::config::{
 };
 
 pub use scene::{DrawnGust, DrawnSolid, SceneDrawing, SolidKind, TerrainDrawing, WindDrawing};
-pub use wings::{DrawnSurface, DrawnWing, Flap, Section, Strip};
+pub use wings::{DrawnSurface, DrawnWing, Flap, MainWing, Section, Strip};
 
 /// The body's size over the distance from its center to the farthest hub, if `[visual]` has none.
 const BODY_RATIO: [f64; 3] = [0.5, 0.5, 0.12];

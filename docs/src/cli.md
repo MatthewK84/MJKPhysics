@@ -14,7 +14,7 @@ reads and writes every file and turns engine errors into messages and exit codes
 | `mjk validate <study>` | Prints one study's table: `integrators`, `determinism`, `atmosphere`, `analytic`, `motor`, `battery`, `propeller`, `rotor-drag`, `dynamic-inflow`, `rotor-tiers`, `body-aero`, `flight-control`, `geometric-control`, `wing-routes`, `skywalker-x8`, `aerosonde`, `turbulence`, `contact` or `tier-mission`. The last flies a mission with blade element rotors and takes about ten minutes. |
 | `mjk validate --suite multirotor` | Prints the [multirotor validation report](validation/multirotor-report.md): whole vehicles checked together, with plots and known gaps. Exits with code 1 if any check fails. |
 | `mjk validate integrators --timing` | Prints the wall-clock time per step of each integration method. These numbers depend on the machine. |
-| `mjk run (reference \| <scenario.toml>) [--seed <n>] [--log <file.json>] [--csv <file.csv>]` | Flies the [reference scenario](determinism.md#the-reference-run) for 10 s, or a [scenario or route file](scenarios.md), and prints a summary, each [crash](models/crash.md) and each assertion's verdict. `--seed` replaces the scenario's seed. Writes the run log as JSON and the state log as CSV. |
+| `mjk run (reference \| <scenario.toml>) [--seed <n>] [--log <file.json>] [--csv <file.csv>] [--loading <file.csv>]` | Flies the [reference scenario](determinism.md#the-reference-run) for 10 s, or a [scenario or route file](scenarios.md), and prints a summary, each [crash](models/crash.md) and each assertion's verdict. `--seed` replaces the scenario's seed. Writes the run log as JSON and the state log as CSV, and [where the load is](#the-loading-log) as CSV. |
 | `mjk replay <file.json>` | Flies a recorded run again, the reference scenario with its recorded inputs or a scenario file from the text its log carries, and checks every sample and fingerprint. |
 | `mjk trace <scenario.toml> <file>` | Flies a scenario file and writes its fingerprint and state at every tick, to [compare builds](#traces); a route file too. |
 | `mjk airframe <file.toml>` | Loads an airframe file and prints its page: every parameter with its unit, SI value, uncertainty and source ([Configuration files](configuration.md#the-airframe-format)). Warnings go to standard error. |
@@ -121,6 +121,21 @@ to record the run again.
 The CSV export has a header of `name (unit)` fields and one line per row. It uses the same
 shortest decimals, with an exponent for very small and very large values, and `NaN`, `inf` and
 `-inf`.
+
+## The loading log
+
+`mjk run <scenario.toml> --loading <file.csv>` writes [where the rotors and the main wing carry their
+load](models/loading.md), at the times of the state log. It flies the run once more for it. The reference run has
+neither rotors nor a wing, so it has no such log.
+
+| Columns                                          | Unit | Quantity                                                                      |
+| ------------------------------------------------ | ---- | ----------------------------------------------------------------------------- |
+| `time`                                           | s    | Simulation time                                                               |
+| `rotor_thrust_<i>`                               | N    | Rotor `i`'s thrust                                                            |
+| `rotor_pressure_<i>_0` to `rotor_pressure_<i>_7` | Pa   | Thrust over area on each ring of its disk, from the root, averaged around it  |
+| `rotor_induced_<i>_0` to `rotor_induced_<i>_7`   | m/s  | The induced velocity there                                                    |
+| `wing_lift_0` to `wing_lift_23`                  | N/m  | Lift per meter on each strip of the main wing, from the left tip to the right |
+| `wing_alpha_0` to `wing_alpha_23`                | rad  | Its angle of attack                                                           |
 
 ## How a replay decides
 

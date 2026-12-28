@@ -135,7 +135,7 @@ pub(super) struct Disk {
     side_force_n: f64,
     reynolds_out_of_range: u32,
     unbracketed: u32,
-    induced_m_s: [f64; MAX_ANNULI],
+    pub(super) induced_m_s: [f64; MAX_ANNULI],
 }
 
 impl Azimuths {
@@ -158,7 +158,7 @@ impl Azimuths {
         azimuths
     }
 
-    fn pairs(&self) -> impl Iterator<Item = (f64, f64)> + '_ {
+    pub(super) fn pairs(&self) -> impl Iterator<Item = (f64, f64)> + '_ {
         self.sin.iter().copied().zip(self.cos.iter().copied())
     }
 }
@@ -260,7 +260,12 @@ impl Propeller {
 
     /// The flap angles, by [`FLAP_PASSES`] passes that solve the inflow with the angles held and
     /// then the angles with the inflow held, Eq. (ROTF-10); and whether they converged.
-    fn flap(&self, hinge: &FlapHinge, edge: &Edge, azimuths: &Azimuths) -> (Flapping, bool) {
+    pub(super) fn flap(
+        &self,
+        hinge: &FlapHinge,
+        edge: &Edge,
+        azimuths: &Azimuths,
+    ) -> (Flapping, bool) {
         let inertial_n_m = hinge.inertia_kg_m2(&self.blade) * square(edge.flow.speed_rad_s);
         let mut flapping = Flapping::default();
         let mut change_rad = f64::INFINITY;
@@ -328,7 +333,7 @@ impl Disk {
 impl Propeller {
     /// Every annulus's induced velocity, with the flap angles held, and the disk's loads,
     /// Eqs. (ROTF-3) to (ROTF-6).
-    fn disk(&self, edge: &Edge, azimuths: &Azimuths, flapping: &Flapping) -> Disk {
+    pub(super) fn disk(&self, edge: &Edge, azimuths: &Azimuths, flapping: &Flapping) -> Disk {
         let blades = f64::from(self.blade.blades());
         let mut disk = Disk::empty();
         let mut solved = [0.0; MAX_ANNULI];
@@ -408,7 +413,7 @@ impl Propeller {
 
     /// One blade element's thrust and in-plane drag at one azimuth, and whether its Reynolds
     /// number left the polar's rows, Eqs. (ROTF-1) and (ROTF-2).
-    fn element(
+    pub(super) fn element(
         &self,
         annulus: &Annulus,
         edge: &Edge,

@@ -45,6 +45,7 @@ Here `text`, `resolve` and `draw` stand for the page's own code.
 | `flight.step(ticks)` | advances 1 ms a tick, stops at the scenario's end, returns the ticks flown |
 | `flight.state()` | the state now, read in place |
 | `flight.telemetry()` | [what the instruments show](#the-telemetry) now, read in place |
+| `flight.loading()` | [where the rotors and the wing carry their load](#where-the-load-is) now, copied out |
 | `engine.telemetryFields` | the telemetry's field names in order |
 | `flight.seed()` | the seed it flies with |
 | `flight.length()` | the scenario's length in ticks, which are milliseconds |
@@ -160,6 +161,20 @@ tier, the drag of an airframe whose file has none, a position asked for while a 
 angles, or the place of a load that is not there or of a part that has not come off. A fixed-wing aircraft has no yaw angle asked for, and its drag is part of `aero_force`, the force of
 the air on the whole aircraft with its propeller. Its `position_setpoint` is the nearest point of the
 route's leg. The order is defined in `crates/mjk-sim/src/telemetry.rs`.
+
+## Where the load is
+
+`flight.loading()` says how each rotor's thrust is spread over its disk and the main wing's lift along its span
+([Where the lift is carried](models/loading.md)), as plain objects (`viewer/src/loading/loads.ts`):
+
+- **`rotors`**, in the airframe file's order: the radii `rootM` and `tipM` between which the blades work, the
+  directions of the `trailing` and the `advancing` side in body axes, the hub's speed through the air along the
+  thrust, `axialMS`, and across it, `edgewiseMS`, and `pressurePa` and `inducedMS`, 8 rings of 24 sectors each. A rotor that the aircraft doesn't have is `undefined`.
+- **`wing`**, `undefined` for a multirotor: how wide a strip is, `widthM`, and 24 `strips` from the left tip to the right,
+  each with its `place` in body axes, its lift per meter, `liftNM`, and its angle of attack, `alphaRad`.
+
+The engine takes its models once more for each call, about 1 ms with blades, so ask only while it is shown, and not
+for every picture. It never changes the flight.
 
 ## An airframe's shape
 

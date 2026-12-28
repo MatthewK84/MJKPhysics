@@ -53,6 +53,7 @@
   - [Fixed-wing routes](models/fixed-wing-routes.md)
   - [Launching a fixed-wing aircraft](models/launch.md)
   - [Vehicle plant](models/vehicle.md)
+  - [Where the lift is carried](models/loading.md)
   - [Control allocation](models/allocation.md)
   - [Multirotor flight controllers](models/flight-control.md)
   - [Trajectories](models/trajectory.md)

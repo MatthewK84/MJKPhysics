@@ -32,7 +32,7 @@ pub struct DiskAxes {
 }
 
 /// `+1` if the advancing side is along `y`, `−1` if it is against it.
-const fn advancing(spin: Spin) -> f64 {
+pub(crate) const fn advancing(spin: Spin) -> f64 {
     match spin {
         Spin::CounterClockwise => -1.0,
         Spin::Clockwise => 1.0,

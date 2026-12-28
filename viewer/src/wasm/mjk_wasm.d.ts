@@ -247,6 +247,12 @@ export class Sim {
      */
     length(): number;
     /**
+     * Works out where the rotors and the main wing carry their thrust and lift now, and returns the
+     * address of the numbers, as `snapshot_ptr`. `loading_shape` says how many there are of what. They
+     * change only at the next call.
+     */
+    loading(): number;
+    /**
      * Starts a scenario or a route from the text of its file and of the airframe file it names
      * (`airframe_file` says which), and from the contents of the `terrain` file, if it names one
      * (`terrain_file` says which). `seed` replaces the scenario's own, as `mjk run --seed` does.
@@ -407,6 +413,12 @@ export function airframe_name(airframe_toml: string): string;
 export function landscape(terrain: Uint8Array | number[], north_m: number, east_m: number): Landscape;
 
 /**
+ * What a row of `loading` holds: the numbers for rotors, for each the rings and the sectors of its
+ * disk, and the strips of the main wing.
+ */
+export function loading_shape(): Uint32Array;
+
+/**
  * What is around a flight, from the text of its file and of the airframe file it names.
  *
  * # Errors
@@ -470,6 +482,7 @@ export interface InitOutput {
     readonly landscape_points: (a: number) => [number, number];
     readonly landscape_southwest: (a: number) => [number, number];
     readonly landscape_spacing: (a: number) => number;
+    readonly loading_shape: () => [number, number];
     readonly propellerdrawing_blades: (a: number) => number;
     readonly propellerdrawing_radius: (a: number) => number;
     readonly propellerdrawing_rotors: (a: number) => [number, number];
@@ -492,6 +505,7 @@ export interface InitOutput {
     readonly sim_command: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
     readonly sim_finished: (a: number) => number;
     readonly sim_length: (a: number) => number;
+    readonly sim_loading: (a: number) => number;
     readonly sim_new: (a: number, b: number, c: number, d: number, e: number, f: bigint, g: number, h: number) => [number, number, number];
     readonly sim_run_log: (a: number) => [number, number, number, number];
     readonly sim_seed: (a: number) => bigint;

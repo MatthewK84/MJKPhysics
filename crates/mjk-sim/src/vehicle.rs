@@ -9,6 +9,8 @@
 //! in the vehicle plant ([`crate::flight::plant`],
 //! [#114](https://github.com/MatthewK84/MJKPhysics/issues/114)).
 
+mod loading;
+
 use std::fmt;
 
 use mjk_aero::body::{BodyError, GroundEffect, ParasiteDrag, ground_effect, hover_induced_m_s};
@@ -23,6 +25,8 @@ use mjk_math::{Body, Rotation, Vec3, World};
 
 use crate::config::{Airframe, RotorChoice, RotorModelError, inflow_profile, rotor_model};
 use crate::rotor_inflow::{DiskAxes, RotorInflow};
+
+pub use loading::RotorLoading;
 
 /// The most rotors a multirotor has.
 pub const MAX_ROTORS: usize = 8;
@@ -387,7 +391,10 @@ struct Hub<'a> {
 /// The rotor's axes in body axes and its relative wind, Eq. (BODY-6): `z` along the thrust,
 /// `x` along the hub's motion through the air in the disk plane, `y = z × x`. With no motion in the disk plane
 /// every tier gives no in-plane force or hub moment, so `x` and `y` are left zero.
-fn rotor_axes(axis_b: Vec3<Body>, hub_velocity_b: Vec3<Body>) -> ([Vec3<Body>; 3], RelativeWind) {
+pub(crate) fn rotor_axes(
+    axis_b: Vec3<Body>,
+    hub_velocity_b: Vec3<Body>,
+) -> ([Vec3<Body>; 3], RelativeWind) {
     let axial_m_s = hub_velocity_b.dot(axis_b);
     let in_plane = hub_velocity_b - axis_b * axial_m_s;
     let edgewise_m_s = in_plane.norm();
@@ -405,7 +412,7 @@ fn rotor_axes(axis_b: Vec3<Body>, hub_velocity_b: Vec3<Body>) -> ([Vec3<Body>; 3
 
 /// Any two directions across the disk, for a hub with no motion in its plane: the rotor's loads
 /// are then the same whichever they are.
-fn still_axes(axis_b: Vec3<Body>) -> DiskAxes {
+pub(crate) fn still_axes(axis_b: Vec3<Body>) -> DiskAxes {
     let along = if axis_b.x.abs() < 0.5 {
         Vec3::new(1.0, 0.0, 0.0)
     } else {

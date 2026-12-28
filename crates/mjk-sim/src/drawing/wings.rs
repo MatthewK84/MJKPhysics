@@ -268,6 +268,71 @@ fn middle(outline: &[[f64; 2]], aft: f64) -> f64 {
     }
 }
 
+/// The largest wing with two halves, which carries most of an aircraft's lift.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MainWing {
+    /// The panels of the right half and of the left one, each between two sections, root to tip.
+    halves: [Vec<[Section; 2]>; 2],
+    /// The wing's middle, from the center of mass to the right, m.
+    middle_m: f64,
+}
+
+/// The area of one half of `wing`, m².
+fn half_area_m2(wing: &Wing) -> f64 {
+    let mut inner_m = wing.root_chord_m;
+    let mut area_m2 = 0.0;
+    for panel in &wing.panels {
+        area_m2 += panel.length_m * f64::midpoint(inner_m, panel.tip_chord_m);
+        inner_m = panel.tip_chord_m;
+    }
+    area_m2
+}
+
+impl MainWing {
+    /// The main wing of `airframe`; none for a multirotor.
+    #[must_use]
+    pub fn of(airframe: &Airframe) -> Option<Self> {
+        let cg_m = airframe.mass.cg_m();
+        let wings = airframe.fixed_wing.as_ref()?.wings.values();
+        let wing = wings
+            .filter(|wing| wing.mirrored)
+            .max_by(|one, other| half_area_m2(one).total_cmp(&half_area_m2(other)))?;
+        let half = |right| {
+            let panels = stretches(wing, right, cg_m).into_iter();
+            panels.map(|panel| panel.ends).collect()
+        };
+        Some(Self {
+            halves: [half(1.0), half(-1.0)],
+            middle_m: -cg_m.y,
+        })
+    }
+
+    /// How far `section` is from the wing's middle, m.
+    fn out_m(&self, section: &Section) -> f64 {
+        (section.leading_edge_m.y - self.middle_m).abs()
+    }
+
+    /// From tip to tip, m.
+    #[must_use]
+    pub fn span_m(&self) -> f64 {
+        let tips = self.halves.iter().filter_map(|half| half.last());
+        tips.map(|[_, tip]| self.out_m(tip)).sum()
+    }
+
+    /// The section `right_m` to the right of the wing's middle; between the roots, the root's.
+    #[must_use]
+    pub fn section(&self, right_m: f64) -> Option<Section> {
+        let [right, left] = &self.halves;
+        let half = if right_m < 0.0 { left } else { right };
+        let out_m = right_m.abs();
+        let within = half.iter().find(|[_, end]| out_m <= self.out_m(end));
+        let [inner, outer] = within.or(half.last())?;
+        let (from_m, to_m) = (self.out_m(inner), self.out_m(outer));
+        let share = ((out_m - from_m) / (to_m - from_m)).clamp(0.0, 1.0);
+        Some(inner.toward(outer, share))
+    }
+}
+
 /// The wings of `airframe` and its control surfaces, in the file's order, from its center of mass.
 #[must_use]
 pub fn wings(airframe: &Airframe) -> (Vec<DrawnWing>, Vec<DrawnSurface>) {

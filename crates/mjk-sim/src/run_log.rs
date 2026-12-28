@@ -27,6 +27,7 @@ use serde::{Deserialize, Serialize};
 use crate::config::{Airframe, Elevations, fingerprint, load_airframe};
 use crate::flight::crash::Crash;
 use crate::flyable::{AnySession, Flyable};
+use crate::loading::{Carriers, LoadingLog};
 use crate::log::{ChannelLog, ColumnLog, Sample};
 use crate::scenario::{Flown, FlyError, Verdict};
 use crate::validation::determinism::{self, CHANNELS, PHYSICS_HZ, SAMPLE_HZ, ScenarioError, TICKS};
@@ -400,6 +401,33 @@ pub fn record_scenario(
         crashes: flown.crashes,
         verdicts: flown.verdicts,
     })
+}
+
+/// Flies the scenario, or route, in `source` once more and records where its rotors and its wing carry
+/// their thrust and lift, at the times of the state log. `seed` is as for [`record_scenario`].
+///
+/// # Errors
+///
+/// As [`record_scenario`].
+pub fn record_loading(
+    source: &ScenarioSource,
+    seed: Option<u64>,
+) -> Result<LoadingLog, RecordScenarioError> {
+    let (own, airframe) = load_source(source, &source.scenario_file, &source.airframe_file)
+        .map_err(RecordScenarioError::Config)?;
+    let flyable = own.seeded(seed);
+    let carriers = Carriers::of(&airframe);
+    let mut session = AnySession::new(&flyable, &airframe).map_err(RecordScenarioError::Fly)?;
+    let mut log = LoadingLog::default();
+    let ticks_per_row = PHYSICS_HZ / SAMPLE_HZ;
+    for _ in 0..=flyable.ticks() / u64::from(ticks_per_row) {
+        let [time_s, ..] = session.snapshot();
+        log.push(time_s, &session.loading(&carriers));
+        session
+            .step(ticks_per_row)
+            .map_err(RecordScenarioError::Fly)?;
+    }
+    Ok(log)
 }
 
 /// The log of the flight so far of `session`, which flies the `scenario` that `source` loads.

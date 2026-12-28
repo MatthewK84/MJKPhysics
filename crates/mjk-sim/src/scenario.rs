@@ -43,6 +43,7 @@ use crate::flight::fixed_wing::AircraftError;
 use crate::flight::plant::{PlantState, VehiclePlant};
 use crate::flight::slung::{LOAD_CHANNELS, Slung};
 use crate::flight::vehicle::{Flight, FlightError, OUTER_HZ};
+use crate::loading::{Carriers, Loading, rotor_loading};
 use crate::log::{ColumnLog, LogError};
 use crate::snapshot::{Moment, Snapshot, check_finite, snapshot, turn};
 use crate::telemetry::{Telemetry, telemetry};
@@ -540,6 +541,13 @@ impl Session {
             rotor_angles_rad: self.rotor_angles_rad,
             surfaces_rad: [0.0; MAX_SURFACES],
         })
+    }
+
+    /// Where the rotors carry their thrust now, computed when asked for.
+    #[must_use]
+    pub fn loading(&self, carriers: &Carriers) -> Loading {
+        let plant = self.world.model().flight.plant();
+        rotor_loading(plant, self.world.current(), carriers)
     }
 
     /// What the instruments show now, computed when asked for.

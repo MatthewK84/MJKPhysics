@@ -36,7 +36,7 @@ pub use propulsor::{Propulsor, PropulsorChoice, Push, SpeedTier};
 pub use state::{FixedWingState, FixedWingTangent, Servos};
 
 use crate::config::{Airframe, ControlSurface, DriveError, FixedWing};
-use crate::vehicle::VehicleError;
+use crate::vehicle::{RotorLoading, VehicleError};
 
 /// Why an aircraft could not be built from an airframe.
 #[derive(Clone, Debug, PartialEq)]
@@ -377,6 +377,32 @@ impl FixedWingPlant {
                 moment_b: aero.moment_b + push.moment_b,
             },
         })
+    }
+
+    /// The velocity of the center of mass through the air in `state`, and the turning through it,
+    /// body axes, Eqs. (FWP-9) and (FWP-10).
+    #[must_use]
+    pub fn through_air_b(&self, state: &RigidBodyState) -> [Vec3<Body>; 2] {
+        let through_w = self.through_air_w(state.velocity_m_s);
+        [
+            state.q_wb.inverse().rotate(through_w),
+            self.turning_b(state),
+        ]
+    }
+
+    /// Where on its disk the propeller carries its thrust in `state` with `loads`; none if its model
+    /// refuses the state.
+    #[must_use]
+    pub fn propeller_loading(
+        &self,
+        state: &RigidBodyState,
+        loads: &AircraftLoads,
+    ) -> Option<RotorLoading> {
+        let [velocity_b, turning_b] = self.through_air_b(state);
+        let hub_velocity_b = velocity_b + turning_b.cross(self.propulsor.hub_b());
+        let air = (&self.air, self.wind.as_ref());
+        self.propulsor
+            .loading(state, &loads.push, air, hub_velocity_b)
     }
 
     /// The loads in state `y`; none if a model refuses it.

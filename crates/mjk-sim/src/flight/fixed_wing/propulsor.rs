@@ -9,7 +9,9 @@ use mjk_aero::propulsion::{
     Bus, BusRotor, ConstantLoad, DriveInput, Esc, MotorSpeed, Pack, PowerState, PowerSystem,
     SteadyMotor,
 };
-use mjk_aero::rotor::{AdvancePropeller, MAX_CUBIC_ADVANCE_RATIO, PropellerLoads, RotorTier, Spin};
+use mjk_aero::rotor::{
+    AdvancePropeller, DiskLoading, MAX_CUBIC_ADVANCE_RATIO, PropellerLoads, RotorTier, Spin,
+};
 use mjk_dynamics::RigidBodyState;
 use mjk_env::Air;
 use mjk_env::wind::WindSample;
@@ -18,7 +20,8 @@ use mjk_math::{Body, Vec3};
 use super::AircraftError;
 use crate::config::{Airframe, Rotor, battery_model, drive_train, steady_drive, turns_inertia};
 use crate::flight::plant::{spin_sense, turned_inertia};
-use crate::vehicle::Multirotor;
+use crate::rotor_inflow::{DiskAxes, advancing};
+use crate::vehicle::{MAX_ROTORS, Multirotor, RotorLoading, RotorShare, rotor_axes, still_axes};
 
 /// A height at which the ground effect of a hovering rotor is exactly none, m: it has no meaning
 /// for a propeller that pushes forward.
@@ -300,6 +303,46 @@ impl Propulsor {
                 self.tier_push(vehicle, state, (speed_rad_s, airspeed_m_s), air, wind)
             }
         }
+    }
+
+    /// Where on its disk the propeller carries its thrust, for the arguments of
+    /// [`Propulsor::push`] and the `push` it found, with the hub moving at `hub_velocity_b` through the
+    /// air, body axes: evenly, but for the tiers with blades.
+    #[must_use]
+    pub fn loading(
+        &self,
+        state: &RigidBodyState,
+        push: &Push,
+        (air, wind): (&Air, Option<&WindSample>),
+        hub_velocity_b: Vec3<Body>,
+    ) -> Option<RotorLoading> {
+        if let Blades::Tier(vehicle) = &self.blades {
+            // Far from the ground, as its push.
+            let shares = [RotorShare::default(); MAX_ROTORS];
+            let speeds = [push.speed_rad_s];
+            let found = vehicle.rotor_loadings(state, (&speeds, &[]), (air, wind), (&shares, &[]));
+            return found.into_iter().next().flatten();
+        }
+        let ([x, y, z], relative) = rotor_axes(self.axis_b, hub_velocity_b);
+        let axes = if relative.edgewise_m_s > 0.0 {
+            DiskAxes { x, y }
+        } else {
+            still_axes(z)
+        };
+        let radius_m = 0.5 * self.diameter_m;
+        let thrust_n = push.propeller.thrust_n;
+        Some(RotorLoading {
+            disk: DiskLoading::even(thrust_n, radius_m, air.density_kg_m3, relative),
+            trailing_b: -axes.x,
+            advancing_b: axes.y * advancing(self.spin),
+            wind: relative,
+        })
+    }
+
+    /// The hub, from the center of mass, body axes, m.
+    #[must_use]
+    pub const fn hub_b(&self) -> Vec3<Body> {
+        self.hub_b
     }
 
     /// The push of another rotor tier, Eq. (BODY-7).

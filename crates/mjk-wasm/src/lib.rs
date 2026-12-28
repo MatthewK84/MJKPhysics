@@ -20,4 +20,7 @@ pub use drawing::{
     StripDrawing, SurfaceDrawing, WingDrawing, airframe_drawing, landscape, scenery,
 };
 pub use failure::{Failure, FailureKind};
-pub use sim::{Sim, airframe_file, airframe_name, snapshot_fields, telemetry_fields, terrain_file};
+pub use sim::{
+    Sim, airframe_file, airframe_name, loading_shape, snapshot_fields, telemetry_fields,
+    terrain_file,
+};

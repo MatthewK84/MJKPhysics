@@ -17,6 +17,7 @@ use crate::flight::fixed_wing::{
     FixedWingPlant, FixedWingState, PropulsorChoice, WingFlight, WingMode, motion, wing_state,
 };
 use crate::flight::launch::Launcher;
+use crate::loading::{Carriers, Loading, wing_loading};
 use crate::scenario::{Flown, FlyError, Observer, ROTORS, TICK_S};
 use crate::snapshot::{Moment, Snapshot, check_finite, snapshot, turn};
 use crate::telemetry::{Telemetry, wing_telemetry};
@@ -261,6 +262,13 @@ impl RouteSession {
             rotor_angles_rad: self.rotor_angles_rad,
             surfaces_rad: plant.surfaces_rad(state),
         })
+    }
+
+    /// Where the propeller carries its thrust and the main wing its lift now, computed when asked
+    /// for.
+    #[must_use]
+    pub fn loading(&self, carriers: &Carriers) -> Loading {
+        wing_loading(self.world.model().plant(), self.world.current(), carriers)
     }
 
     /// What the instruments show now, computed when asked for.
