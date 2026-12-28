@@ -23,6 +23,7 @@ export class Overlays {
   readonly #cost = element('overlay-cost');
   #figure: Figure | undefined;
   #isOpen = false;
+  #changes = 0;
 
   /** For a camera with this `exposure`, with the overlays in `on` to begin with. */
   constructor(exposure: number, on: readonly OverlayName[]) {
@@ -72,6 +73,12 @@ export class Overlays {
       this.#on.add(name);
     }
     this.#menu.mark(this.#on);
+    this.#changes += 1;
+  }
+
+  /** How often other overlays were chosen, which changes what is drawn at the same moment. */
+  get changes(): number {
+    return this.#changes;
   }
 
   #open(open: boolean): void {

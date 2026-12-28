@@ -23,6 +23,7 @@ import { PicturePipeline } from './picture/pipeline.ts';
 import { PassTimer } from './quality/pass-timer.ts';
 import { Unfinished, doneOf } from './quality/unfinished.ts';
 import type { PassTime } from './quality/pass-times.ts';
+import { Stillness } from './quality/stillness.ts';
 import type { Quality } from './quality/tiers.ts';
 import { buildLoose } from './scenery/loose.ts';
 import type { LooseColors, LooseThings } from './scenery/loose.ts';
@@ -39,6 +40,8 @@ const NEAR_M = 0.05;
 
 /** The ground ends before this, in meters. */
 const FAR_M = 60_000;
+/** Pictures of the same moment until it looks its best, with edges smoothed over time and without. */
+const PICTURES = { history: 40, others: 5 } as const;
 
 /** The colors of what is around a flight. */
 export type SceneryColors = ObstacleColors & LooseColors;
@@ -74,6 +77,7 @@ export class FlightScene {
   readonly #quality: Quality;
   readonly #size: PictureSize | undefined;
   readonly #timer: PassTimer | undefined;
+  readonly #stillness: Stillness;
   #subject: Subject = {
     place: new Vector3(),
     attitude: new Quaternion(),
@@ -86,6 +90,8 @@ export class FlightScene {
   #rise: Rise = { north: 0, east: 0 };
   /** When the picture before was shown, in milliseconds; none before the first pose. */
   #shownMs: number | undefined;
+  /** The moment of the flight that is shown, in seconds. */
+  #timeS = 0;
 
   private constructor(
     renderer: WebGPURenderer,
@@ -97,6 +103,9 @@ export class FlightScene {
     this.#quality = quality;
     this.#size = size;
     this.#timer = timing ? PassTimer.attach(renderer) : undefined;
+    this.#stillness = new Stillness(
+      quality.edges === 'history' ? PICTURES.history : PICTURES.others,
+    );
     this.#shutter = { openS: daylight.camera.shutterS, readoutS };
     this.#renderer = renderer;
     this.#canvas = canvas;
@@ -139,6 +148,7 @@ export class FlightScene {
   /** Loads what the scene is drawn without at first: the photos of the ground. */
   async detail(): Promise<void> {
     await this.#outdoors.ground.detail();
+    this.#stillness.stir();
   }
 
   /** The camera in use. */
@@ -179,6 +189,7 @@ export class FlightScene {
     this.#vehicle = vehicle;
     this.#vehicle.group.visible = false;
     this.#outdoors.scene.add(vehicle.group);
+    this.#stillness.stir();
   }
 
   /** Puts what is around a flight of `shape` in the scene: obstacles, and what moves on its own. */
@@ -191,11 +202,13 @@ export class FlightScene {
     this.#rise = rise;
     this.#loose = buildLoose(shape, scenery, colors, this.#subject.groundM);
     scene.add(buildObstacles(scenery, colors), this.#loose.group);
+    this.#stillness.stir();
   }
 
   /** Has `hills` around a flight over even ground. */
   surround(hills: Landscape): void {
     this.#outdoors.ground.show(clearing(this.#rise, hills), true);
+    this.#stillness.stir();
   }
 
   /** Puts `group` in the scene: drawings that are no part of the world. */
@@ -240,12 +253,30 @@ export class FlightScene {
       this.#rig.step(moment);
     }
     this.#shownMs = timeMs;
+    this.#timeS = pose.timeS;
   }
 
-  /** Draws the scene, at the canvas's size now. */
-  draw(): void {
+  /**
+   * Draws the scene, at the canvas's size now, unless it would look as before: while a flight stands still, the
+   * graphics card can rest. `marks` are numbers that change when the drawings do that are no part of the world.
+   */
+  draw(marks: readonly number[]): void {
     this.#fit();
     const { view } = this.#rig;
+    const { width, height, clientHeight } = this.#canvas;
+    const seen = [...view.position.toArray(), ...view.attitude.toArray(), view.fovDeg, view.bend];
+    const isStill = this.#stillness.isStill([
+      this.#timeS,
+      width,
+      height,
+      clientHeight,
+      ...seen,
+      ...marks,
+    ]);
+    // What a picture takes can only be measured while there are pictures.
+    if (isStill && this.#timer === undefined) {
+      return;
+    }
     this.#camera.position.copy(view.position);
     this.#camera.quaternion.copy(view.attitude);
     this.#picture.render(view, (fovDeg) => {

@@ -9,6 +9,7 @@ import { PassTimes, partOf } from '../../src/quality/pass-times.ts';
 import { graphicsMs, isDrawingReport, meanOf } from '../../src/quality/report.ts';
 import type { DrawingReport } from '../../src/quality/report.ts';
 import { TIERS, qualityOf, tierCalled } from '../../src/quality/tiers.ts';
+import { Stillness } from '../../src/quality/stillness.ts';
 import { Unfinished, doneOf } from '../../src/quality/unfinished.ts';
 
 const REPORT: DrawingReport = {
@@ -173,5 +174,23 @@ void test('a lost graphics card, and one that says nothing, keep no picture wait
     silent.add();
     await new Promise(setImmediate);
     assert.deepEqual([lost.isFull, silent.isFull], [false, false]);
+  }
+});
+
+void test('a flight that stands still is drawn until it looks its best, and again when something changes', () => {
+  const stillness = new Stillness(3);
+  const drawn = (numbers: readonly number[], pictures: number): number =>
+    Array.from({ length: pictures }, () => stillness.isStill(numbers)).filter((still) => !still)
+      .length;
+  assert.equal(drawn([1, 2], 10), 3);
+  assert.equal(drawn([1, 2.5], 10), 3);
+  assert.equal(drawn([1, 2.5, 0], 10), 3);
+  // A number that is none is like itself, so that it does not keep the graphics card busy.
+  assert.equal(drawn([Number.NaN], 10), 3);
+  stillness.stir();
+  assert.equal(drawn([Number.NaN], 10), 3);
+  // A flight that goes on is drawn every time.
+  for (let moment = 0; moment < 10; moment += 1) {
+    assert.equal(stillness.isStill([moment]), false);
   }
 });

@@ -129,7 +129,7 @@ class Viewer {
       this.#show(this.#playback, timeMs);
     }
     this.#cockpit.frame(timeMs);
-    this.#scene.draw();
+    this.#scene.draw([this.#overlays.changes, this.#playback?.flownMs ?? 0]);
     const rate = this.#rate.frame(timeMs);
     this.#times?.frame(performance.now() - started, rate);
     if (rate !== undefined) {

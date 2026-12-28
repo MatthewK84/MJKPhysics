@@ -37,6 +37,10 @@ WebGPU takes as many pictures as it is given, so a page that draws faster than t
 the flight later and later. The viewer never has more than three pictures waiting: while the card catches up it
 draws nothing, and the frame rate shown is the card's.
 
+A flight that stands still is drawn until it looks its best, which takes 5 pictures, or 40 at the levels that smooth
+edges from the pictures before. Then the graphics card rests until something changes: the moment, the camera, the size
+of the page, the overlays or what has been loaded. With `?timing=on` it goes on, so that there is something to measure.
+
 `?size=1920x1080` draws a picture of that size, whatever the screen, and fits it into the page.
 
 ## The benchmark
@@ -61,6 +65,7 @@ Add `?graphics=webgl2` to its address to measure WebGL2 instead of WebGPU.
 | Another level shows the same flight | the same file, and `viewer/tests/unit/address.test.ts` |
 | The benchmark measures | the same file runs its first step |
 | Levels ask for more from one to the next, and times are added up correctly | `viewer/tests/unit/quality.test.ts` |
+| No more than three pictures wait for the graphics card | `viewer/tests/unit/quality.test.ts` |
+| A flight that stands still is drawn a few times, and again when something changes | the same file |
 
 CI has no graphics card, so it can't say how fast any level is.
-| No more than three pictures wait for the graphics card | `viewer/tests/unit/quality.test.ts` |
