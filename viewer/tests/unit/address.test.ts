@@ -43,9 +43,17 @@ void test('another scenario starts from its beginning with its own seed', () => 
 });
 
 void test('other weather is in the address, as a clock shows it', () => {
-  const there = addressWithWeather(`${DEMO}?scenario=hover&light=noon`, '17:45', 'mist');
-  assert.equal(there, `${DEMO}?scenario=hover&light=17:45&fog=mist`);
-  assert.deepEqual(readOptions(new URL(there).search).weather, { hour: 17.75, fog: 'mist' });
+  const there = addressWithWeather(`${DEMO}?scenario=hover&light=noon`, {
+    light: '17:45',
+    fog: 'mist',
+    clouds: 'broken',
+  });
+  assert.equal(there, `${DEMO}?scenario=hover&light=17:45&fog=mist&clouds=broken`);
+  assert.deepEqual(readOptions(new URL(there).search).weather, {
+    hour: 17.75,
+    fog: 'mist',
+    clouds: 'broken',
+  });
 });
 
 void test('another quality shows the same flight', () => {

@@ -320,8 +320,8 @@ function offerWeather(scene: FlightScene, overlays: Overlays, first: Weather): v
   offerWeathers(first, (weather) => {
     scene.weather(weather);
     overlays.expose(scene.exposure);
-    const { hour, fog } = weather;
-    history.replaceState(null, '', addressWithWeather(location.href, clock(hour), fog));
+    const shown = { ...weather, light: clock(weather.hour) };
+    history.replaceState(null, '', addressWithWeather(location.href, shown));
   });
 }
 

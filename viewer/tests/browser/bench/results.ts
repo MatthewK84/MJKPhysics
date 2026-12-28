@@ -248,3 +248,31 @@ export interface GustPassed {
   readonly beforeM: number;
   readonly lowestM: number;
 }
+
+/** How far a level's picture of clouds is from one with very many steps, on average. */
+export interface QuickPicture {
+  readonly tier: string;
+  /** In the share of what is behind that shows through. */
+  readonly left: number;
+  /** In light, against the mean of the picture. */
+  readonly light: number;
+}
+
+/** What `bench/clouds.ts` measured (#65). */
+export interface CloudView {
+  /** For each cover: the share of the sky that it hides, and the mean share of sunlight on the ground. */
+  readonly covers: readonly {
+    readonly name: string;
+    readonly covered: number;
+    readonly sunlight: number;
+  }[];
+  /** The share of places in shadow, or not, as the clouds toward the sun say. */
+  readonly shadowsAgree: number;
+  /** Dark, middling and bright parts of thick clouds, against a white sheet in the sun. */
+  readonly brightness: readonly number[];
+  /** The most that clouds change when they and the eye move together. */
+  readonly carried: number;
+  readonly quick: readonly QuickPicture[];
+  /** The least of the sky that shows through after the clouds are taken away again. */
+  readonly cleared: number;
+}

@@ -9,7 +9,7 @@ void test('an empty address flies the square in the afternoon', () => {
     scenario: 'square',
     seed: undefined,
     forceWebGl2: false,
-    weather: { hour: 15.5, fog: 'none' },
+    weather: { hour: 15.5, fog: 'none', clouds: 'few' },
     pauseAtS: undefined,
     shutterS: undefined,
     readoutS: 0,
@@ -26,13 +26,13 @@ void test('an empty address flies the square in the afternoon', () => {
 void test('every option is read', () => {
   assert.deepEqual(
     readOptions(
-      '?scenario=hover&seed=7&graphics=webgl2&light=6:15&fog=mist&at=12.5&shutter=500&readout=16&camera=fpv&tilt=-5&lens=fisheye&instruments=off&quality=low&timing=on&size=1920x1080',
+      '?scenario=hover&seed=7&graphics=webgl2&light=6:15&fog=mist&clouds=scattered&at=12.5&shutter=500&readout=16&camera=fpv&tilt=-5&lens=fisheye&instruments=off&quality=low&timing=on&size=1920x1080',
     ),
     {
       scenario: 'hover',
       seed: 7n,
       forceWebGl2: true,
-      weather: { hour: 6.25, fog: 'mist' },
+      weather: { hour: 6.25, fog: 'mist', clouds: 'scattered' },
       pauseAtS: 12.5,
       shutterS: 1 / 500,
       readoutS: 0.016,

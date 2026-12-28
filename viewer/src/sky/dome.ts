@@ -103,19 +103,24 @@ export class SkyDome {
     return this.#light.texture;
   }
 
-  /** The sky to look at, with the sun's disk, behind `fog`. */
-  build(fog: FogLight): Mesh {
+  /** The sky to look at, with the sun's disk, behind `clouds` if there may be any, and `fog`. */
+  build(fog: FogLight, clouds?: Node<'vec4'>): Mesh {
     const away = normalize(positionWorld.sub(cameraPosition));
     const angle = acos(min(dot(away, vec3(this.#sun)), 1));
     const disk = smoothstep(SUN_RAD + SUN_EDGE_RAD, SUN_RAD - SUN_EDGE_RAD, angle);
     const clear = mix(this.#toward(away), vec3(BRIGHTEST), disk);
+    const behind = clouds === undefined ? clear : clear.mul(clouds.w).add(clouds.xyz);
     const left = exp(fog.above(cameraPosition.y, away.y).negate());
-    return this.#mesh(mix(fog.toward(away), clear, left));
+    return this.#mesh(mix(fog.toward(away), behind, left));
   }
 
   /** The horizon's color behind what is drawn: what distant ground fades to. */
   get haze(): Node<'vec3'> {
-    const away = positionWorld.sub(cameraPosition);
+    return this.hazeToward(positionWorld.sub(cameraPosition));
+  }
+
+  /** The color of the horizon under a direction, or above it. */
+  hazeToward(away: Node<'vec3'>): Node<'vec3'> {
     return this.#toward(normalize(vec3(away.x, 0, away.z)));
   }
 

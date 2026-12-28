@@ -66,7 +66,7 @@ async function run(): Promise<GraphicsPicture> {
   // The light itself, not what a screen would need.
   Object.assign(renderer, { toneMapping: NoToneMapping, outputColorSpace: LinearSRGBColorSpace });
   const outdoors = new Outdoors(renderer, quality);
-  outdoors.show({ hour: 12, fog: 'none' });
+  outdoors.show({ hour: 12, fog: 'none', clouds: 'none' });
   const { scene, ground } = outdoors;
   const engine = await loadEngine();
   const files = builtInFiles();

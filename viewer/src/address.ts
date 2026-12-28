@@ -52,10 +52,14 @@ export function addressWithQuality(href: string, tier: string): string {
   });
 }
 
-/** The address of the same flight, in the light of the time of day `light` and the fog called `fog`. */
-export function addressWithWeather(href: string, light: string, fog: string): string {
+/** The address of the same flight, in the light of the time of day `light`, with this `fog` and these `clouds`. */
+export function addressWithWeather(
+  href: string,
+  { light, fog, clouds }: Readonly<Record<'light' | 'fog' | 'clouds', string>>,
+): string {
   return changed(href, (values) => {
     values.set('light', light);
     values.set('fog', fog);
+    values.set('clouds', clouds);
   });
 }

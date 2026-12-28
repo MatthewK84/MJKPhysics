@@ -47,7 +47,7 @@ async function lightAt(bench: Bench, distanceM: number): Promise<readonly number
 
 async function measure(bench: Bench, one: AirCase): Promise<AirLight> {
   const { hour, fog, eyeM, azimuthDeg, distancesM } = one;
-  bench.outdoors.show({ hour, fog });
+  bench.outdoors.show({ hour, fog, clouds: 'none' });
   bench.camera.position.set(0, eyeM, 0);
   bench.camera.rotation.set(0, (-azimuthDeg * Math.PI) / 180, 0);
   const lights: (readonly number[])[] = [];

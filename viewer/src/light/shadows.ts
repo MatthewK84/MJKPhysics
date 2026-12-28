@@ -1,6 +1,7 @@
 /** The sun as a lamp whose shadows are sharp nearby and reach as far as the quality has them. */
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
-import { Color, DirectionalLight, Node } from 'three/webgpu';
+import { positionWorld, renderGroup, uniform, vec3 } from 'three/tsl';
+import { Color, DirectionalLight, Node, Vector3 } from 'three/webgpu';
 
 import type { RenderVector } from '../frames.ts';
 import type { Quality } from '../quality/tiers.ts';
@@ -23,6 +24,8 @@ export interface Sunlight {
   readonly lamp: DirectionalLight;
   /** Has it shine from the direction `sun`, casting `sunKlx` on what faces it. */
   readonly shine: (sun: RenderVector, sunKlx: Rgb) => void;
+  /** Has only a share of its light come through to a place, as clouds do. */
+  readonly shade: (shareAt: (place: Node<'vec3'>) => Node<'float'>) => void;
   /** Fits the shadow maps to the camera again. Call it when the camera's shape changes. */
   readonly refit: () => void;
 }
@@ -60,8 +63,19 @@ export function buildSunlight({
   });
   cascades.fade = true;
   lamp.shadow.shadowNode = asNode(cascades);
+  // What three.js would work out from the lamp. It has to be in this group: three.js leaves the numbers of its
+  // usual one as they are for things that have not changed themselves.
+  const light = uniform(new Vector3())
+    .setGroup(renderGroup)
+    .onRenderUpdate(() => {
+      const { r, g, b } = lamp.color;
+      return new Vector3(r, g, b).multiplyScalar(lamp.intensity);
+    });
   return {
     lamp,
+    shade: (shareAt): void => {
+      Object.assign(lamp, { colorNode: vec3(light).mul(shareAt(positionWorld)) });
+    },
     shine: (sun, sunKlx): void => {
       const klx = luminance(sunKlx);
       lamp.position.set(...sun);

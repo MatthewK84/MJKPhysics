@@ -311,8 +311,8 @@ type Answer =
 
 /** Shows another time of day first, so that what is measured has been changed once. */
 function showWeathers(renderer: WebGPURenderer, outdoors: Outdoors, hour: number): void {
-  outdoors.show({ hour: 9, fog: 'fog' });
-  const settings = outdoors.show({ hour, fog: 'none' });
+  outdoors.show({ hour: 9, fog: 'fog', clouds: 'none' });
+  const settings = outdoors.show({ hour, fog: 'none', clouds: 'none' });
   Object.assign(renderer, { toneMappingExposure: exposureOf(settings) });
 }
 

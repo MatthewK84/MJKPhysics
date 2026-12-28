@@ -88,7 +88,8 @@ The page works all of this out once as it starts, in tables: sunlight and its la
 height, then the sky for 64 × 48 directions. So WebGPU and WebGL2 draw the same sky. The sun's lamp has
 the sunlight's strength and color, and a picture of the sky above sunlit concrete lights everything else.
 
-The sky is that seen from the ground, also for a camera high up.
+The sky is that seen from the ground, also for a camera high up. [Clouds](clouds.md) are drawn over it, and take
+their sunlight from it.
 
 ### Against the standard sky
 
