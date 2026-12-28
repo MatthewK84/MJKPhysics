@@ -41,6 +41,7 @@ import { qualityOf } from './quality/tiers.ts';
 import { FlightScene } from './scene.ts';
 import type { SceneryShape } from './scenery/shape.ts';
 import { SilenceMeter } from './silence.ts';
+import { Sound } from './sound/sound.ts';
 import { Strip } from './strip.ts';
 import { TimeControls } from './time/controls.ts';
 import { airframeColors, sceneryColors } from './tokens.ts';
@@ -69,6 +70,7 @@ class Viewer {
   readonly #times: DrawingTimes | undefined;
   readonly #rate = new FrameRateMeter();
   readonly #silence = new SilenceMeter();
+  readonly #sound = new Sound();
   #worker: Worker | undefined;
   /** None until the worker says what flies. */
   #playback: Playback | undefined;
@@ -161,6 +163,7 @@ class Viewer {
     if (pose !== undefined) {
       const { flownMs, lengthMs } = playback;
       this.#scene.show(pose, timeMs, (timeS) => playback.poseAt(1000 * timeS));
+      this.#sound.frame({ pose, ear: this.#scene.ear, rate: playback.speed });
       this.#strip.showTime(pose.timeS);
       this.#time.showMoment({ timeMs: flightMs, flownMs, lengthMs });
       const { history } = playback;
@@ -245,6 +248,7 @@ class Viewer {
     const { slots } = this.#playback.history;
     this.#overlays.begin(airframe, { fields, slots, loading: message.loading });
     this.#cockpit.flying(!hasWings(airframe));
+    this.#sound.begin(airframe);
     this.#tell({ kind: 'speed', speed: this.#time.speed });
     this.#place(airframe, scenery).catch((error: unknown) => {
       this.stop(error instanceof Error ? error.message : String(error));

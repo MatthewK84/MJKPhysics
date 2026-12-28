@@ -14,6 +14,7 @@ import { CameraRig } from './cameras/rig.ts';
 import { NO_STEERING } from './cameras/view.ts';
 import type { Subject, View } from './cameras/view.ts';
 import { toRenderAttitude, toRenderPosition } from './frames.ts';
+import type { NedVector } from './frames.ts';
 import type { Pose } from './interpolate.ts';
 import { exposure, withAperture, withShutter } from './light/camera.ts';
 import type { CameraSettings, Shutter } from './light/camera.ts';
@@ -252,6 +253,12 @@ export class FlightScene {
   /** Puts `group` in the scene: drawings that are no part of the world. */
   annotate(group: Group): void {
     this.#outdoors.scene.add(group);
+  }
+
+  /** Where the camera is, in the engine's axes. */
+  get ear(): NedVector {
+    const { x, y, z } = this.#rig.view.position;
+    return [-z, x, -y];
   }
 
   /** The height of a point of the page, 1 m in front of the middle of the camera's lens. */
