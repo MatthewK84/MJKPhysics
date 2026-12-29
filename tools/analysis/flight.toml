@@ -1,0 +1,25 @@
+# The flight that the example notebook looks at: an X500 with its sensors running takes off, holds a
+# point through a push to the east, and lands.
+#
+#   mjk run tools/analysis/flight.toml --log run.json
+schema_version = 1
+kind = "scenario"
+name = "analysis-flight"
+airframe = "../../airframes/holybro-x500-v2.toml"
+rotor_model = "coefficients"
+duration_s = 28.0
+start_m = [0.0, 0.0, 0.0]
+cruise_m_s = 1.0
+sensors = true
+
+[[mission]]
+takeoff = { altitude_m = 4.0 }
+
+[[mission]]
+hold = { duration_s = 10.0 }
+
+[[mission]]
+land = {}
+
+[[events]]
+push = { time_s = 10.0, velocity_m_s = [0.0, 1.0, 0.0] }

@@ -59,6 +59,18 @@ jobs:
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo test --workspace --locked
+      - uses: taiki-e/install-action@893d6ee8d714b6c7dfe2bcd94e5759e9a7958a7e # v2.90.10
+        with:
+          tool: uv@0.11.30
+      - name: The example analysis of a flight (tools/analysis)
+        run: |
+          cargo run --locked --bin mjk -- run tools/analysis/flight.toml --log tools/analysis/run.json
+          cargo run --locked --bin mjk -- export tools/analysis/run.json tools/analysis/run.mcap
+          cd tools/analysis
+          uv run --locked ruff check
+          uv run --locked ruff format --check
+          uv run --locked mypy .
+          uv run --locked jupyter execute flight.ipynb
 
   layering:
     name: Crate layering

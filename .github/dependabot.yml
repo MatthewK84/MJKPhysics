@@ -31,6 +31,20 @@ updates:
     commit-message:
       prefix: deps
 
+  - package-ecosystem: uv
+    directory: /tools/analysis
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 14
+    open-pull-requests-limit: 5
+    groups:
+      python:
+        patterns: ["*"]
+    commit-message:
+      prefix: deps
+
   - package-ecosystem: npm
     directory: /viewer
     # Node's type definitions follow the Node major the project runs on (22, as in CI and
