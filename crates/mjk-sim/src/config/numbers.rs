@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 
 use mjk_core::{EngineError, FieldPath};
+use mjk_math::{Body, Vec3};
 
 use super::parameter::{Parameter, Resolver};
 use super::units::Quantity;
@@ -60,6 +61,19 @@ impl<'r, 'd> Fields<'r, 'd> {
             return self.si(name, quantity);
         }
         Ok(absent)
+    }
+
+    /// The vector of the fields `name_x`, `name_y` and `name_z` in SI units, each zero if absent.
+    pub(super) fn vector(
+        &mut self,
+        name: &str,
+        quantity: Quantity,
+    ) -> Result<Vec3<Body>, EngineError> {
+        let mut own = [0.0; 3];
+        for (value, axis) in own.iter_mut().zip(["x", "y", "z"]) {
+            *value = self.or(&format!("{name}_{axis}"), quantity, 0.0)?;
+        }
+        Ok(Vec3::from_array(own))
     }
 
     /// The field `name`, a whole number of times a second up to the physics rate.

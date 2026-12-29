@@ -2,7 +2,7 @@
 //! high as their material allows ([#57](https://github.com/MatthewK84/MJKPhysics/issues/57)).
 
 use mjk_contact::{
-    BodyId, ContactWorld, Fixture, HeightField, Material, Shape, SolveReport, Spring,
+    BodyId, ContactWorld, Fixture, HeightField, Material, Ray, Shape, SolveReport, Spring,
 };
 use mjk_dynamics::RigidBodyState;
 use mjk_dynamics::mass::MassProperties;
@@ -754,5 +754,48 @@ fn a_scene_has_the_fingerprint_of_its_memory() -> Result<(), Failure> {
     assert_eq!(after, fingerprint(&mut same, 1));
     // The heavy box has been still for as long, on greater impulses.
     assert_ne!(after, fingerprint(&mut heavy, 1));
+    Ok(())
+}
+
+/// How far down the first thing under `place_m` is, within `length_m`.
+fn down_m(world: &ContactWorld, place_m: [f64; 3], length_m: f64) -> Option<f64> {
+    let hit = world.ray_cast(&Ray {
+        origin_m: Vec3::from_array(place_m),
+        direction: Vec3::new(0.0, 0.0, 1.0),
+        length_m,
+    })?;
+    assert!((hit.normal.z + 1.0).abs() < 1e-12, "{hit:?}");
+    Some(hit.distance_m)
+}
+
+#[test]
+fn a_ray_meets_the_nearest_thing_that_does_not_move() -> Result<(), Failure> {
+    // Boxes on boxes, the lowest first and last, whichever way the tree has them.
+    for heights in [[1.0, 2.0, 3.0], [3.0, 2.0, 1.0], [2.0, 3.0, 1.0]] {
+        let mut world = ContactWorld::new();
+        for height in heights {
+            let shape = Shape::cuboid([1.0, 1.0, 0.5])?;
+            let place = (Vec3::new(0.0, 0.0, 0.5 - height), Rotation::identity());
+            world.add_fixed(shape, place, material(0.5, 0.0));
+        }
+        let flat = (Vec3::zero(), Rotation::identity());
+        world.add_fixed(Shape::HalfSpace, flat, material(0.5, 0.0));
+        // A body in the way does not stop it.
+        let shapes = [(centered(Shape::sphere(0.1)?), material(0.5, 0.0))];
+        let ball = world.add_body(&block(1.0, [0.1; 3])?, &shapes)?;
+        let there = RigidBodyState::at_rest(Vec3::new(0.0, 0.0, -4.0), Rotation::identity());
+        world.place(ball, &there, &there);
+        let near = |found: Option<f64>, expected: f64| {
+            assert!(
+                found.is_some_and(|own| (own - expected).abs() < 1e-12),
+                "{found:?}"
+            );
+        };
+        near(down_m(&world, [0.0, 0.0, -5.0], 10.0), 2.0);
+        near(down_m(&world, [3.0, 0.0, -5.0], 10.0), 5.0);
+        assert_eq!(down_m(&world, [0.0, 0.0, -5.0], 1.9), None);
+        assert_eq!(down_m(&world, [3.0, 0.0, -5.0], 4.9), None);
+    }
+    assert_eq!(down_m(&ContactWorld::new(), [0.0, 0.0, -5.0], 10.0), None);
     Ok(())
 }

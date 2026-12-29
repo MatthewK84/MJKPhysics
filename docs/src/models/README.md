@@ -44,6 +44,6 @@ planned pages so IDs never collide.
 | Crashes | `CRA` | [#60](https://github.com/MatthewK84/MJKPhysics/issues/60), [page](crash.md) |
 | Where rotors and wings carry their load | `LOAD` | [#68](https://github.com/MatthewK84/MJKPhysics/issues/68), [page](loading.md) |
 | Inertial sensors | `IMU` | [#72](https://github.com/MatthewK84/MJKPhysics/issues/72), [page](inertial-sensors.md) |
-| Satellite navigation, barometer and airspeed | `SNS` | [#73](https://github.com/MatthewK84/MJKPhysics/issues/73), [page](navigation-sensors.md) |
+| Navigation sensors: satellites, air, magnetic field and range | `SNS` | [#73](https://github.com/MatthewK84/MJKPhysics/issues/73), [page](navigation-sensors.md) |
 
 A new model reserves its prefix here in the same pull request that adds its page.

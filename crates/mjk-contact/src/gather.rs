@@ -3,7 +3,8 @@
 use mjk_math::{Body, Vec3, larger};
 
 use crate::body::Mover;
-use crate::bounds::Bounds;
+use crate::bounds::{Bounds, Ray};
+use crate::cast::{Hit, ray_cast};
 use crate::distance::Placed;
 use crate::fixed_tree::FixedTree;
 use crate::fixture::Fixture;
@@ -319,6 +320,26 @@ impl Colliders {
         };
         self.grounds.iter().for_each(|other| touch(*other));
         self.obstacles.near(&near, touch);
+    }
+
+    /// What `ray` meets first of all that does not move.
+    pub fn ray_cast(&self, ray: &Ray) -> Option<Hit> {
+        let mut first: Option<Hit> = None;
+        // What is left of the ray up to the nearest hit so far.
+        let mut left = *ray;
+        let mut meet = |number: usize| {
+            let met = self.fixed.get(number).and_then(|own| match &own.surface {
+                Surface::Shape(shape) => ray_cast(&left, &on_the_world(shape)),
+                Surface::Ground(ground) => ground.ray_cast(&left),
+            });
+            if let Some(hit) = met {
+                left.length_m = hit.distance_m;
+                first = Some(hit);
+            }
+        };
+        self.grounds.iter().for_each(|number| meet(*number));
+        self.obstacles.along(ray, meet);
+        first
     }
 
     /// The points between two moving colliders of different bodies.

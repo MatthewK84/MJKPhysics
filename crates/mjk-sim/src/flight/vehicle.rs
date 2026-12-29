@@ -736,6 +736,8 @@ impl<const N: usize> Model for Flight<N> {
                 air: self.plant.air(),
                 through_air_w: self.plant.through_air_w(y.body.velocity),
                 speeds_rad_s: &speeds,
+                current_a: self.plant.bus(y).current_a,
+                contacts: self.contacts.as_ref(),
             });
         }
     }

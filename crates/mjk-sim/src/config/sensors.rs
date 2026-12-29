@@ -11,8 +11,12 @@ use mjk_sensors::SensorError;
 use mjk_sensors::air::{AirspeedData, BarometerData};
 use mjk_sensors::gnss::GnssData;
 use mjk_sensors::inertial::{ImuData, TriadData};
+use mjk_sensors::magnetic::MagnetometerData;
 use mjk_sensors::noise::NoiseData;
+use mjk_sensors::rangefinder::RangefinderData;
 use serde::{Deserialize, Serialize};
+
+use navigation::{airspeed, barometer, gnss, magnetometer, rangefinder};
 
 use super::numbers::{Fields, Numbers};
 use super::parameter::{Parameter, Resolver};
@@ -38,6 +42,10 @@ pub struct SensorsConfig {
     pub barometer: Option<Numbers>,
     /// The airspeed sensor, if there is one.
     pub airspeed: Option<Numbers>,
+    /// The magnetometer, if there is one.
+    pub magnetometer: Option<Numbers>,
+    /// The rangefinder, if there is one.
+    pub rangefinder: Option<Numbers>,
 }
 
 /// The sensors of an airframe, in SI units.
@@ -52,6 +60,10 @@ pub struct Sensors {
     pub barometer: Option<BarometerData>,
     /// The airspeed sensor, if there is one.
     pub airspeed: Option<AirspeedData>,
+    /// The magnetometer, if there is one.
+    pub magnetometer: Option<MagnetometerData>,
+    /// The rangefinder, if there is one.
+    pub rangefinder: Option<RangefinderData>,
 }
 
 /// The numbers of an accelerometer or a gyro. The noise is given as what a plot of the Allan
@@ -100,6 +112,16 @@ fn refused(resolver: &Resolver<'_>, path: &FieldPath, error: &SensorError) -> En
     resolver.error(path.key(&field).key("value"), error.to_string())
 }
 
+/// What `read` makes of the table of a sensor, if there is one.
+fn found<'d, T>(
+    numbers: Option<&Numbers>,
+    (resolver, path): (&mut Resolver<'d>, &FieldPath),
+    read: impl FnOnce(&Numbers, &mut Resolver<'d>, &FieldPath) -> Result<T, EngineError>,
+) -> Result<Option<T>, EngineError> {
+    let made = numbers.map(|own| read(own, resolver, path));
+    made.transpose()
+}
+
 impl SensorsConfig {
     /// The sensors in SI units.
     ///
@@ -116,23 +138,33 @@ impl SensorsConfig {
         let first = path.key("accelerometer");
         let accelerometer = triad(&self.accelerometer, resolver, &first, ACCELERATION_M_S2)?;
         let gyro = triad(&self.gyro, resolver, &path.key("gyro"), ANGULAR_RATE_RAD_S)?;
-        let gnss = self.gnss.as_ref();
-        let gnss = gnss.map(|own| navigation::gnss(own, resolver, &path.key("gnss")));
-        let barometer = self.barometer.as_ref();
-        let barometer =
-            barometer.map(|own| navigation::barometer(own, resolver, &path.key("barometer")));
-        let airspeed = self.airspeed.as_ref();
-        let airspeed =
-            airspeed.map(|own| navigation::airspeed(own, resolver, &path.key("airspeed")));
         Ok(Sensors {
             imu: ImuData {
                 accelerometer,
                 gyro,
                 offset_m: Vec3::from_array(position_m),
             },
-            gnss: gnss.transpose()?,
-            barometer: barometer.transpose()?,
-            airspeed: airspeed.transpose()?,
+            gnss: found(self.gnss.as_ref(), (resolver, &path.key("gnss")), gnss)?,
+            barometer: found(
+                self.barometer.as_ref(),
+                (resolver, &path.key("barometer")),
+                barometer,
+            )?,
+            airspeed: found(
+                self.airspeed.as_ref(),
+                (resolver, &path.key("airspeed")),
+                airspeed,
+            )?,
+            magnetometer: found(
+                self.magnetometer.as_ref(),
+                (resolver, &path.key("magnetometer")),
+                magnetometer,
+            )?,
+            rangefinder: found(
+                self.rangefinder.as_ref(),
+                (resolver, &path.key("rangefinder")),
+                rangefinder,
+            )?,
         })
     }
 }

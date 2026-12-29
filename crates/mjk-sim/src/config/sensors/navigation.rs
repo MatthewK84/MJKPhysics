@@ -1,15 +1,20 @@
-//! The `[sensors.gnss]`, `[sensors.barometer]` and `[sensors.airspeed]` tables of an airframe
+//! The tables of an airframe for the sensors beside the inertial ones
 //! ([#73](https://github.com/MatthewK84/MJKPhysics/issues/73)).
 
 use mjk_core::{EngineError, FieldPath};
 use mjk_sensors::air::{AirspeedData, BarometerData};
 use mjk_sensors::gauge::GaugeData;
 use mjk_sensors::gnss::GnssData;
+use mjk_sensors::magnetic::MagnetometerData;
+use mjk_sensors::rangefinder::RangefinderData;
 
 use super::refused;
 use crate::config::numbers::{Fields, Numbers};
 use crate::config::parameter::Resolver;
-use crate::config::units::quantities::{LENGTH_M, PRESSURE_PA, PURE, SPEED_M_S, TIME_S};
+use crate::config::units::Quantity;
+use crate::config::units::quantities::{
+    LENGTH_M, MAGNETIC_T, MAGNETIC_T_A, PRESSURE_PA, PURE, SPEED_M_S, TIME_S,
+};
 use crate::validation::determinism::PHYSICS_HZ;
 
 /// The numbers of a satellite navigation receiver. The last two may be left out.
@@ -47,6 +52,35 @@ const AIRSPEED: [&str; 8] = [
     "position_error",
 ];
 
+/// The numbers of a magnetometer. The last three may be left out.
+const MAGNETOMETER: [&str; 10] = [
+    "rate",
+    "noise",
+    "drift",
+    "hard_iron",
+    "soft_iron",
+    "range",
+    "resolution",
+    "current_effect_x",
+    "current_effect_y",
+    "current_effect_z",
+];
+
+/// The numbers of a rangefinder. The last three may be left out.
+const RANGEFINDER: [&str; 11] = [
+    "rate",
+    "noise",
+    "drift",
+    "turn_on_bias",
+    "scale_error",
+    "resolution",
+    "shortest_range",
+    "longest_range",
+    "position_x",
+    "position_y",
+    "position_z",
+];
+
 /// The satellite navigation receiver in SI units.
 pub(super) fn gnss(
     numbers: &Numbers,
@@ -78,7 +112,7 @@ pub(super) fn barometer(
 ) -> Result<BarometerData, EngineError> {
     let mut own = Fields::of(numbers, resolver, path, &BAROMETER)?;
     let data = BarometerData {
-        gauge: gauge(&mut own)?,
+        gauge: gauge(&mut own, PRESSURE_PA)?,
         airflow_error: own.or("airflow_error", PURE, 0.0)?,
         downwash_error: own.or("downwash_error", PURE, 0.0)?,
     };
@@ -97,7 +131,7 @@ pub(super) fn airspeed(
     let data = AirspeedData {
         gauge: GaugeData {
             scale_error: own.si("scale_error", PURE)?,
-            ..gauge(&mut own)?
+            ..gauge(&mut own, PRESSURE_PA)?
         },
         range_pa: own.si("range", PRESSURE_PA)?,
         position_error: own.or("position_error", PURE, 0.0)?,
@@ -107,14 +141,58 @@ pub(super) fn airspeed(
     Ok(data)
 }
 
-/// The errors that the barometer and the airspeed sensor have in common, without a scale error.
-fn gauge(own: &mut Fields<'_, '_>) -> Result<GaugeData, EngineError> {
+/// The magnetometer in SI units.
+pub(super) fn magnetometer(
+    numbers: &Numbers,
+    resolver: &mut Resolver<'_>,
+    path: &FieldPath,
+) -> Result<MagnetometerData, EngineError> {
+    let mut own = Fields::of(numbers, resolver, path, &MAGNETOMETER)?;
+    let data = MagnetometerData {
+        rate_hz: own.rate_hz("rate")?,
+        noise_t: own.si("noise", MAGNETIC_T)?,
+        drift_t: own.si("drift", MAGNETIC_T)?,
+        hard_iron_t: own.si("hard_iron", MAGNETIC_T)?,
+        soft_iron: own.si("soft_iron", PURE)?,
+        current_effect_t_a: own.vector("current_effect", MAGNETIC_T_A)?,
+        range_t: own.si("range", MAGNETIC_T)?,
+        resolution_t: own.si("resolution", MAGNETIC_T)?,
+    };
+    data.check(PHYSICS_HZ)
+        .map_err(|error| refused(resolver, path, &error))?;
+    Ok(data)
+}
+
+/// The rangefinder in SI units.
+pub(super) fn rangefinder(
+    numbers: &Numbers,
+    resolver: &mut Resolver<'_>,
+    path: &FieldPath,
+) -> Result<RangefinderData, EngineError> {
+    let mut own = Fields::of(numbers, resolver, path, &RANGEFINDER)?;
+    let data = RangefinderData {
+        gauge: GaugeData {
+            scale_error: own.si("scale_error", PURE)?,
+            ..gauge(&mut own, LENGTH_M)?
+        },
+        least_m: own.si("shortest_range", LENGTH_M)?,
+        most_m: own.si("longest_range", LENGTH_M)?,
+        offset_m: own.vector("position", LENGTH_M)?,
+    };
+    data.check(PHYSICS_HZ)
+        .map_err(|error| refused(resolver, path, &error))?;
+    Ok(data)
+}
+
+/// The errors that the sensors of one number have in common, whose unit is that of `quantity`,
+/// without a scale error.
+fn gauge(own: &mut Fields<'_, '_>, quantity: Quantity) -> Result<GaugeData, EngineError> {
     Ok(GaugeData {
         rate_hz: own.rate_hz("rate")?,
-        noise: own.si("noise", PRESSURE_PA)?,
-        drift: own.si("drift", PRESSURE_PA)?,
-        turn_on_bias: own.si("turn_on_bias", PRESSURE_PA)?,
+        noise: own.si("noise", quantity)?,
+        drift: own.si("drift", quantity)?,
+        turn_on_bias: own.si("turn_on_bias", quantity)?,
         scale_error: 0.0,
-        resolution: own.si("resolution", PRESSURE_PA)?,
+        resolution: own.si("resolution", quantity)?,
     })
 }

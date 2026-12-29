@@ -10,7 +10,7 @@
 use std::fmt;
 
 use mjk_contact::{
-    BodyId, ContactWorld, Fixture, Material, Placed, SceneError, Shape, SolveReport, Touch,
+    BodyId, ContactWorld, Fixture, Material, Placed, Ray, SceneError, Shape, SolveReport, Touch,
     distance,
 };
 use mjk_dynamics::{RigidBodyCoordinates, RigidBodyState};
@@ -304,6 +304,12 @@ impl Contacts {
     #[must_use]
     pub const fn has_ground(&self) -> bool {
         self.ground.is_some()
+    }
+
+    /// How far along `ray` the ground or an obstacle is, m; none if nothing is that near.
+    #[must_use]
+    pub fn distance_m(&self, ray: &Ray) -> Option<f64> {
+        self.world.ray_cast(ray).map(|hit| hit.distance_m)
     }
 
     /// The load that hangs from the aircraft, if one does.

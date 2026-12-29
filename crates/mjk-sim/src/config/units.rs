@@ -101,6 +101,7 @@ const ENERGY: Dimension = Dimension([2, 1, -2, 0, 0]);
 const IMPULSE: Dimension = Dimension([1, 1, -1, 0, 0]);
 const POWER: Dimension = Dimension([2, 1, -3, 0, 0]);
 const VOLTAGE: Dimension = Dimension([2, 1, -3, -1, 0]);
+const MAGNETIC: Dimension = Dimension([0, 1, -2, -1, 0]);
 const RESISTANCE: Dimension = Dimension([2, 1, -3, -2, 0]);
 const CHARGE: Dimension = Dimension([0, 0, 1, 1, 0]);
 const CAPACITANCE: Dimension = Dimension([-2, -1, 4, 2, 0]);
@@ -130,7 +131,7 @@ const G0: f64 = 9.806_65;
 
 /// Every known symbol. Each factor is the symbol's definition; the international inch and pound
 /// and the standard gravity behind the gram-force are exact by definition.
-pub const SYMBOLS: [Symbol; 40] = [
+pub const SYMBOLS: [Symbol; 44] = [
     symbol("1", 1.0, Dimension::NONE),
     symbol("m", 1.0, LENGTH),
     symbol("cm", 1e-2, LENGTH),
@@ -165,6 +166,10 @@ pub const SYMBOLS: [Symbol; 40] = [
     symbol("W", 1.0, POWER),
     symbol("V", 1.0, VOLTAGE),
     symbol("mV", 1e-3, VOLTAGE),
+    symbol("T", 1.0, MAGNETIC),
+    symbol("uT", 1e-6, MAGNETIC),
+    symbol("µT", 1e-6, MAGNETIC),
+    symbol("nT", 1e-9, MAGNETIC),
     symbol("ohm", 1.0, RESISTANCE),
     symbol("mohm", 1e-3, RESISTANCE),
     symbol("Ω", 1.0, RESISTANCE),
@@ -321,7 +326,7 @@ const fn quantity(
 pub mod quantities {
     use super::{
         ANGLE, ANGULAR_RATE, CAPACITANCE, CHARGE, CURRENT, Dimension, ENERGY, FORCE, FREQUENCY,
-        IMPULSE, LENGTH, MASS, PRESSURE, Quantity, RESISTANCE, TIME, VOLTAGE, quantity,
+        IMPULSE, LENGTH, MAGNETIC, MASS, PRESSURE, Quantity, RESISTANCE, TIME, VOLTAGE, quantity,
     };
 
     /// Mass, kg.
@@ -380,6 +385,15 @@ pub mod quantities {
         quantity("an imbalance", MASS.times(LENGTH), "kg·m", "g mm");
     /// Pressure, Pa.
     pub const PRESSURE_PA: Quantity = quantity("a pressure", PRESSURE, "Pa", "Pa or mbar");
+    /// Magnetic field, T.
+    pub const MAGNETIC_T: Quantity = quantity("a magnetic field", MAGNETIC, "T", "uT or nT");
+    /// Magnetic field by a current, T/A.
+    pub const MAGNETIC_T_A: Quantity = quantity(
+        "a magnetic field by a current",
+        MAGNETIC.times(CURRENT.power(-1)),
+        "T/A",
+        "uT/A",
+    );
     /// Angle, rad.
     pub const ANGLE_RAD: Quantity = quantity("an angle", ANGLE, "rad", "deg or rad");
     /// Angular rate, rad/s.

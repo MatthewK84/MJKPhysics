@@ -88,6 +88,7 @@ Only these symbols are known. There is no general prefix rule, so `min` is alway
 | Angular rate, frequency | `rpm`; `Hz` |
 | Force | `N`, `gf`, `kgf`, `lbf` |
 | Pressure | `Pa`, `mbar` |
+| Magnetic field | `T`, `uT` or `µT`, `nT` |
 | Energy, power | `J`; `W` |
 | Voltage | `V`, `mV` |
 | Resistance | `ohm` or `Ω`, `mohm` |
@@ -438,7 +439,7 @@ table. Both tables in it are optional: without the first, the propellers touch n
 
 `[sensors]` is what the vehicle carries: an accelerometer and a gyro
 ([#72](https://github.com/MatthewK84/MJKPhysics/issues/72)), and if it has them a satellite navigation
-receiver, a barometer and an airspeed sensor
+receiver, a barometer, an airspeed sensor, a magnetometer and a rangefinder
 ([#73](https://github.com/MatthewK84/MJKPhysics/issues/73)). It needs `schema_version = 2`. The sensors run only in a
 [scenario](scenarios.md) with `sensors = true`, and never change a flight.
 
@@ -460,19 +461,28 @@ receiver, a barometer and an airspeed sensor
 | | **`correlation_time`** | time | How long the position error remembers. Positive. |
 | | **`velocity_error`** | speed | Standard deviation of the velocity error along each axis. Not negative. |
 | | `dropout_share`, `dropout_length` | pure number, time | The share of the time without a fix, from 0 to 0.5, 0 if absent; and how long that lasts on average, at least one fix. |
-| `[sensors.barometer]` and `[sensors.airspeed]` | **`rate`** | frequency | Readings a second: a whole number that divides 1000. |
-| | **`noise`** | pressure | Standard deviation of a reading's own error. Not negative. |
-| | **`drift`** | pressure | Standard deviation of how far the bias walks in 1 s. Not negative. |
-| | **`turn_on_bias`** | pressure | Standard deviation of the bias drawn at each start. Not negative. |
-| | **`resolution`** | pressure | The step between two readings; 0 for none. |
+| `[sensors.barometer]`, `[sensors.airspeed]` and `[sensors.rangefinder]` | **`rate`** | frequency | Readings a second: a whole number that divides 1000. |
+| | **`noise`** | pressure, length | Standard deviation of a reading's own error. Not negative. |
+| | **`drift`** | pressure, length | Standard deviation of how far the bias walks in 1 s. Not negative. |
+| | **`turn_on_bias`** | pressure, length | Standard deviation of the bias drawn at each start. Not negative. |
+| | **`resolution`** | pressure, length | The step between two readings; 0 for none. |
 | `[sensors.barometer]` | `airflow_error`, `downwash_error` | pure number, `1` | The share of the dynamic pressure of the wind of flight, and of the rotors' downwash, that its opening feels. From -2 to 2; 0 if absent. |
-| `[sensors.airspeed]` | **`scale_error`** | pure number, `1` | Standard deviation of the scale error drawn at each start. From 0 to 0.1. |
-| | **`range`** | pressure | The largest reading. Positive. |
+| `[sensors.airspeed]` and `[sensors.rangefinder]` | **`scale_error`** | pure number, `1` | Standard deviation of the scale error drawn at each start. From 0 to 0.1. |
+| `[sensors.airspeed]` | **`range`** | pressure | The largest reading. Positive. |
 | | `position_error` | pure number, `1` | By which share of the dynamic pressure its opening for the pressure at rest is off. From -2 to 2; 0 if absent. |
+| `[sensors.rangefinder]` | **`shortest_range`**, **`longest_range`** | length | The distances between which it reads. Not negative, the longest beyond the shortest. |
+| | `position_x`, `position_y`, `position_z` | length | Where it is from the reference point, body axes; each 0 if absent. It looks along the body's down axis. |
+| `[sensors.magnetometer]` | **`rate`** | frequency | Readings a second: a whole number that divides 1000. |
+| | **`noise`**, **`drift`** | magnetic field | Standard deviation along each axis of a reading's own error, and of how far the bias walks in 1 s. Not negative. |
+| | **`hard_iron`** | magnetic field | Standard deviation along each axis of the field that the vehicle's magnetized parts add, drawn at each start. Not negative. |
+| | **`soft_iron`** | pure number, `1` | Standard deviation of each of the six numbers by which its iron bends the earth's field, drawn at each start. From 0 to 0.1. |
+| | **`range`** | magnetic field | The largest reading along an axis. Positive. |
+| | **`resolution`** | magnetic field | The step between two readings; 0 for none. |
+| | `current_effect_x`, `current_effect_y`, `current_effect_z` | magnetic field by a current, `uT/A` | What each ampere from the battery adds along each axis of the body; each 0 if absent. |
 
 U is an acceleration, such as `m/s^2`, for the accelerometer, and an angular rate, such as `deg/s`, for the gyro.
 [Inertial sensors](models/inertial-sensors.md) and
-[Satellite navigation, barometer and airspeed](models/navigation-sensors.md) have the equations.
+[Navigation sensors](models/navigation-sensors.md) have the equations.
 
 ## Warnings
 

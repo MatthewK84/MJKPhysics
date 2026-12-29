@@ -74,7 +74,7 @@ The file in the repository has three more position assertions.
 | `[[obstacles]]` | optional | [What stands in the way](#obstacles) |
 | `breakable` | optional | True if propellers strike and parts come off, as [below](#what-comes-off); true if absent with obstacles, false without |
 | `sensors` | optional | `true` runs the [accelerometer, gyro](models/inertial-sensors.md) and [other sensors](models/navigation-sensors.md) of the airframe's [`[sensors]` table](configuration.md#what-it-senses), which it then needs. They change the run's fingerprint but not its flight; off if absent |
-| `[home]` | optional | Where on the earth the origin is, for the sensors: `latitude_deg`, from -89 to 89, `longitude_deg`, and `altitude_m`, 0 if absent. Without the table, where PX4's simulation starts, at sea level |
+| `[home]` | optional | Where on the earth the origin is, for the sensors: `latitude_deg`, from -89 to 89, `longitude_deg`, `altitude_m`, 0 if absent, and the `year` of the earth's magnetic field, from 2025 to 2030, 2027.5 if absent. Without the table, where PX4's simulation starts, at sea level |
 | `[[events]]` | optional | What happens to the vehicle on the way, in time order |
 | `[[assertions]]` | optional | What the run must show |
 

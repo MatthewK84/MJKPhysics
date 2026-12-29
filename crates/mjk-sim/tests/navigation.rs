@@ -327,7 +327,7 @@ fn the_x500s_receiver_and_barometer_load_in_si() -> Result<(), Failure> {
     Ok(())
 }
 
-/// An airspeed sensor and a receiver that drops out, for the end of a `[sensors]` table.
+/// An airspeed sensor, a rangefinder and a receiver that drops out, for the end of a `[sensors]` table.
 const MORE: &str = "\
     dropout_share = { value = 0.05, unit = \"1\", source = \"estimates\" }\n\
     dropout_length = { value = 2, unit = \"s\", source = \"estimates\" }\n\n\
@@ -340,6 +340,17 @@ const MORE: &str = "\
     resolution = { value = 0.1, unit = \"Pa\", source = \"estimates\" }\n\
     range = { value = 1000, unit = \"N/m^2\", source = \"estimates\" }\n\
     position_error = { value = 0.05, unit = \"1\", source = \"estimates\" }\n\n\
+    [sensors.rangefinder]\n\
+    rate = { value = 20, unit = \"Hz\", source = \"estimates\" }\n\
+    noise = { value = 3, unit = \"cm\", source = \"estimates\" }\n\
+    drift = { value = 1, unit = \"mm\", source = \"estimates\" }\n\
+    turn_on_bias = { value = 2, unit = \"cm\", source = \"estimates\" }\n\
+    scale_error = { value = 0.01, unit = \"1\", source = \"estimates\" }\n\
+    resolution = { value = 5, unit = \"mm\", source = \"estimates\" }\n\
+    shortest_range = { value = 0.2, unit = \"m\", source = \"estimates\" }\n\
+    longest_range = { value = 14, unit = \"m\", source = \"estimates\" }\n\
+    position_x = { value = 60, unit = \"mm\", source = \"estimates\" }\n\
+    position_z = { value = 15, unit = \"mm\", source = \"estimates\" }\n\n\
     # The autopilot's MS5611.\n";
 
 /// The X500's file with [`MORE`].
@@ -381,6 +392,34 @@ fn an_airspeed_sensor_and_dropouts_load_in_si() -> Result<(), Failure> {
 }
 
 #[test]
+fn a_compass_and_a_rangefinder_load_in_si() -> Result<(), Failure> {
+    let sensors = load_airframe("x500.toml", &equipped())?.airframe.sensors;
+    let sensors = sensors.ok_or("sensors")?;
+    let compass = sensors.magnetometer.ok_or("a compass")?;
+    assert_eq!(compass.rate_hz, 100);
+    near(compass.noise_t, 2e-7, 1e-20);
+    near(compass.drift_t, 5e-9, 1e-20);
+    near(compass.hard_iron_t, 3e-6, 1e-18);
+    near(compass.soft_iron, 0.02, 0.0);
+    near(compass.range_t, 1.6e-3, 1e-15);
+    near(compass.resolution_t, 3e-7, 1e-18);
+    let wire = compass.current_effect_t_a - Vec3::new(0.0, 0.0, 1e-7);
+    near(wire.norm(), 0.0, 1e-18);
+    let finder = sensors.rangefinder.ok_or("a rangefinder")?;
+    assert_eq!(finder.gauge.rate_hz, 20);
+    near(finder.gauge.noise, 0.03, 1e-15);
+    near(finder.gauge.drift, 0.001, 1e-15);
+    near(finder.gauge.turn_on_bias, 0.02, 1e-15);
+    near(finder.gauge.scale_error, 0.01, 0.0);
+    near(finder.gauge.resolution, 0.005, 1e-15);
+    near(finder.least_m, 0.2, 0.0);
+    near(finder.most_m, 14.0, 0.0);
+    let place = finder.offset_m - Vec3::new(0.06, 0.0, 0.015);
+    near(place.norm(), 0.0, 1e-15);
+    Ok(())
+}
+
+#[test]
 fn bad_sensors_are_refused_by_name() -> Result<(), Failure> {
     let text = equipped();
     let cases = [
@@ -396,6 +435,10 @@ fn bad_sensors_are_refused_by_name() -> Result<(), Failure> {
         ("barometer.airflow_error", "-0.1", "3"),
         ("airspeed.range", "1000", "0"),
         ("airspeed.position_error", "0.05", "3"),
+        ("magnetometer.soft_iron", "0.02", "0.2"),
+        ("magnetometer.hard_iron", "3", "-3"),
+        ("rangefinder.shortest_range", "0.2", "-1"),
+        ("rangefinder.longest_range", "14", "0.1"),
     ];
     for (at, given, wrong) in cases {
         let (_, field) = at.split_once('.').ok_or("a field")?;
@@ -425,6 +468,10 @@ fn a_home_off_the_map_is_refused_by_name() -> Result<(), Failure> {
         (
             "latitude_deg = 0.0\nlongitude_deg = 0.0\naltitude_m = 2e4",
             "home.altitude_m",
+        ),
+        (
+            "latitude_deg = 0.0\nlongitude_deg = 0.0\nyear = 2031.0",
+            "home.year",
         ),
     ];
     // The table is checked whether or not the sensors run.

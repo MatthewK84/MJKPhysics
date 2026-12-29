@@ -381,6 +381,8 @@ impl Model for WingFlight {
                 air: self.plant.air(),
                 through_air_w: self.plant.through_air_w(y.body.velocity),
                 speeds_rad_s: &[speed],
+                current_a: self.plant.bus(y).map_or(f64::NAN, |bus| bus.current_a),
+                contacts: self.contacts.as_ref(),
             });
         }
     }
