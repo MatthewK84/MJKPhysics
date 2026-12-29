@@ -3,11 +3,11 @@ import { graphicsMs } from '../quality/report.ts';
 import type { DrawingReport } from '../quality/report.ts';
 import type { Step } from './plan.ts';
 
-/** What came of a step: none if nothing was drawn. */
-export interface Result {
-  readonly step: Step;
-  readonly report: DrawingReport | undefined;
-}
+/** What came of a step: a report, or if nothing was drawn, what the viewer said last. */
+export type Outcome =
+  { readonly report: DrawingReport } | { readonly report?: undefined; readonly reason: string };
+
+export type Result = Outcome & { readonly step: Step };
 
 /** Pictures a second that count as 60: a screen that shows 60 seldom shows quite as many. */
 const ENOUGH_PER_S = 59;
@@ -30,10 +30,14 @@ function keepsUp({ framesPerSecond }: DrawingReport): string {
 }
 
 /** A result as the texts of its row. */
-export function cellsOf({ step, report }: Result): readonly string[] {
+export function cellsOf(result: Result): readonly string[] {
+  const { step, report } = result;
   const names = [step.tier, step.view.name];
   if (report === undefined) {
-    return [...names, ...COLUMNS.slice(names.length, -1).map(() => '–'), 'Nothing was drawn'];
+    // The text goes into a row of a table in Markdown.
+    const reason = result.reason.replaceAll(/[|\s]+/g, ' ');
+    const last = `Nothing was drawn: ${reason === '' ? 'the viewer said nothing' : reason}`;
+    return [...names, ...COLUMNS.slice(names.length, -1).map(() => '–'), last];
   }
   return [
     ...names,

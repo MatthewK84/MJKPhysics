@@ -116,7 +116,9 @@ views, which takes about three minutes: a quadrotor, a fixed wing, another one r
 
 Add `?graphics=webgl2` to its address to measure WebGL2 instead of WebGPU.
 
-- **Keep the page in front.** Browsers slow down a page that is hidden.
+- **Keep the page in front.** Browsers pause a page behind other windows or tabs, or when the screen sleeps. The benchmark
+  waits then, and starts the step over when the page is seen again.
+- **Nothing was drawn** for half a minute means that a step failed. What the viewer said about it stands behind that.
 - **Frames/s** can't be higher than the screen's own rate. The columns with milliseconds show how much
   is left.
 - **60 fps** says *yes* from 59 pictures a second, since a screen that shows 60 seldom shows quite as many.
