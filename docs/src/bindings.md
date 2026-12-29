@@ -220,7 +220,7 @@ otherwise turn −1 into the largest count and fly to the end.
 | Pausing, slowing or turning back changes nothing | `viewer/tests/time.test.ts` ([Time controls](viewer.md#time-controls)) |
 | The state survives memory growing | `viewer/tests/engine.test.ts` makes memory grow in mid-flight |
 | The type definitions are current | they are generated again and compared with the committed file, which the viewer's type check covers |
-| The download is small | the module and its JavaScript must stay under 620 KB gzipped |
+| The download is small | the module and its JavaScript must stay under 650 KB gzipped |
 
 A new file in `scenarios/` is covered without a change to CI. The native side of each comparison is
 a [trace](cli.md#traces). If the two differ, the job names the scenario, the first tick and the
