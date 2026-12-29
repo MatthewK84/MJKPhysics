@@ -14,7 +14,7 @@
   <a href="https://github.com/MatthewK84/MJKPhysics/actions/workflows/ci.yml?query=branch%3Amain"><img alt="CI" src="https://github.com/MatthewK84/MJKPhysics/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="https://matthewk84.github.io/MJKPhysics/"><img alt="Docs" src="https://github.com/MatthewK84/MJKPhysics/actions/workflows/docs.yml/badge.svg?branch=main"></a>
   <a href="https://matthewk84.github.io/MJKPhysics/engineering-standards.html"><img alt="Standards: Power of Ten, mutation-tested" src="https://img.shields.io/badge/standards-Power%20of%20Ten%20%C2%B7%20mutation--tested-b79bff"></a>
-  <a href="https://github.com/MatthewK84/MJKPhysics/issues/1"><img alt="Roadmap: 17 open issues" src="https://img.shields.io/badge/roadmap-17%20open%20issues-5ee1ff"></a>
+  <a href="https://github.com/MatthewK84/MJKPhysics/issues/1"><img alt="Roadmap: 15 open issues" src="https://img.shields.io/badge/roadmap-15%20open%20issues-5ee1ff"></a>
   <a href="https://matthewk84.github.io/MJKPhysics/demo/"><img alt="Live demo" src="https://img.shields.io/badge/live%20demo-fly%20it-7cf29c"></a>
   <img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-ffb547">
   <img alt="Rust 1.97" src="https://img.shields.io/badge/rust-1.97-cfe0ff">
@@ -61,8 +61,8 @@ to install. Pick an aircraft and a scenario, watch the forces, or
 >
 > - [M6 · Visual fidelity](https://github.com/MatthewK84/MJKPhysics/milestone/7): sky, weather and light from physics,
 >   real hills, grass and trees that move in the simulated wind, dust and spray under rotors, a camera with real optics,
->   the rotors' sound, a view of the loads on rotors and wings, and flights exported as video. What is left
->   is to measure how fast it draws on an ordinary laptop ([#71](https://github.com/MatthewK84/MJKPhysics/issues/71)).
+>   the rotors' sound, a view of the loads on rotors and wings, and flights exported as video. An Apple
+>   M2 Pro [draws 120 pictures a second](https://matthewk84.github.io/MJKPhysics/quality.html#measured) of it at `medium`.
 >
 > The banner above is a concept illustration generated from code in [`assets/readme/`](assets/readme/):
 > a true perspective projection whose frames, vectors and rotor spin directions follow the project's
@@ -259,8 +259,8 @@ The viewer aims for the look of a modern game engine while staying honest to the
 
 ## Roadmap
 
-17 issues remain open, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1): the
-16 of milestones M2 and M6 to M8, and the roadmap issue itself. Each issue lists its scope, acceptance
+15 issues remain open, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1): the
+14 of milestones M2, M7 and M8, and the roadmap issue itself. Each issue lists its scope, acceptance
 criteria, references and dependencies.
 
 | Milestone | Delivers | Issues in total |
