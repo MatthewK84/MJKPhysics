@@ -1,10 +1,15 @@
 //! The `[sensors]` table of an airframe
-//! ([#72](https://github.com/MatthewK84/MJKPhysics/issues/72)): the inertial sensors it carries
-//! and their errors. They run only in a scenario that asks for them.
+//! ([#72](https://github.com/MatthewK84/MJKPhysics/issues/72),
+//! [#73](https://github.com/MatthewK84/MJKPhysics/issues/73)): the sensors it carries and their
+//! errors. They run only in a scenario that asks for them.
+
+mod navigation;
 
 use mjk_core::{EngineError, FieldPath};
 use mjk_math::Vec3;
 use mjk_sensors::SensorError;
+use mjk_sensors::air::{AirspeedData, BarometerData};
+use mjk_sensors::gnss::GnssData;
 use mjk_sensors::inertial::{ImuData, TriadData};
 use mjk_sensors::noise::NoiseData;
 use serde::{Deserialize, Serialize};
@@ -27,6 +32,12 @@ pub struct SensorsConfig {
     pub accelerometer: Numbers,
     /// The gyro's numbers.
     pub gyro: Numbers,
+    /// The satellite navigation receiver, if there is one.
+    pub gnss: Option<Numbers>,
+    /// The barometer, if there is one.
+    pub barometer: Option<Numbers>,
+    /// The airspeed sensor, if there is one.
+    pub airspeed: Option<Numbers>,
 }
 
 /// The sensors of an airframe, in SI units.
@@ -35,6 +46,12 @@ pub struct Sensors {
     /// The inertial sensors, with their place from the origin of the body axes, not from the
     /// center of mass.
     pub imu: ImuData,
+    /// The satellite navigation receiver, if there is one.
+    pub gnss: Option<GnssData>,
+    /// The barometer, if there is one.
+    pub barometer: Option<BarometerData>,
+    /// The airspeed sensor, if there is one.
+    pub airspeed: Option<AirspeedData>,
 }
 
 /// The numbers of an accelerometer or a gyro. The noise is given as what a plot of the Allan
@@ -99,12 +116,23 @@ impl SensorsConfig {
         let first = path.key("accelerometer");
         let accelerometer = triad(&self.accelerometer, resolver, &first, ACCELERATION_M_S2)?;
         let gyro = triad(&self.gyro, resolver, &path.key("gyro"), ANGULAR_RATE_RAD_S)?;
+        let gnss = self.gnss.as_ref();
+        let gnss = gnss.map(|own| navigation::gnss(own, resolver, &path.key("gnss")));
+        let barometer = self.barometer.as_ref();
+        let barometer =
+            barometer.map(|own| navigation::barometer(own, resolver, &path.key("barometer")));
+        let airspeed = self.airspeed.as_ref();
+        let airspeed =
+            airspeed.map(|own| navigation::airspeed(own, resolver, &path.key("airspeed")));
         Ok(Sensors {
             imu: ImuData {
                 accelerometer,
                 gyro,
                 offset_m: Vec3::from_array(position_m),
             },
+            gnss: gnss.transpose()?,
+            barometer: barometer.transpose()?,
+            airspeed: airspeed.transpose()?,
         })
     }
 }

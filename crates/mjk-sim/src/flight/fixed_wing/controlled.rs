@@ -22,7 +22,7 @@ use mjk_math::{StateHash, StateHasher};
 use super::{FixedWingPlant, FixedWingState, HeldInputs};
 use crate::flight::contacts::Contacts;
 use crate::flight::launch::Launcher;
-use crate::flight::sensing::Sensing;
+use crate::flight::sensing::{Instant, Sensing};
 
 /// The inner loops' rate, Hz.
 pub const WING_HZ: u32 = 500;
@@ -374,7 +374,14 @@ impl Model for WingFlight {
         }
         if let Some(sensing) = &mut self.sensing {
             let speed = self.plant.propeller_speed_rad_s(y);
-            sensing.finish(&y.body, self.plant.gravity_m_s2(), &[speed]);
+            sensing.finish(&Instant {
+                clock,
+                body: &y.body,
+                gravity_w: self.plant.gravity_m_s2(),
+                air: self.plant.air(),
+                through_air_w: self.plant.through_air_w(y.body.velocity),
+                speeds_rad_s: &[speed],
+            });
         }
     }
 }

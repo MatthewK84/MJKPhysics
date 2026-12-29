@@ -104,3 +104,7 @@ codegen-units = 1
 # code is a quarter slower, and the models it calls are not.
 [profile.web.package.mjk-sim]
 opt-level = "s"
+
+# The sensors run only in a scenario that asks for them, so they too are built for size.
+[profile.web.package.mjk-sensors]
+opt-level = "s"

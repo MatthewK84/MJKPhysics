@@ -1,26 +1,53 @@
 //! What the aircraft's sensors read in flight
-//! ([#72](https://github.com/MatthewK84/MJKPhysics/issues/72)), Eqs. (IMU-13) to (IMU-15).
+//! ([#72](https://github.com/MatthewK84/MJKPhysics/issues/72),
+//! [#73](https://github.com/MatthewK84/MJKPhysics/issues/73)), Eqs. (IMU-13) to (IMU-15).
 //!
 //! Everything that pushes the aircraft over a step, the ground and a rope included, is in how
 //! its velocity changed, so the specific force is taken from that. Unbalanced propellers shake
 //! the sensors, but not the aircraft: its flight is the same with and without them.
 
-use core::f64::consts::TAU;
+use core::f64::consts::{PI, TAU};
 
 use mjk_aero::rotor::Spin;
-use mjk_dynamics::RigidBodyCoordinates;
 use mjk_dynamics::mass::MassProperties;
+use mjk_dynamics::{Clock, RigidBodyCoordinates, RigidBodyState};
+use mjk_env::atmosphere::{Air, Atmosphere};
 use mjk_math::{Body, Mat3, StateHash, StateHasher, Vec3, World, Xoshiro256StarStar};
 use mjk_sensors::SensorError;
+use mjk_sensors::air::{Airspeed, AirspeedReading, Airstream, Barometer};
+use mjk_sensors::gnss::{Gnss, GnssReading, Home};
 use mjk_sensors::inertial::{Imu, ImuData, ImuReading, Motion, specific_force};
 
-use crate::config::{Airframe, Sensors};
+use crate::config::{Airframe, Sensors, hover_calibration, hover_thrust_n};
 
 /// What the sensors read after a step.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Readings {
     /// The inertial sensors.
     pub imu: ImuReading,
+    /// The satellite navigation receiver, if there is one.
+    pub gnss: Option<GnssReading>,
+    /// The barometer's pressure, if there is one, Pa.
+    pub pressure_pa: Option<f64>,
+    /// The airspeed sensor, if there is one.
+    pub airspeed: Option<AirspeedReading>,
+}
+
+/// The aircraft at the end of a step, as the sensors find it.
+#[derive(Clone, Copy, Debug)]
+pub struct Instant<'a> {
+    /// The run's clock.
+    pub clock: &'a Clock,
+    /// The body.
+    pub body: &'a RigidBodyCoordinates,
+    /// Gravity, world axes, m/s².
+    pub gravity_w: Vec3<World>,
+    /// The air that it flies in.
+    pub air: &'a Air,
+    /// Its velocity through the air, world axes, m/s.
+    pub through_air_w: Vec3<World>,
+    /// The speed of each rotor, rad/s.
+    pub speeds_rad_s: &'a [f64],
 }
 
 /// A propeller whose mass is not centered on its axis, Eq. (IMU-14).
@@ -88,10 +115,31 @@ fn shakers(airframe: &Airframe, seed: u64) -> Vec<Option<Shaker>> {
         .collect()
 }
 
+/// What the square of each rotor's speed adds to the induced dynamic pressure, Pa·s²/rad²,
+/// Eq. (SNS-7): its share of the weight in hover, at its speed there. Zero for a propeller
+/// without blades to tell them by.
+fn induced(airframe: &Airframe) -> Vec<f64> {
+    let rotors = airframe.rotors.iter().map(|_| 1.0).sum::<f64>();
+    let each = airframe.rotors.iter().map(|rotor| {
+        let hover = hover_calibration(airframe, rotor).ok().flatten()?;
+        let propeller = airframe.propellers.get(&rotor.propeller)?;
+        let disk_m2 = 0.25 * PI * propeller.diameter_m * propeller.diameter_m;
+        let square = hover.speed_rad_s * hover.speed_rad_s;
+        Some(hover_thrust_n(airframe) / (4.0 * disk_m2 * square * rotors))
+    });
+    each.map(Option::unwrap_or_default).collect()
+}
+
 /// The sensors of an aircraft in flight.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sensing {
     imu: Imu,
+    gnss: Option<Gnss>,
+    barometer: Option<Barometer>,
+    airspeed: Option<Airspeed>,
+    home: Home,
+    /// What [`induced`] says of each rotor.
+    induced: Vec<f64>,
     shakers: Vec<Option<Shaker>>,
     mass_kg: f64,
     /// What turns a moment into an angular acceleration.
@@ -103,8 +151,8 @@ pub struct Sensing {
 }
 
 impl Sensing {
-    /// `sensors` on `airframe`, for `physics_hz` steps a second, with the random numbers of
-    /// `seed`.
+    /// `sensors` on `airframe`, in a world whose origin is at `home`, for `physics_hz` steps a
+    /// second, with the random numbers of `seed`.
     ///
     /// # Errors
     ///
@@ -113,15 +161,26 @@ impl Sensing {
     pub fn new(
         sensors: &Sensors,
         airframe: &Airframe,
-        physics_hz: u32,
-        seed: u64,
+        home: Home,
+        (physics_hz, seed): (u32, u64),
     ) -> Result<Self, SensorError> {
         let props: &MassProperties = &airframe.mass;
         let data = ImuData {
             offset_m: sensors.imu.offset_m - props.cg_m(),
             ..sensors.imu
         };
+        let gnss = sensors.gnss.as_ref();
+        let gnss = gnss.map(|own| Gnss::new(own, home, physics_hz, seed));
+        let barometer = sensors.barometer.as_ref();
+        let barometer = barometer.map(|own| Barometer::new(own, physics_hz, seed));
+        let airspeed = sensors.airspeed.as_ref();
+        let airspeed = airspeed.map(|own| Airspeed::new(own, physics_hz, seed));
         Ok(Self {
+            gnss: gnss.transpose()?,
+            barometer: barometer.transpose()?,
+            airspeed: airspeed.transpose()?,
+            home,
+            induced: induced(airframe),
             imu: Imu::new(&data, physics_hz, seed)?,
             shakers: shakers(airframe, seed),
             mass_kg: props.mass_kg(),
@@ -137,33 +196,68 @@ impl Sensing {
         self.before = Some(*body);
     }
 
-    /// Reads the step that left the aircraft at `body`, under `gravity_w`, with its propellers at
-    /// `speeds_rad_s`. A state that is not finite is not read.
-    pub fn finish(
-        &mut self,
-        body: &RigidBodyCoordinates,
-        gravity_w: Vec3<World>,
-        speeds_rad_s: &[f64],
-    ) {
+    /// Reads the step that left the aircraft as `now` has it. A state that is not finite is not
+    /// read.
+    pub fn finish(&mut self, now: &Instant<'_>) {
         let started = self.before.take().and_then(|before| before.to_state());
-        let Some((start, end)) = started.zip(body.to_state()) else {
+        let Some((start, end)) = started.zip(now.body.to_state()) else {
             return;
         };
+        let motion = self.motion(&start, &end, now);
+        self.imu.step(&motion);
+        if let Some(gnss) = &mut self.gnss {
+            gnss.step(now.clock, end.position_m, end.velocity_m_s);
+        }
+        self.breathe(&end, now);
+        self.readings = Readings {
+            imu: self.imu.reading(),
+            gnss: self.gnss.as_ref().map(|own| *own.reading()),
+            pressure_pa: self.barometer.as_ref().map(Barometer::reading_pa),
+            airspeed: self.airspeed.as_ref().map(Airspeed::reading),
+        };
+    }
+
+    /// What the inertial sensors feel of the step from `start` to `end`.
+    fn motion(
+        &mut self,
+        start: &RigidBodyState,
+        end: &RigidBodyState,
+        now: &Instant<'_>,
+    ) -> Motion {
         // Eq. (IMU-13): halfway between how the force looks from the attitudes at both ends.
         let acceleration_w = (end.velocity_m_s - start.velocity_m_s) / self.dt_s;
         let felt = [start.q_wb, end.q_wb]
-            .map(|attitude| specific_force(attitude, acceleration_w, gravity_w));
+            .map(|attitude| specific_force(attitude, acceleration_w, now.gravity_w));
         let [first, last] = felt;
-        let shake = self.shake(speeds_rad_s);
-        self.imu.step(&Motion {
+        let shake = self.shake(now.speeds_rad_s);
+        Motion {
             specific_force_m_s2: (first + last) * 0.5 + shake.force_n / self.mass_kg,
             rate_rad_s: end.omega_rad_s + self.turned * shake.swing_n_m_s,
             acceleration_rad_s2: (end.omega_rad_s - start.omega_rad_s) / self.dt_s
                 + self.turned * shake.moment_n_m,
-        });
-        self.readings = Readings {
-            imu: self.imu.reading(),
+        }
+    }
+
+    /// Steps the sensors of the air. Where the standard atmosphere ends they keep their readings.
+    fn breathe(&mut self, end: &RigidBodyState, now: &Instant<'_>) {
+        let altitude_m = self.home.altitude_m(end.position_m);
+        let Ok(still) = Atmosphere::standard().at(altitude_m) else {
+            return;
         };
+        let squares = now.speeds_rad_s.iter().zip(&self.induced);
+        let stream = Airstream {
+            pressure_pa: still.pressure_pa,
+            density_kg_m3: now.air.density_kg_m3,
+            velocity_m_s: end.q_wb.inverse().rotate(now.through_air_w),
+            induced_pa: squares.map(|(speed, each)| each * speed * speed).sum(),
+        };
+        let tick = now.clock.tick();
+        if let Some(barometer) = &mut self.barometer {
+            barometer.step(tick, &stream);
+        }
+        if let Some(airspeed) = &mut self.airspeed {
+            airspeed.step(tick, &stream);
+        }
     }
 
     /// Turns every propeller for a step, and adds up how they shake the body.
@@ -194,6 +288,15 @@ impl StateHash for Sensing {
     /// The sensors, and where the propellers' heavy sides are.
     fn hash_state(&self, hasher: &mut StateHasher) {
         self.imu.hash_state(hasher);
+        if let Some(gnss) = &self.gnss {
+            gnss.hash_state(hasher);
+        }
+        if let Some(barometer) = &self.barometer {
+            barometer.hash_state(hasher);
+        }
+        if let Some(airspeed) = &self.airspeed {
+            airspeed.hash_state(hasher);
+        }
         for shaker in self.shakers.iter().flatten() {
             shaker.angle_rad.hash_state(hasher);
         }

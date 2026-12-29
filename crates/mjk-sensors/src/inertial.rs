@@ -188,7 +188,7 @@ impl Triad {
 }
 
 /// The multiple of `resolution` nearest to `value`, Eq. (IMU-11); `value` itself if that is zero.
-fn quantized(value: f64, resolution: f64) -> f64 {
+pub(crate) fn quantized(value: f64, resolution: f64) -> f64 {
     if resolution > 0.0 {
         libm::round(value / resolution) * resolution
     } else {

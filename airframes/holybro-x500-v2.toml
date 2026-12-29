@@ -77,9 +77,17 @@ title = "ISO 21940-11:2016, Mechanical vibration: Rotor balancing, Part 11"
 author = "International Organization for Standardization"
 note = "Balance grade G 6.3, usual for fans: the center of mass moves at 6.3 mm/s. No one publishes how well these propellers are balanced; that the grade fits them is an estimate."
 
+[sources.max-m10s]
+title = "u-blox MAX-M10S data sheet, UBX-20035208 R08"
+note = "Half of the fixes within 1.5 m of the true place, which is 1.27 m along each axis; velocity within 0.05 m/s half of the time; at most 12 fixes a second from the three systems it starts with, once set to high performance."
+
+[sources.ms5611]
+title = "TE Connectivity MS5611 data sheet, 06/2017"
+note = "0.012 mbar RMS at an oversampling of 4096, which takes 9.04 ms at most; output in steps of 0.01 mbar; a total error of +/-2.0 mbar from 0 to 50 degC, taken as three standard deviations."
+
 [sources.estimates]
 title = "Estimates for MJKPhysics"
-note = "Propeller inertia: 12.5 g along the blades as the chord squared. Motor: half its 64 g at 12.5 mm. Braking: BLHeli_S's damped light mode. For drawing only: motors 28 x 30 mm, usual for a 2216; a 5000 mAh battery of usual size under the body. Sensors: the autopilot on the upper plate; bias instability, rate random walk, the accelerometer's bias and leaning axes of usual size for such a chip, which the maker does not print; the bandwidth is a usual setting."
+note = "Propeller inertia: 12.5 g along the blades as the chord squared. Motor: half its 64 g at 12.5 mm. Braking: BLHeli_S's damped light mode. For drawing only: motors 28 x 30 mm, usual for a 2216; a 5000 mAh battery of usual size under the body. Sensors: the autopilot on the upper plate; bias instability, rate random walk, the accelerometer's bias and leaning axes of usual size for such a chip, which the maker does not print; the bandwidth is a usual setting. The receiver's down error is usually twice that north or east; its error's memory and latency, the barometer's drift, and what the wind and the rotors do at its opening are guesses of usual size."
 
 # The Gazebo model's body, as the box its inertia is computed from, and its four rotors.
 [[mass.components]]
@@ -442,6 +450,25 @@ misalignment = { value = 0.5, unit = "deg", source = "estimates" }
 range = { value = 2000, unit = "deg/s", source = "icm-42688-p" }
 resolution = { value = 0.0610352, unit = "deg/s", source = "icm-42688-p" }
 bandwidth = { value = 200, unit = "Hz", source = "estimates" }
+
+# The kit's M10 receiver on its mast, at ten fixes a second.
+[sensors.gnss]
+rate = { value = 10, unit = "Hz", source = "max-m10s" }
+latency = { value = 100, unit = "ms", source = "estimates" }
+horizontal_error = { value = 1.27, unit = "m", source = "max-m10s" }
+vertical_error = { value = 2.5, unit = "m", source = "estimates" }
+correlation_time = { value = 200, unit = "s", source = "estimates" }
+velocity_error = { value = 0.05, unit = "m/s", source = "max-m10s" }
+
+# The autopilot's MS5611.
+[sensors.barometer]
+rate = { value = 50, unit = "Hz", source = "estimates" }
+noise = { value = 0.012, unit = "mbar", source = "ms5611" }
+drift = { value = 0.2, unit = "Pa", source = "estimates" }
+turn_on_bias = { value = 0.67, unit = "mbar", source = "ms5611" }
+resolution = { value = 0.01, unit = "mbar", source = "ms5611" }
+airflow_error = { value = -0.1, unit = "1", source = "estimates" }
+downwash_error = { value = -0.2, unit = "1", source = "estimates" }
 
 # For drawing only: nothing here changes a flight.
 [visual]

@@ -34,6 +34,7 @@ use mjk_dynamics::{
 use mjk_env::wind::WindError;
 use mjk_math::{Rotation, StateHash, StateHasher};
 use mjk_sensors::SensorError;
+use mjk_sensors::gnss::Home;
 
 use crate::config::{
     Action, Airframe, Assertion, Check, Event, RotorChoice, Scenario, rotor_span_m, sea_level,
@@ -351,21 +352,21 @@ fn start(
     }
 }
 
-/// The sensors of `airframe` in a run of `seed`, if they are `asked` for.
+/// The sensors of `airframe` in a run of `seed` whose origin is at `home`, if they run.
 ///
 /// # Errors
 ///
 /// [`FlyError::Unsensed`] if the airframe has none.
 pub(crate) fn sensing(
-    asked: bool,
+    home: Option<Home>,
     airframe: &Airframe,
     seed: u64,
 ) -> Result<Option<Sensing>, FlyError> {
-    if !asked {
+    let Some(home) = home else {
         return Ok(None);
-    }
+    };
     let sensors = airframe.sensors.as_ref().ok_or(FlyError::Unsensed)?;
-    Sensing::new(sensors, airframe, PHYSICS_HZ, seed)
+    Sensing::new(sensors, airframe, home, (PHYSICS_HZ, seed))
         .map(Some)
         .map_err(FlyError::Sensors)
 }

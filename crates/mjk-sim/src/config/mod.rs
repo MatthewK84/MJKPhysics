@@ -25,6 +25,7 @@ mod drive;
 mod fixed_wing;
 mod fuselage;
 mod ground;
+mod home;
 mod inflow;
 mod launch;
 mod mass;
@@ -69,6 +70,7 @@ pub use fuselage::{
     CrossSection, CrossSectionConfig, Fuselage, FuselageConfig, MAX_CROSS_SECTIONS,
 };
 pub use ground::{Ground, GroundConfig, TerrainConfig};
+pub use home::HomeConfig;
 pub use inflow::{InflowKind, RotorChoice, blade_spread, inflow_profile};
 pub use launch::{Launch, LaunchConfig, PushConfig};
 pub use mass::{ComponentConfig, MassConfig, ShapeKind};

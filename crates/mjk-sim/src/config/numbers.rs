@@ -7,6 +7,8 @@ use mjk_core::{EngineError, FieldPath};
 
 use super::parameter::{Parameter, Resolver};
 use super::units::Quantity;
+use super::units::quantities::RATE_PER_S;
+use crate::validation::determinism::PHYSICS_HZ;
 
 /// A table of numbers as written, by the name of the field.
 pub type Numbers = BTreeMap<String, Parameter<f64>>;
@@ -45,5 +47,29 @@ impl<'r, 'd> Fields<'r, 'd> {
             return Err(self.resolver.error(self.path.clone(), reason));
         };
         self.resolver.si(&self.path.key(name), number, quantity)
+    }
+
+    /// The field `name` in SI units, or `absent`.
+    pub(super) fn or(
+        &mut self,
+        name: &str,
+        quantity: Quantity,
+        absent: f64,
+    ) -> Result<f64, EngineError> {
+        if self.numbers.contains_key(name) {
+            return self.si(name, quantity);
+        }
+        Ok(absent)
+    }
+
+    /// The field `name`, a whole number of times a second up to the physics rate.
+    pub(super) fn rate_hz(&mut self, name: &str) -> Result<u32, EngineError> {
+        let rate_hz = self.si(name, RATE_PER_S)?;
+        let same = |whole: &u32| f64::from(*whole).total_cmp(&rate_hz).is_eq();
+        (1..=PHYSICS_HZ).find(same).ok_or_else(|| {
+            let reason = format!("must be a whole number of Hz from 1 to {PHYSICS_HZ}");
+            let path = self.path.key(name).key("value");
+            self.resolver.error(path, reason)
+        })
     }
 }

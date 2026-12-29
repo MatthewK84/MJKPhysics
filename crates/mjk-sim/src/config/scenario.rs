@@ -13,10 +13,12 @@ use mjk_aero::rotor::RotorTier;
 use mjk_control::multirotor::{Primitive, Trajectory, TrajectoryError};
 use mjk_core::{EngineError, FieldPath};
 use mjk_math::{Body, Vec3, World};
+use mjk_sensors::gnss::Home;
 use serde::Deserialize;
 
 use super::document::{DocumentKind, parse_document};
 use super::ground::{Ground, GroundConfig, check_above};
+use super::home::{HomeConfig, sensed_from};
 use super::inflow::InflowKind;
 use super::obstacle::{Obstacle, ObstacleConfig, obstacles};
 use super::payload::{Payload, PayloadConfig, check_clear};
@@ -81,6 +83,8 @@ pub struct ScenarioConfig {
     /// True if the airframe's sensors run; they do not if absent. They never change the flight.
     #[serde(default)]
     pub sensors: bool,
+    /// Where on the earth the origin is; where PX4's simulation starts, at sea level, if absent.
+    pub home: Option<HomeConfig>,
     /// What happens to the vehicle on the way, in time order.
     #[serde(default)]
     pub events: Vec<EventConfig>,
@@ -289,8 +293,8 @@ pub struct Scenario {
     pub obstacles: Vec<Obstacle>,
     /// True if propellers strike and parts come off.
     pub breakable: bool,
-    /// True if the airframe's sensors run.
-    pub sensors: bool,
+    /// Where on the earth the origin is, if the airframe's sensors run.
+    pub sensors: Option<Home>,
     /// The events, in time order.
     pub events: Vec<Event>,
     /// The assertions, in the order written.
@@ -516,7 +520,7 @@ impl ScenarioConfig {
             payload,
             obstacles: obstacles(document, &self.obstacles, start_m)?,
             breakable: self.breakable.unwrap_or(!self.obstacles.is_empty()),
-            sensors: self.sensors,
+            sensors: sensed_from(document, self.sensors, self.home.as_ref())?,
             events: events(document, &self.events, self.duration_s)?,
             assertions,
         })

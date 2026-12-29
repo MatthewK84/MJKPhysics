@@ -87,6 +87,7 @@ Only these symbols are known. There is no general prefix rule, so `min` is alway
 | Angle | `rad`, `deg`, `rev` |
 | Angular rate, frequency | `rpm`; `Hz` |
 | Force | `N`, `gf`, `kgf`, `lbf` |
+| Pressure | `Pa`, `mbar` |
 | Energy, power | `J`; `W` |
 | Voltage | `V`, `mV` |
 | Resistance | `ohm` or `Ω`, `mohm` |
@@ -435,8 +436,10 @@ table. Both tables in it are optional: without the first, the propellers touch n
 
 ### What it senses
 
-`[sensors]` is the accelerometer and gyro that the vehicle carries
-([#72](https://github.com/MatthewK84/MJKPhysics/issues/72)). It needs `schema_version = 2`. The sensors run only in a
+`[sensors]` is what the vehicle carries: an accelerometer and a gyro
+([#72](https://github.com/MatthewK84/MJKPhysics/issues/72)), and if it has them a satellite navigation
+receiver, a barometer and an airspeed sensor
+([#73](https://github.com/MatthewK84/MJKPhysics/issues/73)). It needs `schema_version = 2`. The sensors run only in a
 [scenario](scenarios.md) with `sensors = true`, and never change a flight.
 
 | Table | Field | Quantity | Rule |
@@ -451,9 +454,25 @@ table. Both tables in it are optional: without the first, the propellers touch n
 | | **`range`** | U | The largest reading. Positive. |
 | | **`resolution`** | U | The step between two readings; 0 for none. |
 | | **`bandwidth`** | frequency | Where the filter ahead of the sampling passes half the power. Positive, below 500 Hz. |
+| `[sensors.gnss]` | **`rate`** | frequency | Fixes a second: a whole number that divides 1000, at most 50. |
+| | **`latency`** | time | How long after the moment it is for a fix comes out. From 0 to 2 s. |
+| | **`horizontal_error`**, **`vertical_error`** | length | Standard deviation of the position error north, and that east; and of that down. Not negative. |
+| | **`correlation_time`** | time | How long the position error remembers. Positive. |
+| | **`velocity_error`** | speed | Standard deviation of the velocity error along each axis. Not negative. |
+| | `dropout_share`, `dropout_length` | pure number, time | The share of the time without a fix, from 0 to 0.5, 0 if absent; and how long that lasts on average, at least one fix. |
+| `[sensors.barometer]` and `[sensors.airspeed]` | **`rate`** | frequency | Readings a second: a whole number that divides 1000. |
+| | **`noise`** | pressure | Standard deviation of a reading's own error. Not negative. |
+| | **`drift`** | pressure | Standard deviation of how far the bias walks in 1 s. Not negative. |
+| | **`turn_on_bias`** | pressure | Standard deviation of the bias drawn at each start. Not negative. |
+| | **`resolution`** | pressure | The step between two readings; 0 for none. |
+| `[sensors.barometer]` | `airflow_error`, `downwash_error` | pure number, `1` | The share of the dynamic pressure of the wind of flight, and of the rotors' downwash, that its opening feels. From -2 to 2; 0 if absent. |
+| `[sensors.airspeed]` | **`scale_error`** | pure number, `1` | Standard deviation of the scale error drawn at each start. From 0 to 0.1. |
+| | **`range`** | pressure | The largest reading. Positive. |
+| | `position_error` | pure number, `1` | By which share of the dynamic pressure its opening for the pressure at rest is off. From -2 to 2; 0 if absent. |
 
 U is an acceleration, such as `m/s^2`, for the accelerometer, and an angular rate, such as `deg/s`, for the gyro.
-[Inertial sensors](models/inertial-sensors.md) has the equations.
+[Inertial sensors](models/inertial-sensors.md) and
+[Satellite navigation, barometer and airspeed](models/navigation-sensors.md) have the equations.
 
 ## Warnings
 
