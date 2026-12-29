@@ -23,9 +23,9 @@ use crate::validation::determinism::PHYSICS_HZ;
 pub struct SensorsConfig {
     /// Where the accelerometer is, body axes.
     pub position: Parameter<[f64; 3]>,
-    /// The accelerometer's [`TRIAD`].
+    /// The accelerometer's numbers.
     pub accelerometer: Numbers,
-    /// The gyro's [`TRIAD`].
+    /// The gyro's numbers.
     pub gyro: Numbers,
 }
 
