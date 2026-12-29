@@ -14,6 +14,7 @@ pub mod determinism;
 pub mod dynamic_inflow;
 pub mod flight_control;
 pub mod geometric_control;
+pub mod inertial_sensors;
 pub mod integrators;
 pub mod motor;
 pub mod multirotor;

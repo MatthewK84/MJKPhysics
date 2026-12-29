@@ -43,7 +43,7 @@ planned pages so IDs never collide.
 | Joints and slung payloads | `JNT` | [#59](https://github.com/MatthewK84/MJKPhysics/issues/59), [page](joints.md) |
 | Crashes | `CRA` | [#60](https://github.com/MatthewK84/MJKPhysics/issues/60), [page](crash.md) |
 | Where rotors and wings carry their load | `LOAD` | [#68](https://github.com/MatthewK84/MJKPhysics/issues/68), [page](loading.md) |
-| Inertial sensors | `IMU` | [#72](https://github.com/MatthewK84/MJKPhysics/issues/72) |
+| Inertial sensors | `IMU` | [#72](https://github.com/MatthewK84/MJKPhysics/issues/72), [page](inertial-sensors.md) |
 | Other sensors | `SNS` | [#73](https://github.com/MatthewK84/MJKPhysics/issues/73) |
 
 A new model reserves its prefix here in the same pull request that adds its page.

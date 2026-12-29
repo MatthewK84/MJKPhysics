@@ -18,6 +18,7 @@ use mjk_sim::validation::determinism::{self, determinism_study};
 use mjk_sim::validation::dynamic_inflow::{self, dynamic_inflow_study};
 use mjk_sim::validation::flight_control::{self, flight_control_study};
 use mjk_sim::validation::geometric_control::{self, geometric_control_study};
+use mjk_sim::validation::inertial_sensors::{self, inertial_study};
 use mjk_sim::validation::integrators::{self, Method, integrator_study};
 use mjk_sim::validation::motor::{self, motor_study};
 use mjk_sim::validation::multirotor::{self, multirotor_study};
@@ -72,6 +73,15 @@ fn determinism_table() -> Result<Table, String> {
     )
 }
 
+/// The simulation loop against closed-form solutions.
+fn analytic_table() -> Result<Table, String> {
+    tabulate(
+        analytic_study(),
+        |checks| analytic::markdown(checks),
+        |checks| analytic::passed(checks),
+    )
+}
+
 /// The mission at every rotor tier, which takes minutes to fly.
 fn tier_mission_table() -> Result<Table, String> {
     tabulate(
@@ -122,6 +132,15 @@ fn contact_table() -> Result<Table, String> {
     tabulate(contact_study(), contact::markdown, contact::passed)
 }
 
+/// The noise that the Allan deviation shows beside the noise configured.
+fn inertial_table() -> Result<Table, String> {
+    tabulate(
+        inertial_study(),
+        inertial_sensors::markdown,
+        inertial_sensors::passed,
+    )
+}
+
 /// A rotor whose induced flow is a state, beside the quasi-steady solve.
 fn dynamic_inflow_table() -> Result<Table, String> {
     tabulate(
@@ -145,11 +164,7 @@ fn tabulated(study: Study) -> Result<Table, String> {
             |rows| atmosphere::markdown(rows),
             |rows| atmosphere::passed(rows),
         ),
-        Study::Analytic => tabulate(
-            analytic_study(),
-            |checks| analytic::markdown(checks),
-            |checks| analytic::passed(checks),
-        ),
+        Study::Analytic => analytic_table(),
         Study::Motor => tabulate(
             motor_study(),
             |checks| motor::markdown(checks),
@@ -179,6 +194,7 @@ fn tabulated(study: Study) -> Result<Table, String> {
         Study::SkywalkerX8 => skywalker_table(),
         Study::Aerosonde => tabulate(aerosonde_study(), aerosonde::markdown, aerosonde::passed),
         Study::Turbulence => turbulence_table(),
+        Study::InertialSensors => inertial_table(),
         Study::Contact => contact_table(),
         Study::TierMission => tier_mission_table(),
         Study::Multirotor => tabulate(multirotor_study(), multirotor::markdown, multirotor::passed),
