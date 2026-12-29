@@ -351,6 +351,14 @@ impl<const N: usize> VehiclePlant<N> {
         self.gravity_m_s2
     }
 
+    /// The velocity through the air of a vehicle that moves at `velocity_m_s` over the ground,
+    /// world axes.
+    #[must_use]
+    pub fn through_air_w(&self, velocity_m_s: Vec3<World>) -> Vec3<World> {
+        let still = |wind: WindSample| velocity_m_s - wind.at(Vec3::zero());
+        self.wind.map_or(velocity_m_s, still)
+    }
+
     /// Holds `wind` for the next step.
     pub const fn set_wind(&mut self, wind: WindSample) {
         self.wind = Some(wind);

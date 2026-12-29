@@ -73,7 +73,8 @@ The file in the repository has three more position assertions.
 | `[payload]` | optional | The [load](#slung-loads) on a rope under the vehicle |
 | `[[obstacles]]` | optional | [What stands in the way](#obstacles) |
 | `breakable` | optional | True if propellers strike and parts come off, as [below](#what-comes-off); true if absent with obstacles, false without |
-| `sensors` | optional | `true` runs the [accelerometer and gyro](models/inertial-sensors.md) of the airframe's [`[sensors]` table](configuration.md#what-it-senses), which it then needs. They change the run's fingerprint but not its flight; off if absent |
+| `sensors` | optional | `true` runs the [accelerometer, gyro](models/inertial-sensors.md) and [other sensors](models/navigation-sensors.md) of the airframe's [`[sensors]` table](configuration.md#what-it-senses), which it then needs. They change the run's fingerprint but not its flight; off if absent |
+| `[home]` | optional | Where on the earth the origin is, for the sensors: `latitude_deg`, from -89 to 89, `longitude_deg`, and `altitude_m`, 0 if absent. Without the table, where PX4's simulation starts, at sea level |
 | `[[events]]` | optional | What happens to the vehicle on the way, in time order |
 | `[[assertions]]` | optional | What the run must show |
 
@@ -432,7 +433,7 @@ return_to_launch = { radius_m = 80.0 }
 cross_track = { max_m = 3.0 }
 ```
 
-`name`, `airframe`, `seed`, `duration_s`, `start_m`, `sensors`, `[wind]` and `[ground]` are as above. The aircraft starts in trimmed
+`name`, `airframe`, `seed`, `duration_s`, `start_m`, `sensors`, `[home]`, `[wind]` and `[ground]` are as above. The aircraft starts in trimmed
 flight along its first leg. `airspeed_m_s` is required: the airspeed its controller is designed for, which holds until a step
 gives another.
 

@@ -60,7 +60,7 @@ pub fn allan_shares(averaging_s: f64) -> [f64; 3] {
 
 /// A first-order Gauss–Markov process, Eq. (IMU-6), stepped exactly.
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Process {
+pub(crate) struct Process {
     value: f64,
     kept: f64,
     added: f64,
@@ -69,7 +69,7 @@ struct Process {
 impl Process {
     /// A process of standard deviation `sigma` that remembers for `memory_s`, started from
     /// `draw` as if it had always been there.
-    fn started(sigma: f64, memory_s: f64, dt_s: f64, draw: f64) -> Self {
+    pub(crate) fn started(sigma: f64, memory_s: f64, dt_s: f64, draw: f64) -> Self {
         Self {
             value: sigma * draw,
             kept: libm::exp(-dt_s / memory_s),
@@ -78,8 +78,12 @@ impl Process {
         }
     }
 
-    fn step(&mut self, draw: f64) {
+    pub(crate) fn step(&mut self, draw: f64) {
         self.value = self.kept * self.value + self.added * draw;
+    }
+
+    pub(crate) const fn value(&self) -> f64 {
+        self.value
     }
 }
 

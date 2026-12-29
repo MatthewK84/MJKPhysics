@@ -91,6 +91,7 @@ fn superscript(power: i8) -> String {
 
 const LENGTH: Dimension = Dimension([1, 0, 0, 0, 0]);
 const MASS: Dimension = Dimension([0, 1, 0, 0, 0]);
+const PRESSURE: Dimension = Dimension([-1, 1, -2, 0, 0]);
 const TIME: Dimension = Dimension([0, 0, 1, 0, 0]);
 const CURRENT: Dimension = Dimension([0, 0, 0, 1, 0]);
 const ANGLE: Dimension = Dimension([0, 0, 0, 0, 1]);
@@ -129,7 +130,7 @@ const G0: f64 = 9.806_65;
 
 /// Every known symbol. Each factor is the symbol's definition; the international inch and pound
 /// and the standard gravity behind the gram-force are exact by definition.
-pub const SYMBOLS: [Symbol; 38] = [
+pub const SYMBOLS: [Symbol; 40] = [
     symbol("1", 1.0, Dimension::NONE),
     symbol("m", 1.0, LENGTH),
     symbol("cm", 1e-2, LENGTH),
@@ -154,6 +155,8 @@ pub const SYMBOLS: [Symbol; 38] = [
     symbol("rev", 2.0 * PI, ANGLE),
     symbol("rpm", 2.0 * PI / 60.0, ANGULAR_RATE),
     symbol("Hz", 1.0, FREQUENCY),
+    symbol("Pa", 1.0, PRESSURE),
+    symbol("mbar", 100.0, PRESSURE),
     symbol("N", 1.0, FORCE),
     symbol("gf", G0 * 1e-3, FORCE),
     symbol("kgf", G0, FORCE),
@@ -318,7 +321,7 @@ const fn quantity(
 pub mod quantities {
     use super::{
         ANGLE, ANGULAR_RATE, CAPACITANCE, CHARGE, CURRENT, Dimension, ENERGY, FORCE, FREQUENCY,
-        IMPULSE, LENGTH, MASS, Quantity, RESISTANCE, TIME, VOLTAGE, quantity,
+        IMPULSE, LENGTH, MASS, PRESSURE, Quantity, RESISTANCE, TIME, VOLTAGE, quantity,
     };
 
     /// Mass, kg.
@@ -375,6 +378,8 @@ pub mod quantities {
     /// Mass times its distance from an axis, kg·m.
     pub const IMBALANCE_KG_M: Quantity =
         quantity("an imbalance", MASS.times(LENGTH), "kg·m", "g mm");
+    /// Pressure, Pa.
+    pub const PRESSURE_PA: Quantity = quantity("a pressure", PRESSURE, "Pa", "Pa or mbar");
     /// Angle, rad.
     pub const ANGLE_RAD: Quantity = quantity("an angle", ANGLE, "rad", "deg or rad");
     /// Angular rate, rad/s.

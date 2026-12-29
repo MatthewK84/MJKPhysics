@@ -8,10 +8,12 @@ use mjk_control::fixed_wing::{Route, RouteError, RouteStep, TurnLimits};
 use mjk_core::{EngineError, FieldPath};
 use mjk_env::G0_M_S2;
 use mjk_math::{Vec3, World};
+use mjk_sensors::gnss::Home;
 use serde::Deserialize;
 
 use super::document::{DocumentKind, parse_document};
 use super::ground::{Ground, GroundConfig, check_above};
+use super::home::{HomeConfig, sensed_from};
 use super::launch::{Launch, LaunchConfig};
 use super::obstacle::{Obstacle, ObstacleConfig, obstacles};
 use super::scenario::{Assertion, Check, check_named, checked, limit, run_ticks};
@@ -57,6 +59,8 @@ pub struct RouteConfig {
     /// True if the airframe's sensors run; they do not if absent. They never change the flight.
     #[serde(default)]
     pub sensors: bool,
+    /// Where on the earth the origin is; where PX4's simulation starts, at sea level, if absent.
+    pub home: Option<HomeConfig>,
     /// What the run must show.
     #[serde(default)]
     pub assertions: Vec<RouteAssertionConfig>,
@@ -221,8 +225,8 @@ pub struct RouteScenario {
     pub obstacles: Vec<Obstacle>,
     /// How it gets into the air; it starts in trimmed flight if none.
     pub launch: Option<Launch>,
-    /// True if the airframe's sensors run.
-    pub sensors: bool,
+    /// Where on the earth the origin is, if the airframe's sensors run.
+    pub sensors: Option<Home>,
     /// The assertions, in the order written.
     pub assertions: Vec<Assertion>,
 }
@@ -298,7 +302,7 @@ impl RouteConfig {
             ground,
             obstacles: obstacles(document, &self.obstacles, start_m)?,
             launch,
-            sensors: self.sensors,
+            sensors: sensed_from(document, self.sensors, self.home.as_ref())?,
             assertions: assertions.collect::<Result<Vec<Assertion>, EngineError>>()?,
         })
     }

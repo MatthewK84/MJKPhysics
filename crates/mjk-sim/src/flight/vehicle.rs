@@ -36,7 +36,7 @@ use mjk_math::{Body, Rotation, StateHash, StateHasher, Vec3, World};
 
 use super::contacts::Contacts;
 use super::plant::{PlantError, PlantState, VehiclePlant};
-use super::sensing::Sensing;
+use super::sensing::{Instant, Sensing};
 use super::slung::Slung;
 use crate::allocator::{Allocator, AllocatorError};
 use crate::config::{Airframe, CASCADED_PID, GEOMETRIC_SE3, RotorChoice};
@@ -729,7 +729,14 @@ impl<const N: usize> Model for Flight<N> {
         }
         if let Some(sensing) = &mut self.sensing {
             let speeds = y.power.speeds.map(|speed| speed.speed_rad_s);
-            sensing.finish(&y.body, self.plant.gravity_m_s2(), &speeds);
+            sensing.finish(&Instant {
+                clock,
+                body: &y.body,
+                gravity_w: self.plant.gravity_m_s2(),
+                air: self.plant.air(),
+                through_air_w: self.plant.through_air_w(y.body.velocity),
+                speeds_rad_s: &speeds,
+            });
         }
     }
 }

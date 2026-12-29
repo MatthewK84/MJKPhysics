@@ -162,6 +162,8 @@ exclude_re = [
     'rotor/loading\.rs:.*replace \* with / in along$',
     # Bisection on a residual of exactly zero: either half keeps the root (as in bemt.rs).
     'rotor/loading\.rs:.*replace < with <= in momentum_induced_m_s$',
+    # A random number is as good as never exactly the chance it is held against.
+    'mjk-sensors/src/gnss\.rs:.*replace < with <= in Gnss::take$',
 ]
 
 # Tests are fast, so a mutant that makes one loop forever is cut off quickly.

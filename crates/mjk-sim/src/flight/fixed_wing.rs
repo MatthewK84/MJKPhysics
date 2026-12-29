@@ -337,7 +337,8 @@ impl FixedWingPlant {
 
     /// The velocity through the air, Eq. (FWP-9), of an aircraft whose center of mass moves at
     /// `velocity_m_s` over the ground, world axes.
-    fn through_air_w(&self, velocity_m_s: Vec3<World>) -> Vec3<World> {
+    #[must_use]
+    pub fn through_air_w(&self, velocity_m_s: Vec3<World>) -> Vec3<World> {
         self.wind
             .map_or(velocity_m_s, |wind| velocity_m_s - wind.at(Vec3::zero()))
     }
