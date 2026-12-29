@@ -174,6 +174,12 @@ impl<L: LoadTorque, const N: usize> PowerSystem<L, N> {
         self.is_unplugged = true;
     }
 
+    /// Takes the voltage of `failed` more cells from the pack for the rest of the run, as
+    /// [`Pack::fail_cells`].
+    pub const fn fail_cells(&mut self, failed: u32) {
+        self.pack.fail_cells(failed);
+    }
+
     /// The pack.
     #[must_use]
     pub const fn pack(&self) -> &Pack {

@@ -175,6 +175,8 @@ pub struct Multirotor {
     drag: Option<ParasiteDrag>,
     /// The share of its loads that each rotor still gives.
     left: [f64; MAX_ROTORS],
+    /// The share that faults leave of that, Eq. (FLT-2).
+    unharmed: [f64; MAX_ROTORS],
 }
 
 /// How far from one a rotor axis's length may be: 2⁻⁴⁰, about 9·10⁻¹³.
@@ -219,6 +221,7 @@ impl Multirotor {
             rotors,
             drag,
             left: [1.0; MAX_ROTORS],
+            unharmed: [1.0; MAX_ROTORS],
         })
     }
 
@@ -226,6 +229,13 @@ impl Multirotor {
     /// none.
     pub const fn set_left(&mut self, left: [f64; MAX_ROTORS]) {
         self.left = left;
+    }
+
+    /// Leaves `rotor` the share `remaining` of the loads that it still gives, Eq. (FLT-2).
+    pub fn damage(&mut self, rotor: usize, remaining: f64) {
+        if let Some(own) = self.unharmed.get_mut(rotor) {
+            *own *= remaining;
+        }
     }
 
     /// Measures the hubs and the drag from a center of mass that has moved by `by_m`.
@@ -352,14 +362,15 @@ impl Multirotor {
         };
         let mut force_b = Vec3::zero();
         let slots = total.rotors.iter_mut().zip(&self.rotors).zip(speeds_rad_s);
-        for (index, (((slot, rotor), &speed), left)) in slots.zip(self.left).enumerate() {
+        let shares = self.left.iter().zip(&self.unharmed);
+        for (index, (((slot, rotor), &speed), (left, unharmed))) in slots.zip(shares).enumerate() {
             *slot = at
                 .share(rotor, speed, inflow.get(index))
                 .map_err(|error| match error {
                     ShareError::Rotor(error) => VehicleError::Rotor { index, error },
                     ShareError::Body(error) => VehicleError::Body(error),
                 })?;
-            slot.scale(left);
+            slot.scale(left * unharmed);
             force_b += slot.force_b;
             total.loads.moment_b += slot.moment_b;
         }

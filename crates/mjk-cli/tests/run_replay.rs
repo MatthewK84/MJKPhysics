@@ -329,6 +329,50 @@ fn a_scenario_file_flies_its_airframe_reports_its_assertions_and_replays() {
     fs::remove_dir_all(dir).expect("cleaned up");
 }
 
+/// What a scenario does to its vehicle follows the summary, one to a line.
+#[test]
+fn a_run_prints_its_events() {
+    let fault = "[[events]]\ncell_failure = { time_s = 1.0, cells = 1 }\n\
+        [[events]]\nmotor_failure = { time_s = 1.5, rotor = 0 }\n";
+    let dir = scenario_dir("events", &short_scenario(fault)).expect("a scratch directory");
+    let scenario = dir.join("scenario.toml");
+    let run = mjk(&["run", &scenario.to_string_lossy(), "--log", "-"]).expect("runs");
+    assert_eq!(run.status.code(), Some(0), "{}", text(&run.stderr));
+    let report = text(&run.stderr);
+    let lines: Vec<&str> = report
+        .lines()
+        .filter(|line| line.starts_with("event: "))
+        .collect();
+    assert_eq!(
+        lines
+            .iter()
+            .rev()
+            .take(2)
+            .rev()
+            .copied()
+            .collect::<Vec<&str>>(),
+        [
+            "event: 1.000 s: 1 of the battery's cells fail",
+            "event: 1.500 s: the motor of rotor 0 fails",
+        ]
+    );
+    let replay = mjk_reading(&["replay", "-"], &run.stdout).expect("runs");
+    assert_eq!(replay.status.code(), Some(0), "{}", text(&replay.stderr));
+    fs::remove_dir_all(dir).expect("cleaned up");
+}
+
+/// A fault in a part that the airframe lacks is the scenario's error.
+#[test]
+fn a_fault_in_a_part_that_is_not_there_is_an_input_error() {
+    let fault = "[[events]]\nmotor_failure = { time_s = 1.5, rotor = 4 }\n";
+    let dir = scenario_dir("no-part", &short_scenario(fault)).expect("a scratch directory");
+    let scenario = dir.join("scenario.toml");
+    let run = mjk(&["run", &scenario.to_string_lossy()]).expect("runs");
+    assert_eq!(run.status.code(), Some(3), "{}", text(&run.stderr));
+    assert!(text(&run.stderr).contains("there is no rotor 4"));
+    fs::remove_dir_all(dir).expect("cleaned up");
+}
+
 /// The crashes of a run follow its summary, one to a line, and its log holds them; a replay of that
 /// matches.
 #[test]

@@ -35,11 +35,12 @@ use mjk_env::{Air, G0_M_S2};
 use mjk_math::{Body, Rotation, StateHash, StateHasher, Vec3, World};
 
 use super::contacts::Contacts;
+use super::faults::{FaultError, Faults};
 use super::plant::{PlantError, PlantState, VehiclePlant};
 use super::sensing::{Instant, Sensing};
 use super::slung::Slung;
 use crate::allocator::{Allocator, AllocatorError};
-use crate::config::{Airframe, CASCADED_PID, GEOMETRIC_SE3, RotorChoice};
+use crate::config::{Airframe, CASCADED_PID, Fault, GEOMETRIC_SE3, RotorChoice};
 use crate::rotor_inflow::VehicleInflow;
 
 /// The rate loop's rate, Hz.
@@ -292,6 +293,7 @@ pub struct Flight<const N: usize> {
     full_thrust: bool,
     refused: Option<AllocatorError>,
     cutoff: Option<CutoffEvent>,
+    faults: Faults<N>,
 }
 
 impl<const N: usize> Flight<N> {
@@ -370,6 +372,7 @@ impl<const N: usize> Flight<N> {
             full_thrust: false,
             refused: None,
             cutoff: None,
+            faults: Faults::default(),
         })
     }
 
@@ -479,6 +482,22 @@ impl<const N: usize> Flight<N> {
     #[must_use]
     pub fn sensing(&self) -> Option<&Sensing> {
         self.sensing.as_deref()
+    }
+
+    /// Checks that the vehicle has what `fault` breaks.
+    ///
+    /// # Errors
+    ///
+    /// A [`FaultError`] if it does not.
+    pub fn check_fault(&self, fault: &Fault) -> Result<(), FaultError> {
+        Faults::check(&self.plant, fault)
+    }
+
+    /// Breaks what `fault` says from the step that begins at `tick` on. A part that the vehicle does not
+    /// have is left alone.
+    pub fn fail(&mut self, fault: &Fault, tick: u64) {
+        let sensing = self.sensing.as_deref_mut();
+        self.faults.apply(fault, tick, &mut self.plant, sensing);
     }
 
     /// Gives what can touch the vehicle.
@@ -707,6 +726,8 @@ impl<const N: usize> Model for Flight<N> {
             *duty = esc.update(command);
         }
         self.plant.set_duties(&duties);
+        self.plant
+            .release_undriven(&self.faults.driven(clock.tick()));
     }
 
     fn after_step(&mut self, clock: &Clock, y: &mut PlantState<N>) {

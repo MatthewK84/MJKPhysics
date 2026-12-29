@@ -354,6 +354,8 @@ impl StateHash for BatteryState {
 pub struct Pack {
     cell: Cell,
     cells: u32,
+    /// How many of them have shorted.
+    failed: u32,
 }
 
 impl Pack {
@@ -366,7 +368,11 @@ impl Pack {
         if cells == 0 {
             return Err(BatteryError::Cells);
         }
-        Ok(Self { cell, cells })
+        Ok(Self {
+            cell,
+            cells,
+            failed: 0,
+        })
     }
 
     /// A supply of fixed voltage `voltage_v`: a cell without resistance whose voltage does not
@@ -386,14 +392,21 @@ impl Pack {
         &self.cell
     }
 
-    /// Cells in series.
+    /// Shorts `failed` more cells, Eq. (FLT-3): they no longer add to the voltage or the resistance.
+    /// Once every cell has failed there are none left to.
+    pub const fn fail_cells(&mut self, failed: u32) {
+        self.failed = self.failed.saturating_add(failed);
+    }
+
+    /// Cells in series, those that have failed included.
     #[must_use]
     pub const fn cells(&self) -> u32 {
         self.cells
     }
 
+    /// The cells that still work.
     fn count(&self) -> f64 {
-        f64::from(self.cells)
+        f64::from(self.cells.saturating_sub(self.failed))
     }
 
     /// The state of charge, from 0 (empty) to 1 (full), Eq. (BAT-1).

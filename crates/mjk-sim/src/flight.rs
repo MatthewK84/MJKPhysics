@@ -9,6 +9,7 @@ pub mod breakage;
 pub mod contacts;
 pub mod crash;
 pub mod falling;
+pub mod faults;
 pub mod fixed_wing;
 pub mod launch;
 pub mod plant;

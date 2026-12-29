@@ -17,6 +17,9 @@ use mjk_sensors::gnss::Home;
 use serde::Deserialize;
 
 use super::document::{DocumentKind, parse_document};
+use super::fault::{
+    CellFailureConfig, EscDesyncConfig, Fault, MotorFailureConfig, PropellerDamageConfig,
+};
 use super::ground::{Ground, GroundConfig, check_above};
 use super::home::{HomeConfig, sensed_from};
 use super::inflow::InflowKind;
@@ -179,6 +182,14 @@ pub enum EventConfig {
         /// The angle, degrees, right-handed about the axis.
         angle_deg: f64,
     },
+    /// A motor fails.
+    MotorFailure(MotorFailureConfig),
+    /// A propeller loses a part of its blades, or all of them.
+    PropellerDamage(PropellerDamageConfig),
+    /// An ESC loses track of its motor for a while.
+    EscDesync(EscDesyncConfig),
+    /// Cells of the battery fail.
+    CellFailure(CellFailureConfig),
 }
 
 impl EventConfig {
@@ -186,12 +197,20 @@ impl EventConfig {
         match self {
             Self::Push { .. } => "push",
             Self::Knock { .. } => "knock",
+            Self::MotorFailure(_) => "motor_failure",
+            Self::PropellerDamage(_) => "propeller_damage",
+            Self::EscDesync(_) => "esc_desync",
+            Self::CellFailure(_) => "cell_failure",
         }
     }
 
     fn time_s(&self) -> f64 {
         match *self {
             Self::Push { time_s, .. } | Self::Knock { time_s, .. } => time_s,
+            Self::MotorFailure(own) => own.time_s,
+            Self::PropellerDamage(own) => own.time_s,
+            Self::EscDesync(own) => own.time_s,
+            Self::CellFailure(own) => own.time_s,
         }
     }
 }
@@ -312,7 +331,7 @@ pub struct Event {
     pub action: Action,
 }
 
-/// What an event does to the vehicle's state.
+/// What an event does to the vehicle.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Action {
     /// Adds a velocity.
@@ -325,6 +344,30 @@ pub enum Action {
         /// The rotation vector, body axes: the unit axis times the angle, rad.
         turn_rad: Vec3<Body>,
     },
+    /// Breaks a part of it.
+    Fail(Fault),
+}
+
+impl fmt::Display for Action {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Push { velocity_m_s } => {
+                let Vec3 { x, y, z, .. } = *velocity_m_s;
+                write!(
+                    f,
+                    "a push adds {x} m/s north, {y} m/s east and {z} m/s down"
+                )
+            }
+            Self::Knock { turn_rad } => {
+                write!(
+                    f,
+                    "a knock turns it by {:.0}°",
+                    turn_rad.norm().to_degrees()
+                )
+            }
+            Self::Fail(fault) => write!(f, "{fault}"),
+        }
+    }
 }
 
 /// A check on every tick of a window of the run.
@@ -698,6 +741,10 @@ fn event(
         EventConfig::Knock {
             axis, angle_deg, ..
         } => knock(document, path, axis, angle_deg)?,
+        EventConfig::MotorFailure(own) => Action::Fail(Fault::Motor { rotor: own.rotor }),
+        EventConfig::PropellerDamage(own) => Action::Fail(own.fault(document, path)?),
+        EventConfig::EscDesync(own) => Action::Fail(own.fault(document, path)?),
+        EventConfig::CellFailure(own) => Action::Fail(Fault::Cells { failed: own.cells }),
     };
     Ok(Event {
         time_s,

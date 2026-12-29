@@ -22,6 +22,7 @@ mod collision;
 mod crash;
 mod document;
 mod drive;
+mod fault;
 mod fixed_wing;
 mod fuselage;
 mod ground;
@@ -61,6 +62,9 @@ pub use document::{DocumentKind, OLDEST_SCHEMA_VERSION, field_at};
 pub(crate) use document::{is_kind, parse_document};
 pub(crate) use drive::turned_inertia;
 pub use drive::{DriveError, DriveTrain, battery_model, drive_train, steady_drive, turns_inertia};
+pub use fault::{
+    CellFailureConfig, EscDesyncConfig, Fault, MotorFailureConfig, PropellerDamageConfig,
+};
 pub use fixed_wing::{
     AerodynamicsConfig, ControlSurface, ControlSurfaceConfig, DragTermsConfig, FixedWing,
     FixedWingConfig, LateralConfig, LongitudinalConfig, Panel, PanelConfig, ReferenceConfig, Servo,

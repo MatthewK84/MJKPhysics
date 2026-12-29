@@ -460,3 +460,39 @@ fn without_a_cutoff_voltage_there_is_no_cutoff() {
     assert_eq!(system.check_cutoff(1.0, &y), None);
     assert!(system.connected());
 }
+
+/// Eq. (FLT-3).
+#[test]
+fn failed_cells_take_their_voltage_and_resistance() -> Result<(), BatteryError> {
+    let state = BatteryState {
+        charge_drawn_a_s: 0.25 * CAPACITY,
+        rc_voltage_v: 0.05,
+    };
+    let mut pack = thevenin(4)?;
+    for (failed, working) in [(1, 3), (2, 1)] {
+        pack.fail_cells(failed);
+        let smaller = thevenin(working)?;
+        assert!(close(
+            pack.source_v(&state),
+            smaller.source_v(&state),
+            1e-15
+        ));
+        assert!(close(
+            pack.resistance_ohm(),
+            smaller.resistance_ohm(),
+            1e-15
+        ));
+        assert_eq!(pack.cells(), 4);
+    }
+    // A pack that drives motors loses them too.
+    let mut system = one_rotor(&thevenin(4)?, 1.0, ACTIVE).expect("usable");
+    system.fail_cells(3);
+    assert_eq!(system.pack(), &pack);
+    // There is one left, and then none.
+    for _ in 0..2 {
+        pack.fail_cells(3);
+        assert!(pack.source_v(&state).abs() <= 0.0);
+        assert!(pack.resistance_ohm().abs() <= 0.0);
+    }
+    Ok(())
+}

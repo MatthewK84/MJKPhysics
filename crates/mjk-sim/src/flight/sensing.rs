@@ -125,7 +125,7 @@ fn shakers(airframe: &Airframe, seed: u64) -> Vec<Option<Shaker>> {
         .map(|rotor| {
             let angle_rad = TAU * places.next_f64();
             let propeller = airframe.propellers.get(&rotor.propeller)?;
-            let imbalance_kg_m = propeller.imbalance_kg_m?;
+            let imbalance_kg_m = propeller.imbalance_kg_m.unwrap_or(0.0);
             let across = |aside: Vec3<Body>| rotor.axis.cross(aside).normalized();
             let first =
                 across(Vec3::new(1.0, 0.0, 0.0)).or_else(|| across(Vec3::new(0.0, 1.0, 0.0)))?;
@@ -231,6 +231,13 @@ impl Sensing {
             before: None,
             readings: Readings::default(),
         })
+    }
+
+    /// Gives the propeller of `rotor` the imbalance `imbalance_kg_m`, Eq. (FLT-4).
+    pub fn unbalance(&mut self, rotor: usize, imbalance_kg_m: f64) {
+        if let Some(Some(shaker)) = self.shakers.get_mut(rotor) {
+            shaker.imbalance_kg_m = imbalance_kg_m;
+        }
     }
 
     /// Notes the aircraft at the start of a step.
