@@ -21,6 +21,7 @@ const GEOMETRIC_CONTROL: &str = include_str!("../../../docs/src/validation/geome
 const WING_ROUTES: &str = include_str!("../../../docs/src/validation/wing-routes.md");
 const SKYWALKER_X8: &str = include_str!("../../../docs/src/validation/skywalker-x8.md");
 const TURBULENCE: &str = include_str!("../../../docs/src/validation/turbulence.md");
+const INERTIAL_SENSORS: &str = include_str!("../../../docs/src/validation/inertial-sensors.md");
 const CONTACT: &str = include_str!("../../../docs/src/validation/contact.md");
 const AEROSONDE: &str = include_str!("../../../docs/src/validation/aerosonde.md");
 const MULTIROTOR: &str = include_str!("../../../docs/src/validation/multirotor.md");
@@ -49,6 +50,7 @@ fn each_study_is_byte_identical_and_matches_the_book() {
         ("skywalker-x8", SKYWALKER_X8),
         ("aerosonde", AEROSONDE),
         ("turbulence", TURBULENCE),
+        ("inertial-sensors", INERTIAL_SENSORS),
         ("contact", CONTACT),
     ];
     for (study, published) in studies {
@@ -102,6 +104,7 @@ fn validate_writes_every_table_byte_identically_and_as_published() {
         ("skywalker-x8.md", SKYWALKER_X8),
         ("aerosonde.md", AEROSONDE),
         ("turbulence.md", TURBULENCE),
+        ("inertial-sensors.md", INERTIAL_SENSORS),
         ("contact.md", CONTACT),
         ("multirotor.md", MULTIROTOR),
     ];
@@ -155,7 +158,7 @@ fn unknown_studies_and_options_are_usage_errors() {
         ),
         (
             &["validate", "fly"][..],
-            "geometric-control, wing-routes, skywalker-x8, aerosonde, turbulence, contact and tier-mission",
+            "geometric-control, wing-routes, skywalker-x8, aerosonde, turbulence, inertial-sensors, contact and tier-mission",
         ),
         (&["validate", "--out"][..], "--out takes a directory"),
         (&["validate", "--suite"][..], "--suite takes a suite"),

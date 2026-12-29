@@ -64,6 +64,7 @@
   - [Contact solver](models/contact.md)
   - [Ropes and joints](models/joints.md)
   - [Crashes](models/crash.md)
+  - [Inertial sensors](models/inertial-sensors.md)
 - [Validation](validation/README.md)
   - [Crazyflie 2.x](validation/crazyflie.md)
   - [Holybro X500 V2](validation/x500.md)

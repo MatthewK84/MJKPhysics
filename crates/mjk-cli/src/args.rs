@@ -12,7 +12,8 @@ usage: mjk --version | --help
        mjk validate (integrators [--timing] | determinism | atmosphere | analytic | motor
                      | battery | propeller | rotor-drag | dynamic-inflow | rotor-tiers
                      | body-aero | flight-control | geometric-control | wing-routes
-                     | skywalker-x8 | aerosonde | turbulence | contact | tier-mission)
+                     | skywalker-x8 | aerosonde | turbulence | inertial-sensors | contact
+                     | tier-mission)
        mjk validate --suite multirotor
        mjk run (reference | <scenario.toml>) [--seed <n>] [--log <file.json>] [--csv <file.csv>]
                [--loading <file.csv>]
@@ -64,6 +65,8 @@ pub enum Study {
     Aerosonde,
     /// The turbulence's spectra and intensity beside the published ones (#53).
     Turbulence,
+    /// An accelerometer's and a gyro's noise, recovered from its Allan deviation (#72).
+    InertialSensors,
     /// Textbook scenes of bodies in contact and on joints (#61).
     Contact,
     /// One mission flown at each rotor fidelity tier (#108).
@@ -74,7 +77,7 @@ pub enum Study {
 
 impl Study {
     /// Every study, in the order `mjk validate` runs them; it leaves out the slow ones.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::Integrators,
         Self::Determinism,
         Self::Atmosphere,
@@ -92,6 +95,7 @@ impl Study {
         Self::SkywalkerX8,
         Self::Aerosonde,
         Self::Turbulence,
+        Self::InertialSensors,
         Self::Contact,
         Self::TierMission,
         Self::Multirotor,
@@ -118,6 +122,7 @@ impl Study {
             Self::SkywalkerX8 => "skywalker-x8",
             Self::Aerosonde => "aerosonde",
             Self::Turbulence => "turbulence",
+            Self::InertialSensors => "inertial-sensors",
             Self::Contact => "contact",
             Self::TierMission => "tier-mission",
             Self::Multirotor => "multirotor",
@@ -145,6 +150,7 @@ impl Study {
             Self::SkywalkerX8 => "skywalker-x8.md",
             Self::Aerosonde => "aerosonde.md",
             Self::Turbulence => "turbulence.md",
+            Self::InertialSensors => "inertial-sensors.md",
             Self::Contact => "contact.md",
             Self::TierMission => "tier-mission.md",
             Self::Multirotor => "multirotor.md",
@@ -344,7 +350,7 @@ fn validate(words: &[&str]) -> Result<Command, Failure> {
                     "unknown study `{name}`: the studies are integrators, determinism, atmosphere, \
                  analytic, motor, battery, propeller, rotor-drag, dynamic-inflow, rotor-tiers, \
                  body-aero, flight-control, geometric-control, wing-routes, skywalker-x8, \
-                 aerosonde, turbulence, contact and tier-mission"
+                 aerosonde, turbulence, inertial-sensors, contact and tier-mission"
                 ))
             }),
         _ => Err(Failure::usage(format!(
