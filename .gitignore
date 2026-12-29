@@ -6,4 +6,11 @@
 !/viewer/src/wasm/mjk_wasm.d.ts
 *.profraw
 /docs/book
+# The example notebook's flight and environment.
+/tools/analysis/run.*
+/tools/analysis/.venv
+__pycache__
+.mypy_cache
+.ruff_cache
+.ipynb_checkpoints
 /mutants.out*

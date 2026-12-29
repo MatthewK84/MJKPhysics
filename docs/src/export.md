@@ -61,6 +61,24 @@ column for its rope.
 
 Numbers are written as in the run log: the shortest decimal that reads back to the same double.
 
+## An example analysis
+
+The notebook [`tools/analysis/flight.ipynb`](https://github.com/MatthewK84/MJKPhysics/blob/main/tools/analysis/flight.ipynb)
+reads an exported flight of the X500 with NumPy and draws it: its altitude beside the barometer's and the satellite
+receiver's, its roll after a push beside what the controller asked for, and the spectrum of its accelerometer, which has a line at the
+rate at which the rotors turn. Its first cell has the commands that make the file. `flightlog.py` beside it turns
+any exported file into columns of numbers, in fewer than 80 lines.
+
+It runs with [uv](https://docs.astral.sh/uv/), which installs the locked versions of what it needs. From the repository root,
+once the file is there:
+
+```bash
+cd tools/analysis && uv run --with jupyterlab jupyter lab flight.ipynb
+```
+
+CI flies the scenario, exports it and runs the notebook on every pull request. The notebook checks what it finds: the
+barometer is never more than 1 m off, and the accelerometer's line is within 1 Hz of the rotors' rate.
+
 ## The MCAP writer
 
 The crate `mjk-mcap` writes version 0 of the [format](https://mcap.dev/spec) and depends on nothing. Messages

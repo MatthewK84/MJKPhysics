@@ -367,6 +367,7 @@ crates/
 airframes/       airframe files, one per aircraft
 scenarios/       example scenario files: hover, square, figure-eight, fixed-wing routes
 xtask/           repository automation (`cargo xtask layering | equations | standards`)
+tools/analysis/  example notebook that reads an exported flight
 docs/            the engineering book (mdBook)
 viewer/          browser viewer (TypeScript), and the lint policy shared by all scripts
 assets/readme/   source and render script for the README illustration

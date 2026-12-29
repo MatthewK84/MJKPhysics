@@ -1,0 +1,18 @@
+# How the notebook's charts look: the data in color, everything else in quiet grays.
+figure.dpi: 110
+font.size: 10
+text.color: 191919
+axes.labelcolor: 666666
+axes.edgecolor: e7e7e7
+axes.grid: True
+axes.axisbelow: True
+axes.spines.top: False
+axes.spines.right: False
+axes.titlelocation: left
+axes.titleweight: bold
+grid.color: e7e7e7
+grid.linewidth: 0.8
+xtick.color: 666666
+ytick.color: 666666
+lines.linewidth: 1.5
+legend.frameon: False

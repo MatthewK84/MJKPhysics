@@ -108,7 +108,7 @@ fails within a day. Each check is its own job, so each can be required before me
 |---|---|
 | `Rust format` | `cargo fmt --all --check` |
 | `Clippy` | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
-| `Tests (Linux)` | `cargo test --workspace --locked` |
+| `Tests (Linux)` | `cargo test --workspace --locked`; then the [example analysis](https://matthewk84.github.io/MJKPhysics/export.html#an-example-analysis) of an exported flight, with ruff and mypy |
 | `Crate layering` | `cargo xtask layering` |
 | `Power of Ten` | `cargo xtask standards`: recursion, loop bounds, macros, conditional compilation, pointers, assertion density; the allocator crate's lint table; the branch protection ruleset against the workflows |
 | `Supply chain` | `cargo deny --locked check` against `deny.toml` |
