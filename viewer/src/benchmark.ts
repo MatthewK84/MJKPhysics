@@ -48,7 +48,7 @@ async function run(rows: HTMLTableSectionElement): Promise<readonly Result[]> {
   const results: Result[] = [];
   for (const [index, step] of STEPS.entries()) {
     write(progress, `Step ${String(index + 1)} of ${String(STEPS.length)}: ${step.tier}`);
-    const result = { step, report: await watchStep(frame, addressOfStep(step, graphics)) };
+    const result: Result = { step, ...(await watchStep(frame, addressOfStep(step, graphics))) };
     results.push(result);
     const row = rows.insertRow();
     for (const text of cellsOf(result)) {

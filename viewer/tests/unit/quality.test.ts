@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { Patience } from '../../src/benchmark/patience.ts';
 import { STEPS, addressOfStep } from '../../src/benchmark/plan.ts';
 import { COLUMNS, cellsOf, textOf } from '../../src/benchmark/results.ts';
 import { readOptions } from '../../src/options.ts';
@@ -221,7 +222,8 @@ void test('the results are a table, with a row for what did not draw', () => {
   assert.ok(step !== undefined);
   const results = [
     { step, report: REPORT },
-    { step, report: undefined },
+    { step, reason: 'Failed, The browser\nstopped | the graphics' },
+    { step, reason: '' },
   ];
   const text = textOf(['Graphics: WebGPU'], results);
   assert.ok(text.startsWith('- Graphics: WebGPU\n\n| Quality | View |'));
@@ -230,10 +232,30 @@ void test('the results are a table, with a row for what did not draw', () => {
       '| low | Quadrotor, chase | 60 | 17 | 2.0 | 6.0 | yes | Scene 4.0, Shadows 2.0 |',
     ),
   );
-  assert.ok(text.includes('| low | Quadrotor, chase | – | – | – | – | – | Nothing was drawn |'));
+  const nothing = '| low | Quadrotor, chase | – | – | – | – | – | Nothing was drawn: ';
+  assert.ok(text.includes(`${nothing}Failed, The browser stopped the graphics |`));
+  assert.ok(text.includes(`${nothing}the viewer said nothing |`));
   for (const result of results) {
     assert.equal(cellsOf(result).length, COLUMNS.length);
   }
+});
+
+void test('the benchmark gives up on a step that is silent, but not on a page that is paused', () => {
+  const patience = new Patience();
+  const watch = (fromMs: number, toMs: number): void => {
+    for (let timeMs = fromMs; timeMs <= toMs; timeMs += 100) {
+      patience.repaint(timeMs);
+    }
+  };
+  watch(5_000, 34_000);
+  assert.equal(patience.isOver, false);
+  patience.heard();
+  watch(34_100, 60_000);
+  assert.equal(patience.isOver, false, 'a report came');
+  watch(600_000, 602_000);
+  assert.equal(patience.isOver, false, 'the page was hidden for nine minutes');
+  watch(602_100, 604_000);
+  assert.equal(patience.isOver, true);
 });
 
 void test('no more than three pictures wait for the graphics card', async () => {
