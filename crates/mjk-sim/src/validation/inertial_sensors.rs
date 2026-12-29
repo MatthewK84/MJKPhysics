@@ -244,7 +244,8 @@ fn slope(points: &[Point], [from_s, to_s]: [f64; 2]) -> f64 {
     let count: f64 = plotted.iter().map(|_| 1.0).sum();
     let middle = plotted.iter().map(|(x, _)| x).sum::<f64>() / count;
     let (rise, run) = plotted.iter().fold((0.0, 0.0), |(rise, run), (x, y)| {
-        (rise + (x - middle) * y, run + (x - middle) * (x - middle))
+        // The offsets from the middle add up to nothing, so one is enough in each product.
+        (rise + (x - middle) * y, run + (x - middle) * x)
     });
     rise / run
 }
