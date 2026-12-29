@@ -126,19 +126,50 @@ Add `?graphics=webgl2` to its address to measure WebGL2 instead of WebGPU.
 
 ### Measured
 
-Pictures a second on an Apple M2 Pro, whose graphics are part of its processor, with WebGPU in Chrome 157 at 1920 × 1080,
-on a screen that shows 120:
+On an Apple M2 Pro, whose graphics are part of its processor, with WebGPU in Chrome 157 at 1920 × 1080, on a screen that
+shows 120 pictures a second:
 
-| Level | Quadrotor | Fixed wing | Fisheye | Longest wait for a picture |
+| Level | View | Pictures a second | Longest wait for one | Processor | Graphics card |
+|---|---|---|---|---|---|
+| `low` | quadrotor | 120 | 9 ms | 1.1 ms | 2.9 ms |
+| | fixed wing | 120 | 9 ms | 0.9 ms | 3.3 ms |
+| | foothills | 120 | 10 ms | 1.0 ms | 3.4 ms |
+| | fisheye | 120 | 9 ms | 1.2 ms | 4.5 ms |
+| `medium` | quadrotor | 120 | 10 ms | 2.6 ms | 4.6 ms |
+| | fixed wing | 120 | 9 ms | 1.9 ms | 4.5 ms |
+| | foothills | 120 | 10 ms | 1.9 ms | 4.7 ms |
+| | fisheye | 120 | 9 ms | 2.7 ms | 6.2 ms |
+| `high` | quadrotor | 120 | 9 ms | 3.9 ms | 7.1 ms |
+| | fixed wing | 120 | 9 ms | 3.1 ms | 6.6 ms |
+| | foothills | 120 | 9 ms | 3.0 ms | 6.4 ms |
+| | fisheye | 112 | 18 ms | 4.3 ms | 8.8 ms |
+| `ultra` | quadrotor | 92 | 18 ms | 4.8 ms | 10.7 ms |
+| | fixed wing | 120 | 9 ms | 3.5 ms | 6.9 ms |
+| | foothills | 120 | 9 ms | 4.6 ms | 8.0 ms |
+| | fisheye | 72 | 18 ms | 5.6 ms | 13.7 ms |
+
+The goal is 60 pictures a second at `medium` on a computer without a graphics card of its own, the hills of 10 × 10 km
+included. This one draws twice as many, and more than 60 at every level.
+
+Where the graphics card's time goes for the quadrotor, in milliseconds:
+
+| Part | `low` | `medium` | `high` | `ultra` |
 |---|---|---|---|---|
-| `low` | 120 | 120 | 120 | 9 ms |
-| `medium` | 120 | 120 | 120 | 10 ms |
-| `high` | 120 | 120 | 114 | 18 ms |
-| `ultra` | 89 | 120 | 71 | 33 ms |
+| Scene | 2.4 | 3.5 | 2.5 | 4.0 |
+| Focus | – | – | 2.0 | 3.1 |
+| Outline | – | – | 1.0 | 1.1 |
+| Shadows | 0.1 | 0.1 | 0.4 | 1.0 |
+| Glare | – | 0.7 | 0.3 | 0.3 |
+| Motion blur | – | – | 0.3 | 0.4 |
+| Output | 0.4 | 0.3 | 0.2 | 0.2 |
+| Smoothing | – | – | 0.2 | 0.2 |
+| Transparent | – | – | 0.2 | 0.2 |
+| Occlusion | – | – | 0.1 | 0.2 |
 
-The goal is 60 pictures a second at `medium` on a computer without a graphics card of its own. This one draws twice as many. The view above
-the foothills has not been measured yet, nor has the time of each part of a picture: that run still added up the lengths of steps
-that overlap.
+What two parts take at once counts for the one that began first, so a part's number can be smaller at a higher level.
+At `medium`, smooth edges are part of the scene: it is drawn from 4 samples.
+
+This is one computer and one run. Slower ones have not been measured.
 
 ## What CI checks
 
