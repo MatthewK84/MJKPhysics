@@ -85,9 +85,13 @@ note = "Half of the fixes within 1.5 m of the true place, which is 1.27 m along 
 title = "TE Connectivity MS5611 data sheet, 06/2017"
 note = "0.012 mbar RMS at an oversampling of 4096, which takes 9.04 ms at most; output in steps of 0.01 mbar; a total error of +/-2.0 mbar from 0 to 50 degC, taken as three standard deviations."
 
+[sources.ist8310]
+title = "iSentek IST8310 data sheet, version 1.2"
+note = "Up to 200 readings a second in steps of 0.3 uT, to 1600 uT along x and y and 2500 uT along z; one range serves all three here."
+
 [sources.estimates]
 title = "Estimates for MJKPhysics"
-note = "Propeller inertia: 12.5 g along the blades as the chord squared. Motor: half its 64 g at 12.5 mm. Braking: BLHeli_S's damped light mode. For drawing only: motors 28 x 30 mm, usual for a 2216; a 5000 mAh battery of usual size under the body. Sensors: the autopilot on the upper plate; bias instability, rate random walk, the accelerometer's bias and leaning axes of usual size for such a chip, which the maker does not print; the bandwidth is a usual setting. The receiver's down error is usually twice that north or east; its error's memory and latency, the barometer's drift, and what the wind and the rotors do at its opening are guesses of usual size."
+note = "Propeller inertia: 12.5 g along the blades as the chord squared. Motor: half its 64 g at 12.5 mm. Braking: BLHeli_S's damped light mode. For drawing only: motors 28 x 30 mm, usual for a 2216; a 5000 mAh battery of usual size under the body. Sensors: the autopilot on the upper plate; bias instability, rate random walk, the accelerometer's bias and leaning axes of usual size for such a chip, which the maker does not print; the bandwidth is a usual setting. The receiver's down error is usually twice that north or east; its error's memory and latency, the barometer's drift, and what the wind and the rotors do at its opening are guesses of usual size. So are the compass's noise and the magnetized parts around it, and the field of the battery's wires, which reaches a tenth of the earth's near full thrust."
 
 # The Gazebo model's body, as the box its inertia is computed from, and its four rotors.
 [[mass.components]]
@@ -469,6 +473,17 @@ turn_on_bias = { value = 0.67, unit = "mbar", source = "ms5611" }
 resolution = { value = 0.01, unit = "mbar", source = "ms5611" }
 airflow_error = { value = -0.1, unit = "1", source = "estimates" }
 downwash_error = { value = -0.2, unit = "1", source = "estimates" }
+
+# The compass beside the receiver.
+[sensors.magnetometer]
+rate = { value = 100, unit = "Hz", source = "ist8310" }
+noise = { value = 0.2, unit = "uT", source = "estimates" }
+drift = { value = 0.005, unit = "uT", source = "estimates" }
+hard_iron = { value = 3, unit = "uT", source = "estimates" }
+soft_iron = { value = 0.02, unit = "1", source = "estimates" }
+range = { value = 1600, unit = "uT", source = "ist8310" }
+resolution = { value = 0.3, unit = "uT", source = "ist8310" }
+current_effect_z = { value = 0.1, unit = "uT/A", source = "estimates" }
 
 # For drawing only: nothing here changes a flight.
 [visual]

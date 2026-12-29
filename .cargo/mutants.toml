@@ -9,6 +9,8 @@ exclude_globs = [
     "crates/mjk-cli/**",
     "crates/mjk-wasm/**",
     "crates/mjk-alloc-counter/**",
+    # Not code but NOAA's table of 360 numbers, checked as a whole against NOAA's own results.
+    "crates/mjk-sensors/src/magnetic/coefficients.rs",
 ]
 
 # Equivalent mutants: changes no test can observe, because both versions compute the same

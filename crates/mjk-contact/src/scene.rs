@@ -13,6 +13,8 @@ use mjk_dynamics::mass::MassProperties;
 use mjk_math::{Body, Part, Rotation, StateHash, StateHasher, Vec3, World, larger};
 
 use crate::body::Mover;
+use crate::bounds::Ray;
+use crate::cast::Hit;
 use crate::fixture::Fixture;
 use crate::gather::{Colliders, Points, Surface};
 use crate::joint::{Joint, JointEnd, JointId, MAX_JOINTS};
@@ -314,6 +316,12 @@ impl ContactWorld {
     #[must_use]
     pub fn state(&self, body: BodyId) -> Option<RigidBodyState> {
         self.movers.get(body.0).map(Mover::end)
+    }
+
+    /// What `ray` meets first of the ground and the obstacles; the bodies do not stop it.
+    #[must_use]
+    pub fn ray_cast(&self, ray: &Ray) -> Option<Hit> {
+        self.colliders.ray_cast(ray)
     }
 
     /// True if a body is asleep.

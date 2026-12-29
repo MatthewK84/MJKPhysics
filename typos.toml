@@ -22,6 +22,10 @@ Vertica = "Vertica"
 Shepperd = "Shepperd"
 shepperd = "shepperd"
 
+# iSentek's magnetometer.
+IST8310 = "IST8310"
+ist8310 = "ist8310"
+
 # three.js's name for how metallic a material is.
 metalness = "metalness"
 metalnessNode = "metalnessNode"

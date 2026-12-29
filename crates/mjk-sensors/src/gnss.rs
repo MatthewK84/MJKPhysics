@@ -9,6 +9,7 @@ use mjk_math::{StateHash, StateHasher, Vec3, World, Xoshiro256StarStar};
 
 use crate::error::{SensorError, check, check_size};
 use crate::gauge::rate;
+use crate::magnetic::check_year;
 use crate::noise::Process;
 
 /// The longest latency, s.
@@ -31,10 +32,14 @@ pub struct Geodetic {
     pub altitude_m: f64,
 }
 
-/// Where the world's origin is, with the earth's curvature there.
+/// The middle of the years that the magnetic model is for.
+const YEAR: f64 = 2027.5;
+
+/// Where the world's origin is, with the earth's curvature there, and when.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Home {
     place: Geodetic,
+    year: f64,
     /// What a meter north adds to the latitude, rad/m.
     north_rad_m: f64,
     /// What a meter east adds to the longitude, rad/m.
@@ -42,7 +47,7 @@ pub struct Home {
 }
 
 impl Home {
-    /// The origin at `place`.
+    /// The origin at `place`, in the middle of 2027.
     ///
     /// # Errors
     ///
@@ -75,9 +80,26 @@ impl Home {
         let along_m = across_m * (1.0 - ECCENTRICITY_SQUARED) / left;
         Ok(Self {
             place,
+            year: YEAR,
             north_rad_m: 1.0 / (along_m + altitude_m),
             east_rad_m: 1.0 / ((across_m + altitude_m) * libm::cos(place.latitude_rad)),
         })
+    }
+
+    /// The same origin in `year`, whose fraction tells the part of the year.
+    ///
+    /// # Errors
+    ///
+    /// A [`SensorError`] for a year outside the magnetic model's, 2025 to 2030.
+    pub fn dated(self, year: f64) -> Result<Self, SensorError> {
+        check_year(year)?;
+        Ok(Self { year, ..self })
+    }
+
+    /// The year.
+    #[must_use]
+    pub const fn year(&self) -> f64 {
+        self.year
     }
 
     /// Where the origin is.

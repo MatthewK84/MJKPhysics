@@ -9,6 +9,7 @@
 use core::f64::consts::{PI, TAU};
 
 use mjk_aero::rotor::Spin;
+use mjk_contact::Ray;
 use mjk_dynamics::mass::MassProperties;
 use mjk_dynamics::{Clock, RigidBodyCoordinates, RigidBodyState};
 use mjk_env::atmosphere::{Air, Atmosphere};
@@ -17,7 +18,10 @@ use mjk_sensors::SensorError;
 use mjk_sensors::air::{Airspeed, AirspeedReading, Airstream, Barometer};
 use mjk_sensors::gnss::{Gnss, GnssReading, Home};
 use mjk_sensors::inertial::{Imu, ImuData, ImuReading, Motion, specific_force};
+use mjk_sensors::magnetic::{Magnetometer, field_t};
+use mjk_sensors::rangefinder::Rangefinder;
 
+use super::contacts::Contacts;
 use crate::config::{Airframe, Sensors, hover_calibration, hover_thrust_n};
 
 /// What the sensors read after a step.
@@ -31,6 +35,10 @@ pub struct Readings {
     pub pressure_pa: Option<f64>,
     /// The airspeed sensor, if there is one.
     pub airspeed: Option<AirspeedReading>,
+    /// The magnetometer's field, body axes, if there is one, T.
+    pub magnetic_t: Option<Vec3<Body>>,
+    /// The rangefinder's distance, m; none without one, and with nothing in its range.
+    pub range_m: Option<f64>,
 }
 
 /// The aircraft at the end of a step, as the sensors find it.
@@ -48,6 +56,10 @@ pub struct Instant<'a> {
     pub through_air_w: Vec3<World>,
     /// The speed of each rotor, rad/s.
     pub speeds_rad_s: &'a [f64],
+    /// The current that the battery gives, A; not a number if the motors do not tell.
+    pub current_a: f64,
+    /// What it can touch, if anything.
+    pub contacts: Option<&'a Contacts>,
 }
 
 /// A propeller whose mass is not centered on its axis, Eq. (IMU-14).
@@ -137,6 +149,12 @@ pub struct Sensing {
     gnss: Option<Gnss>,
     barometer: Option<Barometer>,
     airspeed: Option<Airspeed>,
+    magnetometer: Option<Magnetometer>,
+    rangefinder: Option<Rangefinder>,
+    /// The earth's field at the origin, which holds for the whole flight, T.
+    field_t: Vec3<World>,
+    /// Where the rangefinder is, from the center of mass, m.
+    finder_m: Vec3<Body>,
     home: Home,
     /// What [`induced`] says of each rotor.
     induced: Vec<f64>,
@@ -175,7 +193,15 @@ impl Sensing {
         let barometer = barometer.map(|own| Barometer::new(own, physics_hz, seed));
         let airspeed = sensors.airspeed.as_ref();
         let airspeed = airspeed.map(|own| Airspeed::new(own, physics_hz, seed));
+        let magnetometer = sensors.magnetometer.as_ref();
+        let magnetometer = magnetometer.map(|own| Magnetometer::new(own, physics_hz, seed));
+        let finder = sensors.rangefinder.as_ref();
+        let rangefinder = finder.map(|own| Rangefinder::new(own, physics_hz, seed));
         Ok(Self {
+            magnetometer: magnetometer.transpose()?,
+            rangefinder: rangefinder.transpose()?,
+            field_t: field_t(&home.place(), home.year())?,
+            finder_m: finder.map_or(Vec3::zero(), |own| own.offset_m) - props.cg_m(),
             gnss: gnss.transpose()?,
             barometer: barometer.transpose()?,
             airspeed: airspeed.transpose()?,
@@ -209,11 +235,14 @@ impl Sensing {
             gnss.step(now.clock, end.position_m, end.velocity_m_s);
         }
         self.breathe(&end, now);
+        self.point(&end, now);
         self.readings = Readings {
             imu: self.imu.reading(),
             gnss: self.gnss.as_ref().map(|own| *own.reading()),
             pressure_pa: self.barometer.as_ref().map(Barometer::reading_pa),
             airspeed: self.airspeed.as_ref().map(Airspeed::reading),
+            magnetic_t: self.magnetometer.as_ref().map(Magnetometer::reading_t),
+            range_m: self.rangefinder.as_ref().and_then(Rangefinder::distance_m),
         };
     }
 
@@ -260,6 +289,30 @@ impl Sensing {
         }
     }
 
+    /// Steps the sensors that depend on where the aircraft points.
+    fn point(&mut self, end: &RigidBodyState, now: &Instant<'_>) {
+        let tick = now.clock.tick();
+        if let Some(magnetometer) = &mut self.magnetometer {
+            let current_a = if now.current_a.is_finite() {
+                now.current_a
+            } else {
+                0.0
+            };
+            magnetometer.step(tick, end.q_wb.inverse().rotate(self.field_t), current_a);
+        }
+        if let Some(rangefinder) = &mut self.rangefinder {
+            let origin_m = end.position_m + end.q_wb.rotate(self.finder_m);
+            let direction = end.q_wb.rotate(Vec3::new(0.0, 0.0, 1.0));
+            rangefinder.step(tick, |length_m| {
+                now.contacts?.distance_m(&Ray {
+                    origin_m,
+                    direction,
+                    length_m,
+                })
+            });
+        }
+    }
+
     /// Turns every propeller for a step, and adds up how they shake the body.
     fn shake(&mut self, speeds_rad_s: &[f64]) -> Shake {
         let mut shake = Shake::default();
@@ -296,6 +349,12 @@ impl StateHash for Sensing {
         }
         if let Some(airspeed) = &self.airspeed {
             airspeed.hash_state(hasher);
+        }
+        if let Some(magnetometer) = &self.magnetometer {
+            magnetometer.hash_state(hasher);
+        }
+        if let Some(rangefinder) = &self.rangefinder {
+            rangefinder.hash_state(hasher);
         }
         for shaker in self.shakers.iter().flatten() {
             shaker.angle_rad.hash_state(hasher);
