@@ -9,6 +9,7 @@
 
 import { readFile } from 'node:fs/promises';
 import process from 'node:process';
+import { setFlagsFromString } from 'node:v8';
 import { WASI } from 'node:wasi';
 
 const USAGE = 'usage: node scripts/run-wasi.mjs <module.wasm> [arguments...]';
@@ -20,6 +21,10 @@ const USAGE = 'usage: node scripts/run-wasi.mjs <module.wasm> [arguments...]';
  * @returns {Promise<number>} The module's exit code.
  */
 async function run(modulePath, args) {
+  // Node 22's WASI can collect garbage inside one of V8's fast calls, which must not, once a module
+  // has grown its memory past a limit: the process then ends with a segmentation fault. Without
+  // fast calls the calls are ordinary ones, and the module computes the same.
+  setFlagsFromString('--no-turbo-fast-api-calls');
   const wasi = new WASI({
     version: 'preview1',
     args: ['mjk', ...args],
