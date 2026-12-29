@@ -28,6 +28,7 @@ use super::propulsion::{
     Battery, BatteryConfig, Esc, EscConfig, Motor, MotorConfig, Supply, SupplyConfig, resolve_table,
 };
 use super::rotors::{Catalog, Propeller, PropellerConfig, Rotor, RotorConfig, resolve_propellers};
+use super::sensors::{Sensors, SensorsConfig};
 use super::sources::{Source, check_sources};
 use super::visual::{Visual, VisualConfig};
 
@@ -74,6 +75,9 @@ pub struct AirframeConfig {
     /// What breaks off it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crash: Option<CrashConfig>,
+    /// The sensors it carries.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sensors: Option<SensorsConfig>,
     /// Hints for drawing it.
     pub visual: Option<VisualConfig>,
 }
@@ -107,6 +111,8 @@ pub struct Airframe {
     pub collision: Option<Collision>,
     /// What breaks off it.
     pub crash: Option<Crash>,
+    /// The sensors it carries.
+    pub sensors: Option<Sensors>,
     /// Hints for drawing it.
     pub visual: Option<Visual>,
 }
@@ -195,6 +201,10 @@ impl AirframeConfig {
             let given = propeller.polynomials.is_some();
             given.then(|| propellers.key(key).key("polynomials"))
         });
+        let imbalances = self.propellers.iter().filter_map(|(key, propeller)| {
+            let given = propeller.imbalance.is_some();
+            given.then(|| propellers.key(key).key("imbalance"))
+        });
         let motors = root.key("motors");
         let back_emfs = self.motors.iter().filter_map(|(key, motor)| {
             let given = motor.back_emf.is_some();
@@ -205,12 +215,14 @@ impl AirframeConfig {
             ("supply", self.supply.is_some()),
             ("collision", self.collision.is_some()),
             ("crash", self.crash.is_some()),
+            ("sensors", self.sensors.is_some()),
         ];
         tables
             .into_iter()
             .filter(|(_, given)| *given)
             .map(|(field, _)| root.key(field))
             .chain(polynomials)
+            .chain(imbalances)
             .chain(back_emfs)
             .next()
     }
@@ -252,6 +264,12 @@ impl AirframeConfig {
                 CollisionConfig::resolve,
             )?,
             crash: optional(self.crash.as_ref(), resolver, "crash", CrashConfig::resolve)?,
+            sensors: optional(
+                self.sensors.as_ref(),
+                resolver,
+                "sensors",
+                SensorsConfig::resolve,
+            )?,
             visual: optional(
                 self.visual.as_ref(),
                 resolver,

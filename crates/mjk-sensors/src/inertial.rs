@@ -65,9 +65,14 @@ pub struct TriadData {
 
 impl TriadData {
     /// Refuses what the model does not hold for at `rate_hz` physics steps a second.
-    fn check(&self, rate_hz: f64) -> Result<(), SensorError> {
+    ///
+    /// # Errors
+    ///
+    /// A [`SensorError`] for a number that is not finite or outside what the model accepts.
+    pub fn check(&self, rate_hz: f64) -> Result<(), SensorError> {
         let small = "from 0 to 0.1";
         let is_small = |value: f64| (0.0..=MAX_SMALL).contains(&value);
+        self.noise.check()?;
         check_size("turn-on bias", self.turn_on_bias)?;
         check(
             "scale error",

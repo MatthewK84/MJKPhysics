@@ -345,6 +345,12 @@ impl<const N: usize> VehiclePlant<N> {
         self.wind.as_ref()
     }
 
+    /// The gravity it falls under, m/s².
+    #[must_use]
+    pub const fn gravity_m_s2(&self) -> Vec3<World> {
+        self.gravity_m_s2
+    }
+
     /// Holds `wind` for the next step.
     pub const fn set_wind(&mut self, wind: WindSample) {
         self.wind = Some(wind);

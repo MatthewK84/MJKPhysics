@@ -70,6 +70,7 @@ The mass properties are built up from these parts: `mass.components[#]` below.
 | `propellers.t1045.max_thrust` | 1332 | `gf` | 13.0625 N | — | `holybro-bench` |
 | `propellers.t1045.mass` | 12.5 | `g` | 0.0125 kg | — | `holybro-bench` |
 | `propellers.t1045.inertia` | 725 | `g cm^2` | 7.25e-5 kg·m² | — | `estimates` |
+| `propellers.t1045.imbalance` | 0.1215 | `g mm` | 1.215e-7 kg·m | — | `iso-21940` |
 | `propellers.t1045.blade.stations[0].radius_ratio` | 0.15 | `1` | 0.15 | — | `uiuc-geometry` |
 | `propellers.t1045.blade.stations[0].chord_ratio` | 0.109 | `1` | 0.109 | — | `uiuc-geometry` |
 | `propellers.t1045.blade.stations[0].twist` | 17.91 | `deg` | 0.312588 rad | — | `bench-fits` |
@@ -213,6 +214,25 @@ The mass properties are built up from these parts: `mass.components[#]` below.
 | `crash.battery.position` | [0, 0, 44] | `mm` | [0, 0, 0.044] m | — | `estimates` |
 | `crash.battery.size` | [145, 45, 35] | `mm` | [0.145, 0.045, 0.035] m | — | `estimates` |
 | `crash.battery.holds` | 2 | `N s` | 2 N·s | — | `estimates` |
+| `sensors.position` | [0, 0, -25] | `mm` | [0, 0, -0.025] m | — | `estimates` |
+| `sensors.accelerometer.random_walk` | 0.000485 | `m/s^2` | 0.000485 m/s² | — | `icm-42688-p` |
+| `sensors.accelerometer.bias_instability` | 0.0004 | `m/s^2` | 0.0004 m/s² | — | `estimates` |
+| `sensors.accelerometer.rate_random_walk` | 0.00004 | `m/s^2` | 4e-5 m/s² | — | `estimates` |
+| `sensors.accelerometer.turn_on_bias` | 0.2 | `m/s^2` | 0.2 m/s² | — | `estimates` |
+| `sensors.accelerometer.scale_error` | 0.005 | `1` | 0.005 | — | `icm-42688-p` |
+| `sensors.accelerometer.misalignment` | 0.5 | `deg` | 0.00872665 rad | — | `estimates` |
+| `sensors.accelerometer.range` | 156.9064 | `m/s^2` | 156.906 m/s² | — | `icm-42688-p` |
+| `sensors.accelerometer.resolution` | 0.0047884 | `m/s^2` | 0.0047884 m/s² | — | `icm-42688-p` |
+| `sensors.accelerometer.bandwidth` | 200 | `Hz` | 200 1/s | — | `estimates` |
+| `sensors.gyro.random_walk` | 0.00198 | `deg/s` | 3.45575e-5 rad/s | — | `icm-42688-p` |
+| `sensors.gyro.bias_instability` | 0.002 | `deg/s` | 3.49066e-5 rad/s | — | `estimates` |
+| `sensors.gyro.rate_random_walk` | 0.00017 | `deg/s` | 2.96706e-6 rad/s | — | `estimates` |
+| `sensors.gyro.turn_on_bias` | 0.5 | `deg/s` | 0.00872665 rad/s | — | `icm-42688-p` |
+| `sensors.gyro.scale_error` | 0.005 | `1` | 0.005 | — | `icm-42688-p` |
+| `sensors.gyro.misalignment` | 0.5 | `deg` | 0.00872665 rad | — | `estimates` |
+| `sensors.gyro.range` | 2000 | `deg/s` | 34.9066 rad/s | — | `icm-42688-p` |
+| `sensors.gyro.resolution` | 0.0610352 | `deg/s` | 0.00106527 rad/s | — | `icm-42688-p` |
+| `sensors.gyro.bandwidth` | 200 | `Hz` | 200 1/s | — | `estimates` |
 | `visual.arm_width` | 16 | `mm` | 0.016 m | — | `holybro-kit` |
 | `visual.motor_diameter` | 28 | `mm` | 0.028 m | — | `estimates` |
 | `visual.motor_height` | 30 | `mm` | 0.03 m | — | `estimates` |
@@ -227,10 +247,12 @@ The mass properties are built up from these parts: `mass.components[#]` below.
 |---|---|
 | `bench-fits` | Fits to Holybro's bench test, Holybro, <https://cdn.shopify.com/s/files/1/0604/5905/7341/files/X500MotorSpec.png?v=1678791632>. Twist: the APC Slow Flyer's less 3.2 degrees at every station, which fits the test's thrust and torque. Resistance: fits its current and throttle; it takes in the ESC and wiring. The motor alone is given as 115 mohm. |
 | `bitcraze-cell` | crazyflie-firmware, release 2026.08: LiPo charge curve, Bitcraze AB, 2026, <https://github.com/bitcraze/crazyflie-firmware/blob/2026.08/src/hal/src/pm_stm32f4.c>. LiPoTypicalChargeCurve, a typical cell's; cutoff at its lowest point. |
-| `estimates` | Estimates for MJKPhysics. Propeller inertia: 12.5 g along the blades as the chord squared. Motor: half its 64 g at 12.5 mm. Braking: BLHeli_S's damped light mode. For drawing only: motors 28 x 30 mm, usual for a 2216; a 5000 mAh battery of usual size under the body. |
+| `estimates` | Estimates for MJKPhysics. Propeller inertia: 12.5 g along the blades as the chord squared. Motor: half its 64 g at 12.5 mm. Braking: BLHeli_S's damped light mode. For drawing only: motors 28 x 30 mm, usual for a 2216; a 5000 mAh battery of usual size under the body. Sensors: the autopilot on the upper plate; bias instability, rate random walk, the accelerometer's bias and leaning axes of usual size for such a chip, which the maker does not print; the bandwidth is a usual setting. |
 | `gazebo-x500` | PX4-gazebo-models, commit e5997f4: x500_base and x500, PX4 Autopilot, <https://github.com/PX4/PX4-gazebo-models/blob/e5997f455e33ec071c7c677fc59a65781de496a4/models/x500_base/model.sdf>. BSD 3-Clause. Mass 2.0 kg plus four rotors of 16.0769 g, 60 mm above the origin. The body's inertia, (0.0216667, 0.0216667, 0.04) kg m^2, is exactly a uniform box's of this size, so an estimate. |
 | `holybro-bench` | X500 motor specification: AIR2216II KV920 with T1045II propeller, Holybro, <https://cdn.shopify.com/s/files/1/0604/5905/7341/files/X500MotorSpec.png?v=1678791632>. Specifications of the motor, the BLHeli_S 20 A ESC and the propeller, and a test of 15 throttle settings at 16 V. Largest thrust: the 100 % row; the propeller's own limit is 1.2 kg. |
 | `holybro-kit` | PX4 Development Kit X500 v2, Holybro, <https://docs.holybro.com/drone-development-kit/px4-development-kit-x500v2>. Wheelbase 500 mm, so hubs 250 mm out at 45 degrees; their height is the Gazebo model's. Plates 144 x 144 x 2 mm, 28 mm apart; 16 mm arms; landing gear 215 mm high. Battery: tested with 5000 mAh, 4 cells. |
+| `icm-42688-p` | ICM-42688-P, TDK InvenSense, <https://invensense.tdk.com/products/icm-42688-p/>. The accelerometer and gyro of the kit's Pixhawk 6C. Noise densities 70 ug/rtHz (its z axis, the worst) and 2.8 mdps/rtHz, over the positive frequencies, so divided by the root of 2 here. Sensitivity errors 0.5 %, zero-rate offset 0.5 deg/s, taken as standard deviations. 16 bits at its widest full scales, 16 g and 2000 deg/s. |
+| `iso-21940` | ISO 21940-11:2016, Mechanical vibration: Rotor balancing, Part 11, International Organization for Standardization. Balance grade G 6.3, usual for fans: the center of mass moves at 6.3 mm/s. No one publishes how well these propellers are balanced; that the grade fits them is an estimate. |
 | `px4-battery` | PX4 user guide v1.18: Battery Estimation Tuning, PX4 Autopilot, <https://github.com/PX4/PX4-Autopilot/blob/v1.18.0/docs/en/config/battery.md>. A typical 5 mohm per LiPo cell. Holybro names no pack. |
 | `px4-gains` | PX4-Autopilot v1.18.0: airframe 4019 and the multicopter defaults, converted, PX4 Autopilot, <https://github.com/PX4/PX4-Autopilot/blob/v1.18.0/ROMFS/px4fmu_common/init.d/airframes/4019_x500_v2>. Rate gains from normalized torque to angular acceleration, through PX4's mixer and the slope of Holybro's bench test at hover. The outer loops' are in these units already. |
 | `px4-x500` | PX4-Autopilot v1.18.0: airframe 4019, Holybro X500 V2, PX4 Autopilot, <https://github.com/PX4/PX4-Autopilot/blob/v1.18.0/ROMFS/px4fmu_common/init.d/airframes/4019_x500_v2>. Order and spin of the motors: CA_ROTOR0 to CA_ROTOR3, a positive CA_ROTORn_KM turning counterclockwise. |

@@ -45,7 +45,7 @@ impl NoiseData {
     }
 
     /// Refuses a coefficient that is negative or not finite.
-    fn check(&self) -> Result<(), SensorError> {
+    pub(crate) fn check(&self) -> Result<(), SensorError> {
         check_size("random walk", self.random_walk)?;
         check_size("bias instability", self.bias_instability)?;
         check_size("rate random walk", self.rate_random_walk)

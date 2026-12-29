@@ -16,7 +16,7 @@ use super::rotor_model::{
     AdvancePointConfig, BladeConfig, CoefficientsConfig, FlapConfig, ModelData, ModelFields,
     PolynomialsConfig,
 };
-use super::units::quantities::{FORCE_N, INERTIA_KG_M2, LENGTH_M, MASS_KG, PURE};
+use super::units::quantities::{FORCE_N, IMBALANCE_KG_M, INERTIA_KG_M2, LENGTH_M, MASS_KG, PURE};
 
 /// Which way a rotor turns, seen from the side its thrust points to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
@@ -85,6 +85,10 @@ pub struct PropellerConfig {
     pub mass: Option<Parameter<f64>>,
     /// Moment of inertia about its spin axis.
     pub inertia: Option<Parameter<f64>>,
+    /// Its mass times how far its center is from the axis, which shakes what it is mounted on;
+    /// balanced if absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub imbalance: Option<Parameter<f64>>,
     /// Where its measured performance is, such as a UIUC propeller database entry.
     pub data: Option<String>,
     /// The rotor model's tier: `coefficients`, `table`, `bemt` or `bemt-oblique`.
@@ -139,6 +143,8 @@ pub struct Propeller {
     pub mass_kg: Option<f64>,
     /// Moment of inertia about the spin axis, kg·m².
     pub inertia_kg_m2: Option<f64>,
+    /// Its mass times how far its center is from the axis, kg·m.
+    pub imbalance_kg_m: Option<f64>,
     /// Where its measured performance is.
     pub data: Option<String>,
     /// What its rotor model is made from.
@@ -234,6 +240,8 @@ impl PropellerConfig {
             self.inertia.as_ref(),
             INERTIA_KG_M2,
         )?;
+        let imbalance = self.imbalance.as_ref();
+        let imbalance_kg_m = optional(resolver, path, "imbalance", imbalance, IMBALANCE_KG_M)?;
         let fields = ModelFields {
             model: self.model.as_deref(),
             coefficients: self.coefficients.as_ref(),
@@ -250,6 +258,7 @@ impl PropellerConfig {
             max_thrust_n,
             mass_kg,
             inertia_kg_m2,
+            imbalance_kg_m,
             data: self.data.clone(),
             model: fields.resolve(resolver, path, diameter_m, blades)?,
         })

@@ -33,6 +33,7 @@ use mjk_dynamics::{
 };
 use mjk_env::wind::WindError;
 use mjk_math::{Rotation, StateHash, StateHasher};
+use mjk_sensors::SensorError;
 
 use crate::config::{
     Action, Airframe, Assertion, Check, Event, RotorChoice, Scenario, rotor_span_m, sea_level,
@@ -41,6 +42,7 @@ use crate::flight::contacts::{CONTACT_CHANNELS, Contacts, ContactsError, Surroun
 use crate::flight::crash::{Crash, CrashLog};
 use crate::flight::fixed_wing::AircraftError;
 use crate::flight::plant::{PlantState, VehiclePlant};
+use crate::flight::sensing::{Readings, Sensing};
 use crate::flight::slung::{LOAD_CHANNELS, Slung};
 use crate::flight::vehicle::{Flight, FlightError, OUTER_HZ};
 use crate::loading::{Carriers, Loading, rotor_loading};
@@ -160,6 +162,10 @@ pub enum FlyError {
     Record(RecordError),
     /// The state could not be logged, which the sizing rules out.
     Log(LogError),
+    /// The sensors are asked for, but the airframe file has none.
+    Unsensed,
+    /// The sensors could not be built, which loading the airframe rules out.
+    Sensors(SensorError),
     /// A pilot's command is out of range.
     Command(PilotError),
     /// The fixed-wing aircraft could not be built.
@@ -192,6 +198,10 @@ impl fmt::Display for FlyError {
             Self::Rate(error) => write!(f, "{error}"),
             Self::Record(error) => write!(f, "{error}"),
             Self::Log(error) => write!(f, "{error}"),
+            Self::Unsensed => f.write_str(
+                "the scenario has the sensors run, but the airframe file has no [sensors]",
+            ),
+            Self::Sensors(error) => write!(f, "the sensors cannot be built: {error}"),
             Self::Command(error) => write!(f, "{error}"),
             Self::State(error) => write!(f, "{error}"),
             Self::Unpiloted => f.write_str("a route cannot be flown by hand yet"),
@@ -341,6 +351,25 @@ fn start(
     }
 }
 
+/// The sensors of `airframe` in a run of `seed`, if they are `asked` for.
+///
+/// # Errors
+///
+/// [`FlyError::Unsensed`] if the airframe has none.
+pub(crate) fn sensing(
+    asked: bool,
+    airframe: &Airframe,
+    seed: u64,
+) -> Result<Option<Sensing>, FlyError> {
+    if !asked {
+        return Ok(None);
+    }
+    let sensors = airframe.sensors.as_ref().ok_or(FlyError::Unsensed)?;
+    Sensing::new(sensors, airframe, PHYSICS_HZ, seed)
+        .map(Some)
+        .map_err(FlyError::Sensors)
+}
+
 impl Session {
     /// `scenario` with `airframe` at tick 0: in trimmed hover at the start, under the controller
     /// its file names, every rotor with the scenario's rotor model and inflow or else its
@@ -372,6 +401,9 @@ impl Session {
                 .field(rotor_span_m(airframe), scenario.seed)
                 .map_err(FlyError::Wind)?;
             flight.set_wind(field, -scenario.start_m.z);
+        }
+        if let Some(sensing) = sensing(scenario.sensors, airframe, scenario.seed)? {
+            flight.set_sensing(sensing);
         }
         let events = scenario.events.clone();
         let applied = apply_due(&events, 0, 0, &mut start.body);
@@ -548,6 +580,12 @@ impl Session {
     pub fn loading(&self, carriers: &Carriers) -> Loading {
         let plant = self.world.model().flight.plant();
         rotor_loading(plant, self.world.current(), carriers)
+    }
+
+    /// What the sensors read now, if they run.
+    #[must_use]
+    pub fn readings(&self) -> Option<&Readings> {
+        self.world.model().flight.sensing().map(Sensing::readings)
     }
 
     /// What the instruments show now, computed when asked for.

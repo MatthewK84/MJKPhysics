@@ -36,6 +36,7 @@ use mjk_math::{Body, Rotation, StateHash, StateHasher, Vec3, World};
 
 use super::contacts::Contacts;
 use super::plant::{PlantError, PlantState, VehiclePlant};
+use super::sensing::Sensing;
 use super::slung::Slung;
 use crate::allocator::{Allocator, AllocatorError};
 use crate::config::{Airframe, CASCADED_PID, GEOMETRIC_SE3, RotorChoice};
@@ -273,6 +274,7 @@ pub struct Flight<const N: usize> {
     plant: VehiclePlant<N>,
     wind: Option<WindField>,
     contacts: Option<Contacts>,
+    sensing: Option<Box<Sensing>>,
     landing: Option<Landing>,
     allocator: Allocator,
     controller: FlightController,
@@ -349,6 +351,7 @@ impl<const N: usize> Flight<N> {
             plant,
             wind: None,
             contacts: None,
+            sensing: None,
             landing: None,
             allocator,
             controller,
@@ -465,6 +468,17 @@ impl<const N: usize> Flight<N> {
         self.plant
             .set_wind(WindSample::steady(*wind.steady(), height_m));
         self.wind = Some(wind);
+    }
+
+    /// Reads the vehicle with `sensing` from the next tick on.
+    pub fn set_sensing(&mut self, sensing: Sensing) {
+        self.sensing = Some(Box::new(sensing));
+    }
+
+    /// The sensors, if they run.
+    #[must_use]
+    pub fn sensing(&self) -> Option<&Sensing> {
+        self.sensing.as_deref()
     }
 
     /// Gives what can touch the vehicle.
@@ -673,6 +687,9 @@ impl<const N: usize> Model for Flight<N> {
         if let Some(contacts) = &mut self.contacts {
             contacts.begin(&y.body);
         }
+        if let Some(sensing) = &mut self.sensing {
+            sensing.begin(&y.body);
+        }
         if let Some(state) = y.body.to_state() {
             if let Some(wind) = &mut self.wind {
                 let height_m = -state.position_m.z;
@@ -710,12 +727,16 @@ impl<const N: usize> Model for Flight<N> {
         if let Some(event) = self.plant.check_cutoff(clock.time_s(), y) {
             self.cutoff = Some(event);
         }
+        if let Some(sensing) = &mut self.sensing {
+            let speeds = y.power.speeds.map(|speed| speed.speed_rad_s);
+            sensing.finish(&y.body, self.plant.gravity_m_s2(), &speeds);
+        }
     }
 }
 
 impl<const N: usize> StateHash for Flight<N> {
-    /// The plant's held duty cycles and cutoff latch, the commands, and the wind and
-    /// the ground if there are any.
+    /// The plant's held duty cycles and cutoff latch, the commands, and the wind,
+    /// the ground and the sensors if there are any.
     fn hash_state(&self, hasher: &mut StateHasher) {
         self.plant.hash_state(hasher);
         for command in &self.commands {
@@ -729,6 +750,9 @@ impl<const N: usize> StateHash for Flight<N> {
         }
         if let Some(landing) = &self.landing {
             landing.touching_s.hash_state(hasher);
+        }
+        if let Some(sensing) = &self.sensing {
+            sensing.hash_state(hasher);
         }
     }
 }

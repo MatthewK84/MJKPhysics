@@ -365,6 +365,16 @@ pub mod quantities {
     /// Speed, m/s.
     pub const SPEED_M_S: Quantity =
         quantity("a speed", LENGTH.times(FREQUENCY), "m/s", "m/s or km/h");
+    /// Acceleration, m/s².
+    pub const ACCELERATION_M_S2: Quantity = quantity(
+        "an acceleration",
+        LENGTH.times(FREQUENCY.power(2)),
+        "m/s²",
+        "m/s^2",
+    );
+    /// Mass times its distance from an axis, kg·m.
+    pub const IMBALANCE_KG_M: Quantity =
+        quantity("an imbalance", MASS.times(LENGTH), "kg·m", "g mm");
     /// Angle, rad.
     pub const ANGLE_RAD: Quantity = quantity("an angle", ANGLE, "rad", "deg or rad");
     /// Angular rate, rad/s.

@@ -12,5 +12,6 @@ pub mod falling;
 pub mod fixed_wing;
 pub mod launch;
 pub mod plant;
+pub mod sensing;
 pub mod slung;
 pub mod vehicle;
