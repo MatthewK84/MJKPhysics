@@ -18,6 +18,7 @@ usage: mjk --version | --help
        mjk run (reference | <scenario.toml>) [--seed <n>] [--log <file.json>] [--csv <file.csv>]
                [--loading <file.csv>]
        mjk replay <file.json>
+       mjk export <file.json> (<file.mcap> | --csv <dir>)
        mjk trace <scenario.toml> <file>
        mjk airframe <file.toml>
        mjk modes <airframe.toml> <m/s> [<m/s>]
@@ -211,6 +212,15 @@ impl Airspeed {
     }
 }
 
+/// What `mjk export` writes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Export {
+    /// One MCAP file.
+    Mcap(String),
+    /// A directory with a CSV file for each topic.
+    Csv(String),
+}
+
 /// A parsed command line.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Command {
@@ -233,6 +243,13 @@ pub enum Command {
     Replay {
         /// The run log.
         log: String,
+    },
+    /// Write a recorded run for other programs.
+    Export {
+        /// The run log.
+        log: String,
+        /// What to write.
+        to: Export,
     },
     /// Fly a scenario and write its state at every tick.
     Trace {
@@ -281,6 +298,7 @@ pub fn parse(words: &[&str]) -> Result<Command, Failure> {
             log: (*log).to_owned(),
         }),
         ["replay", ..] => Err(Failure::usage("name one run log to replay")),
+        ["export", rest @ ..] => export(rest),
         ["trace", scenario, out] => Ok(Command::Trace {
             scenario: (*scenario).to_owned(),
             out: (*out).to_owned(),
@@ -309,6 +327,22 @@ pub fn parse(words: &[&str]) -> Result<Command, Failure> {
             words.join(" ")
         ))),
     }
+}
+
+fn export(words: &[&str]) -> Result<Command, Failure> {
+    let (log, to) = match words {
+        [log, "--csv", dir] => (log, Export::Csv((*dir).to_owned())),
+        [log, out] if *out != "--csv" => (log, Export::Mcap((*out).to_owned())),
+        _ => {
+            return Err(Failure::usage(
+                "name one run log, then the MCAP file to write, or --csv and a directory",
+            ));
+        }
+    };
+    Ok(Command::Export {
+        log: (*log).to_owned(),
+        to,
+    })
 }
 
 /// What `mjk modes` wants.

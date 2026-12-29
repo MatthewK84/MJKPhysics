@@ -39,6 +39,22 @@ pub struct Readings {
     pub magnetic_t: Option<Vec3<Body>>,
     /// The rangefinder's distance, m; none without one, and with nothing in its range.
     pub range_m: Option<f64>,
+    /// How often the sensors with a rate of their own have read.
+    pub samples: Samples,
+}
+
+/// The readings that each sensor has made, which grow when it makes one; zero for a sensor that the
+/// aircraft lacks. The inertial sensors read every step, and a receiver counts its fixes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Samples {
+    /// The barometer's.
+    pub barometer: u64,
+    /// The airspeed sensor's.
+    pub airspeed: u64,
+    /// The magnetometer's.
+    pub magnetometer: u64,
+    /// The rangefinder's, those with nothing in range too.
+    pub rangefinder: u64,
 }
 
 /// The aircraft at the end of a step, as the sensors find it.
@@ -243,6 +259,12 @@ impl Sensing {
             airspeed: self.airspeed.as_ref().map(Airspeed::reading),
             magnetic_t: self.magnetometer.as_ref().map(Magnetometer::reading_t),
             range_m: self.rangefinder.as_ref().and_then(Rangefinder::distance_m),
+            samples: Samples {
+                barometer: self.barometer.as_ref().map_or(0, Barometer::samples),
+                airspeed: self.airspeed.as_ref().map_or(0, Airspeed::samples),
+                magnetometer: self.magnetometer.as_ref().map_or(0, Magnetometer::samples),
+                rangefinder: self.rangefinder.as_ref().map_or(0, Rangefinder::samples),
+            },
         };
     }
 

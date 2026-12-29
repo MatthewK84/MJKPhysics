@@ -15,14 +15,9 @@ use crate::files;
 /// An I/O failure if the log cannot be read, an input failure naming the field at fault if it
 /// is malformed or describes a run this build cannot fly.
 pub fn run(path: &str) -> Result<Exit, Failure> {
-    let document = files::input_name(path);
-    let text = files::read(path)?;
-    let log = with_terrain(parse(document, &text)?)?;
-    let report = replay_run(document, &log).map_err(|error| match error {
-        ReplayError::Log(error) => Failure::engine(&error),
-        ReplayError::Scenario(error) => Failure::simulation(error),
-        ReplayError::Fly(error) => Failure::simulation(error),
-    })?;
+    let log = read(path)?;
+    let report =
+        replay_run(files::input_name(path), &log).map_err(|error| replay_failure(&error))?;
     match report.divergence {
         None => {
             println!(
@@ -35,6 +30,26 @@ pub fn run(path: &str) -> Result<Exit, Failure> {
             println!("replay diverged at {divergence}");
             Ok(Exit::Failed)
         }
+    }
+}
+
+/// The run log at `path`, or on standard input for `-`, with the contents of its terrain file.
+///
+/// # Errors
+///
+/// As [`run`], for the reading.
+pub fn read(path: &str) -> Result<RunLog, Failure> {
+    let text = files::read(path)?;
+    with_terrain(parse(files::input_name(path), &text)?)
+}
+
+/// A recorded run that could not be flown again.
+#[must_use]
+pub fn replay_failure(error: &ReplayError) -> Failure {
+    match error {
+        ReplayError::Log(error) => Failure::engine(error),
+        ReplayError::Scenario(error) => Failure::simulation(error),
+        ReplayError::Fly(error) => Failure::simulation(error),
     }
 }
 

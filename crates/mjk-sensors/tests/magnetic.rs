@@ -207,6 +207,7 @@ fn a_compasss_errors_have_their_size() -> Result<(), SensorError> {
         off.extend((compass.reading_t() - FIELD).to_array());
     }
     near(size(&off) / 2e-7, 1.0, 0.01);
+    assert_eq!(compass.samples(), 20_000);
     let hard = MagnetometerData {
         hard_iron_t: 3e-6,
         ..COMPASS
@@ -285,8 +286,10 @@ fn a_rangefinder_reads_at_its_rate_and_forgets_what_is_gone() -> Result<(), Sens
         finder.step(tick, |_| Some(9.0));
         assert_eq!(finder.distance_m(), Some(5.0));
     }
+    assert_eq!(finder.samples(), 1);
     finder.step(20, |_| None);
     assert_eq!(finder.distance_m(), None);
+    assert_eq!(finder.samples(), 2);
     assert_ne!(near_hash, hash(&finder));
     Ok(())
 }

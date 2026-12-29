@@ -13,6 +13,7 @@
 - [Scenario files](scenarios.md)
 - [Terrain files](terrain.md)
 - [Command-line tool](cli.md)
+- [Logs for other programs](export.md)
 - [Browser bindings](bindings.md)
 - [Viewer](viewer.md)
   - [Daylight](daylight.md)

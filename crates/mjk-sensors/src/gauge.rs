@@ -63,6 +63,7 @@ pub(crate) struct Gauge {
     bias: f64,
     scale: f64,
     resolution: f64,
+    samples: u64,
 }
 
 impl Gauge {
@@ -87,6 +88,7 @@ impl Gauge {
             bias: data.turn_on_bias * making.next_gaussian(),
             scale: 1.0 + data.scale_error * making.next_gaussian(),
             resolution: data.resolution,
+            samples: 0,
         })
     }
 
@@ -97,8 +99,14 @@ impl Gauge {
 
     /// The next reading of `truth`, Eq. (SNS-5).
     pub(crate) fn read(&mut self, truth: f64) -> f64 {
+        self.samples += 1;
         let value = self.scale * truth + self.bias + self.noise.step();
         quantized(value, self.resolution)
+    }
+
+    /// The readings so far.
+    pub(crate) const fn samples(&self) -> u64 {
+        self.samples
     }
 }
 

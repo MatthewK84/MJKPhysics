@@ -12,7 +12,7 @@ use mjk_sim::log::{LogError, Sample};
 use mjk_sim::run_log::{
     Divergence, FORMAT_VERSION, LoggedCommand, LoggedSticks, REFERENCE, RecordScenarioError,
     ReplayError, ReplayReport, RunLog, ScenarioSource, hex, record_reference, record_scenario,
-    record_session, replay_run,
+    record_session, replay_run, watch_run,
 };
 use mjk_sim::scenario::FlyError;
 use mjk_sim::validation::determinism::{
@@ -773,4 +773,52 @@ fn the_reference_scenario_takes_no_pilots_commands() {
             "this scenario takes other commands"
         ))
     );
+}
+
+/// The refusal of `log` when it is to be watched.
+fn unwatchable(log: &RunLog) -> Option<(String, String)> {
+    match watch_run("run.json", log, &mut |_| {}) {
+        Err(ReplayError::Log(EngineError::Config { path, reason, .. })) => {
+            Some((path.to_string(), reason))
+        }
+        _ => None,
+    }
+}
+
+#[test]
+fn a_piloted_run_is_watched_at_every_tick_as_it_was_flown() {
+    let log = piloted(1000).expect("flies");
+    let mut rows = Vec::new();
+    let watched = watch_run("run.json", &log, &mut |session| {
+        rows.push(session.snapshot());
+    });
+    assert!(watched.is_ok());
+    assert_eq!(rows.len(), 1001);
+    for (row, snapshot) in rows.iter().step_by(10).enumerate() {
+        let logged = log.channels.iter().map(|channel| channel.values[row]);
+        let seen = snapshot.iter().map(|value| Sample(*value));
+        assert!(logged.eq(seen.take(CHANNELS.len())), "row {row}");
+    }
+}
+
+#[test]
+fn a_run_that_does_not_end_as_recorded_is_not_watched() {
+    let mut log = piloted(1000).expect("flies");
+    let ended = log.final_hash.clone();
+    log.final_hash = hex(0);
+    let (field, reason) = unwatchable(&log).expect("refused");
+    assert_eq!(field, "final_hash");
+    assert!(reason.contains(&hex(0)) && reason.contains(&ended));
+    assert!(reason.contains("`mjk replay` finds where they part"));
+    log.final_hash = ended;
+    log.format_version += 1;
+    let refused = unwatchable(&log).map(|(own, _)| own);
+    assert_eq!(refused.as_deref(), Some("format_version"));
+}
+
+#[test]
+fn the_reference_run_has_no_vehicle_to_watch() {
+    let log = recorded().expect("the reference scenario runs");
+    let wanted = refusal("scenario", "reference has no vehicle to watch");
+    assert_eq!(unwatchable(&log), Some(wanted));
 }

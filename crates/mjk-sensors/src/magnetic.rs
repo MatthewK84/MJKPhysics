@@ -125,6 +125,13 @@ impl Magnetometer {
     pub const fn reading_t(&self) -> Vec3<Body> {
         self.reading_t
     }
+
+    /// The readings so far.
+    #[must_use]
+    pub const fn samples(&self) -> u64 {
+        let [axis, ..] = &self.axes;
+        axis.samples()
+    }
 }
 
 impl StateHash for Magnetometer {

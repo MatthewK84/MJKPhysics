@@ -10,6 +10,8 @@
 //!   ([#28](https://github.com/MatthewK84/MJKPhysics/issues/28)), writes its log, and reports
 //!   the scenario's assertions.
 //! - `mjk replay <log>` flies a recorded run again and checks it, to the bit.
+//! - `mjk export <log>` writes a recorded run, with its sensors' readings, as an MCAP file or as CSV
+//!   files for other programs ([#79](https://github.com/MatthewK84/MJKPhysics/issues/79)).
 //! - `mjk trace` flies a scenario file and writes its fingerprint and state at every tick, to
 //!   compare builds ([#33](https://github.com/MatthewK84/MJKPhysics/issues/33)).
 //! - `mjk airframe <file>` loads an airframe file and prints its page, every parameter with its
@@ -24,6 +26,7 @@
 mod airframe;
 mod args;
 mod exit;
+mod export;
 mod files;
 mod modes;
 mod random;
@@ -62,6 +65,7 @@ fn execute(command: Command) -> Result<Exit, Failure> {
         Command::Timing => validate::timing(),
         Command::Run(options) => run::run(&options),
         Command::Replay { log } => replay::run(&log),
+        Command::Export { log, to } => export::run(&log, &to),
         Command::Trace { scenario, out } => trace::run(&scenario, &out),
         Command::Airframe { file } => airframe::run(&file),
         Command::Modes {

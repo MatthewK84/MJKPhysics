@@ -360,6 +360,7 @@ crates/
   mjk-control    allocation, controllers, guidance
   mjk-sensors    IMU, GNSS, barometer, magnetometer, range, airspeed
   mjk-sim        world composition, airframes, scenarios
+  mjk-mcap       writer of MCAP log files
   mjk-cli        the `mjk` command-line tool
   mjk-wasm       WebAssembly bindings for the browser viewer
   mjk-alloc-counter  counting allocator for the zero-allocation test (test support only)

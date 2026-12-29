@@ -1,0 +1,13 @@
+[package]
+name = "mjk-mcap"
+description = "Writer of MCAP files, which hold timestamped messages, for MJKPhysics."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
