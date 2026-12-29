@@ -12,7 +12,7 @@ use mjk_sensors::air::{AirspeedData, BarometerData};
 use mjk_sensors::gauge::GaugeData;
 use mjk_sensors::gnss::GnssData;
 use mjk_sim::config::{Airframe, Sensors, load_airframe};
-use mjk_sim::flight::sensing::Readings;
+use mjk_sim::flight::sensing::{Readings, Samples};
 use mjk_sim::flyable::{AnySession, Flyable};
 use mjk_sim::log::Channel;
 use mjk_sim::snapshot::fields;
@@ -483,5 +483,28 @@ fn a_home_off_the_map_is_refused_by_name() -> Result<(), Failure> {
             }
         }
     }
+    Ok(())
+}
+
+#[test]
+fn a_flight_counts_what_each_sensor_reads() -> Result<(), Failure> {
+    let counts = |own: Samples| {
+        [
+            own.barometer,
+            own.airspeed,
+            own.magnetometer,
+            own.rangefinder,
+        ]
+    };
+    let all = load_airframe("x500.toml", &equipped())?.airframe;
+    let mut flight = session(HOVER, &all)?;
+    step(&mut flight, 9)?;
+    assert_eq!(counts(readings(&flight)?.samples), [0; 4]);
+    step(&mut flight, 991)?;
+    assert_eq!(counts(readings(&flight)?.samples), [50, 100, 100, 20]);
+    let own = load_airframe("x500.toml", X500)?.airframe;
+    let mut plain = session(HOVER, &own)?;
+    step(&mut plain, 1000)?;
+    assert_eq!(counts(readings(&plain)?.samples), [50, 0, 100, 0]);
     Ok(())
 }

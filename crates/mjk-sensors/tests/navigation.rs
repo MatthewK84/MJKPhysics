@@ -246,6 +246,7 @@ fn a_gauge_reads_at_its_own_rate() -> Result<(), SensorError> {
     seen.0.dedup();
     seen.1.dedup();
     assert_eq!((seen.0.len(), seen.1.len()), (5, 5));
+    assert_eq!((barometer.samples(), airspeed.samples()), (5, 5));
     Ok(())
 }
 

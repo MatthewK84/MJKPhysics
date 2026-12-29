@@ -16,6 +16,7 @@ reads and writes every file and turns engine errors into messages and exit codes
 | `mjk validate integrators --timing` | Prints the wall-clock time per step of each integration method. These numbers depend on the machine. |
 | `mjk run (reference \| <scenario.toml>) [--seed <n>] [--log <file.json>] [--csv <file.csv>] [--loading <file.csv>]` | Flies the [reference scenario](determinism.md#the-reference-run) for 10 s, or a [scenario or route file](scenarios.md), and prints a summary, each [crash](models/crash.md) and each assertion's verdict. `--seed` replaces the scenario's seed. Writes the run log as JSON and the state log as CSV, and [where the load is](#the-loading-log) as CSV. |
 | `mjk replay <file.json>` | Flies a recorded run again, the reference scenario with its recorded inputs or a scenario file from the text its log carries, and checks every sample and fingerprint. |
+| `mjk export <file.json> (<file.mcap> \| --csv <dir>)` | Writes a recorded run, with its rotors, setpoints and sensors, [for other programs](export.md): one MCAP file, which Foxglove opens, or a CSV file for each topic. |
 | `mjk trace <scenario.toml> <file>` | Flies a scenario file and writes its fingerprint and state at every tick, to [compare builds](#traces); a route file too. |
 | `mjk airframe <file.toml>` | Loads an airframe file and prints its page: every parameter with its unit, SI value, uncertainty and source ([Configuration files](configuration.md#the-airframe-format)). Warnings go to standard error. |
 | `mjk modes <airframe.toml> <m/s> [<m/s>]` | Trims a [fixed-wing](models/trim.md) airframe in level flight in sea-level air and prints its [natural motions](models/modes.md) as a table, or, with a second airspeed, the points of a root locus as CSV. |
@@ -200,8 +201,7 @@ The state log is a `ColumnLog` in `mjk_sim::log`.
 ## Limitations
 
 - **Logs live in memory until the run ends.** The reference run's log is 261 KB, and a
-  scenario's about 24 KB per second of flight. Streaming long runs to disk, in MCAP with typed
-  channels, is [#79](https://github.com/MatthewK84/MJKPhysics/issues/79).
+  scenario's about 24 KB per second of flight.
 - **Recorded inputs are commands.** They are the reference run's and a pilot's; a scenario's events
   are part of its text.
 - **A log does not record the build that wrote it.** A build with different physics replays it

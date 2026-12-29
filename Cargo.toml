@@ -21,6 +21,7 @@ mjk-env = { path = "crates/mjk-env" }
 mjk-aero = { path = "crates/mjk-aero" }
 mjk-contact = { path = "crates/mjk-contact" }
 mjk-control = { path = "crates/mjk-control" }
+mjk-mcap = { path = "crates/mjk-mcap" }
 mjk-sensors = { path = "crates/mjk-sensors" }
 mjk-sim = { path = "crates/mjk-sim" }
 

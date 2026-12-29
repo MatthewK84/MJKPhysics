@@ -78,6 +78,12 @@ impl Rangefinder {
     pub const fn distance_m(&self) -> Option<f64> {
         self.distance_m
     }
+
+    /// The readings so far.
+    #[must_use]
+    pub const fn samples(&self) -> u64 {
+        self.gauge.samples()
+    }
 }
 
 impl StateHash for Rangefinder {

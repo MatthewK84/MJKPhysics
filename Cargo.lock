@@ -231,6 +231,8 @@ version = "0.0.0"
 dependencies = [
  "mjk-core",
  "mjk-math",
+ "mjk-mcap",
+ "mjk-sensors",
  "mjk-sim",
  "serde_json",
  "serde_path_to_error",
@@ -287,6 +289,10 @@ dependencies = [
  "mjk-core",
  "proptest",
 ]
+
+[[package]]
+name = "mjk-mcap"
+version = "0.0.0"
 
 [[package]]
 name = "mjk-sensors"

@@ -20,7 +20,7 @@ use std::fmt;
 
 use mjk_control::multirotor::{PilotCommand, Sticks};
 use mjk_core::{EngineError, FieldPath};
-use mjk_dynamics::{Checkpoint, InputLog};
+use mjk_dynamics::{Checkpoint, InputLog, Replay};
 use mjk_math::Vec3;
 use serde::{Deserialize, Serialize};
 
@@ -702,12 +702,19 @@ fn replay_reference(document: &str, log: &RunLog) -> Result<Replayed, ReplayErro
     })
 }
 
-/// The scenario in the log flown again, seeded with the log's seed.
-fn replay_scenario(
+/// A scenario or route run as a log has it, checked and ready to fly again.
+struct Recorded {
+    flyable: Flyable,
+    airframe: Airframe,
+    inputs: InputLog<PilotCommand>,
+}
+
+/// The run of `log`, from the scenario and airframe text of its `source`.
+fn recorded(
     document: &str,
     log: &RunLog,
     source: &ScenarioSource,
-) -> Result<Replayed, ReplayError> {
+) -> Result<Recorded, EngineError> {
     let scenario_name = format!("{} in {document}", source.scenario_file);
     let airframe_name = format!("{} in {document}", source.airframe_file);
     check_terrain(document, source)?;
@@ -719,13 +726,13 @@ fn replay_scenario(
             flyable.name(),
             log.scenario
         );
-        return Err(refuse(document, "scenario", reason).into());
+        return Err(refuse(document, "scenario", reason));
     }
     let inputs = input_log(document, &log.inputs, LoggedCommand::piloted)?;
     check_commands(document, &inputs)?;
     if matches!(flyable, Flyable::Route(_)) && !log.inputs.is_empty() {
         let reason = "a route has no pilot, so must be empty".to_owned();
-        return Err(refuse(document, "inputs", reason).into());
+        return Err(refuse(document, "inputs", reason));
     }
     let possible = match log.ticks.cmp(&flyable.ticks()) {
         // A pilot's flight may have come down, or have been recorded before its end.
@@ -739,16 +746,71 @@ fn replay_scenario(
             flyable.ticks(),
             log.ticks
         );
-        return Err(refuse(document, "ticks", reason).into());
+        return Err(refuse(document, "ticks", reason));
     }
-    let flown = flyable
-        .fly(&airframe, &inputs, log.ticks)
+    Ok(Recorded {
+        flyable,
+        airframe,
+        inputs,
+    })
+}
+
+/// The scenario in the log flown again, seeded with the log's seed.
+fn replay_scenario(
+    document: &str,
+    log: &RunLog,
+    source: &ScenarioSource,
+) -> Result<Replayed, ReplayError> {
+    let run = recorded(document, log, source)?;
+    let flown = run
+        .flyable
+        .fly(&run.airframe, &run.inputs, log.ticks)
         .map_err(ReplayError::Fly)?;
     Ok(Replayed {
         checkpoints: flown.checkpoints,
         final_hash: flown.final_hash,
         log: flown.log,
     })
+}
+
+/// Flies the scenario or route recorded in `log` again and shows `watch` the flight before every tick
+/// and at its end, for what a log does not hold, such as the sensors' readings.
+///
+/// # Errors
+///
+/// As [`replay_run`], and [`ReplayError::Log`] if the run is the reference scenario, which has no
+/// vehicle to watch, or if the flight does not end as it did when it was recorded.
+pub fn watch_run(
+    document: &str,
+    log: &RunLog,
+    watch: &mut impl FnMut(&AnySession),
+) -> Result<(), ReplayError> {
+    check_supported(document, log)?;
+    let Some(source) = &log.source else {
+        let reason = format!("{REFERENCE} has no vehicle to watch");
+        return Err(refuse(document, "scenario", reason).into());
+    };
+    let run = recorded(document, log, source)?;
+    let mut session = AnySession::new(&run.flyable, &run.airframe).map_err(ReplayError::Fly)?;
+    let mut commands = Replay::new(&run.inputs);
+    for tick in 0..log.ticks {
+        for event in commands.due(tick) {
+            session.command(event.input).map_err(ReplayError::Fly)?;
+        }
+        watch(&session);
+        session.step(1).map_err(ReplayError::Fly)?;
+    }
+    watch(&session);
+    let ended = hex(session.state_hash());
+    if ended == log.final_hash {
+        return Ok(());
+    }
+    let reason = format!(
+        "the flight ended with the fingerprint {} and does with {ended} when it is flown again; \
+         `mjk replay` finds where they part",
+        log.final_hash
+    );
+    Err(refuse(document, "final_hash", reason).into())
 }
 
 /// The terrain read for a replay must be the terrain that was flown over.

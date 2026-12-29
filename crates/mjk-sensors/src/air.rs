@@ -102,6 +102,12 @@ impl Barometer {
     pub const fn reading_pa(&self) -> f64 {
         self.reading_pa
     }
+
+    /// The readings so far.
+    #[must_use]
+    pub const fn samples(&self) -> u64 {
+        self.gauge.samples()
+    }
 }
 
 impl StateHash for Barometer {
@@ -189,6 +195,12 @@ impl Airspeed {
     #[must_use]
     pub const fn reading(&self) -> AirspeedReading {
         self.reading
+    }
+
+    /// The readings so far.
+    #[must_use]
+    pub const fn samples(&self) -> u64 {
+        self.gauge.samples()
     }
 }
 
