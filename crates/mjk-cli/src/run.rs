@@ -36,6 +36,7 @@ pub fn run(options: &RunOptions) -> Result<Exit, Failure> {
         let log = record_reference(seed).map_err(Failure::simulation)?;
         ScenarioRecord {
             log,
+            events: Vec::new(),
             crashes: Vec::new(),
             verdicts: Vec::new(),
         }
@@ -134,9 +135,10 @@ pub fn terrain(file: String) -> Result<TerrainSource, Failure> {
 #[must_use]
 pub fn fly_failure(error: &FlyError) -> Failure {
     match error {
-        FlyError::Rotors { .. } | FlyError::Aircraft(_) | FlyError::Ground(_) => {
-            Failure::new(Exit::Input, error.to_string())
-        }
+        FlyError::Rotors { .. }
+        | FlyError::Aircraft(_)
+        | FlyError::Ground(_)
+        | FlyError::Fault(_) => Failure::new(Exit::Input, error.to_string()),
         FlyError::State(error) => Failure::engine(error),
         _ => Failure::simulation(error),
     }
@@ -168,7 +170,7 @@ fn csv(log: &RunLog) -> Result<String, Failure> {
     Ok(text)
 }
 
-/// The run's summary, one line per crash, then one line per assertion and a count, if it has any.
+/// The run's summary, one line per event, one line per crash, then one line per assertion and a count, if it has any.
 fn report(record: &ScenarioRecord) -> String {
     let log = &record.log;
     let summary = format!(
@@ -185,7 +187,11 @@ fn report(record: &ScenarioRecord) -> String {
         .crashes
         .iter()
         .map(|crash| format!("crash: {crash}\n"));
-    let summary = summary + &crashes.collect::<String>();
+    let events = record
+        .events
+        .iter()
+        .map(|event| format!("event: {:.3} s: {}\n", event.time_s, event.action));
+    let summary = summary + &events.collect::<String>() + &crashes.collect::<String>();
     if record.verdicts.is_empty() {
         return summary;
     }

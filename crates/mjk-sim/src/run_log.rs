@@ -24,7 +24,7 @@ use mjk_dynamics::{Checkpoint, InputLog, Replay};
 use mjk_math::Vec3;
 use serde::{Deserialize, Serialize};
 
-use crate::config::{Airframe, Elevations, fingerprint, load_airframe};
+use crate::config::{Airframe, Elevations, Event, fingerprint, load_airframe};
 use crate::flight::crash::Crash;
 use crate::flyable::{AnySession, Flyable};
 use crate::loading::{Carriers, LoadingLog};
@@ -132,6 +132,20 @@ pub struct ScenarioSource {
 }
 
 impl ScenarioSource {
+    /// What the scenario did to the vehicle in the first `ticks` of a run, in order. A route does nothing
+    /// to it.
+    ///
+    /// # Errors
+    ///
+    /// As [`ScenarioSource::flyable`].
+    pub fn events(&self, ticks: u64) -> Result<Vec<Event>, EngineError> {
+        let Flyable::Scenario(scenario) = self.flyable(&self.scenario_file)? else {
+            return Ok(Vec::new());
+        };
+        let events = scenario.events.into_iter();
+        Ok(events.filter(|event| event.tick <= ticks).collect())
+    }
+
     /// The scenario, or route, over its terrain, called `name` in errors.
     ///
     /// # Errors
@@ -354,6 +368,8 @@ fn logged(checkpoints: &[Checkpoint]) -> Vec<LoggedCheckpoint> {
 pub struct ScenarioRecord {
     /// The run log.
     pub log: RunLog,
+    /// What the scenario did to the vehicle, in order.
+    pub events: Vec<Event>,
     /// What the aircraft ran into and lost, in order.
     pub crashes: Vec<Crash>,
     /// One verdict per assertion, in the scenario's order.
@@ -396,7 +412,9 @@ pub fn record_scenario(
     let flown = flyable
         .fly(&airframe, &nobody, flyable.ticks())
         .map_err(RecordScenarioError::Fly)?;
+    let events = source.events(flown.ticks);
     Ok(ScenarioRecord {
+        events: events.map_err(RecordScenarioError::Config)?,
         log: scenario_log(source, &flyable, &flown, Vec::new()),
         crashes: flown.crashes,
         verdicts: flown.verdicts,

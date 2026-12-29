@@ -65,6 +65,7 @@
   - [Contact solver](models/contact.md)
   - [Ropes and joints](models/joints.md)
   - [Crashes](models/crash.md)
+  - [Faults](models/faults.md)
   - [Inertial sensors](models/inertial-sensors.md)
   - [Navigation sensors](models/navigation-sensors.md)
 - [Validation](validation/README.md)

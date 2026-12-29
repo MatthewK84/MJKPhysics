@@ -30,6 +30,7 @@ use mjk_math::so3::right_jacobian_inverse;
 use mjk_math::{Quat, StateHash, StateHasher, UnitQuat, Vec3, World};
 
 use super::breakage::Breakage;
+use super::faults::FREE;
 use crate::config::{Airframe, DriveError, RotorChoice, battery_model, drive_train};
 use crate::rotor_inflow::{RotorInflow, VehicleInflow};
 use crate::vehicle::{Multirotor, RotorLoading, VehicleError, VehicleLoads};
@@ -373,6 +374,28 @@ impl<const N: usize> VehiclePlant<N> {
         self.props = *props;
         if breakage.has_lost_battery() {
             self.power.unplug();
+        }
+    }
+
+    /// Leaves `rotor` the share `remaining` of the loads that it still gives, Eq. (FLT-2).
+    pub fn damage(&mut self, rotor: usize, remaining: f64) {
+        self.vehicle.damage(rotor, remaining);
+    }
+
+    /// Takes the voltage of `failed` more cells from the battery, Eq. (FLT-3).
+    pub const fn fail_cells(&mut self, failed: u32) {
+        self.power.fail_cells(failed);
+    }
+
+    /// Lets each motor that is not `driven` turn freely in the next step, Eq. (FLT-1).
+    pub fn release_undriven(&mut self, driven: &[bool; N]) {
+        let motors = self.power.rotors.iter_mut().zip(&self.escs).zip(driven);
+        for ((rotor, esc), is_driven) in motors {
+            rotor.drive = esc.drive();
+            if !is_driven {
+                rotor.duty = 0.0;
+                rotor.drive.braking = FREE;
+            }
         }
     }
 

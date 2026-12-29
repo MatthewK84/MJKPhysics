@@ -42,6 +42,7 @@ planned pages so IDs never collide.
 | Fixed-wing launches | `LCH` | [#58](https://github.com/MatthewK84/MJKPhysics/issues/58), [page](launch.md) |
 | Joints and slung payloads | `JNT` | [#59](https://github.com/MatthewK84/MJKPhysics/issues/59), [page](joints.md) |
 | Crashes | `CRA` | [#60](https://github.com/MatthewK84/MJKPhysics/issues/60), [page](crash.md) |
+| Faults | `FLT` | [#76](https://github.com/MatthewK84/MJKPhysics/issues/76), [page](faults.md) |
 | Where rotors and wings carry their load | `LOAD` | [#68](https://github.com/MatthewK84/MJKPhysics/issues/68), [page](loading.md) |
 | Inertial sensors | `IMU` | [#72](https://github.com/MatthewK84/MJKPhysics/issues/72), [page](inertial-sensors.md) |
 | Navigation sensors: satellites, air, magnetic field and range | `SNS` | [#73](https://github.com/MatthewK84/MJKPhysics/issues/73), [page](navigation-sensors.md) |

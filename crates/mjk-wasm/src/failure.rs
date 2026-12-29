@@ -88,6 +88,7 @@ impl From<FlyError> for Failure {
             | FlyError::Outblown { .. }
             | FlyError::Unsensed
             | FlyError::Sensors(_)
+            | FlyError::Fault(_)
             | FlyError::Command(_) => FailureKind::Config,
             FlyError::Flight(_)
             | FlyError::Rate(_)

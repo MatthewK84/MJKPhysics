@@ -294,12 +294,21 @@ Each `[[events]]` table holds exactly one key:
 |---|---|---|
 | `push` | `time_s`, `velocity_m_s` | Adds `[north, east, down]` m/s to the velocity, as a gust or a collision would |
 | `knock` | `time_s`, `axis`, `angle_deg` | Turns the vehicle by the angle, right-handed, about the axis in body axes (any length but zero), as the [recovery study](validation/geometric-control.md) does |
+| `motor_failure` | `time_s`, `rotor` | Nothing drives the motor of that rotor again: it turns freely |
+| `propeller_damage` | `time_s`, `rotor`, `remaining`, optional `imbalance_g_mm` | Leaves the propeller `remaining`, from 0 to 1, of the thrust and torque it still gives; 0 takes it off. The imbalance, up to 10,000 g·mm, replaces the airframe file's |
+| `esc_desync` | `time_s`, `rotor`, `duration_s` | The ESC loses track of the motor, which turns freely for that long |
+| `cell_failure` | `time_s`, `cells` | Shorts that many more cells of the battery |
+
+The last four are [faults](models/faults.md). They count rotors from 0, in the order of the airframe file. A fault in a part
+that the airframe does not have is an error.
 
 - **When.** An event applies at the first tick at or after its time. It changes the state at
   that tick before the state is logged or checked, and the controller sees it on the same tick.
   An event at 0 s changes the start.
 - **Order.** Events are listed in time order. Events on the same tick apply in the order
   written, so two knocks compose: each turns about the body's axes as the one before left them.
+- **The log tells them.** `mjk run` prints each event, [`/events`](export.md) has them in an exported log, and a replay
+  applies them again.
 - **The fingerprint counts them.** Events change the state between steps, so the model's state
   fingerprint includes how many have been applied. A push of zero changes no state but still
   changes the fingerprint.
@@ -515,9 +524,7 @@ counts as on a tick if it is within a millionth of a tick of it, so the rounding
 
 - **Quadrotors only.** A scenario flies four-rotor vehicles; any other airframe is refused with
   its rotor count. Fixed-wing aircraft fly [routes](#routes-for-fixed-wing-aircraft).
-- **No touchdown logic, sensors or faults.** Nothing notices a landing, arms or disarms. Without `[ground]`,
-  landing descends to down = 0 and hovers there.
-  Sensor noise and fault injection will add events and uses for the seed.
+- **No touchdown logic without `[ground]`.** Landing then descends to down = 0 and hovers there.
 - **No feasibility check.** Leg durations come from a rule, not from the airframe's limits. A
   mission too aggressive for the vehicle loads and flies, and fails its assertions.
 - **Runs live in memory.** A run's log is held until the run ends: about 24 KB per second of

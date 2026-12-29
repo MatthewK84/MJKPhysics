@@ -7,7 +7,8 @@
 //! and logging only read the state, so neither can change a fingerprint.
 //!
 //! Events change the state between steps, through [`Model::after_step`], so they are part of
-//! the run: the model's fingerprint includes how many have been applied.
+//! the run: the model's fingerprint includes how many have been applied. An event can also break a part
+//! ([#76](https://github.com/MatthewK84/MJKPhysics/issues/76)): see [`crate::flight::faults`].
 //!
 //! A [`Session`] is the same flight a few ticks at a time, for a front end that draws it as it
 //! goes ([#32](https://github.com/MatthewK84/MJKPhysics/issues/32)). [`fly`] flies a session too,
@@ -32,7 +33,7 @@ use mjk_dynamics::{
     RigidBodyCoordinates, RigidBodyState, Rkmk4, World,
 };
 use mjk_env::wind::WindError;
-use mjk_math::{Rotation, StateHash, StateHasher};
+use mjk_math::{Body, Rotation, StateHash, StateHasher, Vec3};
 use mjk_sensors::SensorError;
 use mjk_sensors::gnss::Home;
 
@@ -41,6 +42,7 @@ use crate::config::{
 };
 use crate::flight::contacts::{CONTACT_CHANNELS, Contacts, ContactsError, Surroundings, standing};
 use crate::flight::crash::{Crash, CrashLog};
+use crate::flight::faults::FaultError;
 use crate::flight::fixed_wing::AircraftError;
 use crate::flight::plant::{PlantState, VehiclePlant};
 use crate::flight::sensing::{Readings, Sensing};
@@ -88,7 +90,7 @@ impl Model for Mission {
     /// The vehicle's own checks, then every event due by the new tick.
     fn after_step(&mut self, clock: &Clock, y: &mut PlantState<ROTORS>) {
         self.flight.after_step(clock, y);
-        self.applied = apply_due(&self.events, self.applied, clock.tick(), &mut y.body);
+        self.apply_due(clock.tick(), &mut y.body);
     }
 }
 
@@ -102,37 +104,40 @@ impl StateHash for Mission {
     }
 }
 
-/// Applies the events after the first `applied` that are due by `tick`, in order, and returns
-/// how many have now been applied.
-fn apply_due(
-    events: &[Event],
-    applied: usize,
-    tick: u64,
-    body: &mut RigidBodyCoordinates,
-) -> usize {
-    let due = events
-        .iter()
-        .skip(applied)
-        .take_while(|event| event.tick <= tick);
-    let mut count = applied;
-    for event in due {
-        apply(event.action, body);
-        count = count.saturating_add(1);
-    }
-    count
-}
-
-/// Does `action` to the state: a push adds to the velocity; a knock turns the attitude about
-/// a body axis. A knock leaves a state whose attitude is not finite as it is.
-fn apply(action: Action, body: &mut RigidBodyCoordinates) {
-    match action {
-        Action::Push { velocity_m_s } => body.velocity += velocity_m_s,
-        Action::Knock { turn_rad } => {
-            if let Some(mut state) = body.to_state() {
-                state.q_wb = state.q_wb.plus(turn_rad);
-                *body = RigidBodyCoordinates::from(state);
+impl Mission {
+    /// Checks that the vehicle has what the events break.
+    ///
+    /// # Errors
+    ///
+    /// [`FlyError::Fault`] for the first that breaks something else.
+    fn check_faults(&self) -> Result<(), FlyError> {
+        for event in &self.events {
+            if let Action::Fail(fault) = &event.action {
+                self.flight.check_fault(fault).map_err(FlyError::Fault)?;
             }
         }
+        Ok(())
+    }
+
+    /// Applies the events still to come that are due by `tick`, in order.
+    fn apply_due(&mut self, tick: u64, body: &mut RigidBodyCoordinates) {
+        let to_come = self.events.iter().skip(self.applied);
+        for event in to_come.take_while(|event| event.tick <= tick) {
+            match event.action {
+                Action::Push { velocity_m_s } => body.velocity += velocity_m_s,
+                Action::Knock { turn_rad } => knock(turn_rad, body),
+                Action::Fail(fault) => self.flight.fail(&fault, event.tick),
+            }
+            self.applied = self.applied.saturating_add(1);
+        }
+    }
+}
+
+/// Turns the attitude about a body axis. A state whose attitude is not finite is left as it is.
+fn knock(turn_rad: Vec3<Body>, body: &mut RigidBodyCoordinates) {
+    if let Some(mut state) = body.to_state() {
+        state.q_wb = state.q_wb.plus(turn_rad);
+        *body = RigidBodyCoordinates::from(state);
     }
 }
 
@@ -167,6 +172,8 @@ pub enum FlyError {
     Unsensed,
     /// The sensors could not be built, which loading the airframe rules out.
     Sensors(SensorError),
+    /// An event breaks a part that the airframe does not have.
+    Fault(FaultError),
     /// A pilot's command is out of range.
     Command(PilotError),
     /// The fixed-wing aircraft could not be built.
@@ -203,6 +210,7 @@ impl fmt::Display for FlyError {
                 "the scenario has the sensors run, but the airframe file has no [sensors]",
             ),
             Self::Sensors(error) => write!(f, "the sensors cannot be built: {error}"),
+            Self::Fault(error) => write!(f, "{error}"),
             Self::Command(error) => write!(f, "{error}"),
             Self::State(error) => write!(f, "{error}"),
             Self::Unpiloted => f.write_str("a route cannot be flown by hand yet"),
@@ -406,13 +414,13 @@ impl Session {
         if let Some(sensing) = sensing(scenario.sensors, airframe, scenario.seed)? {
             flight.set_sensing(sensing);
         }
-        let events = scenario.events.clone();
-        let applied = apply_due(&events, 0, 0, &mut start.body);
-        let mission = Mission {
+        let mut mission = Mission {
             flight,
-            events,
-            applied,
+            events: scenario.events.clone(),
+            applied: 0,
         };
+        mission.check_faults()?;
+        mission.apply_due(0, &mut start.body);
         let mut session = Self {
             world: World::new(mission, Rkmk4, start, PHYSICS_HZ)?,
             ticks: scenario.ticks,

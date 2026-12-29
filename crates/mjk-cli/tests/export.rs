@@ -34,6 +34,15 @@ hold = { duration_s = 0.5 }
 
 [[mission]]
 waypoint = { position_m = [6.0, 0.0, -3.0] }
+
+[[events]]
+push = { time_s = 0.1, velocity_m_s = [0.5, 0.0, 0.0] }
+
+[[events]]
+knock = { time_s = 0.2, axis = [0.0, 1.0, 0.0], angle_deg = 5.0 }
+
+[[events]]
+propeller_damage = { time_s = 0.3, rotor = 2, remaining = 0.9 }
 ";
 
 fn mjk(args: &[&str]) -> Outcome<Output> {
@@ -276,11 +285,35 @@ fn the_crash_is_in_the_log_panel() -> Outcome<()> {
     assert_eq!(events.schema_name, "foxglove.Log");
     let crashes = log["crashes"].as_array().ok_or("no crashes")?;
     assert!(crashes.len() > 1, "{crashes:?}");
-    assert_eq!(events.messages.len(), crashes.len() + 1);
+    assert_eq!(events.messages.len(), crashes.len() + 4);
+    let expected = [
+        (
+            100_000_000,
+            2,
+            "push",
+            "a push adds 0.5 m/s north, 0 m/s east and 0 m/s down",
+        ),
+        (200_000_000, 2, "knock", "a knock turns it by 5°"),
+        (
+            300_000_000,
+            4,
+            "fault",
+            "the propeller of rotor 2 is damaged and keeps 0.9 of its thrust",
+        ),
+    ];
+    for ((time_ns, own), (at, level, name, message)) in events.messages.iter().skip(1).zip(expected)
+    {
+        assert_eq!(*time_ns, at);
+        assert_eq!(own["level"], level);
+        assert_eq!(
+            (&own["name"], &own["message"]),
+            (&name.into(), &message.into())
+        );
+    }
     let (_, first) = &events.messages[0];
     let run = first["message"].as_str().unwrap_or_default();
     assert!(run.starts_with("wall, seed ") && first["level"] == 2);
-    for ((time_ns, blow), crash) in events.messages.iter().skip(1).zip(crashes) {
+    for ((time_ns, blow), crash) in events.messages.iter().skip(4).zip(crashes) {
         let stamp = &blow["timestamp"];
         let nanoseconds = stamp["sec"].as_u64().ok_or("no time")? * 1_000_000_000
             + stamp["nsec"].as_u64().ok_or("no time")?;

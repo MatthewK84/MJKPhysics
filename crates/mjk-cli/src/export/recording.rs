@@ -3,6 +3,7 @@
 use mjk_math::{Frame, Vec3};
 use mjk_sensors::gnss::GnssReading;
 use mjk_sensors::inertial::ImuReading;
+use mjk_sim::config::{Action, Event as ScenarioEvent};
 use mjk_sim::flight::sensing::{Readings, Samples};
 use mjk_sim::flyable::AnySession;
 use mjk_sim::log::{Channel, ChannelLog};
@@ -42,10 +43,16 @@ pub fn of(document: &str, log: &RunLog) -> Result<Recording, Failure> {
         &log.contacts,
     ));
     tables.push(logged("/load", "The slung load", &log.load));
+    let source = log.source.as_ref();
+    let happened = source.map(|own| own.events(log.ticks)).transpose();
+    let happened = happened.map_err(|error| Failure::engine(&error))?;
     let crashes = log.crashes.iter().map(crash);
+    let mut events: Vec<Event> = std::iter::once(start(log)).chain(crashes).collect();
+    events.extend(happened.unwrap_or_default().iter().map(event));
+    events.sort_by(|one, other| one.time_s.total_cmp(&other.time_s));
     Ok(Recording {
         tables: tables.into_iter().filter_map(Table::trimmed).collect(),
-        events: std::iter::once(start(log)).chain(crashes).collect(),
+        events,
     })
 }
 
@@ -89,6 +96,21 @@ fn start(log: &RunLog) -> Event {
             "{}, seed {}, {} ticks at {} Hz, final fingerprint {}",
             log.scenario, log.seed, log.ticks, log.physics_hz, log.final_hash
         ),
+    }
+}
+
+/// What the scenario did to the vehicle.
+fn event(own: &ScenarioEvent) -> Event {
+    let (level, name) = match own.action {
+        Action::Push { .. } => (Level::Info, "push"),
+        Action::Knock { .. } => (Level::Info, "knock"),
+        Action::Fail(_) => (Level::Error, "fault"),
+    };
+    Event {
+        time_s: own.time_s,
+        level,
+        name: name.to_owned(),
+        message: own.action.to_string(),
     }
 }
 

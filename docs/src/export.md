@@ -38,7 +38,7 @@ and writes nothing.
 | `/sensors/gnss`, `/sensors/barometer`, `/sensors/airspeed`, `/sensors/magnetometer`, `/sensors/rangefinder` | The [other sensors'](models/navigation-sensors.md) | Each reading |
 | `/pilot/acro`, `/pilot/angle`, `/pilot/altitude`, `/pilot/position`, `/pilot/reference` | The commands, in a topic for each mode | Each command |
 | `/contacts`, `/load` | How contact forces were found, and the slung load, as in the [run log](cli.md#run-logs) | As there |
-| `/events` | Which run it is, then each [crash](models/crash.md) | As they happen |
+| `/events` | Which run it is, each [event](scenarios.md#events) of its scenario, and each [crash](models/crash.md) | As they happen |
 
 A topic is there only if the run has something for it. The sensors' topics need `sensors = true` in the
 [scenario](scenarios.md), and a topic lacks what the aircraft lacks: a quadrotor without a load has no
