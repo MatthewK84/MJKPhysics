@@ -2,7 +2,7 @@
 
 - **Issue:** [#72](https://github.com/MatthewK84/MJKPhysics/issues/72)
 - **Code:** `mjk_sensors::inertial::{Imu, Triad, Motion}`, `mjk_sensors::noise`,
-  `mjk_sensors::allan`, `mjk_sim::validation::inertial_sensors`
+  `mjk_sensors::allan`, `mjk_sim::flight::sensing`, `mjk_sim::validation::inertial_sensors`
 - **Equation prefix:** `IMU`
 
 ## Summary
@@ -12,8 +12,12 @@ instability, rate random walk, a bias drawn at each start, scale errors, axes th
 ahead of the sampling, steps between readings and an end to the range.
 
 `Imu::step` feels the vehicle's motion for one physics step, and `Imu::reading` is what the sensor
-says until the next. No scenario uses the sensors yet: that comes with the second part of the
-issue.
+says until the next. In a [scenario](../scenarios.md) with `sensors = true` they run in flight, shaken
+by propellers that are out of balance, with the numbers of the airframe's
+[`[sensors]` table](../configuration.md#what-it-senses). The built-in controllers still fly by the true
+state: the readings are for logs, and for the autopilots that come with
+[#74](https://github.com/MatthewK84/MJKPhysics/issues/74) and
+[#75](https://github.com/MatthewK84/MJKPhysics/issues/75).
 
 ## Assumptions
 
@@ -25,6 +29,8 @@ issue.
    linear in them.
 5. **The sensor is bolted to a stiff body.** It feels the motion of the point where it is, and
    nothing of a mounting that gives.
+6. **The propellers shake the sensors but not the vehicle.** So a flight is the same with and without
+   sensors, and the shaking, a few micrometers, is left out of the vehicle's path.
 
 ## Equations
 
@@ -47,6 +53,42 @@ Away from the center of mass, at $`\mathbf{r}`$, it also feels the turning:
 ```
 
 The gyro feels the angular rate $`\boldsymbol\omega`$ in the body frame.
+
+In flight the acceleration is what the step from $`t_k`$ to $`t_{k+1}`$ did to the velocity, so that
+the ground, a rope and a launcher are felt like the rotors. The force turns with the vehicle, so
+the specific force is the mean of what it is from the attitudes at both ends:
+
+```math
+\mathbf{f}^B = \tfrac12\left(\mathbf{R}_k + \mathbf{R}_{k+1}\right)^T
+\left(\frac{\mathbf{v}_{k+1}-\mathbf{v}_k}{\Delta t} - \mathbf{g}^W\right)
+\qquad\text{(IMU-13)}
+```
+
+The angular acceleration is likewise $`(\boldsymbol\omega_{k+1}-\boldsymbol\omega_k)/\Delta t`$, and the
+rate is the one at the end.
+
+### Vibration
+
+A propeller whose center of mass is off its axis pulls outward, and its pull goes around with it. With
+the imbalance $`U`$, mass times distance, the speed $`\Omega`$ and the angle $`\psi`$ of the heavy
+side from $`\mathbf{e}_1`$, one of two directions across the axis,
+
+```math
+\mathbf{F} = U\Omega^2\left(\mathbf{e}_1\cos\psi + \mathbf{e}_2\sin\psi\right)
+\qquad\text{(IMU-14)}
+```
+
+The sensors feel that of every rotor, at $`\mathbf{h}_i`$ from the center of mass, on top of the flight:
+
+```math
+\delta\mathbf{f} = \frac{1}{m}\sum_i\mathbf{F}_i,\qquad
+\delta\dot{\boldsymbol\omega} = \mathbf{J}^{-1}\sum_i\mathbf{h}_i\times\mathbf{F}_i,\qquad
+\delta\boldsymbol\omega = \mathbf{J}^{-1}\sum_i\mathbf{h}_i\times\int\mathbf{F}_i\,dt
+\qquad\text{(IMU-15)}
+```
+
+The integral is $`U\Omega(\mathbf{e}_1\sin\psi - \mathbf{e}_2\cos\psi)`$ at a steady speed. The heavy
+sides start where the run's seed puts them.
 
 ### Errors that stay
 
@@ -143,6 +185,8 @@ r_k = \operatorname{clamp}\left(q\,\operatorname{round}(z_k/q),\,-R,\,R\right)
   beyond an hour it falls again.
 - **The bandwidth** must be below half the physics rate. Vibration faster than half the physics
   rate does not exist in the simulation, so its aliases do not either.
+- **Vibration** is that of the propellers' imbalance alone. Blades that pass the arms, bent blades and a
+  frame that rings shake a real vehicle more, so a real accelerometer is noisier in flight.
 - **At the end of its range** a sensor says so (`saturated`), and its reading is then the range.
 - What the model does not hold for is refused with the name of the number: a coefficient below
   zero, a scale error or misalignment above 0.1, a bandwidth too high.
@@ -157,6 +201,7 @@ r_k = \operatorname{clamp}\left(q\,\operatorname{round}(z_k/q),\,-R,\,R\right)
 | | Turn-on bias, scale error, misalignment | U, –, rad | Standard deviations; many datasheets print the largest value, near three of them |
 | $`R`$, $`q`$ | Range, resolution | U | Full scale, and its sensitivity |
 | $`f_c`$ | Bandwidth | Hz | The chosen filter setting |
+| $`U`$ | A propeller's imbalance | kg·m | Its mass times the 6.3 mm/s of ISO 21940's grade G 6.3, divided by its speed |
 
 U is the unit of the reading, m/s² or rad/s.
 
@@ -191,6 +236,10 @@ of stretches it averages. The limits are at least four times the scatter over 42
 | Zero in free fall, 1 g upward at rest with the nose up | $`10^{-14}`$ | `free_fall_reads_zero_and_rest_reads_one_g_up` |
 | Bias, scale errors and leaning axes of 4000 sensors | 5 % | `each_start_draws_errors_of_the_configured_size` |
 | The filter's response from 10 to 400 Hz against Butterworth's | $`10^{-4}`$ | `the_filter_has_butterworths_response` |
+| Dead reckoning: the X500 rights itself from 20° in 2 s, the X8 flies a corner in 5 s, from the readings alone | 2 mm and 2 mm/s; 20 mm and 10 mm/s | `the_readings_alone_give_the_flight` |
+| 1 g upward in hover and standing on the ground | $`10^{-3}`$ m/s² | `hover_and_standing_read_one_g_up` |
+| The shaking of one propeller out of balance: force, moment, sense and phase | 1 to 3 % | `an_unbalanced_propeller_shakes_the_sensors_at_its_speed` |
+| The same flight with and without sensors, and the readings of a seed | exact | `sensors_change_no_flight_and_follow_the_seed` |
 | Six axes with the noise that the filter passes, and unrelated | 8 % | `the_six_axes_have_noises_of_their_own` |
 
 ```math
@@ -204,6 +253,7 @@ not that those are any real sensor's. No recording of a real sensor is compared.
 
 ## References
 
+- ISO 21940-11:2016, *Mechanical vibration: Rotor balancing, Part 11*: the balance quality grades.
 - IEEE Std 952-1997, *IEEE Standard Specification Format Guide and Test Procedure for Single-Axis
   Interferometric Fiber Optic Gyros*, Annex C: the coefficients and their Allan variances.
 - N. El-Sheimy, H. Hou, X. Niu, "Analysis and Modeling of Inertial Sensors Using Allan Variance,"

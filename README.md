@@ -14,7 +14,7 @@
   <a href="https://github.com/MatthewK84/MJKPhysics/actions/workflows/ci.yml?query=branch%3Amain"><img alt="CI" src="https://github.com/MatthewK84/MJKPhysics/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="https://matthewk84.github.io/MJKPhysics/"><img alt="Docs" src="https://github.com/MatthewK84/MJKPhysics/actions/workflows/docs.yml/badge.svg?branch=main"></a>
   <a href="https://matthewk84.github.io/MJKPhysics/engineering-standards.html"><img alt="Standards: Power of Ten, mutation-tested" src="https://img.shields.io/badge/standards-Power%20of%20Ten%20%C2%B7%20mutation--tested-b79bff"></a>
-  <a href="https://github.com/MatthewK84/MJKPhysics/issues/1"><img alt="Roadmap: 15 open issues" src="https://img.shields.io/badge/roadmap-15%20open%20issues-5ee1ff"></a>
+  <a href="https://github.com/MatthewK84/MJKPhysics/issues/1"><img alt="Roadmap: 14 open issues" src="https://img.shields.io/badge/roadmap-14%20open%20issues-5ee1ff"></a>
   <a href="https://matthewk84.github.io/MJKPhysics/demo/"><img alt="Live demo" src="https://img.shields.io/badge/live%20demo-fly%20it-7cf29c"></a>
   <img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-ffb547">
   <img alt="Rust 1.97" src="https://img.shields.io/badge/rust-1.97-cfe0ff">
@@ -259,8 +259,8 @@ The viewer aims for the look of a modern game engine while staying honest to the
 
 ## Roadmap
 
-15 issues remain open, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1): the
-14 of milestones M2, M7 and M8, and the roadmap issue itself. Each issue lists its scope, acceptance
+14 issues remain open, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1): the
+13 of milestones M2, M7 and M8, and the roadmap issue itself. Each issue lists its scope, acceptance
 criteria, references and dependencies.
 
 | Milestone | Delivers | Issues in total |

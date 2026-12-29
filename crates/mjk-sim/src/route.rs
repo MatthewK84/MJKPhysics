@@ -17,8 +17,9 @@ use crate::flight::fixed_wing::{
     FixedWingPlant, FixedWingState, PropulsorChoice, WingFlight, WingMode, motion, wing_state,
 };
 use crate::flight::launch::Launcher;
+use crate::flight::sensing::{Readings, Sensing};
 use crate::loading::{Carriers, Loading, wing_loading};
-use crate::scenario::{Flown, FlyError, Observer, ROTORS, TICK_S};
+use crate::scenario::{Flown, FlyError, Observer, ROTORS, TICK_S, sensing};
 use crate::snapshot::{Moment, Snapshot, check_finite, snapshot, turn};
 use crate::telemetry::{Telemetry, wing_telemetry};
 use crate::validation::determinism::PHYSICS_HZ;
@@ -192,6 +193,9 @@ impl RouteSession {
         blow(&mut model, scenario)?;
         floor(&mut model, scenario, airframe)?;
         load(&mut model, scenario, &mut first);
+        if let Some(sensing) = sensing(scenario.sensors, airframe, scenario.seed)? {
+            model.set_sensing(sensing);
+        }
         let mut session = Self {
             world: World::new(model, Rkmk4, first, PHYSICS_HZ)?,
             ticks: scenario.ticks,
@@ -269,6 +273,12 @@ impl RouteSession {
     #[must_use]
     pub fn loading(&self, carriers: &Carriers) -> Loading {
         wing_loading(self.world.model().plant(), self.world.current(), carriers)
+    }
+
+    /// What the sensors read now, if they run.
+    #[must_use]
+    pub fn readings(&self) -> Option<&Readings> {
+        self.flight().sensing().map(Sensing::readings)
     }
 
     /// What the instruments show now, computed when asked for.

@@ -28,6 +28,7 @@ mod ground;
 mod inflow;
 mod launch;
 mod mass;
+mod numbers;
 mod obstacle;
 mod page;
 mod parameter;
@@ -39,6 +40,7 @@ mod rotor_model;
 mod rotors;
 mod route;
 mod scenario;
+mod sensors;
 mod sources;
 mod terrain;
 pub mod units;
@@ -70,6 +72,7 @@ pub use ground::{Ground, GroundConfig, TerrainConfig};
 pub use inflow::{InflowKind, RotorChoice, blade_spread, inflow_profile};
 pub use launch::{Launch, LaunchConfig, PushConfig};
 pub use mass::{ComponentConfig, MassConfig, ShapeKind};
+pub use numbers::Numbers;
 pub use obstacle::{
     MAX_OBSTACLES, NET_THICKNESS_M, Obstacle, ObstacleConfig, ObstacleKind, ObstaclePart,
 };
@@ -99,6 +102,7 @@ pub use scenario::{
     Action, Assertion, AssertionConfig, Check, Event, EventConfig, MAX_DURATION_S, Scenario,
     ScenarioConfig, StepConfig, load_scenario, load_scenario_over, tick_at_or_after,
 };
+pub use sensors::{Sensors, SensorsConfig};
 pub use sources::Source;
 pub use terrain::{Elevations, fingerprint, terrain_file};
 pub use visual::{Cuboid, FrameMaterial, LandingGear, Visual, VisualConfig};

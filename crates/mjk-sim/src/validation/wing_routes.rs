@@ -280,6 +280,7 @@ fn flown(
         wind: None,
         ground: None,
         launch: None,
+        sensors: false,
         assertions: Vec::new(),
     };
     let airframe = aircraft.airframe().map_err(WingRoutesError::Config)?;

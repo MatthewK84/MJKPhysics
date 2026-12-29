@@ -66,9 +66,20 @@ year = 2026
 url = "https://github.com/bitcraze/crazyflie-firmware/blob/2026.08/src/hal/src/pm_stm32f4.c"
 note = "LiPoTypicalChargeCurve, a typical cell's; cutoff at its lowest point."
 
+[sources.icm-42688-p]
+title = "ICM-42688-P"
+author = "TDK InvenSense"
+url = "https://invensense.tdk.com/products/icm-42688-p/"
+note = "The accelerometer and gyro of the kit's Pixhawk 6C. Noise densities 70 ug/rtHz (its z axis, the worst) and 2.8 mdps/rtHz, over the positive frequencies, so divided by the root of 2 here. Sensitivity errors 0.5 %, zero-rate offset 0.5 deg/s, taken as standard deviations. 16 bits at its widest full scales, 16 g and 2000 deg/s."
+
+[sources.iso-21940]
+title = "ISO 21940-11:2016, Mechanical vibration: Rotor balancing, Part 11"
+author = "International Organization for Standardization"
+note = "Balance grade G 6.3, usual for fans: the center of mass moves at 6.3 mm/s. No one publishes how well these propellers are balanced; that the grade fits them is an estimate."
+
 [sources.estimates]
 title = "Estimates for MJKPhysics"
-note = "Propeller inertia: 12.5 g along the blades as the chord squared. Motor: half its 64 g at 12.5 mm. Braking: BLHeli_S's damped light mode. For drawing only: motors 28 x 30 mm, usual for a 2216; a 5000 mAh battery of usual size under the body."
+note = "Propeller inertia: 12.5 g along the blades as the chord squared. Motor: half its 64 g at 12.5 mm. Braking: BLHeli_S's damped light mode. For drawing only: motors 28 x 30 mm, usual for a 2216; a 5000 mAh battery of usual size under the body. Sensors: the autopilot on the upper plate; bias instability, rate random walk, the accelerometer's bias and leaning axes of usual size for such a chip, which the maker does not print; the bandwidth is a usual setting."
 
 # The Gazebo model's body, as the box its inertia is computed from, and its four rotors.
 [[mass.components]]
@@ -149,6 +160,8 @@ blades = { value = 2, unit = "1", source = "holybro-kit" }
 max_thrust = { value = 1332, unit = "gf", source = "holybro-bench" }
 mass = { value = 12.5, unit = "g", source = "holybro-bench" }
 inertia = { value = 725, unit = "g cm^2", source = "estimates" }
+# 12.5 g at 6.3 mm/s, at the 648 rad/s of hover.
+imbalance = { value = 0.1215, unit = "g mm", source = "iso-21940" }
 data = "Holybro's bench test, compared on the book's X500 validation page"
 model = "bemt-oblique"
 
@@ -401,6 +414,34 @@ mass = { value = 480, unit = "g", source = "estimates" }
 position = { value = [0, 0, 44], unit = "mm", source = "estimates" }
 size = { value = [145, 45, 35], unit = "mm", source = "estimates" }
 holds = { value = 2, unit = "N s", source = "estimates" }
+
+# The autopilot's accelerometer and gyro (#72). They run only where a scenario asks for them. The
+# first three numbers of each are what its Allan deviation shows: at 1 s, 1.5 times its level part,
+# and at 3 s once it rises.
+[sensors]
+position = { value = [0, 0, -25], unit = "mm", source = "estimates" }
+
+[sensors.accelerometer]
+random_walk = { value = 4.85e-4, unit = "m/s^2", source = "icm-42688-p" }
+bias_instability = { value = 4e-4, unit = "m/s^2", source = "estimates" }
+rate_random_walk = { value = 4e-5, unit = "m/s^2", source = "estimates" }
+turn_on_bias = { value = 0.2, unit = "m/s^2", source = "estimates" }
+scale_error = { value = 0.005, unit = "1", source = "icm-42688-p" }
+misalignment = { value = 0.5, unit = "deg", source = "estimates" }
+range = { value = 156.9064, unit = "m/s^2", source = "icm-42688-p" }
+resolution = { value = 0.0047884, unit = "m/s^2", source = "icm-42688-p" }
+bandwidth = { value = 200, unit = "Hz", source = "estimates" }
+
+[sensors.gyro]
+random_walk = { value = 0.00198, unit = "deg/s", source = "icm-42688-p" }
+bias_instability = { value = 0.002, unit = "deg/s", source = "estimates" }
+rate_random_walk = { value = 0.00017, unit = "deg/s", source = "estimates" }
+turn_on_bias = { value = 0.5, unit = "deg/s", source = "icm-42688-p" }
+scale_error = { value = 0.005, unit = "1", source = "icm-42688-p" }
+misalignment = { value = 0.5, unit = "deg", source = "estimates" }
+range = { value = 2000, unit = "deg/s", source = "icm-42688-p" }
+resolution = { value = 0.0610352, unit = "deg/s", source = "icm-42688-p" }
+bandwidth = { value = 200, unit = "Hz", source = "estimates" }
 
 # For drawing only: nothing here changes a flight.
 [visual]

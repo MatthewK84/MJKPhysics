@@ -54,6 +54,9 @@ pub struct RouteConfig {
     pub obstacles: Vec<ObstacleConfig>,
     /// How it gets into the air; it starts in trimmed flight if absent.
     pub launch: Option<LaunchConfig>,
+    /// True if the airframe's sensors run; they do not if absent. They never change the flight.
+    #[serde(default)]
+    pub sensors: bool,
     /// What the run must show.
     #[serde(default)]
     pub assertions: Vec<RouteAssertionConfig>,
@@ -218,6 +221,8 @@ pub struct RouteScenario {
     pub obstacles: Vec<Obstacle>,
     /// How it gets into the air; it starts in trimmed flight if none.
     pub launch: Option<Launch>,
+    /// True if the airframe's sensors run.
+    pub sensors: bool,
     /// The assertions, in the order written.
     pub assertions: Vec<Assertion>,
 }
@@ -293,6 +298,7 @@ impl RouteConfig {
             ground,
             obstacles: obstacles(document, &self.obstacles, start_m)?,
             launch,
+            sensors: self.sensors,
             assertions: assertions.collect::<Result<Vec<Assertion>, EngineError>>()?,
         })
     }

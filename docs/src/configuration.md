@@ -193,6 +193,7 @@ Each `[propellers.<key>]` entry:
 | `max_thrust` | force | Largest static thrust with its motor. Positive. Required without wings. |
 | `mass` | mass | Positive. |
 | `inertia` | moment of inertia | About the spin axis. Positive. |
+| `imbalance` | mass times length, `g mm` | Its mass times how far its center is from the axis, which [shakes the sensors](models/inertial-sensors.md#vibration). Positive; balanced if absent. Needs `schema_version = 2`. |
 | `data` | text | Where its measured performance is, such as a UIUC propeller database entry. |
 | `model` | text | The rotor model's tier: `coefficients`, `table`, `bemt` or `bemt-oblique`. See below. |
 | `inflow` | text | How the air through the rotor follows its loads: `quasi-steady`, the default, or `dynamic`. See below. |
@@ -432,6 +433,28 @@ table. Both tables in it are optional: without the first, the propellers touch n
   a body without them is refused.
 - **Every rotor needs an inertia,** from its motor or its propeller, which is what its strikes get their energy from.
 
+### What it senses
+
+`[sensors]` is the accelerometer and gyro that the vehicle carries
+([#72](https://github.com/MatthewK84/MJKPhysics/issues/72)). It needs `schema_version = 2`. The sensors run only in a
+[scenario](scenarios.md) with `sensors = true`, and never change a flight.
+
+| Table | Field | Quantity | Rule |
+|---|---|---|---|
+| `[sensors]` | **`position`** | length, vector | Where the accelerometer is from the reference point, body axes. |
+| `[sensors.accelerometer]` and `[sensors.gyro]` | **`random_walk`** | U | The white noise: its Allan deviation at 1 s, a data sheet's noise density divided by √2. Not negative. |
+| | **`bias_instability`** | U | 1.5 times the level part of the Allan deviation. Not negative. |
+| | **`rate_random_walk`** | U | The slow drift: its Allan deviation at 3 s. Not negative. |
+| | **`turn_on_bias`** | U | Standard deviation of the bias drawn at each start. Not negative. |
+| | **`scale_error`** | pure number, `1` | Standard deviation of each axis's scale error. From 0 to 0.1. |
+| | **`misalignment`** | angle | Standard deviation of the angles by which each axis leans to the others. From 0 to 0.1 rad. |
+| | **`range`** | U | The largest reading. Positive. |
+| | **`resolution`** | U | The step between two readings; 0 for none. |
+| | **`bandwidth`** | frequency | Where the filter ahead of the sampling passes half the power. Positive, below 500 Hz. |
+
+U is an acceleration, such as `m/s^2`, for the accelerometer, and an angular rate, such as `deg/s`, for the gyro.
+[Inertial sensors](models/inertial-sensors.md) has the equations.
+
 ## Warnings
 
 A file with warnings still loads. `mjk airframe` prints each warning to standard error, and the
@@ -486,8 +509,9 @@ Airframes are at version 2, scenarios and routes at version 1. Until v0.1.0
 and files that no longer fit fail with a clear error.
 - **Airframe version 2** ([#43](https://github.com/MatthewK84/MJKPhysics/issues/43)) added
   `[fixed_wing]`, `[supply]`, a propeller's `polynomials` and a motor's `back_emf`;
-  [#57](https://github.com/MatthewK84/MJKPhysics/issues/57) added `[collision]`, and
-  [#60](https://github.com/MatthewK84/MJKPhysics/issues/60) `[crash]`. Version 1 files
+  [#57](https://github.com/MatthewK84/MJKPhysics/issues/57) added `[collision]`,
+  [#60](https://github.com/MatthewK84/MJKPhysics/issues/60) `[crash]`, and
+  [#72](https://github.com/MatthewK84/MJKPhysics/issues/72) `[sensors]` and a propeller's `imbalance`. Version 1 files
   load as before and mean the same; one that uses any of these is asked for `schema_version = 2`.
   To move a file to version 2, change the number.
 - **#18 used that latitude:** it replaced the first slice's bare SI fields, such as `mass_kg`,

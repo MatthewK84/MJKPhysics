@@ -22,6 +22,7 @@ use mjk_math::{StateHash, StateHasher};
 use super::{FixedWingPlant, FixedWingState, HeldInputs};
 use crate::flight::contacts::Contacts;
 use crate::flight::launch::Launcher;
+use crate::flight::sensing::Sensing;
 
 /// The inner loops' rate, Hz.
 pub const WING_HZ: u32 = 500;
@@ -50,6 +51,7 @@ pub struct WingFlight {
     wind: Option<WindField>,
     contacts: Option<Contacts>,
     launcher: Option<Launcher>,
+    sensing: Option<Box<Sensing>>,
     esc: EscState,
     loops: InnerLoops,
     mode: WingMode,
@@ -113,6 +115,7 @@ impl WingFlight {
             wind: None,
             contacts: None,
             launcher: None,
+            sensing: None,
             esc,
             loops: InnerLoops::new(gains),
             mode,
@@ -167,6 +170,17 @@ impl WingFlight {
             .launcher
             .is_none_or(|launcher| launcher.frees_motor(time_s));
         if is_free { self.controls.throttle } else { 0.0 }
+    }
+
+    /// Reads the aircraft with `sensing` from the next tick on.
+    pub fn set_sensing(&mut self, sensing: Sensing) {
+        self.sensing = Some(Box::new(sensing));
+    }
+
+    /// The sensors, if they run.
+    #[must_use]
+    pub fn sensing(&self) -> Option<&Sensing> {
+        self.sensing.as_deref()
     }
 
     /// Gives what can touch the aircraft.
@@ -316,6 +330,9 @@ impl Model for WingFlight {
         if let Some(contacts) = &mut self.contacts {
             contacts.begin(&y.body);
         }
+        if let Some(sensing) = &mut self.sensing {
+            sensing.begin(&y.body);
+        }
         if let Some(wind) = &mut self.wind {
             let height_m = -y.body.position.z;
             let sample = wind.step(clock.time_s(), height_m, y.body.velocity);
@@ -355,12 +372,16 @@ impl Model for WingFlight {
         if let Some(event) = self.plant.check_cutoff(clock.time_s(), y) {
             self.cutoff = Some(event);
         }
+        if let Some(sensing) = &mut self.sensing {
+            let speed = self.plant.propeller_speed_rad_s(y);
+            sensing.finish(&y.body, self.plant.gravity_m_s2(), &[speed]);
+        }
     }
 }
 
 impl StateHash for WingFlight {
-    /// The plant's held inputs and cutoff latch, the throttle, and the wind, the ground
-    /// and the launcher if there are any.
+    /// The plant's held inputs and cutoff latch, the throttle, and the wind, the ground,
+    /// the launcher and the sensors if there are any.
     fn hash_state(&self, hasher: &mut StateHasher) {
         self.plant.hash_state(hasher);
         self.controls.throttle.hash_state(hasher);
@@ -372,6 +393,9 @@ impl StateHash for WingFlight {
         }
         if let Some(launcher) = &self.launcher {
             launcher.hash_state(hasher);
+        }
+        if let Some(sensing) = &self.sensing {
+            sensing.hash_state(hasher);
         }
     }
 }

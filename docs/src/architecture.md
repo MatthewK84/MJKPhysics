@@ -55,8 +55,8 @@ CI enforces them, are on the [Engineering standards](engineering-standards.md) p
 `World::step` (`mjk_dynamics::World`) advances the state in this order, each stage reading only
 results from earlier stages:
 
-1. **Discrete subsystems** due on this tick, through `Model::update`: sensors first, then
-   controllers, reading the state at the start of the step. The inputs they set are held constant
+1. **Discrete subsystems** due on this tick, through `Model::update`: controllers, reading the
+   sensors of the last step and the state at the start of the step. The inputs they set are held constant
    for the whole step (zero-order hold).
 2. **Continuous dynamics**, through one integrator step
    ([ADR 0002](adr/0002-integrator-design.md)). Inside every integrator stage the system
@@ -64,8 +64,8 @@ results from earlier stages:
    ESCs and control surfaces responding to the held commands), and forces and moments (rotors,
    aerodynamics and gravity, summed about the center of mass).
 3. **After the step**, through `Model::after_step`, with the clock already at the new tick:
-   contact detection and impulse resolution ([ADR 0003](adr/0003-contact-solver.md)), then logging
-   into preallocated buffers. Both attach here when they land; until then the hook does nothing.
+   contact detection and impulse resolution ([ADR 0003](adr/0003-contact-solver.md)), then the
+   sensors, which so feel what the ground did, then logging into preallocated buffers.
 
 ### Time and rates
 
