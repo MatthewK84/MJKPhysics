@@ -1,0 +1,20 @@
+# The Holybro X500 V2 loses a propeller in hover (#76). Its controller does not know, and flies on
+# with the thrust of four: the aircraft tips over toward the bare motor and falls.
+schema_version = 1
+kind = "scenario"
+name = "x500-lost-propeller"
+airframe = "../airframes/holybro-x500-v2.toml"
+rotor_model = "coefficients"
+duration_s = 8.0
+start_m = [0.0, 0.0, -8.0]
+cruise_m_s = 2.0
+breakable = true
+
+[ground]
+friction = 0.6
+
+[[mission]]
+hold = { duration_s = 8.0 }
+
+[[events]]
+propeller_damage = { time_s = 2.0, rotor = 0, remaining = 0.0 }

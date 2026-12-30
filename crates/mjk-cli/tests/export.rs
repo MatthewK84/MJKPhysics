@@ -325,6 +325,35 @@ fn the_crash_is_in_the_log_panel() -> Outcome<()> {
     Ok(())
 }
 
+/// An accelerometer and a gyro that both drop out leave no rows; one of them on its own does.
+#[test]
+fn an_imu_that_drops_out_has_no_rows() -> Outcome<()> {
+    let dir = scratch("dropout")?;
+    let scenario = dir.join("wall.toml");
+    let airframe = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../airframes/holybro-x500-v2.toml"
+    );
+    let short = CRASH
+        .replace("AIRFRAME", airframe)
+        .replace("duration_s = 6.0", "duration_s = 4.0");
+    let out = |sensor: &str, time_s: f64| {
+        format!(
+            "[[events]]\nsensor_fault = {{ time_s = {time_s}, sensor = \"{sensor}\", mode = \"dropout\", duration_s = 0.3 }}\n"
+        )
+    };
+    let faults = [out("gyro", 0.4), out("accelerometer", 0.5)].concat();
+    fs::write(&scenario, short + &faults)?;
+    let (log, tables) = (name(&dir.join("run.json")), dir.join("tables"));
+    done(&["run", &name(&scenario), "--log", &log])?;
+    done(&["export", &log, "--csv", &name(&tables)])?;
+    let imu = fs::read_to_string(tables.join("sensors-imu.csv"))?;
+    // Both are out from 0.5 to 0.7 s.
+    assert_eq!(imu.lines().count(), 1 + 3800);
+    fs::remove_dir_all(&dir)?;
+    Ok(())
+}
+
 #[test]
 fn csv_has_a_file_for_each_topic() -> Outcome<()> {
     let dir = scratch("csv")?;

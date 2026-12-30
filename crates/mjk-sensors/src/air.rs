@@ -151,6 +151,17 @@ pub struct AirspeedReading {
     pub indicated_m_s: f64,
 }
 
+impl AirspeedReading {
+    /// The reading of a pressure, Eq. (SNS-9).
+    #[must_use]
+    pub fn of(differential_pa: f64) -> Self {
+        Self {
+            differential_pa,
+            indicated_m_s: libm::sqrt(2.0 * differential_pa.max(0.0) / SEA_LEVEL_DENSITY_KG_M3),
+        }
+    }
+}
+
 /// A pitot-static airspeed sensor that points along the nose.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Airspeed {
@@ -185,10 +196,7 @@ impl Airspeed {
         let stopped_pa = 0.5 * air.density_kg_m3 * ahead_m_s * ahead_m_s;
         let read = self.gauge.read((1.0 + self.position_error) * stopped_pa);
         let differential_pa = read.clamp(-self.range_pa, self.range_pa);
-        self.reading = AirspeedReading {
-            differential_pa,
-            indicated_m_s: libm::sqrt(2.0 * differential_pa.max(0.0) / SEA_LEVEL_DENSITY_KG_M3),
-        };
+        self.reading = AirspeedReading::of(differential_pa);
     }
 
     /// The last reading; zero before the first.

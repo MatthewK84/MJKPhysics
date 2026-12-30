@@ -26,6 +26,7 @@ use super::inflow::InflowKind;
 use super::obstacle::{Obstacle, ObstacleConfig, obstacles};
 use super::payload::{Payload, PayloadConfig, check_clear};
 use super::rotor_model::needs_oblique;
+use super::sensor_fault::SensorFaultConfig;
 use super::terrain::Elevations;
 use super::wind::{Wind, WindConfig};
 use crate::validation::determinism::{MASTER_SEED, PHYSICS_HZ};
@@ -190,6 +191,8 @@ pub enum EventConfig {
     EscDesync(EscDesyncConfig),
     /// Cells of the battery fail.
     CellFailure(CellFailureConfig),
+    /// A sensor fails.
+    SensorFault(SensorFaultConfig),
 }
 
 impl EventConfig {
@@ -201,16 +204,18 @@ impl EventConfig {
             Self::PropellerDamage(_) => "propeller_damage",
             Self::EscDesync(_) => "esc_desync",
             Self::CellFailure(_) => "cell_failure",
+            Self::SensorFault(_) => "sensor_fault",
         }
     }
 
     fn time_s(&self) -> f64 {
-        match *self {
-            Self::Push { time_s, .. } | Self::Knock { time_s, .. } => time_s,
+        match self {
+            Self::Push { time_s, .. } | Self::Knock { time_s, .. } => *time_s,
             Self::MotorFailure(own) => own.time_s,
             Self::PropellerDamage(own) => own.time_s,
             Self::EscDesync(own) => own.time_s,
             Self::CellFailure(own) => own.time_s,
+            Self::SensorFault(own) => own.time_s,
         }
     }
 }
@@ -745,6 +750,9 @@ fn event(
         EventConfig::PropellerDamage(own) => Action::Fail(own.fault(document, path)?),
         EventConfig::EscDesync(own) => Action::Fail(own.fault(document, path)?),
         EventConfig::CellFailure(own) => Action::Fail(Fault::Cells { failed: own.cells }),
+        EventConfig::SensorFault(ref own) => {
+            Action::Fail(Fault::Sensor(own.fault(document, path)?))
+        }
     };
     Ok(Event {
         time_s,

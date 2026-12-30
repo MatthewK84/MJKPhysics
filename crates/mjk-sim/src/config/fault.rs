@@ -7,6 +7,7 @@ use mjk_core::{EngineError, FieldPath};
 use serde::Deserialize;
 
 use super::scenario::tick_at_or_after;
+use super::sensor_fault::SensorFault;
 
 /// The worst imbalance a propeller can be given, g·mm: 10 g a meter from its axis.
 const MAX_IMBALANCE_G_MM: f64 = 10_000.0;
@@ -89,6 +90,8 @@ pub enum Fault {
         /// How many more of them.
         failed: u32,
     },
+    /// A sensor gives out something else than it reads.
+    Sensor(SensorFault),
 }
 
 impl fmt::Display for Fault {
@@ -108,6 +111,7 @@ impl fmt::Display for Fault {
                 write!(f, "the ESC of rotor {rotor} loses its motor for {ticks} ms")
             }
             Self::Cells { failed } => write!(f, "{failed} of the battery's cells fail"),
+            Self::Sensor(own) => write!(f, "{own}"),
         }
     }
 }
@@ -141,16 +145,24 @@ impl EscDesyncConfig {
     ///
     /// [`EngineError::Config`] for a duration that is not positive.
     pub(super) fn fault(&self, document: &str, path: &FieldPath) -> Result<Fault, EngineError> {
-        let ticks = tick_at_or_after(self.duration_s).filter(|ticks| *ticks > 0);
-        let ticks = ticks.ok_or_else(|| {
-            let reason = format!("must be positive; found {}", self.duration_s);
-            EngineError::config(document, path.key("duration_s"), reason)
-        })?;
         Ok(Fault::Esc {
             rotor: self.rotor,
-            ticks,
+            ticks: lasting(document, path, self.duration_s)?,
         })
     }
+}
+
+/// The ticks of a fault at `path` that lasts `duration_s`.
+pub(super) fn lasting(
+    document: &str,
+    path: &FieldPath,
+    duration_s: f64,
+) -> Result<u64, EngineError> {
+    let ticks = tick_at_or_after(duration_s).filter(|ticks| *ticks > 0);
+    ticks.ok_or_else(|| {
+        let reason = format!("must be positive; found {duration_s}");
+        EngineError::config(document, path.key("duration_s"), reason)
+    })
 }
 
 /// An error unless `value` is from 0 to `most`.

@@ -219,6 +219,8 @@ pub struct Gnss {
     begins: f64,
     ends: f64,
     dropped: bool,
+    /// True while something keeps the satellites' signals away.
+    is_denied: bool,
     /// The fixes on their way, with the moment each is for; none for one that is lost.
     coming: VecDeque<(f64, Option<Fix>)>,
     reading: GnssReading,
@@ -255,9 +257,16 @@ impl Gnss {
             begins: ends * data.dropout_share / (1.0 - data.dropout_share),
             ends,
             dropped: false,
+            is_denied: false,
             coming: VecDeque::with_capacity(COMING),
             reading: GnssReading::default(),
         })
+    }
+
+    /// Keeps the satellites' signals away, or lets them through again. The errors of later fixes are the
+    /// same either way.
+    pub const fn deny(&mut self, is_denied: bool) {
+        self.is_denied = is_denied;
     }
 
     /// Takes a fix at `position_m` and `velocity_m_s` if one is due now, and gives out the
@@ -280,7 +289,7 @@ impl Gnss {
         }
     }
 
-    /// The fix for this moment, Eq. (SNS-1), or none in a dropout.
+    /// The fix for this moment, Eq. (SNS-1), or none in a dropout and while it is denied.
     fn take(
         &mut self,
         time_s: f64,
@@ -296,7 +305,7 @@ impl Gnss {
         self.dropped ^= stream.next_f64() < chance;
         let errors = self.position.map(|axis| axis.value());
         let read_m = position_m + Vec3::from_array(errors);
-        (!self.dropped).then(|| Fix {
+        (!self.dropped && !self.is_denied).then(|| Fix {
             time_s,
             place: self.home.geodetic(read_m),
             position_m: read_m,

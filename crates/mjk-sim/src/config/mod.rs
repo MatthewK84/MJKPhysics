@@ -42,6 +42,7 @@ mod rotor_model;
 mod rotors;
 mod route;
 mod scenario;
+mod sensor_fault;
 mod sensors;
 mod sources;
 mod terrain;
@@ -108,6 +109,7 @@ pub use scenario::{
     Action, Assertion, AssertionConfig, Check, Event, EventConfig, MAX_DURATION_S, Scenario,
     ScenarioConfig, StepConfig, load_scenario, load_scenario_over, tick_at_or_after,
 };
+pub use sensor_fault::{Failing, FaultMode, SENSORS, Sensor, SensorFault, SensorFaultConfig};
 pub use sensors::{Sensors, SensorsConfig};
 pub use sources::Source;
 pub use terrain::{Elevations, fingerprint, terrain_file};

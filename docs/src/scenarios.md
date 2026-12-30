@@ -298,8 +298,9 @@ Each `[[events]]` table holds exactly one key:
 | `propeller_damage` | `time_s`, `rotor`, `remaining`, optional `imbalance_g_mm` | Leaves the propeller `remaining`, from 0 to 1, of the thrust and torque it still gives; 0 takes it off. The imbalance, up to 10,000 g·mm, replaces the airframe file's |
 | `esc_desync` | `time_s`, `rotor`, `duration_s` | The ESC loses track of the motor, which turns freely for that long |
 | `cell_failure` | `time_s`, `cells` | Shorts that many more cells of the battery |
+| `sensor_fault` | `time_s`, `sensor`, `mode`, optional `bias` and `duration_s` | A [sensor](#sensor-faults) fails for that long, or for the rest of the flight |
 
-The last four are [faults](models/faults.md). They count rotors from 0, in the order of the airframe file. A fault in a part
+The last five are [faults](models/faults.md). They count rotors from 0, in the order of the airframe file. A fault in a part
 that the airframe does not have is an error.
 
 - **When.** An event applies at the first tick at or after its time. It changes the state at
@@ -312,6 +313,31 @@ that the airframe does not have is an error.
 - **The fingerprint counts them.** Events change the state between steps, so the model's state
   fingerprint includes how many have been applied. A push of zero changes no state but still
   changes the fingerprint.
+
+### Sensor faults
+
+`sensor` is `accelerometer`, `gyro`, `gnss`, `barometer`, `airspeed`, `magnetometer` or `rangefinder`. The airframe must have it, and
+the scenario needs `sensors = true`. `mode` is one of:
+
+- **`dropout`:** nothing new comes out. For `gnss` this is an outage: no satellites, no fix.
+- **`stuck`:** the last reading comes out again and again.
+- **`bias`:** every reading is off by `bias`, a list with a number for each axis: three for the accelerometer in m/s², the gyro in
+  rad/s, the receiver in m north, east and down, and the magnetometer in T; one for the barometer and the airspeed sensor in
+  Pa, and the rangefinder in m.
+
+```toml
+sensors = true
+
+# No satellites from 10 to 25 s.
+[[events]]
+sensor_fault = { time_s = 10.0, sensor = "gnss", mode = "dropout", duration_s = 15.0 }
+
+# The barometer reads 120 Pa too much, about 10 m too low, from 12 s on.
+[[events]]
+sensor_fault = { time_s = 12.0, sensor = "barometer", mode = "bias", bias = [120.0] }
+```
+
+The built-in controllers fly by the true state, so they do not notice.
 
 ## Assertions
 
@@ -407,6 +433,7 @@ from the runs; the tests fly all of them and require every assertion to pass.
 | | | position over the pond, 30–34 s | 0.05 m | 0.039 m |
 | | | tilt, whole run | 25° | 17.8° |
 | `x500-crash.toml` (12 s) | Flies at 4 m/s into a lamp post that is not on its map, tumbles to the ground and loses two propellers and its battery | none: the tests check what breaks | | |
+| `x500-lost-propeller.toml` (8 s) | Loses a propeller in hover at 8 m, tips over and falls: the controllers here cannot fly on three | none: the tests check the fall | | |
 
 **Descents track worst.** For the example quadrotor, level flight tracks the plan within a few centimeters. The largest
 errors, about 0.53 m, come in each final descent as it slows from its peak of 2 m/s. After

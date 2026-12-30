@@ -336,7 +336,6 @@ impl Sensors {
 
     /// Takes what is new after the step that ended at `time_s`.
     fn look(&mut self, time_s: f64, readings: &Readings) {
-        self.imu.push(time_s, imu_row(&readings.imu));
         if let Some(gnss) = readings.gnss.filter(|own| own.fixes > 0) {
             let now = (gnss.fixes, gnss.lost);
             if now != self.fixes {
@@ -345,6 +344,9 @@ impl Sensors {
             self.fixes = now;
         }
         let (last, now) = (self.samples, readings.samples);
+        if now.accelerometer > last.accelerometer || now.gyro > last.gyro {
+            self.imu.push(time_s, imu_row(&readings.imu));
+        }
         if now.barometer > last.barometer {
             let pressure_pa = readings.pressure_pa.unwrap_or(f64::NAN);
             self.barometer.push(time_s, vec![pressure_pa]);

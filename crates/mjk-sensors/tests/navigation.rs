@@ -5,7 +5,9 @@
 use mjk_dynamics::Clock;
 use mjk_math::{StateHash, StateHasher, Vec3, Xoshiro256StarStar};
 use mjk_sensors::SensorError;
-use mjk_sensors::air::{Airspeed, AirspeedData, Airstream, Barometer, BarometerData};
+use mjk_sensors::air::{
+    Airspeed, AirspeedData, AirspeedReading, Airstream, Barometer, BarometerData,
+};
 use mjk_sensors::gauge::GaugeData;
 use mjk_sensors::gnss::{Fix, Geodetic, Gnss, GnssData, Home};
 use mjk_sensors::noise::{Noise, NoiseData};
@@ -473,6 +475,40 @@ fn dropouts_take_their_share_and_last_their_length() -> Result<(), SensorError> 
     near(lost / 200_000.0, 0.2, 0.012);
     near(lost / began * 0.1, 1.5, 0.08);
     Ok(())
+}
+
+/// A receiver that is denied its signals has no fixes, and afterward the ones it would have had.
+#[test]
+fn a_denied_receiver_loses_only_the_fixes_of_that_time() -> Result<(), Box<dyn std::error::Error>> {
+    let data = GnssData {
+        horizontal_m: 1.2,
+        velocity_m_s: 0.05,
+        ..GNSS
+    };
+    let mut free = Gnss::new(&data, home(47.0)?, PHYSICS_HZ, SEED)?;
+    let mut denied = free.clone();
+    for tick in 0..2000 {
+        denied.deny((450..1050).contains(&tick));
+        for gnss in [&mut free, &mut denied] {
+            gnss.step(&clock(tick)?, Vec3::zero(), Vec3::zero());
+        }
+        // The fixes at ticks 500 to 1000 are missing.
+        let out = (500..1100).contains(&tick);
+        assert_eq!(denied.reading().lost, out, "{tick}");
+        assert_eq!(denied.reading().fix == free.reading().fix, !out, "{tick}");
+    }
+    assert_eq!((free.reading().fixes, denied.reading().fixes), (20, 14));
+    Ok(())
+}
+
+#[test]
+fn a_pressure_says_an_airspeed() {
+    let read = AirspeedReading::of(245.0);
+    near(read.differential_pa, 245.0, 0.0);
+    near(read.indicated_m_s, 20.0, 1e-9);
+    let below = AirspeedReading::of(-5.0);
+    near(below.differential_pa, -5.0, 0.0);
+    near(below.indicated_m_s, 0.0, 0.0);
 }
 
 #[test]

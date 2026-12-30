@@ -7,9 +7,10 @@ use std::fmt;
 
 use mjk_aero::propulsion::Braking;
 
+use super::contacts::Contacts;
 use super::plant::VehiclePlant;
 use super::sensing::Sensing;
-use crate::config::Fault;
+use crate::config::{Fault, Sensor};
 
 /// A fault in a part that the aircraft does not have.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,6 +29,22 @@ pub enum FaultError {
         /// The cells there are.
         cells: u32,
     },
+    /// There is no such sensor, or the sensors do not run.
+    Sensor {
+        /// The sensor that was to fail.
+        sensor: Sensor,
+    },
+}
+
+/// What of an aircraft can fail.
+#[derive(Debug)]
+pub struct Parts<'a, const N: usize> {
+    /// Its motors, propellers and battery.
+    pub plant: &'a mut VehiclePlant<N>,
+    /// Its sensors, if they run.
+    pub sensing: Option<&'a mut Sensing>,
+    /// What it can touch, if anything: a propeller then comes off as a body of its own.
+    pub contacts: Option<&'a mut Contacts>,
 }
 
 impl fmt::Display for FaultError {
@@ -40,6 +57,10 @@ impl fmt::Display for FaultError {
             Self::Cells { failed, cells } => {
                 write!(f, "{failed} cells cannot fail in a battery of {cells}")
             }
+            Self::Sensor { sensor } => write!(
+                f,
+                "there is no {sensor} to fail: the airframe needs one, and the scenario `sensors = true`"
+            ),
         }
     }
 }
@@ -62,12 +83,16 @@ impl<const N: usize> Default for Faults<N> {
 }
 
 impl<const N: usize> Faults<N> {
-    /// Checks that `plant` has what `fault` breaks.
+    /// Checks that `plant` or `sensing` has what `fault` breaks.
     ///
     /// # Errors
     ///
     /// A [`FaultError`] if it does not.
-    pub fn check(plant: &VehiclePlant<N>, fault: &Fault) -> Result<(), FaultError> {
+    pub fn check(
+        plant: &VehiclePlant<N>,
+        sensing: Option<&Sensing>,
+        fault: &Fault,
+    ) -> Result<(), FaultError> {
         let cells = plant.power().pack().cells();
         match *fault {
             Fault::Motor { rotor } | Fault::Propeller { rotor, .. } | Fault::Esc { rotor, .. }
@@ -76,18 +101,20 @@ impl<const N: usize> Faults<N> {
                 Err(FaultError::Rotor { rotor, rotors: N })
             }
             Fault::Cells { failed } if failed > cells => Err(FaultError::Cells { failed, cells }),
+            Fault::Sensor(own) if !sensing.is_some_and(|all| all.has(own.sensor)) => {
+                Err(FaultError::Sensor { sensor: own.sensor })
+            }
             _ => Ok(()),
         }
     }
 
     /// Breaks what `fault` says at `tick`.
-    pub fn apply(
-        &mut self,
-        fault: &Fault,
-        tick: u64,
-        plant: &mut VehiclePlant<N>,
-        sensing: Option<&mut Sensing>,
-    ) {
+    pub fn apply(&mut self, fault: &Fault, tick: u64, parts: Parts<'_, N>) {
+        let Parts {
+            plant,
+            sensing,
+            contacts,
+        } = parts;
         match *fault {
             Fault::Motor { rotor } => self.stop_driving(rotor, u64::MAX),
             Fault::Esc { rotor, ticks } => self.stop_driving(rotor, tick.saturating_add(ticks)),
@@ -97,11 +124,19 @@ impl<const N: usize> Faults<N> {
                 imbalance_kg_m,
             } => {
                 plant.damage(rotor, remaining);
+                if let Some(contacts) = contacts.filter(|_| remaining <= 0.0) {
+                    contacts.loosen(rotor);
+                }
                 if let Some((sensing, imbalance_kg_m)) = sensing.zip(imbalance_kg_m) {
                     sensing.unbalance(rotor, imbalance_kg_m);
                 }
             }
             Fault::Cells { failed } => plant.fail_cells(failed),
+            Fault::Sensor(own) => {
+                if let Some(sensing) = sensing {
+                    sensing.fail(&own, tick);
+                }
+            }
         }
     }
 

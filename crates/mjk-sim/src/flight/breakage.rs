@@ -43,6 +43,8 @@ struct Blades {
     inertia_kg_m2: f64,
     /// The share of the energy that breaks it that it has taken, Eq. (CRA-4).
     damage: f64,
+    /// True if it comes off without a strike.
+    is_loose: bool,
     /// The impulse of its strikes, N·s.
     struck_n_s: Vec3<World>,
 }
@@ -172,6 +174,11 @@ impl Blades {
     /// The share of its loads it still gives, Eq. (CRA-4).
     fn left(&self) -> f64 {
         (1.0 - self.damage).max(0.0)
+    }
+
+    /// Whether nothing holds them any more.
+    fn is_free(&self) -> bool {
+        self.is_loose || self.damage >= 1.0
     }
 
     /// Adds `impulse_n_s` to what they have been given.
@@ -352,6 +359,13 @@ impl Breakage {
         }
     }
 
+    /// Lets the propeller of `rotor` come off when the next step ends, with nothing striking it.
+    pub fn loosen(&mut self, rotor: usize) {
+        if let Some(own) = self.blades.get_mut(rotor) {
+            own.is_loose = true;
+        }
+    }
+
     /// Lets go of what has broken off the aircraft in `state`.
     pub fn shed(
         &mut self,
@@ -361,7 +375,7 @@ impl Breakage {
     ) {
         let mut rest = (self.aircraft, self.props);
         for (rotor, own) in self.blades.iter_mut().enumerate() {
-            if own.damage >= 1.0 && own.loose.release(world, &mut rest, state) {
+            if own.is_free() && own.loose.release(world, &mut rest, state) {
                 world.set_solid(self.aircraft, self.first + rotor, false);
                 let taken = (own.struck_n_s, own.damage * self.breaks_j);
                 log.lose(time_s, self.first + rotor, taken);
@@ -407,6 +421,7 @@ fn propeller(
         radius_m,
         inertia_kg_m2,
         damage: 0.0,
+        is_loose: false,
         struck_n_s: Vec3::zero(),
     }))
 }
