@@ -18,7 +18,7 @@ const X500: &str = include_str!("../../../airframes/holybro-x500-v2.toml");
 const AIRFRAME: &str = include_str!("../../../airframes/example-quadrotor.toml");
 
 fn main() {
-    let sim = Sim::new(SCENARIO, AIRFRAME, None, None);
+    let sim = Sim::new(SCENARIO, AIRFRAME, None, None, None);
     assert!(sim.is_ok(), "the hover scenario loads");
     let Ok(mut sim) = sim else { return };
     let address = sim.snapshot_ptr();
@@ -50,7 +50,7 @@ fn terrain_steps() {
          rotor_model = \"coefficients\"\nduration_s = 5.0\nstart_m = [0.0, 0.0, -1.0]\n\
          cruise_m_s = 1.0\n{hill}[[mission]]\nland = {{}}\n"
     );
-    let sim = Sim::new(&scenario, X500, None, None);
+    let sim = Sim::new(&scenario, X500, None, None, None);
     assert!(sim.is_ok(), "the hill loads");
     let Ok(mut sim) = sim else { return };
     let before = allocations();
@@ -64,7 +64,7 @@ fn terrain_steps() {
 
 /// 60 s of a fixed-wing aircraft's route, a turn included.
 fn route_steps() {
-    let sim = Sim::new(ROUTE, X8, None, None);
+    let sim = Sim::new(ROUTE, X8, None, None, None);
     assert!(sim.is_ok(), "the route loads");
     let Ok(mut sim) = sim else { return };
     let before = allocations();
@@ -78,7 +78,7 @@ fn route_steps() {
 
 /// 6 s with a new command before every step, once the first has made room for them all.
 fn piloted_steps() {
-    let sim = Sim::new(SCENARIO, AIRFRAME, None, None);
+    let sim = Sim::new(SCENARIO, AIRFRAME, None, None, None);
     assert!(sim.is_ok(), "the hover scenario loads");
     let Ok(mut sim) = sim else { return };
     assert!(sim.command("position", 0.0, 0.0, 0.0, 1.0).is_ok());

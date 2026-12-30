@@ -292,15 +292,23 @@ export class Engine {
   /**
    * Starts a scenario from the text of its file and of the airframe file it names, with `seed` in
    * place of its own if given, over the ground in `terrain`, the terrain file it names, if any.
+   * `designToml` is the airframe its controllers were designed for, if they do not know what they fly.
    */
-  start(scenarioToml: string, airframeToml: string, seed?: bigint, terrain?: Uint8Array): Flight {
+  start(
+    scenarioToml: string,
+    airframeToml: string,
+    seed?: bigint,
+    terrain?: Uint8Array,
+    designToml?: string,
+  ): Flight {
     try {
       const sizes = {
         state: this.fields.length,
         telemetry: this.telemetryFields.length,
         loading: this.loadingShape,
       };
-      return new Flight(new Sim(scenarioToml, airframeToml, seed, terrain), this.#memory, sizes);
+      const sim = new Sim(scenarioToml, airframeToml, seed, terrain, designToml);
+      return new Flight(sim, this.#memory, sizes);
     } catch (error) {
       throw converted(error);
     }

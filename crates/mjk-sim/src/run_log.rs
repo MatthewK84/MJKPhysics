@@ -25,6 +25,7 @@ use mjk_math::Vec3;
 use serde::{Deserialize, Serialize};
 
 use crate::config::{Airframe, Elevations, Event, fingerprint, load_airframe};
+use crate::flight::Craft;
 use crate::flight::crash::Crash;
 use crate::flyable::{AnySession, Flyable};
 use crate::loading::{Carriers, LoadingLog};
@@ -126,6 +127,10 @@ pub struct ScenarioSource {
     pub airframe_file: String,
     /// The airframe file's text.
     pub airframe_text: String,
+    /// The text of the airframe file that the controllers were designed for, in a run of a batch that
+    /// varied it; absent if they know what they fly.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub design_text: Option<String>,
     /// The terrain file; absent if the scenario names none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub terrain: Option<TerrainSource>,
@@ -144,6 +149,25 @@ impl ScenarioSource {
         };
         let events = scenario.events.into_iter();
         Ok(events.filter(|event| event.tick <= ticks).collect())
+    }
+
+    /// The scenario, or route, and the airframe.
+    ///
+    /// # Errors
+    ///
+    /// As [`ScenarioSource::flyable`] and [`load_airframe`].
+    pub fn load(&self) -> Result<Loaded, EngineError> {
+        self.load_as(&self.scenario_file, &self.airframe_file)
+    }
+
+    /// As [`ScenarioSource::load`], with the files named in errors as given.
+    fn load_as(&self, scenario_name: &str, airframe_name: &str) -> Result<Loaded, EngineError> {
+        let airframe = |text: &String| load_airframe(airframe_name, text).map(|own| own.airframe);
+        Ok(Loaded {
+            flyable: self.flyable(scenario_name)?,
+            airframe: airframe(&self.airframe_text)?,
+            design: self.design_text.as_ref().map(airframe).transpose()?,
+        })
     }
 
     /// The scenario, or route, over its terrain, called `name` in errors.
@@ -405,12 +429,12 @@ pub fn record_scenario(
     source: &ScenarioSource,
     seed: Option<u64>,
 ) -> Result<ScenarioRecord, RecordScenarioError> {
-    let (own, airframe) = load_source(source, &source.scenario_file, &source.airframe_file)
-        .map_err(RecordScenarioError::Config)?;
-    let flyable = own.seeded(seed);
+    let loaded = source.load().map_err(RecordScenarioError::Config)?;
+    let craft = loaded.craft();
+    let flyable = loaded.flyable.clone().seeded(seed);
     let nobody = InputLog::with_capacity(0);
     let flown = flyable
-        .fly(&airframe, &nobody, flyable.ticks())
+        .fly(craft, &nobody, flyable.ticks())
         .map_err(RecordScenarioError::Fly)?;
     let events = source.events(flown.ticks);
     Ok(ScenarioRecord {
@@ -431,11 +455,11 @@ pub fn record_loading(
     source: &ScenarioSource,
     seed: Option<u64>,
 ) -> Result<LoadingLog, RecordScenarioError> {
-    let (own, airframe) = load_source(source, &source.scenario_file, &source.airframe_file)
-        .map_err(RecordScenarioError::Config)?;
-    let flyable = own.seeded(seed);
-    let carriers = Carriers::of(&airframe);
-    let mut session = AnySession::new(&flyable, &airframe).map_err(RecordScenarioError::Fly)?;
+    let loaded = source.load().map_err(RecordScenarioError::Config)?;
+    let craft = loaded.craft();
+    let flyable = loaded.flyable.clone().seeded(seed);
+    let carriers = Carriers::of(craft.airframe);
+    let mut session = AnySession::new(&flyable, craft).map_err(RecordScenarioError::Fly)?;
     let mut log = LoadingLog::default();
     let ticks_per_row = PHYSICS_HZ / SAMPLE_HZ;
     for _ in 0..=flyable.ticks() / u64::from(ticks_per_row) {
@@ -493,15 +517,24 @@ fn scenario_log(
     }
 }
 
-/// The scenario, or route, and the airframe in `source`, named in errors as given.
-fn load_source(
-    source: &ScenarioSource,
-    scenario_name: &str,
-    airframe_name: &str,
-) -> Result<(Flyable, Airframe), EngineError> {
-    let flyable = source.flyable(scenario_name)?;
-    let airframe = load_airframe(airframe_name, &source.airframe_text)?.airframe;
-    Ok((flyable, airframe))
+/// What a [`ScenarioSource`] says, loaded.
+#[derive(Clone, Debug)]
+pub struct Loaded {
+    /// The scenario or route.
+    pub flyable: Flyable,
+    airframe: Airframe,
+    design: Option<Airframe>,
+}
+
+impl Loaded {
+    /// The aircraft, and the one its controllers were designed for.
+    #[must_use]
+    pub fn craft(&self) -> Craft<'_> {
+        Craft {
+            airframe: &self.airframe,
+            design: self.design.as_ref().unwrap_or(&self.airframe),
+        }
+    }
 }
 
 /// A fingerprint as 16 hexadecimal digits.
@@ -722,8 +755,7 @@ fn replay_reference(document: &str, log: &RunLog) -> Result<Replayed, ReplayErro
 
 /// A scenario or route run as a log has it, checked and ready to fly again.
 struct Recorded {
-    flyable: Flyable,
-    airframe: Airframe,
+    loaded: Loaded,
     inputs: InputLog<PilotCommand>,
 }
 
@@ -736,8 +768,9 @@ fn recorded(
     let scenario_name = format!("{} in {document}", source.scenario_file);
     let airframe_name = format!("{} in {document}", source.airframe_file);
     check_terrain(document, source)?;
-    let (own, airframe) = load_source(source, &scenario_name, &airframe_name)?;
-    let flyable = own.seeded(Some(log.seed));
+    let mut loaded = source.load_as(&scenario_name, &airframe_name)?;
+    loaded.flyable = loaded.flyable.seeded(Some(log.seed));
+    let flyable = &loaded.flyable;
     if log.scenario != flyable.name() {
         let reason = format!(
             "the scenario in the log is named \"{}\"; found \"{}\"",
@@ -766,11 +799,7 @@ fn recorded(
         );
         return Err(refuse(document, "ticks", reason));
     }
-    Ok(Recorded {
-        flyable,
-        airframe,
-        inputs,
-    })
+    Ok(Recorded { loaded, inputs })
 }
 
 /// The scenario in the log flown again, seeded with the log's seed.
@@ -780,9 +809,10 @@ fn replay_scenario(
     source: &ScenarioSource,
 ) -> Result<Replayed, ReplayError> {
     let run = recorded(document, log, source)?;
-    let flown = run
+    let loaded = &run.loaded;
+    let flown = loaded
         .flyable
-        .fly(&run.airframe, &run.inputs, log.ticks)
+        .fly(loaded.craft(), &run.inputs, log.ticks)
         .map_err(ReplayError::Fly)?;
     Ok(Replayed {
         checkpoints: flown.checkpoints,
@@ -809,7 +839,8 @@ pub fn watch_run(
         return Err(refuse(document, "scenario", reason).into());
     };
     let run = recorded(document, log, source)?;
-    let mut session = AnySession::new(&run.flyable, &run.airframe).map_err(ReplayError::Fly)?;
+    let mut session =
+        AnySession::new(&run.loaded.flyable, run.loaded.craft()).map_err(ReplayError::Fly)?;
     let mut commands = Replay::new(&run.inputs);
     for tick in 0..log.ticks {
         for event in commands.due(tick) {

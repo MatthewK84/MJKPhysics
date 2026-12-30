@@ -14,7 +14,8 @@ reads and writes every file and turns engine errors into messages and exit codes
 | `mjk validate <study>` | Prints one study's table: `integrators`, `determinism`, `atmosphere`, `analytic`, `motor`, `battery`, `propeller`, `rotor-drag`, `dynamic-inflow`, `rotor-tiers`, `body-aero`, `flight-control`, `geometric-control`, `wing-routes`, `skywalker-x8`, `aerosonde`, `turbulence`, `inertial-sensors`, `contact` or `tier-mission`. The last flies a mission with blade element rotors and takes about ten minutes. |
 | `mjk validate --suite multirotor` | Prints the [multirotor validation report](validation/multirotor-report.md): whole vehicles checked together, with plots and known gaps. Exits with code 1 if any check fails. |
 | `mjk validate integrators --timing` | Prints the wall-clock time per step of each integration method. These numbers depend on the machine. |
-| `mjk run (reference \| <scenario.toml>) [--seed <n>] [--log <file.json>] [--csv <file.csv>] [--loading <file.csv>]` | Flies the [reference scenario](determinism.md#the-reference-run) for 10 s, or a [scenario or route file](scenarios.md), and prints a summary, each [event](scenarios.md#events), each [crash](models/crash.md) and each assertion's verdict. `--seed` replaces the scenario's seed. Writes the run log as JSON and the state log as CSV, and [where the load is](#the-loading-log) as CSV. |
+| `mjk run (reference \| <scenario.toml>) [--seed <n>] [--log <file.json>] [--csv <file.csv>] [--loading <file.csv>] [--sample <n>]` | Flies the [reference scenario](determinism.md#the-reference-run) for 10 s, or a [scenario or route file](scenarios.md), and prints a summary, each [event](scenarios.md#events), each [crash](models/crash.md) and each assertion's verdict. `--seed` replaces the scenario's seed. Writes the run log as JSON and the state log as CSV, and [where the load is](#the-loading-log) as CSV. `--sample 17` flies run 17 of the scenario's [batch](#batches). |
+| `mjk batch <scenario.toml> --runs <n> [--seed <n>] [--threads <n>] [--out <dir>]` | Flies a scenario or route many times with its numbers varied, and says how often its assertions hold. See [Batches](#batches) |
 | `mjk replay <file.json>` | Flies a recorded run again, the reference scenario with its recorded inputs or a scenario file from the text its log carries, and checks every sample and fingerprint. |
 | `mjk export <file.json> (<file.mcap> \| --csv <dir>)` | Writes a recorded run, with its rotors, setpoints and sensors, [for other programs](export.md): one MCAP file, which Foxglove opens, or a CSV file for each topic. |
 | `mjk trace <scenario.toml> <file>` | Flies a scenario file and writes its fingerprint and state at every tick, to [compare builds](#traces); a route file too. |
@@ -72,7 +73,7 @@ A run log is one JSON document holding what it takes to fly the run again and ch
 | `seed` | The master seed of every random stream |
 | `physics_hz`, `ticks` | The physics rate and the run's length in steps: 1000 Hz, and 10 000 for the reference run. A piloted flight may be shorter than its scenario |
 | `sample_hz` | Rows of the state log per second: 100 |
-| `source` | A scenario file's run only: `scenario_file`, `scenario_text`, `airframe_file` and `airframe_text`, the names and text of the files it was flown from. Over a [terrain file](terrain.md) also `terrain`, with the file's name and its fingerprint: the heights are too many for a log, so a replay reads the file again and refuses another |
+| `source` | A scenario file's run only: `scenario_file`, `scenario_text`, `airframe_file` and `airframe_text`, the names and text of the files it was flown from. A run of a [batch](#batches) that varied the airframe has the file as varied there, and as written in `design_text`: its controllers were designed for that one. Over a [terrain file](terrain.md) also `terrain`, with the file's name and its fingerprint: the heights are too many for a log, so a replay reads the file again and refuses another |
 | `inputs` | Each command, in order: the `tick` it was applied at and the `command`, named by its mode. A scenario nobody took over has none: its events are in its text. |
 | `checkpoints` | The state fingerprint once a second: `tick` and `hash` |
 | `final_hash` | The fingerprint after the last step |
@@ -137,6 +138,34 @@ neither rotors nor a wing, so it has no such log.
 | `rotor_induced_<i>_0` to `rotor_induced_<i>_7`   | m/s  | The induced velocity there                                                    |
 | `wing_lift_0` to `wing_lift_23`                  | N/m  | Lift per meter on each strip of the main wing, from the left tip to the right |
 | `wing_alpha_0` to `wing_alpha_23`                | rad  | Its angle of attack                                                           |
+
+## Batches
+
+`mjk batch` flies a scenario many times. What varies is in the scenario's [`[dispersions]`](scenarios.md#dispersions), and
+how is on the page about [batches](models/batch.md).
+
+```text
+$ mjk batch scenarios/windy-hover.toml --runs 200 --out batch
+scenarios/windy-hover.toml with Example quadrotor: 200 runs, seed 14, 6 numbers vary
+  airframe: crash.battery.mass: 350 ± 5
+  airframe: mass.components[1].mass: 350 ± 5
+  airframe: propellers.10x4.7.max_thrust: 1000 ± 50
+  scenario: wind.from_deg: 270 ± 15
+  scenario: wind.gusts[0].pulse.velocity_m_s[1]: 5 ± 1
+  scenario: wind.speed_m_s: 8 ± 1
+held in 200 of 200 flights: position within 0.25 m of (0, 0, -10) m from 0 s to 30 s: worst 0.109 m in half of them, 0.189 in 95 %, 0.243 in all
+held in 196 of 200 flights: tilt within 12° from 0 s to 30 s: worst 7.079 ° in half of them, 11.205 in 95 %, 14.570 in all
+196 of 200 runs passed; the chance of a pass is 95.0 % to 99.2 %, with 95 % confidence
+failed: 49, 114, 160, 180; fly one with `mjk run scenarios/windy-hover.toml --seed 14 --sample 49`
+```
+
+- **Threads:** one for each processor, or `--threads`. How many there are changes nothing but the time it takes.
+- **`batch/runs.csv`** has a row for each run: its seed, its numbers, whether it passed, the worst value of each assertion, how often
+  it struck something, where it ended and its fingerprint, or why it could not be flown.
+- **`batch/envelope.csv`** has a row for every tenth of a second: the lowest, 5 %, middle, 95 % and highest value of the position,
+  the ground speed, the climb rate, roll, pitch, and the battery's voltage and current.
+- **One run on its own:** `mjk run scenarios/windy-hover.toml --sample 17` flies run 17 again, with any of `mjk run`'s options.
+  With the batch's `--seed`, if it had one. Its log replays anywhere, also in the [viewer](viewer.md).
 
 ## How a replay decides
 

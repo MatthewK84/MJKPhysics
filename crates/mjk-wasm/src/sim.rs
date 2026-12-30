@@ -3,6 +3,7 @@
 use mjk_control::multirotor::{PilotCommand, Sticks};
 use mjk_math::Vec3;
 use mjk_sim::config::{self, load_airframe};
+use mjk_sim::flight::Craft;
 use mjk_sim::flyable::{self, AnySession, Flyable};
 use mjk_sim::loading::{Carriers, LOADING_LEN, LOADING_RINGS, LOADING_SECTORS, LoadingRow, STRIPS};
 use mjk_sim::run_log::{ScenarioSource, TerrainSource, hex, record_session};
@@ -36,7 +37,9 @@ pub struct Sim {
 impl Sim {
     /// Starts a scenario or a route from the text of its file and of the airframe file it names
     /// (`airframe_file` says which), and from the contents of the `terrain` file, if it names one
-    /// (`terrain_file` says which). `seed` replaces the scenario's own, as `mjk run --seed` does.
+    /// (`terrain_file` says which). `seed` replaces the scenario's own, as `mjk run --seed` does. `design` is
+    /// the airframe file that the controllers were designed for, if they do not know what they fly: a run
+    /// log of a batch has one.
     ///
     /// # Errors
     ///
@@ -49,13 +52,21 @@ impl Sim {
         airframe_toml: &str,
         seed: Option<u64>,
         terrain: Option<Vec<u8>>,
+        design: Option<String>,
     ) -> Result<Self, Failure> {
         let mut source = source(scenario_toml, terrain);
         let flyable = source.flyable(SCENARIO_NAME)?.seeded(seed);
         flyable.airframe().clone_into(&mut source.airframe_file);
         airframe_toml.clone_into(&mut source.airframe_text);
-        let airframe = load_airframe(flyable.airframe(), airframe_toml)?.airframe;
-        let session = AnySession::new(&flyable, &airframe)?;
+        source.design_text = design;
+        let load = |text: &str| load_airframe(flyable.airframe(), text).map(|own| own.airframe);
+        let airframe = load(airframe_toml)?;
+        let known = source.design_text.as_deref().map(load).transpose()?;
+        let craft = Craft {
+            airframe: &airframe,
+            design: known.as_ref().unwrap_or(&airframe),
+        };
+        let session = AnySession::new(&flyable, craft)?;
         let snapshot = Box::new(session.snapshot());
         let telemetry = Box::new(session.telemetry());
         Ok(Self {
@@ -203,6 +214,7 @@ pub(crate) fn source(scenario_toml: &str, terrain: Option<Vec<u8>>) -> ScenarioS
         scenario_text: scenario_toml.to_owned(),
         airframe_file: String::new(),
         airframe_text: String::new(),
+        design_text: None,
         terrain: terrain.map(|bytes| TerrainSource::new(file, bytes)),
     }
 }

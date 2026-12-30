@@ -9,6 +9,8 @@
 //! - `mjk run` flies the reference scenario or a scenario file
 //!   ([#28](https://github.com/MatthewK84/MJKPhysics/issues/28)), writes its log, and reports
 //!   the scenario's assertions.
+//! - `mjk batch` flies a scenario many times with its numbers varied, and reports how often its
+//!   assertions hold ([#77](https://github.com/MatthewK84/MJKPhysics/issues/77)).
 //! - `mjk replay <log>` flies a recorded run again and checks it, to the bit.
 //! - `mjk export <log>` writes a recorded run, with its sensors' readings, as an MCAP file or as CSV
 //!   files for other programs ([#79](https://github.com/MatthewK84/MJKPhysics/issues/79)).
@@ -25,6 +27,7 @@
 
 mod airframe;
 mod args;
+mod batch;
 mod exit;
 mod export;
 mod files;
@@ -64,6 +67,7 @@ fn execute(command: Command) -> Result<Exit, Failure> {
         Command::Validate(study) => validate::one(study),
         Command::Timing => validate::timing(),
         Command::Run(options) => run::run(&options),
+        Command::Batch(options) => batch::run(&options),
         Command::Replay { log } => replay::run(&log),
         Command::Export { log, to } => export::run(&log, &to),
         Command::Trace { scenario, out } => trace::run(&scenario, &out),

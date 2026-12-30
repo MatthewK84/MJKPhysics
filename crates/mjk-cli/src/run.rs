@@ -8,6 +8,7 @@
 
 use std::path::Path;
 
+use mjk_sim::batch::BatchPlan;
 use mjk_sim::config::{Elevations, terrain_file};
 use mjk_sim::flyable::Flyable;
 use mjk_sim::log::write_csv;
@@ -41,7 +42,8 @@ pub fn run(options: &RunOptions) -> Result<Exit, Failure> {
             verdicts: Vec::new(),
         }
     } else {
-        fly_file(&options.scenario, options.seed)?
+        let (source, seed) = files_of(options)?;
+        record_scenario(&source, seed).map_err(|error| recording(&error))?
     };
     if let Some(path) = &options.log {
         files::write(path, &json(&record.log)?)?;
@@ -68,9 +70,16 @@ pub fn run(options: &RunOptions) -> Result<Exit, Failure> {
     }
 }
 
-/// Reads the scenario file at `path` and the airframe it names, and flies them.
-fn fly_file(path: &str, seed: Option<u64>) -> Result<ScenarioRecord, Failure> {
-    record_scenario(&source(path)?, seed).map_err(|error| recording(&error))
+/// The scenario file and the airframe it names, and the seed to fly them with: as they are, or with the
+/// numbers of a run of the scenario's batch.
+fn files_of(options: &RunOptions) -> Result<(ScenarioSource, Option<u64>), Failure> {
+    let source = source(&options.scenario)?;
+    let Some(sample) = options.sample else {
+        return Ok((source, options.seed));
+    };
+    let plan = BatchPlan::new(source, sample, options.seed);
+    let drawn = plan.map_err(|error| Failure::engine(&error))?.draw(sample);
+    Ok((drawn.source, Some(drawn.seed)))
 }
 
 /// A run that could not be recorded.
@@ -83,8 +92,8 @@ fn recording(error: &RecordScenarioError) -> Failure {
 
 /// Where the rotors and the wing carried their thrust and lift, as CSV.
 fn loading(options: &RunOptions) -> Result<String, Failure> {
-    let log = record_loading(&source(&options.scenario)?, options.seed)
-        .map_err(|error| recording(&error))?;
+    let (source, seed) = files_of(options)?;
+    let log = record_loading(&source, seed).map_err(|error| recording(&error))?;
     let mut text = String::new();
     write_csv(log.channels(), &mut text).map_err(Failure::simulation)?;
     Ok(text)
@@ -116,6 +125,7 @@ pub fn source(path: &str) -> Result<ScenarioSource, Failure> {
         scenario_text,
         airframe_file,
         airframe_text,
+        design_text: None,
         terrain,
     })
 }

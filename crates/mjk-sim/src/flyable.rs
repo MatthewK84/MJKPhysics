@@ -5,9 +5,10 @@ use mjk_core::EngineError;
 use mjk_dynamics::InputLog;
 
 use crate::config::{
-    Airframe, DocumentKind, Elevations, RouteConfig, RouteScenario, Scenario, ScenarioConfig,
+    Assertion, DocumentKind, Elevations, RouteConfig, RouteScenario, Scenario, ScenarioConfig,
     is_kind, load_route_over, load_scenario_over, parse_document,
 };
+use crate::flight::Craft;
 use crate::flight::sensing::Readings;
 use crate::loading::{Carriers, Loading};
 use crate::route::{RouteSession, fly_route};
@@ -90,6 +91,15 @@ impl Flyable {
         }
     }
 
+    /// What a run must show.
+    #[must_use]
+    pub fn assertions(&self) -> &[Assertion] {
+        match self {
+            Self::Scenario(scenario) => &scenario.assertions,
+            Self::Route(route) => &route.assertions,
+        }
+    }
+
     /// Its master seed.
     #[must_use]
     pub const fn seed(&self) -> u64 {
@@ -125,15 +135,15 @@ impl Flyable {
     /// # Errors
     ///
     /// As [`fly_route`] and [`fly_recorded`].
-    pub fn fly(
+    pub fn fly<'a>(
         &self,
-        airframe: &Airframe,
+        craft: impl Into<Craft<'a>>,
         commands: &InputLog<PilotCommand>,
         ticks: u64,
     ) -> Result<Flown, FlyError> {
         match self {
-            Self::Scenario(scenario) => fly_recorded(scenario, airframe, commands, ticks),
-            Self::Route(route) => fly_route(route, airframe),
+            Self::Scenario(scenario) => fly_recorded(scenario, craft, commands, ticks),
+            Self::Route(route) => fly_route(route, craft),
         }
     }
 }
@@ -152,13 +162,13 @@ impl AnySession {
     /// # Errors
     ///
     /// As [`Session::new`] and [`RouteSession::new`].
-    pub fn new(flyable: &Flyable, airframe: &Airframe) -> Result<Self, FlyError> {
+    pub fn new<'a>(flyable: &Flyable, craft: impl Into<Craft<'a>>) -> Result<Self, FlyError> {
         match flyable {
             Flyable::Scenario(scenario) => {
-                Session::new(scenario, airframe).map(|own| Self::Scenario(Box::new(own)))
+                Session::new(scenario, craft).map(|own| Self::Scenario(Box::new(own)))
             }
             Flyable::Route(route) => {
-                RouteSession::new(route, airframe).map(|own| Self::Route(Box::new(own)))
+                RouteSession::new(route, craft).map(|own| Self::Route(Box::new(own)))
             }
         }
     }

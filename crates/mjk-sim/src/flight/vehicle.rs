@@ -34,6 +34,7 @@ use mjk_env::wind::{WindField, WindSample};
 use mjk_env::{Air, G0_M_S2};
 use mjk_math::{Body, Rotation, StateHash, StateHasher, Vec3, World};
 
+use super::Craft;
 use super::contacts::Contacts;
 use super::faults::{FaultError, Faults, Parts};
 use super::plant::{PlantError, PlantState, VehiclePlant};
@@ -305,15 +306,16 @@ impl<const N: usize> Flight<N> {
     ///
     /// A [`FlightError`] if the plant, the allocator or the gains cannot be built, a loop rate
     /// does not divide `physics_hz`, or the controller does not fly `mode`.
-    pub fn from_airframe(
-        airframe: &Airframe,
+    pub fn from_airframe<'a>(
+        craft: impl Into<Craft<'a>>,
         choice: impl Into<RotorChoice>,
         air: Air,
         physics_hz: u32,
         mode: Mode,
     ) -> Result<Self, FlightError> {
-        let controller = controller_for(airframe)?;
-        Self::with_controller(airframe, controller, choice, air, physics_hz, mode)
+        let craft = craft.into();
+        let controller = controller_for(craft.design)?;
+        Self::with_controller(craft, controller, choice, air, physics_hz, mode)
     }
 
     /// The airframe flown by `controller` in `mode`, whatever its file names, as
@@ -323,8 +325,8 @@ impl<const N: usize> Flight<N> {
     ///
     /// A [`FlightError`] if the plant or the allocator cannot be built, a loop rate does not
     /// divide `physics_hz`, or `controller` does not fly `mode`.
-    pub fn with_controller(
-        airframe: &Airframe,
+    pub fn with_controller<'a>(
+        craft: impl Into<Craft<'a>>,
         controller: FlightController,
         choice: impl Into<RotorChoice>,
         air: Air,
@@ -334,9 +336,10 @@ impl<const N: usize> Flight<N> {
         if !controller.flies(&mode) {
             return Err(FlightError::Mode);
         }
+        let Craft { airframe, design } = craft.into();
         let plant = VehiclePlant::from_airframe(airframe, choice, air, physics_hz)
             .map_err(FlightError::Plant)?;
-        let allocator = Allocator::from_airframe(airframe).map_err(FlightError::Allocator)?;
+        let allocator = Allocator::from_airframe(design).map_err(FlightError::Allocator)?;
         let schedule = Schedule {
             rate: Rate::new(physics_hz, RATE_HZ).map_err(FlightError::Rate)?,
             attitude: Rate::new(physics_hz, ATTITUDE_HZ).map_err(FlightError::Rate)?,
@@ -344,8 +347,8 @@ impl<const N: usize> Flight<N> {
         };
         let escs = plant.escs().iter().map(|esc| esc.start(0.0)).collect();
         let limits = VehicleLimits {
-            mass_kg: airframe.mass.mass_kg(),
-            inertia_kg_m2: airframe.mass.inertia_kg_m2(),
+            mass_kg: design.mass.mass_kg(),
+            inertia_kg_m2: design.mass.inertia_kg_m2(),
             max_thrust_n: 0.0,
             gravity_m_s2: G0_M_S2,
         };
@@ -379,7 +382,8 @@ impl<const N: usize> Flight<N> {
     /// The vehicle in steady hover at `position_w`, level, facing north: each rotor at the speed
     /// that carries its share of the weight, the ESCs at the duty cycle that holds it at the bus
     /// voltage that results, the battery's RC pair charged to that current, and the rotors'
-    /// induced flow a hover's if it is a state. Returns the state to start the world in.
+    /// induced flow a hover's if it is a state. All this is what its controllers take for a hover: a
+    /// craft that is not as designed starts a little out of it. Returns the state to start the world in.
     ///
     /// # Errors
     ///

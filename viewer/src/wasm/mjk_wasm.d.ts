@@ -255,7 +255,9 @@ export class Sim {
     /**
      * Starts a scenario or a route from the text of its file and of the airframe file it names
      * (`airframe_file` says which), and from the contents of the `terrain` file, if it names one
-     * (`terrain_file` says which). `seed` replaces the scenario's own, as `mjk run --seed` does.
+     * (`terrain_file` says which). `seed` replaces the scenario's own, as `mjk run --seed` does. `design` is
+     * the airframe file that the controllers were designed for, if they do not know what they fly: a run
+     * log of a batch has one.
      *
      * # Errors
      *
@@ -263,7 +265,7 @@ export class Sim {
      * route not a fixed-wing aircraft, and
      * a `SimulationError` if the vehicle cannot be built or trimmed in hover.
      */
-    constructor(scenario_toml: string, airframe_toml: string, seed?: bigint | null, terrain?: Uint8Array | number[] | null);
+    constructor(scenario_toml: string, airframe_toml: string, seed?: bigint | null, terrain?: Uint8Array | number[] | null, design?: string | null);
     /**
      * The flight so far as a run log, which `mjk replay` flies again and checks.
      *
@@ -506,7 +508,7 @@ export interface InitOutput {
     readonly sim_finished: (a: number) => number;
     readonly sim_length: (a: number) => number;
     readonly sim_loading: (a: number) => number;
-    readonly sim_new: (a: number, b: number, c: number, d: number, e: number, f: bigint, g: number, h: number) => [number, number, number];
+    readonly sim_new: (a: number, b: number, c: number, d: number, e: number, f: bigint, g: number, h: number, i: number, j: number) => [number, number, number];
     readonly sim_run_log: (a: number) => [number, number, number, number];
     readonly sim_seed: (a: number) => bigint;
     readonly sim_snapshot_ptr: (a: number) => number;

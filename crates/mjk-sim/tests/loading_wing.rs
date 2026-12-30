@@ -200,6 +200,7 @@ fn a_flight_is_recorded_a_hundred_times_a_second_to_its_end() -> Result<(), Stri
         scenario_text: HOVER.to_owned(),
         airframe_file: "a.toml".to_owned(),
         airframe_text: X500.to_owned(),
+        design_text: None,
         terrain: None,
     };
     let log = record_loading(&source, None).map_err(|error| error.to_string())?;

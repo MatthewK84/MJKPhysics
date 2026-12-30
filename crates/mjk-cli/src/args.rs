@@ -1,5 +1,7 @@
 //! The command line, parsed into a [`Command`].
 
+use std::num::NonZeroU32;
+
 use mjk_sim::run_log::REFERENCE;
 
 use crate::exit::Failure;
@@ -16,7 +18,8 @@ usage: mjk --version | --help
                      | tier-mission)
        mjk validate --suite multirotor
        mjk run (reference | <scenario.toml>) [--seed <n>] [--log <file.json>] [--csv <file.csv>]
-               [--loading <file.csv>]
+               [--loading <file.csv>] [--sample <n>]
+       mjk batch <scenario.toml> --runs <n> [--seed <n>] [--threads <n>] [--out <dir>]
        mjk replay <file.json>
        mjk export <file.json> (<file.mcap> | --csv <dir>)
        mjk trace <scenario.toml> <file>
@@ -190,6 +193,23 @@ pub struct RunOptions {
     pub csv: Option<String>,
     /// Where to write, as CSV, where the rotors and the wing carried their thrust and lift.
     pub loading: Option<String>,
+    /// The number of the run to fly out of the scenario's batch, if one of those.
+    pub sample: Option<u32>,
+}
+
+/// Options of `mjk batch`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BatchOptions {
+    /// The scenario file.
+    pub scenario: String,
+    /// How many runs.
+    pub runs: NonZeroU32,
+    /// The batch's seed, if given: it replaces the scenario's.
+    pub seed: Option<u64>,
+    /// How many threads fly them; one for each processor if absent.
+    pub threads: Option<NonZeroU32>,
+    /// The directory for a table of the runs and one of the envelope, if any.
+    pub out: Option<String>,
 }
 
 /// An airspeed as written on the command line, checked to be a number: comparing the text keeps
@@ -239,6 +259,8 @@ pub enum Command {
     Timing,
     /// Fly a scenario.
     Run(RunOptions),
+    /// Fly a scenario many times with its numbers varied.
+    Batch(BatchOptions),
     /// Fly a recorded run again and compare.
     Replay {
         /// The run log.
@@ -294,6 +316,7 @@ pub fn parse(words: &[&str]) -> Result<Command, Failure> {
         ["--version" | "-V"] => Ok(Command::Version),
         ["validate", rest @ ..] => validate(rest),
         ["run", rest @ ..] => run(rest).map(Command::Run),
+        ["batch", rest @ ..] => batch(rest).map(Command::Batch),
         ["replay", log] => Ok(Command::Replay {
             log: (*log).to_owned(),
         }),
@@ -406,10 +429,12 @@ fn run(words: &[&str]) -> Result<RunOptions, Failure> {
         log: None,
         csv: None,
         loading: None,
+        sample: None,
     };
     for pair in rest.chunks(2) {
         match pair {
             ["--seed", value] => options.seed = Some(seed(value)?),
+            ["--sample", value] => options.sample = Some(whole("--sample", value)?.get()),
             ["--log", path] => options.log = Some((*path).to_owned()),
             ["--csv", path] => options.csv = Some((*path).to_owned()),
             ["--loading", path] => options.loading = Some((*path).to_owned()),
@@ -437,7 +462,50 @@ fn check(options: &RunOptions) -> Result<(), Failure> {
             "the reference run has no rotors and no wing: --loading takes a scenario file",
         ));
     }
+    if options.scenario == REFERENCE && options.sample.is_some() {
+        return Err(Failure::usage(
+            "nothing varies in the reference run: --sample takes a scenario file",
+        ));
+    }
     Ok(())
+}
+
+fn batch(words: &[&str]) -> Result<BatchOptions, Failure> {
+    let takes = || Failure::usage("name a scenario file, then --runs and how many");
+    let (scenario, rest) = words.split_first().ok_or_else(takes)?;
+    let mut runs = None;
+    let mut options = BatchOptions {
+        scenario: (*scenario).to_owned(),
+        runs: NonZeroU32::MIN,
+        seed: None,
+        threads: None,
+        out: None,
+    };
+    for pair in rest.chunks(2) {
+        match pair {
+            ["--runs", value] => runs = Some(whole("--runs", value)?),
+            ["--seed", value] => options.seed = Some(seed(value)?),
+            ["--threads", value] => options.threads = Some(whole("--threads", value)?),
+            ["--out", dir] => options.out = Some((*dir).to_owned()),
+            _ => {
+                let option = pair.join(" ");
+                return Err(Failure::usage(format!(
+                    "unknown option to batch: `{option}`"
+                )));
+            }
+        }
+    }
+    options.runs = runs.ok_or_else(takes)?;
+    Ok(options)
+}
+
+/// The whole number from 1 up that `option` was given as `value`.
+fn whole(option: &str, value: &str) -> Result<NonZeroU32, Failure> {
+    value.parse().map_err(|_| {
+        Failure::usage(format!(
+            "{option} takes a whole number from 1 up; found `{value}`"
+        ))
+    })
 }
 
 fn seed(value: &str) -> Result<u64, Failure> {

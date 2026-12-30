@@ -12,6 +12,7 @@ use mjk_math::{EulerAngles, Rotation, Vec3};
 
 use crate::analysis::{TrimTarget, design, design_energy, guidance, trim};
 use crate::config::{Airframe, Check, ROUTE_LIMITS, RouteScenario, sea_level};
+use crate::flight::Craft;
 use crate::flight::contacts::{Contacts, Surroundings};
 use crate::flight::fixed_wing::{
     FixedWingPlant, FixedWingState, PropulsorChoice, WingFlight, WingMode, motion, wing_state,
@@ -179,14 +180,24 @@ impl RouteSession {
     /// [`FlyError::Aircraft`] if the airframe is not a fixed-wing aircraft that can be built,
     /// [`FlyError::State`] if it cannot fly level at one of the route's airspeeds, and
     /// [`FlyError::Outblown`] if the wind at the start is not slower than it.
-    pub fn new(scenario: &RouteScenario, airframe: &Airframe) -> Result<Self, FlyError> {
+    pub fn new<'a>(
+        scenario: &RouteScenario,
+        craft: impl Into<Craft<'a>>,
+    ) -> Result<Self, FlyError> {
+        let Craft {
+            airframe,
+            design: known,
+        } = craft.into();
         let choice = PropulsorChoice::default();
-        let plant = FixedWingPlant::from_airframe(airframe, choice, sea_level(), PHYSICS_HZ)
-            .map_err(FlyError::Aircraft)?;
+        let built = |own| {
+            FixedWingPlant::from_airframe(own, choice, sea_level(), PHYSICS_HZ)
+                .map_err(FlyError::Aircraft)
+        };
+        let (plant, known) = (built(airframe)?, built(known)?);
         check_airspeeds(&plant, &scenario.route)?;
         let mut first = start(&plant, scenario)?;
-        let gains = design(&plant, scenario.airspeed_m_s).map_err(FlyError::State)?;
-        let energy = design_energy(&plant, scenario.airspeed_m_s).map_err(FlyError::State)?;
+        let gains = design(&known, scenario.airspeed_m_s).map_err(FlyError::State)?;
+        let energy = design_energy(&known, scenario.airspeed_m_s).map_err(FlyError::State)?;
         let autopilot = Autopilot::new(scenario.route.clone(), guidance(G0_M_S2), energy);
         let mode = WingMode::Route(Box::new(autopilot));
         let mut model = WingFlight::new(plant, gains, mode, PHYSICS_HZ)?;
@@ -386,8 +397,11 @@ fn measure(check: Check, flight: &WingFlight, state: &FixedWingState) -> Option<
 /// # Errors
 ///
 /// As [`RouteSession::new`].
-pub fn fly_route(scenario: &RouteScenario, airframe: &Airframe) -> Result<Flown, FlyError> {
-    let mut session = RouteSession::new(scenario, airframe)?;
+pub fn fly_route<'a>(
+    scenario: &RouteScenario,
+    craft: impl Into<Craft<'a>>,
+) -> Result<Flown, FlyError> {
+    let mut session = RouteSession::new(scenario, craft)?;
     for _ in 0..scenario.ticks {
         session.tick_once()?;
     }

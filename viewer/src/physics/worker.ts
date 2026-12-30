@@ -85,7 +85,8 @@ async function fly(message: FlyMessage): Promise<LiveFlight> {
   send({ kind: 'library', library: scenariosByAircraft(files, engine) });
   const { scenario, airframe, terrain } =
     recorded === undefined ? await ownFiles(engine, files, name) : await savedFiles(recorded);
-  const start = (): Flight => engine.start(scenario, airframe, recorded?.seed ?? seed, terrain);
+  const start = (): Flight =>
+    engine.start(scenario, airframe, recorded?.seed ?? seed, terrain, recorded?.designText);
   const scenery = engine.scenery(scenario, airframe, terrain);
   const first = start();
   send({

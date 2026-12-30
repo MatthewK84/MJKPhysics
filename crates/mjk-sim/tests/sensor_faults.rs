@@ -503,6 +503,7 @@ fn a_lost_propeller_falls_off_and_takes_the_aircraft_down() -> Result<(), Failur
         scenario_text: LOST.to_owned(),
         airframe_file: "holybro-x500-v2.toml".to_owned(),
         airframe_text: X500.to_owned(),
+        design_text: None,
         terrain: None,
     };
     let record = record_scenario(&source, None).map_err(|error| error.to_string())?;

@@ -40,6 +40,7 @@ use mjk_sensors::gnss::Home;
 use crate::config::{
     Action, Airframe, Assertion, Check, Event, RotorChoice, Scenario, rotor_span_m, sea_level,
 };
+use crate::flight::Craft;
 use crate::flight::contacts::{CONTACT_CHANNELS, Contacts, ContactsError, Surroundings, standing};
 use crate::flight::crash::{Crash, CrashLog};
 use crate::flight::faults::FaultError;
@@ -389,7 +390,9 @@ impl Session {
     /// [`FlyError::Rotors`] unless the airframe is a quadrotor, [`FlyError::Flight`] if the
     /// vehicle cannot be built or trimmed in hover, and [`FlyError::Wind`] if it is too small for
     /// the turbulence model.
-    pub fn new(scenario: &Scenario, airframe: &Airframe) -> Result<Self, FlyError> {
+    pub fn new<'a>(scenario: &Scenario, craft: impl Into<Craft<'a>>) -> Result<Self, FlyError> {
+        let craft = craft.into();
+        let airframe = craft.airframe;
         let found = airframe.rotors.len();
         if found != ROTORS {
             return Err(FlyError::Rotors { found });
@@ -402,7 +405,7 @@ impl Session {
             tier: scenario.rotor_tier,
             inflow: scenario.rotor_inflow,
         };
-        let mut flight = Flight::from_airframe(airframe, choice, sea_level(), PHYSICS_HZ, mode)
+        let mut flight = Flight::from_airframe(craft, choice, sea_level(), PHYSICS_HZ, mode)
             .map_err(FlyError::Flight)?;
         let mut start = start(&mut flight, scenario, airframe)?;
         if let Some(wind) = &scenario.wind {
@@ -644,13 +647,13 @@ pub fn fly(scenario: &Scenario, airframe: &Airframe) -> Result<Flown, FlyError> 
 /// # Errors
 ///
 /// As [`fly`], and as [`Session::command`] for a command that cannot be flown.
-pub fn fly_recorded(
+pub fn fly_recorded<'a>(
     scenario: &Scenario,
-    airframe: &Airframe,
+    craft: impl Into<Craft<'a>>,
     commands: &InputLog<PilotCommand>,
     ticks: u64,
 ) -> Result<Flown, FlyError> {
-    let mut session = Session::new(scenario, airframe)?;
+    let mut session = Session::new(scenario, craft)?;
     let mut replay = Replay::new(commands);
     for _ in 0..ticks {
         if session.finished() {

@@ -13,12 +13,14 @@
 //! [#68](https://github.com/MatthewK84/MJKPhysics/issues/68)), an airframe's shape for whoever draws it ([`drawing`],
 //! [#36](https://github.com/MatthewK84/MJKPhysics/issues/36)), a fixed-wing aircraft as one system
 //! ([`flight::fixed_wing`], [#46](https://github.com/MatthewK84/MJKPhysics/issues/46)) and its
-//! steady flight ([`analysis`], [#47](https://github.com/MatthewK84/MJKPhysics/issues/47)), and the
+//! steady flight ([`analysis`], [#47](https://github.com/MatthewK84/MJKPhysics/issues/47)), many runs
+//! of one flight ([`batch`], [#77](https://github.com/MatthewK84/MJKPhysics/issues/77)), and the
 //! validation studies ([`validation`]).
 
 pub mod airfoils;
 pub mod allocator;
 pub mod analysis;
+pub mod batch;
 pub mod config;
 pub mod drawing;
 pub mod flight;

@@ -11,6 +11,7 @@ use mjk_math::{Vec3, World};
 use mjk_sensors::gnss::Home;
 use serde::Deserialize;
 
+use super::dispersion::{DispersionsConfig, check_dispersions};
 use super::document::{DocumentKind, parse_document};
 use super::ground::{Ground, GroundConfig, check_above};
 use super::home::{HomeConfig, sensed_from};
@@ -61,6 +62,8 @@ pub struct RouteConfig {
     pub sensors: bool,
     /// Where on the earth the origin is; where PX4's simulation starts, at sea level, if absent.
     pub home: Option<HomeConfig>,
+    /// What varies from run to run in a batch; one flight on its own ignores it.
+    pub dispersions: Option<DispersionsConfig>,
     /// What the run must show.
     #[serde(default)]
     pub assertions: Vec<RouteAssertionConfig>,
@@ -273,6 +276,7 @@ impl RouteConfig {
     ) -> Result<RouteScenario, EngineError> {
         check_named(document, "name", &self.name)?;
         check_named(document, "airframe", &self.airframe)?;
+        check_dispersions(document, self.dispersions.as_ref())?;
         let ticks = run_ticks(document, self.duration_s)?;
         let launch = self.launch(document)?;
         let start_m = Vec3::from_array(self.start_m);

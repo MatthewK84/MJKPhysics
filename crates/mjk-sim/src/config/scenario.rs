@@ -16,6 +16,7 @@ use mjk_math::{Body, Vec3, World};
 use mjk_sensors::gnss::Home;
 use serde::Deserialize;
 
+use super::dispersion::{DispersionsConfig, check_dispersions};
 use super::document::{DocumentKind, parse_document};
 use super::fault::{
     CellFailureConfig, EscDesyncConfig, Fault, MotorFailureConfig, PropellerDamageConfig,
@@ -89,6 +90,8 @@ pub struct ScenarioConfig {
     pub sensors: bool,
     /// Where on the earth the origin is; where PX4's simulation starts, at sea level, if absent.
     pub home: Option<HomeConfig>,
+    /// What varies from run to run in a batch; one flight on its own ignores it.
+    pub dispersions: Option<DispersionsConfig>,
     /// What happens to the vehicle on the way, in time order.
     #[serde(default)]
     pub events: Vec<EventConfig>,
@@ -508,6 +511,7 @@ pub fn load_scenario_over(
     terrain: Option<&Elevations>,
 ) -> Result<Scenario, EngineError> {
     let config: ScenarioConfig = parse_document(document, text, DocumentKind::Scenario)?;
+    check_dispersions(document, config.dispersions.as_ref())?;
     config.resolve(document, terrain)
 }
 
