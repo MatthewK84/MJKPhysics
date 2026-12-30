@@ -28,8 +28,8 @@ its pictures take, a second's worth at a time and without the slowest few, and c
    of points, so one step is mostly enough. After four good seconds the page tries more again, and waits twice as long before
    the next try each time that was too much, up to a minute.
 2. **The level,** if the fewest points are still too many. The page opens again with the next lower level, if the flight began less
-   than half a minute ago and nobody flies it by hand. It remembers the level for a week, in the browser's own storage,
-   and begins with it the next time.
+   than half a minute ago, or showed fewer than 30 pictures yet, and nobody flies it by hand. It remembers the level
+   for a week, in the browser's own storage, and begins with it the next time.
 
 If fewer points don't make pictures faster, something else is slow, and the page goes back to all of them. A flight that stands
 still is always drawn with every point, and so are [films](film.md) and pictures with a `?size=` of their own.

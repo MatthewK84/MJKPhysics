@@ -71,7 +71,9 @@ test('the benchmark lists what a step takes', async ({ page }) => {
 test('a computer that is too slow draws fewer points, then with a lower level, and remembers it', async ({
   page,
 }) => {
-  // Without a graphics card, every level but the lowest is too much.
+  // Without a graphics card, every level but the lowest is too much, and finding out takes a few pictures.
+  test.slow();
+  const patience = { timeout: 90_000 };
   await page.goto('?scenario=hover&at=1&graphics=webgl2&instruments=off');
   await page.evaluate(() => {
     localStorage.setItem('mjk-quality', `medium ${String(Date.now())}`);
@@ -85,9 +87,9 @@ test('a computer that is too slow draws fewer points, then with a lower level, a
   await page.goto('?scenario=x500-hover&graphics=webgl2&instruments=off');
   await expect(page.locator('#status')).toHaveText('Flying');
   await expect
-    .poll(() => canvas.evaluate((drawn: HTMLCanvasElement) => drawn.width))
+    .poll(() => canvas.evaluate((drawn: HTMLCanvasElement) => drawn.width), patience)
     .toBeLessThan(0.7 * whole);
-  await expect(page.locator('#quality option:checked')).toHaveText('Automatic: low');
+  await expect(page.locator('#quality option:checked')).toHaveText('Automatic: low', patience);
   // The flight begins again, and is the same.
   await expect(page.locator('#status')).toHaveText('Flying');
   await page.getByRole('button', { name: 'Pause' }).click();
