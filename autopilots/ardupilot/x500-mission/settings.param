@@ -1,0 +1,16 @@
+# ArduCopter's settings for the Holybro X500 V2 (#74), where they are not its defaults. The motors' numbers
+# are those of Tools/Frame_params/Holybro-X500v2-bdshot.param in ArduPilot's repository.
+FRAME_CLASS 1
+FRAME_TYPE 1
+MOT_BAT_VOLT_MAX 16.8
+MOT_BAT_VOLT_MIN 13.2
+MOT_SPIN_ARM 0.07
+MOT_SPIN_MIN 0.09
+MOT_THST_HOVER 0.29
+# The battery's voltage and current are what the simulation says.
+BATT_MONITOR 4
+# mission.lua loads the mission and starts it. Nobody holds a transmitter, so ArduPilot arms and takes off
+# in AUTO without a throttle stick.
+SCR_ENABLE 1
+AUTO_OPTIONS 3
+FS_THR_ENABLE 0

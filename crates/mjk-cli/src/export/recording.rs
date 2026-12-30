@@ -136,7 +136,7 @@ fn crash(crash: &LoggedCrash) -> Event {
     }
 }
 
-/// A topic for each mode that the pilot flew in.
+/// A topic for each mode that the pilot flew in, and one for an autopilot.
 fn commands(log: &RunLog) -> Vec<Table> {
     let rates = ["roll_rate", "pitch_rate", "yaw_rate"].map(|name| Column::number(name, "rad/s"));
     let with = |last: Column| rates.iter().cloned().chain([last]).collect();
@@ -156,8 +156,15 @@ fn commands(log: &RunLog) -> Vec<Table> {
         Table::new("/pilot/angle", about, sticks()),
         Table::new("/pilot/altitude", about, sticks()),
         Table::new("/pilot/position", about, sticks()),
+        Table::new(
+            "/autopilot",
+            "What an autopilot outside the engine asked of the ESCs, from 0 to 1",
+            ["motor_0", "motor_1", "motor_2", "motor_3"]
+                .map(|name| Column::number(name, "1"))
+                .to_vec(),
+        ),
     ];
-    let [reference, acro, angle, altitude, position] = &mut tables;
+    let [reference, acro, angle, altitude, position, autopilot] = &mut tables;
     for input in &log.inputs {
         let time_s = seconds(input.tick, log.physics_hz);
         match input.command {
@@ -172,6 +179,7 @@ fn commands(log: &RunLog) -> Vec<Table> {
             LoggedCommand::Angle(own) => angle.push(time_s, stick_row(own)),
             LoggedCommand::Altitude(own) => altitude.push(time_s, stick_row(own)),
             LoggedCommand::Position(own) => position.push(time_s, stick_row(own)),
+            LoggedCommand::Autopilot { motors } => autopilot.push(time_s, motors.to_vec()),
         }
     }
     tables.into()
@@ -251,7 +259,10 @@ impl Watched {
         let (setpoints, vehicle): (Vec<_>, Vec<_>) = row.partition(|(channel, _)| asked(channel));
         let numbers = |own: Vec<(Channel, f64)>| own.into_iter().map(|(_, value)| value).collect();
         self.vehicle.push(time_s, numbers(vehicle));
-        self.setpoints.push(time_s, numbers(setpoints));
+        // An autopilot of its own keeps what it asks for to itself.
+        if setpoints.iter().any(|(_, value)| !value.is_nan()) {
+            self.setpoints.push(time_s, numbers(setpoints));
+        }
     }
 
     fn tables(self) -> Vec<Table> {

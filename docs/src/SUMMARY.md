@@ -15,6 +15,7 @@
 - [Command-line tool](cli.md)
 - [Logs for other programs](export.md)
 - [Python package](python.md)
+- [Flying with ArduPilot](ardupilot.md)
 - [Browser bindings](bindings.md)
 - [Viewer](viewer.md)
   - [Daylight](daylight.md)

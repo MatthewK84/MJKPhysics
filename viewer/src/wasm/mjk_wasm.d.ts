@@ -239,6 +239,16 @@ export class Sim {
      */
     command(mode: string, roll: number, pitch: number, yaw: number, throttle: number): void;
     /**
+     * Has the motors do what an autopilot outside the engine said, from now until the next call: `motors`
+     * has the command to the ESC of each rotor, from 0 to 1. A run log of such a flight has them.
+     *
+     * # Errors
+     *
+     * Throws a `ConfigError` for another number of motors or a value out of range, and a `SimulationError`
+     * once a pilot flies or if a route is flown.
+     */
+    drive(motors: Float64Array | number[]): void;
+    /**
      * True at the scenario's end, or where a piloted flight came down.
      */
     finished(): boolean;
@@ -505,6 +515,7 @@ export interface InitOutput {
     readonly scenery_take_terrain: (a: number) => number;
     readonly scenery_wind: (a: number) => [number, number];
     readonly sim_command: (a: number, b: number, c: number, d: number, e: number, f: number, g: number) => [number, number];
+    readonly sim_drive: (a: number, b: number, c: number) => [number, number];
     readonly sim_finished: (a: number) => number;
     readonly sim_length: (a: number) => number;
     readonly sim_loading: (a: number) => number;

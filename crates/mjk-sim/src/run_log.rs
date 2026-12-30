@@ -13,7 +13,9 @@
 //! without either file. A terrain file is too large for that: the log has its name and fingerprint,
 //! and whoever replays it reads the file again. A pilot may have taken the scenario over
 //! ([#39](https://github.com/MatthewK84/MJKPhysics/issues/39)); the log then has the pilot's
-//! commands, and may end before the scenario does.
+//! commands, and may end before the scenario does. So may one flown by an autopilot outside the engine
+//! ([#74](https://github.com/MatthewK84/MJKPhysics/issues/74)): the log has the autopilot's outputs, which
+//! fly the run again without it.
 
 use std::cmp::Ordering;
 use std::fmt;
@@ -24,13 +26,14 @@ use mjk_dynamics::{Checkpoint, InputLog, Replay};
 use mjk_math::Vec3;
 use serde::{Deserialize, Serialize};
 
+use crate::autopilot::{Actuators, Input};
 use crate::config::{Airframe, Elevations, Event, fingerprint, load_airframe};
 use crate::flight::Craft;
 use crate::flight::crash::Crash;
 use crate::flyable::{AnySession, Flyable};
 use crate::loading::{Carriers, LoadingLog};
 use crate::log::{ChannelLog, ColumnLog, Sample};
-use crate::scenario::{Flown, FlyError, Verdict};
+use crate::scenario::{Flown, FlyError, ROTORS, Verdict};
 use crate::validation::determinism::{self, CHANNELS, PHYSICS_HZ, SAMPLE_HZ, ScenarioError, TICKS};
 
 /// The format version this build writes, and the only one it reads. Version 2 added the
@@ -243,6 +246,11 @@ pub enum LoggedCommand {
     Altitude(LoggedSticks),
     /// A pilot in position hold.
     Position(LoggedSticks),
+    /// The outputs of an autopilot outside the engine.
+    Autopilot {
+        /// The command to the ESC of each rotor, from 0 to 1.
+        motors: [f64; ROTORS],
+    },
 }
 
 /// The sticks, each from −1 to 1.
@@ -281,6 +289,15 @@ impl From<LoggedSticks> for Sticks {
     }
 }
 
+impl From<Input> for LoggedCommand {
+    fn from(input: Input) -> Self {
+        match input {
+            Input::Pilot(command) => command.into(),
+            Input::Autopilot(Actuators { motors }) => Self::Autopilot { motors },
+        }
+    }
+}
+
 impl From<PilotCommand> for LoggedCommand {
     fn from(command: PilotCommand) -> Self {
         match command {
@@ -299,24 +316,26 @@ impl From<PilotCommand> for LoggedCommand {
 }
 
 impl LoggedCommand {
-    /// The pilot's command, or `None` for one of the reference scenario.
-    fn piloted(self) -> Option<PilotCommand> {
-        match self {
-            Self::Reference { .. } => None,
+    /// What it gives a scenario, or `None` for a command of the reference scenario.
+    fn given(self) -> Option<Input> {
+        let command = match self {
+            Self::Reference { .. } => return None,
+            Self::Autopilot { motors } => return Some(Input::Autopilot(Actuators { motors })),
             Self::Acro {
                 rates_rad_s,
                 throttle,
-            } => Some(PilotCommand::Acro {
+            } => PilotCommand::Acro {
                 rates_rad_s: Vec3::from_array(rates_rad_s),
                 throttle,
-            }),
-            Self::Angle(sticks) => Some(PilotCommand::Angle(sticks.into())),
-            Self::Altitude(sticks) => Some(PilotCommand::Altitude(sticks.into())),
-            Self::Position(sticks) => Some(PilotCommand::Position(sticks.into())),
-        }
+            },
+            Self::Angle(sticks) => PilotCommand::Angle(sticks.into()),
+            Self::Altitude(sticks) => PilotCommand::Altitude(sticks.into()),
+            Self::Position(sticks) => PilotCommand::Position(sticks.into()),
+        };
+        Some(Input::Pilot(command))
     }
 
-    /// The reference scenario's command, or `None` for a pilot's.
+    /// The reference scenario's command, or `None` for another.
     fn reference(self) -> Option<determinism::PilotCommand> {
         match self {
             Self::Reference {
@@ -475,7 +494,7 @@ pub fn record_loading(
 /// The log of the flight so far of `session`, which flies the `scenario` that `source` loads.
 #[must_use]
 pub fn record_session(source: &ScenarioSource, flyable: &Flyable, session: &AnySession) -> RunLog {
-    let events = session.commands().into_iter().flat_map(InputLog::events);
+    let events = session.inputs().into_iter().flat_map(InputLog::events);
     let inputs = events
         .map(|event| LoggedInput {
             tick: event.tick,
@@ -756,7 +775,7 @@ fn replay_reference(document: &str, log: &RunLog) -> Result<Replayed, ReplayErro
 /// A scenario or route run as a log has it, checked and ready to fly again.
 struct Recorded {
     loaded: Loaded,
-    inputs: InputLog<PilotCommand>,
+    inputs: InputLog<Input>,
 }
 
 /// The run of `log`, from the scenario and airframe text of its `source`.
@@ -779,14 +798,14 @@ fn recorded(
         );
         return Err(refuse(document, "scenario", reason));
     }
-    let inputs = input_log(document, &log.inputs, LoggedCommand::piloted)?;
+    let inputs = input_log(document, &log.inputs, LoggedCommand::given)?;
     check_commands(document, &inputs)?;
     if matches!(flyable, Flyable::Route(_)) && !log.inputs.is_empty() {
         let reason = "a route has no pilot, so must be empty".to_owned();
         return Err(refuse(document, "inputs", reason));
     }
     let possible = match log.ticks.cmp(&flyable.ticks()) {
-        // A pilot's flight may have come down, or have been recorded before its end.
+        // A pilot's flight may have come down, and a given one have been recorded before its end.
         Ordering::Less => !log.inputs.is_empty(),
         Ordering::Equal => true,
         Ordering::Greater => false,
@@ -841,10 +860,10 @@ pub fn watch_run(
     let run = recorded(document, log, source)?;
     let mut session =
         AnySession::new(&run.loaded.flyable, run.loaded.craft()).map_err(ReplayError::Fly)?;
-    let mut commands = Replay::new(&run.inputs);
+    let mut inputs = Replay::new(&run.inputs);
     for tick in 0..log.ticks {
-        for event in commands.due(tick) {
-            session.command(event.input).map_err(ReplayError::Fly)?;
+        for event in inputs.due(tick) {
+            session.give(event.input).map_err(ReplayError::Fly)?;
         }
         watch(&session);
         session.step(1).map_err(ReplayError::Fly)?;
@@ -986,13 +1005,17 @@ fn input_log<I: Copy>(
     Ok(inputs)
 }
 
-/// Every command must be one that [`Session::command`] takes.
-fn check_commands(document: &str, inputs: &InputLog<PilotCommand>) -> Result<(), EngineError> {
+/// Every command must be one that [`Session::give`] takes.
+fn check_commands(document: &str, inputs: &InputLog<Input>) -> Result<(), EngineError> {
     for (index, event) in inputs.events().iter().enumerate() {
-        event
-            .input
-            .check()
-            .map_err(|error| input_error(document, index, "command", error))?;
+        match event.input {
+            Input::Pilot(command) => command
+                .check()
+                .map_err(|error| input_error(document, index, "command", error))?,
+            Input::Autopilot(outputs) => outputs
+                .check()
+                .map_err(|error| input_error(document, index, "command", error))?,
+        }
     }
     Ok(())
 }

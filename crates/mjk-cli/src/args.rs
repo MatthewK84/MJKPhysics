@@ -20,6 +20,7 @@ usage: mjk --version | --help
        mjk run (reference | <scenario.toml>) [--seed <n>] [--log <file.json>] [--csv <file.csv>]
                [--loading <file.csv>] [--sample <n>]
        mjk batch <scenario.toml> --runs <n> [--seed <n>] [--threads <n>] [--out <dir>]
+       mjk sitl ardupilot <scenario.toml> [--port <n>] [--seed <n>] [--log <file.json>]
        mjk replay <file.json>
        mjk export <file.json> (<file.mcap> | --csv <dir>)
        mjk trace <scenario.toml> <file>
@@ -212,6 +213,22 @@ pub struct BatchOptions {
     pub out: Option<String>,
 }
 
+/// The port that `ArduPilot` talks to if it is not told another.
+const ARDUPILOT_PORT: u16 = 9002;
+
+/// Options of `mjk sitl`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SitlOptions {
+    /// The scenario file.
+    pub scenario: String,
+    /// The UDP port to listen on.
+    pub port: u16,
+    /// The master seed, if given: it replaces the scenario's.
+    pub seed: Option<u64>,
+    /// Where to write the run log as JSON.
+    pub log: Option<String>,
+}
+
 /// An airspeed as written on the command line, checked to be a number: comparing the text keeps
 /// commands comparable.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -261,6 +278,8 @@ pub enum Command {
     Run(RunOptions),
     /// Fly a scenario many times with its numbers varied.
     Batch(BatchOptions),
+    /// Fly a scenario with an autopilot that runs as a program of its own.
+    Sitl(SitlOptions),
     /// Fly a recorded run again and compare.
     Replay {
         /// The run log.
@@ -317,6 +336,7 @@ pub fn parse(words: &[&str]) -> Result<Command, Failure> {
         ["validate", rest @ ..] => validate(rest),
         ["run", rest @ ..] => run(rest).map(Command::Run),
         ["batch", rest @ ..] => batch(rest).map(Command::Batch),
+        ["sitl", rest @ ..] => sitl(rest).map(Command::Sitl),
         ["replay", log] => Ok(Command::Replay {
             log: (*log).to_owned(),
         }),
@@ -497,6 +517,42 @@ fn batch(words: &[&str]) -> Result<BatchOptions, Failure> {
     }
     options.runs = runs.ok_or_else(takes)?;
     Ok(options)
+}
+
+fn sitl(words: &[&str]) -> Result<SitlOptions, Failure> {
+    let ["ardupilot", scenario, rest @ ..] = words else {
+        let takes = "name the autopilot, `ardupilot`, then a scenario file";
+        return Err(Failure::usage(takes));
+    };
+    let mut options = SitlOptions {
+        scenario: (*scenario).to_owned(),
+        port: ARDUPILOT_PORT,
+        seed: None,
+        log: None,
+    };
+    for pair in rest.chunks(2) {
+        match pair {
+            ["--port", value] => options.port = port(value)?,
+            ["--seed", value] => options.seed = Some(seed(value)?),
+            ["--log", path] => options.log = Some((*path).to_owned()),
+            _ => {
+                let option = pair.join(" ");
+                return Err(Failure::usage(format!(
+                    "unknown option to sitl: `{option}`"
+                )));
+            }
+        }
+    }
+    Ok(options)
+}
+
+fn port(value: &str) -> Result<u16, Failure> {
+    value.parse().map_err(|_| {
+        Failure::usage(format!(
+            "--port takes a whole number from 0 to {}; found `{value}`",
+            u16::MAX
+        ))
+    })
 }
 
 /// The whole number from 1 up that `option` was given as `value`.

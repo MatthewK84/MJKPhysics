@@ -33,10 +33,11 @@ and writes nothing.
 |---|---|---|
 | `/state` | Position, velocity, attitude and rates: the run log's channels | 100 Hz |
 | `/vehicle` | Everything else that the [browser bindings](bindings.md#the-telemetry) tell of the aircraft: rotors, battery, control surfaces, angles, wind, the forces of the air | 100 Hz |
-| `/setpoints` | What the controller asks for | 100 Hz |
+| `/setpoints` | What the controller asks for; not while an [autopilot](ardupilot.md) flies | 100 Hz |
 | `/sensors/imu` | The accelerometer's and the gyro's [readings](models/inertial-sensors.md) | Every step, 1000 Hz |
 | `/sensors/gnss`, `/sensors/barometer`, `/sensors/airspeed`, `/sensors/magnetometer`, `/sensors/rangefinder` | The [other sensors'](models/navigation-sensors.md) | Each reading |
 | `/pilot/acro`, `/pilot/angle`, `/pilot/altitude`, `/pilot/position`, `/pilot/reference` | The commands, in a topic for each mode | Each command |
+| `/autopilot` | What an [autopilot](ardupilot.md) had each motor do | Whenever it changes |
 | `/contacts`, `/load` | How contact forces were found, and the slung load, as in the [run log](cli.md#run-logs) | As there |
 | `/events` | Which run it is, each [event](scenarios.md#events) of its scenario, and each [crash](models/crash.md) | As they happen |
 

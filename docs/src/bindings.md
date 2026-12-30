@@ -49,7 +49,7 @@ Here `text`, `resolve` and `draw` stand for the page's own code.
 | `engine.telemetryFields` | the telemetry's field names in order |
 | `flight.seed()` | the seed it flies with |
 | `flight.length()` | the scenario's length in ticks, which are milliseconds |
-| `flight.command(command)` | hands the vehicle to a pilot, or moves the sticks |
+| `flight.command(command)` | hands the vehicle to a pilot, or moves the sticks; or gives the motors what an [autopilot](ardupilot.md) did, from a run log |
 | `flight.runLog()` | the flight so far as a [run log](cli.md#run-logs) |
 | `flight.touchdownSpeed()` | how fast a piloted flight came down, in m/s, once it has |
 | `flight.finished()`, `flight.stateHash()` | whether the flight is over, and the fingerprint |

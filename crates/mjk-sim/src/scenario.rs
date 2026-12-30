@@ -18,6 +18,8 @@
 //! from the first [`Session::command`] on, the pilot's commands replace the mission. The session
 //! records each with the tick it took effect at, and [`fly_recorded`] flies them again.
 //! Without a ground in the scenario, a piloted flight ends when it comes down to height 0.
+//! An autopilot outside the engine ([#74](https://github.com/MatthewK84/MJKPhysics/issues/74)) takes it over
+//! with [`Session::drive`], whose outputs are recorded in the same way.
 //!
 //! A scenario with a `[ground]` ([#57](https://github.com/MatthewK84/MJKPhysics/issues/57)) lets the vehicle
 //! land and stand on it, and one with a `[payload]`
@@ -37,6 +39,7 @@ use mjk_math::{Body, Rotation, StateHash, StateHasher, Vec3};
 use mjk_sensors::SensorError;
 use mjk_sensors::gnss::Home;
 
+use crate::autopilot::{Actuators, Input, OutputError};
 use crate::config::{
     Action, Airframe, Assertion, Check, Event, RotorChoice, Scenario, rotor_span_m, sea_level,
 };
@@ -177,10 +180,14 @@ pub enum FlyError {
     Fault(FaultError),
     /// A pilot's command is out of range.
     Command(PilotError),
+    /// An autopilot's output is out of range.
+    Output(OutputError),
     /// The fixed-wing aircraft could not be built.
     Aircraft(AircraftError),
     /// A pilot's command to a session that flies a route, which takes none.
     Unpiloted,
+    /// An autopilot's outputs to a flight that a pilot has taken over, who keeps it.
+    Piloted,
     /// The state stopped being finite, or there is no steady flight to start from.
     State(EngineError),
 }
@@ -213,6 +220,8 @@ impl fmt::Display for FlyError {
             Self::Sensors(error) => write!(f, "the sensors cannot be built: {error}"),
             Self::Fault(error) => write!(f, "{error}"),
             Self::Command(error) => write!(f, "{error}"),
+            Self::Output(error) => write!(f, "{error}"),
+            Self::Piloted => f.write_str("a pilot flies, who does not give way to an autopilot"),
             Self::State(error) => write!(f, "{error}"),
             Self::Unpiloted => f.write_str("a route cannot be flown by hand yet"),
         }
@@ -315,7 +324,7 @@ pub struct Session {
     /// How far each rotor has turned since tick 0, in its own direction. No force depends on it, so
     /// it is beside the state and not in its fingerprint.
     rotor_angles_rad: [f64; ROTORS],
-    commands: InputLog<PilotCommand>,
+    inputs: InputLog<Input>,
     /// True once a piloted vehicle has been clear of the ground.
     airborne: bool,
     touchdown: Option<Touchdown>,
@@ -435,7 +444,7 @@ impl Session {
                 scenario.payload.is_some(),
             )?,
             rotor_angles_rad: [0.0; ROTORS],
-            commands: InputLog::with_capacity(0),
+            inputs: InputLog::with_capacity(0),
             airborne: false,
             touchdown: None,
         };
@@ -456,7 +465,8 @@ impl Session {
         if self.world.model().flight.controller().cascade().is_none() {
             return Err(FlyError::Flight(FlightError::Mode));
         }
-        let last = self.commands.events().last();
+        let command = Input::Pilot(command);
+        let last = self.inputs.events().last();
         if self.finished() || last.is_some_and(|event| event.input == command) {
             return Ok(());
         }
@@ -466,15 +476,53 @@ impl Session {
             // Room for one command at every reading of the scenario, its last tick included.
             let readings = self.ticks.div_ceil(period) + 1;
             let room = usize::try_from(readings).unwrap_or(usize::MAX);
-            self.commands = InputLog::with_capacity(room);
+            self.inputs = InputLog::with_capacity(room);
         }
-        Ok(self.commands.record_held(reading, command)?)
+        Ok(self.inputs.record_held(reading, command)?)
     }
 
-    /// The pilot's commands so far, each with the tick it took effect at.
+    /// Has the motors do what an autopilot outside the engine says, from this tick on until the next
+    /// outputs, instead of the airframe's controller; of several at a tick, the last count. A pilot can
+    /// take the flight over from it. After the flight's end it does nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`FlyError::Output`] if one of them is out of range, and [`FlyError::Piloted`] once a pilot flies.
+    pub fn drive(&mut self, outputs: &Actuators) -> Result<(), FlyError> {
+        outputs.check().map_err(FlyError::Output)?;
+        let given = Input::Autopilot(*outputs);
+        match self.inputs.events().last().map(|event| event.input) {
+            Some(Input::Pilot(_)) => return Err(FlyError::Piloted),
+            Some(last) if last == given => return Ok(()),
+            Some(Input::Autopilot(_)) => {}
+            None => {
+                // Room for other outputs at every tick, and for a pilot's command at the last.
+                let room = usize::try_from(self.ticks).unwrap_or(usize::MAX);
+                self.inputs = InputLog::with_capacity(room.saturating_add(1));
+            }
+        }
+        if self.finished() {
+            return Ok(());
+        }
+        Ok(self.inputs.record_held(self.tick(), given)?)
+    }
+
+    /// Gives the flight `input`, as [`Session::command`] or [`Session::drive`].
+    ///
+    /// # Errors
+    ///
+    /// As those.
+    pub fn give(&mut self, input: Input) -> Result<(), FlyError> {
+        match input {
+            Input::Pilot(command) => self.command(command),
+            Input::Autopilot(outputs) => self.drive(&outputs),
+        }
+    }
+
+    /// What a pilot or an autopilot has given the flight so far, each with the tick it took effect at.
     #[must_use]
-    pub const fn commands(&self) -> &InputLog<PilotCommand> {
-        &self.commands
+    pub const fn inputs(&self) -> &InputLog<Input> {
+        &self.inputs
     }
 
     /// Where a piloted flight came down, once it has.
@@ -514,10 +562,13 @@ impl Session {
     /// One tick: a command that is due, the step, and what is recorded after it.
     fn tick_once(&mut self) -> Result<(), FlyError> {
         let tick = self.tick();
-        let due = self.commands.events().last();
+        let due = self.inputs.events().last();
         if let Some(event) = due.filter(|event| event.tick == tick) {
             let flight = &mut self.world.model_mut().flight;
-            flight.ask(event.input).map_err(FlyError::Flight)?;
+            match event.input {
+                Input::Pilot(command) => flight.ask(command).map_err(FlyError::Flight)?,
+                Input::Autopilot(outputs) => flight.drive(outputs.motors),
+            }
         }
         let before = self.rotor_speeds_rad_s();
         self.world.step();
@@ -641,26 +692,26 @@ pub fn fly(scenario: &Scenario, airframe: &Airframe) -> Result<Flown, FlyError> 
     )
 }
 
-/// Flies `scenario` as [`fly`] does, for `ticks` or to its end, with a pilot who gives each of
-/// `commands` at its tick.
+/// Flies `scenario` as [`fly`] does, for `ticks` or to its end, giving it each of `inputs` at its
+/// tick.
 ///
 /// # Errors
 ///
-/// As [`fly`], and as [`Session::command`] for a command that cannot be flown.
+/// As [`fly`], and as [`Session::command`] and [`Session::drive`] for an input that cannot be flown.
 pub fn fly_recorded<'a>(
     scenario: &Scenario,
     craft: impl Into<Craft<'a>>,
-    commands: &InputLog<PilotCommand>,
+    inputs: &InputLog<Input>,
     ticks: u64,
 ) -> Result<Flown, FlyError> {
     let mut session = Session::new(scenario, craft)?;
-    let mut replay = Replay::new(commands);
+    let mut replay = Replay::new(inputs);
     for _ in 0..ticks {
         if session.finished() {
             break;
         }
         for event in replay.due(session.tick()) {
-            session.command(event.input)?;
+            session.give(event.input)?;
         }
         session.tick_once()?;
     }
