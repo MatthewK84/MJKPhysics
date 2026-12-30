@@ -337,9 +337,8 @@ fn moment(session: &AnySession) -> Moment {
 /// Flies `session` to its end, and gives how it ended and its moments.
 fn fly_out(session: &mut AnySession, moments: &mut Vec<Moment>) -> Result<Ended, FlyError> {
     moments.push(moment(session));
-    // bound: the flight has a last tick
-    while !session.finished() {
-        session.step(ENVELOPE_STEPS)?;
+    // bound: the flight has a last tick, and a step that flies none ends the loop
+    while session.step(ENVELOPE_STEPS)? != 0 {
         moments.push(moment(session));
     }
     let flown = session.flown();
