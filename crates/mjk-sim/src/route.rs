@@ -6,11 +6,12 @@
 
 use mjk_aero::propulsion::{Bus, PowerState};
 use mjk_control::fixed_wing::{Autopilot, Leg, Route, RouteError, RouteStep};
-use mjk_dynamics::{RigidBodyState, Rkmk4, World};
+use mjk_dynamics::{InputLog, Replay, RigidBodyState, Rkmk4, World};
 use mjk_env::G0_M_S2;
 use mjk_math::{EulerAngles, Rotation, Vec3};
 
 use crate::analysis::{TrimTarget, design, design_energy, guidance, trim};
+use crate::autopilot::{Actuators, Input, record_outputs};
 use crate::config::{Airframe, Check, ROUTE_LIMITS, RouteScenario, sea_level};
 use crate::flight::Craft;
 use crate::flight::contacts::{Contacts, Surroundings};
@@ -34,6 +35,8 @@ pub struct RouteSession {
     ticks: u64,
     airspeed_m_s: f64,
     observer: Observer,
+    /// What an autopilot outside the engine has given, by the tick it takes effect at.
+    inputs: InputLog<Input>,
     /// How far the propeller has turned, in the first place, as in a scenario's session.
     rotor_angles_rad: [f64; ROTORS],
 }
@@ -217,6 +220,7 @@ impl RouteSession {
                 scenario.ground.is_some() || !scenario.obstacles.is_empty(),
                 false,
             )?,
+            inputs: InputLog::with_capacity(0),
             rotor_angles_rad: [0.0; ROTORS],
         };
         session.observe()?;
@@ -243,8 +247,46 @@ impl RouteSession {
         Ok(ticks)
     }
 
-    /// One tick, and what is recorded after it.
+    /// Has the motor and the control surfaces do what an autopilot outside the engine says, from this tick
+    /// on until the next outputs, instead of the airframe's controller; of several at a tick, the last
+    /// count. The route is then what the flight is measured against. After its end it does nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`FlyError::Output`] if one of them is out of range.
+    pub fn drive(&mut self, outputs: &Actuators) -> Result<(), FlyError> {
+        let now = (self.tick(), self.ticks);
+        record_outputs(&mut self.inputs, now, outputs)
+    }
+
+    /// Gives the flight `input`, as [`RouteSession::drive`].
+    ///
+    /// # Errors
+    ///
+    /// As that, and [`FlyError::Unpiloted`] for a pilot's command.
+    pub fn give(&mut self, input: Input) -> Result<(), FlyError> {
+        match input {
+            Input::Pilot(_) => Err(FlyError::Unpiloted),
+            Input::Autopilot(outputs) => self.drive(&outputs),
+        }
+    }
+
+    /// What an autopilot has given the flight so far, each with the tick it took effect at.
+    #[must_use]
+    pub const fn inputs(&self) -> &InputLog<Input> {
+        &self.inputs
+    }
+
+    /// One tick, with the outputs that are due, and what is recorded after it.
     fn tick_once(&mut self) -> Result<(), FlyError> {
+        let tick = self.tick();
+        let due = self.inputs.events().last();
+        if let Some(Input::Autopilot(outputs)) = due
+            .filter(|event| event.tick == tick)
+            .map(|event| event.input)
+        {
+            self.world.model_mut().drive(&outputs);
+        }
         let before = self.rotor_speeds_rad_s();
         self.world.step();
         let after = self.rotor_speeds_rad_s();
@@ -401,8 +443,27 @@ pub fn fly_route<'a>(
     scenario: &RouteScenario,
     craft: impl Into<Craft<'a>>,
 ) -> Result<Flown, FlyError> {
+    let inputs = InputLog::with_capacity(0);
+    fly_route_recorded(scenario, craft, &inputs, scenario.ticks)
+}
+
+/// Flies `scenario` as [`fly_route`] does, for `ticks` or to its end, giving it each of `inputs` at its tick.
+///
+/// # Errors
+///
+/// As [`fly_route`], and as [`RouteSession::give`] for an input that cannot be flown.
+pub fn fly_route_recorded<'a>(
+    scenario: &RouteScenario,
+    craft: impl Into<Craft<'a>>,
+    inputs: &InputLog<Input>,
+    ticks: u64,
+) -> Result<Flown, FlyError> {
     let mut session = RouteSession::new(scenario, craft)?;
-    for _ in 0..scenario.ticks {
+    let mut replay = Replay::new(inputs);
+    for _ in 0..ticks.min(scenario.ticks) {
+        for event in replay.due(session.tick()) {
+            session.give(event.input)?;
+        }
         session.tick_once()?;
     }
     Ok(session.flown())

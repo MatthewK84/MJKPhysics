@@ -37,7 +37,7 @@ and writes nothing.
 | `/sensors/imu` | The accelerometer's and the gyro's [readings](models/inertial-sensors.md) | Every step, 1000 Hz |
 | `/sensors/gnss`, `/sensors/barometer`, `/sensors/airspeed`, `/sensors/magnetometer`, `/sensors/rangefinder` | The [other sensors'](models/navigation-sensors.md) | Each reading |
 | `/pilot/acro`, `/pilot/angle`, `/pilot/altitude`, `/pilot/position`, `/pilot/reference` | The commands, in a topic for each mode | Each command |
-| `/autopilot` | What an [autopilot](ardupilot.md) had each motor do | Whenever it changes |
+| `/autopilot`, `/autopilot/surfaces` | What an [autopilot](ardupilot.md) had each motor do, and each control surface of a fixed-wing aircraft | Whenever it changes |
 | `/contacts`, `/load` | How contact forces were found, and the slung load, as in the [run log](cli.md#run-logs) | As there |
 | `/events` | Which run it is, each [event](scenarios.md#events) of its scenario, and each [crash](models/crash.md) | As they happen |
 

@@ -1,0 +1,35 @@
+# ArduPlane's settings for the Skywalker X8 (#74), where they are not its defaults.
+# The elevons at outputs 1 and 2, the motor at 3.
+SERVO1_FUNCTION 77
+SERVO2_FUNCTION 78
+SERVO3_FUNCTION 70
+# A longer pulse moves a trailing edge down, and ArduPlane means up by it.
+SERVO1_REVERSED 1
+SERVO2_REVERSED 1
+SERVO1_MIN 1000
+SERVO1_MAX 2000
+SERVO2_MIN 1000
+SERVO2_MAX 2000
+SERVO3_MIN 1000
+SERVO3_MAX 2000
+AIRSPEED_CRUISE 18
+AIRSPEED_MIN 13
+AIRSPEED_MAX 25
+ARSPD_ENABLE 1
+ARSPD_USE 1
+SCR_ENABLE 1
+THR_FAILSAFE 0
+TKOFF_THR_MINACC 15
+TKOFF_THR_MINSPD 4
+WP_LOITER_RAD 80
+# The rate loops. In a steady roll at 18 m/s, a degree of aileron gives 5.6 deg/s, by the X8's derivatives;
+# in a steady pull-up, one of elevator gives about 3 deg/s.
+MIXING_GAIN 1.0
+RLL_RATE_FF 0.48
+RLL_RATE_P 0.15
+RLL_RATE_I 0.5
+RLL_RATE_D 0
+PTCH_RATE_FF 0.6
+PTCH_RATE_P 0.4
+PTCH_RATE_I 0.6
+PTCH_RATE_D 0

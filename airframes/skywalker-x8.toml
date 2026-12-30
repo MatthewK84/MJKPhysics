@@ -26,6 +26,22 @@ note = "Tables II and III: the elevons were tested to 20 degrees either way."
 title = "Estimates for drawing the aircraft"
 note = "Not published with the model: the planform beyond its span and area, the airfoil, the elevons' extent and the propeller's place, which both papers' equations put on the x axis. None of it changes a flight."
 
+[sources.icm-42688-p]
+title = "ICM-42688-P"
+author = "TDK InvenSense"
+url = "https://invensense.tdk.com/products/icm-42688-p/"
+note = "The accelerometer and gyro of common autopilots, as in the Holybro X500 V2's file. Noise densities 70 ug/rtHz (its z axis, the worst) and 2.8 mdps/rtHz, over the positive frequencies, so divided by the root of 2 here. Sensitivity errors 0.5 %, zero-rate offset 0.5 deg/s, taken as standard deviations. 16 bits at its widest full scales, 16 g and 2000 deg/s."
+
+[sources.sdp33]
+title = "SDP33 digital differential pressure sensor"
+author = "Sensirion"
+url = "https://sensirion.com/products/catalog/SDP33"
+note = "A sensor that airspeed sensors for small aircraft use. 1500 Pa either way; accuracy 0.2 Pa at zero and 3 % of the reading, taken as standard deviations."
+
+[sources.sensor-estimates]
+title = "Estimates for the sensors"
+note = "Neither paper says what its aircraft carried in these terms: the autopilot at the reference point, and what the data sheets leave open."
+
 [mass]
 mass = { value = 3.364, unit = "kg", source = "low-hansen" }
 cg = { value = [0.0, 0.0, 0.0], unit = "m", source = "low-hansen" }
@@ -173,6 +189,41 @@ servo = "elevon"
 [fixed_wing.servos.elevon]
 natural_frequency = { value = 100, unit = "rad/s", source = "low-hansen" }
 damping = { value = 0.707, unit = "1", source = "low-hansen" }
+
+# The sensors of an autopilot in its body, and a pitot tube (#74). They run only where a scenario asks for them.
+[sensors]
+position = { value = [0, 0, 0], unit = "mm", source = "sensor-estimates" }
+
+[sensors.accelerometer]
+random_walk = { value = 4.85e-4, unit = "m/s^2", source = "icm-42688-p" }
+bias_instability = { value = 4e-4, unit = "m/s^2", source = "sensor-estimates" }
+rate_random_walk = { value = 4e-5, unit = "m/s^2", source = "sensor-estimates" }
+turn_on_bias = { value = 0.2, unit = "m/s^2", source = "sensor-estimates" }
+scale_error = { value = 0.005, unit = "1", source = "icm-42688-p" }
+misalignment = { value = 0.5, unit = "deg", source = "sensor-estimates" }
+range = { value = 156.9064, unit = "m/s^2", source = "icm-42688-p" }
+resolution = { value = 0.0047884, unit = "m/s^2", source = "icm-42688-p" }
+bandwidth = { value = 200, unit = "Hz", source = "sensor-estimates" }
+
+[sensors.gyro]
+random_walk = { value = 0.00198, unit = "deg/s", source = "icm-42688-p" }
+bias_instability = { value = 0.002, unit = "deg/s", source = "sensor-estimates" }
+rate_random_walk = { value = 0.00017, unit = "deg/s", source = "sensor-estimates" }
+turn_on_bias = { value = 0.5, unit = "deg/s", source = "icm-42688-p" }
+scale_error = { value = 0.005, unit = "1", source = "icm-42688-p" }
+misalignment = { value = 0.5, unit = "deg", source = "sensor-estimates" }
+range = { value = 2000, unit = "deg/s", source = "icm-42688-p" }
+resolution = { value = 0.0610352, unit = "deg/s", source = "icm-42688-p" }
+bandwidth = { value = 200, unit = "Hz", source = "sensor-estimates" }
+
+[sensors.airspeed]
+rate = { value = 100, unit = "Hz", source = "sensor-estimates" }
+noise = { value = 1, unit = "Pa", source = "sensor-estimates" }
+drift = { value = 0.02, unit = "Pa", source = "sensor-estimates" }
+turn_on_bias = { value = 0.2, unit = "Pa", source = "sdp33" }
+resolution = { value = 0.05, unit = "Pa", source = "sensor-estimates" }
+scale_error = { value = 0.03, unit = "1", source = "sdp33" }
+range = { value = 1500, unit = "Pa", source = "sdp33" }
 
 # What touches the ground, as simple shapes around the parts drawn below.
 [collision]

@@ -10,6 +10,7 @@ use std::time::Duration;
 use std::{env, fs};
 
 const X500: &str = include_str!("../../../airframes/holybro-x500-v2.toml");
+const X8: &str = include_str!("../../../airframes/skywalker-x8.toml");
 
 /// Twenty milliseconds on the ground.
 const STAND: &str = "schema_version = 1\n\
@@ -30,7 +31,25 @@ const STAND: &str = "schema_version = 1\n\
     friction = 0.6\n\
     standing = true\n";
 
-/// A directory with `scenario` and its airframe in it.
+/// Twenty milliseconds of level flight.
+const GLIDE: &str = "schema_version = 1\n\
+    kind = \"route\"\n\
+    name = \"glide\"\n\
+    airframe = \"x8.toml\"\n\
+    duration_s = 0.02\n\
+    start_m = [0.0, 0.0, -100.0]\n\
+    airspeed_m_s = 18.0\n\
+    sensors = true\n\
+    [home]\n\
+    latitude_deg = 40.5\n\
+    longitude_deg = -105.25\n\
+    altitude_m = 0.0\n\
+    [[route]]\n\
+    waypoint = { position_m = [500.0, 0.0, -100.0] }\n\
+    [[route]]\n\
+    loiter = { center_m = [500.0, 300.0, -100.0], radius_m = 100.0 }\n";
+
+/// A directory with `scenario` and the airframes in it.
 fn files(test: &str, scenario: &str) -> io::Result<PathBuf> {
     let dir = env::temp_dir().join(format!("mjk-sitl-{}-{test}", process::id()));
     if dir.exists() {
@@ -39,6 +58,7 @@ fn files(test: &str, scenario: &str) -> io::Result<PathBuf> {
     fs::create_dir_all(&dir)?;
     fs::write(dir.join("stand.toml"), scenario)?;
     fs::write(dir.join("x500.toml"), X500)?;
+    fs::write(dir.join("x8.toml"), X8)?;
     Ok(dir)
 }
 
@@ -164,6 +184,44 @@ fn a_flight_goes_step_by_step_and_flies_again_without_the_autopilot() -> io::Res
     // What it asked for on the way is its own: there is a header, and a row from before its first outputs.
     let setpoints = fs::read_to_string(dir.join("tables/setpoints.csv"))?;
     assert_eq!(setpoints.lines().count(), 2, "{setpoints}");
+    fs::remove_dir_all(&dir)
+}
+
+/// The motor is at output 3, and the elevons at 1 and 2.
+#[test]
+fn a_fixed_wing_aircraft_is_steered() -> io::Result<()> {
+    let dir = files("wing", GLIDE)?;
+    let pair = Pair::start(&dir)?;
+    for number in 0..20 {
+        let answer = pair.tell(18458, number, &sixteen([1250, 2000, 1600, 0]))?;
+        let airspeed = answer.split("\"airspeed\":").nth(1);
+        let airspeed = airspeed.and_then(|rest| rest.trim_end_matches("}\n").parse::<f64>().ok());
+        if number < 9 {
+            assert_eq!(airspeed, None, "it measures 100 times a second");
+            continue;
+        }
+        assert!(
+            airspeed.is_some_and(|own| (own - 18.0).abs() < 2.0),
+            "{answer}"
+        );
+    }
+    let output = pair.end()?;
+    assert_eq!(output.status.code(), Some(0));
+    let log = fs::read_to_string(dir.join("run.json"))?;
+    let outputs = r#"{"motors":[0.6,0.0,0.0,0.0],"surfaces":[-0.5,1.0,0.0,0.0,0.0,0.0,0.0,0.0]}"#;
+    assert!(log.contains(outputs), "{log}");
+    assert_eq!(run(&dir, &["replay", "run.json"])?, Some(0));
+    let export = ["export", "run.json", "--csv", "tables"];
+    assert_eq!(run(&dir, &export)?, Some(0));
+    let mut surfaces = fs::read_dir(dir.join("tables"))?
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| path.to_string_lossy().ends_with("surfaces.csv"));
+    let table = fs::read_to_string(surfaces.next().unwrap_or_default())?;
+    assert!(
+        table.starts_with("time_s,surface_0,surface_1,") && table.contains("\n0.0,-0.5,1.0,0.0,"),
+        "{table}"
+    );
     fs::remove_dir_all(&dir)
 }
 

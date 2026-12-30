@@ -36,7 +36,7 @@ pub fn run(options: &SitlOptions) -> Result<Exit, Failure> {
     let home = home(files::input_name(&options.scenario), &loaded.flyable)?;
     let mut session =
         AnySession::new(&loaded.flyable, loaded.craft()).map_err(|error| fly_failure(&error))?;
-    let mut autopilot = ArduPilot::listen(options.port)?;
+    let mut autopilot = ArduPilot::listen(options.port, &session)?;
     eprintln!("{}", autopilot.invitation(&home));
     let flight = fly(&mut session, &mut autopilot);
     let flown = session.flown();

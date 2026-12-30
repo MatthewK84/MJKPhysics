@@ -13,6 +13,9 @@ const MAX_THROW_S: f64 = 5.0;
 /// The longest a file may keep the motor off after the release, s.
 const MAX_DELAY_S: f64 = 10.0;
 
+/// The longest a file may keep the aircraft waiting for the push, s.
+const MAX_WAIT_S: f64 = 600.0;
+
 /// The `[launch]` table as written.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -26,6 +29,10 @@ pub struct LaunchConfig {
     /// How long after the release the motor may start, s; at once if absent.
     #[serde(default)]
     pub motor_delay_s: f64,
+    /// How long the aircraft lies in the launcher before the push, s; not at all if absent. An autopilot
+    /// outside the engine takes a while to be ready.
+    #[serde(default)]
+    pub wait_s: f64,
 }
 
 /// What pushes the aircraft: one key naming its kind.
@@ -63,6 +70,8 @@ pub struct Launch {
     pub heading_rad: Option<f64>,
     /// How long after the release the motor may start, s.
     pub motor_delay_s: f64,
+    /// When the push starts, s.
+    pub wait_s: f64,
 }
 
 impl LaunchConfig {
@@ -78,6 +87,7 @@ impl LaunchConfig {
         };
         within(own.key("climb_deg"), self.climb_deg, MAX_CLIMB_DEG)?;
         within(own.key("motor_delay_s"), self.motor_delay_s, MAX_DELAY_S)?;
+        within(own.key("wait_s"), self.wait_s, MAX_WAIT_S)?;
         if !self.heading_deg.is_none_or(f64::is_finite) {
             let path = own.key("heading_deg");
             return Err(EngineError::config(document, path, "must be finite"));
@@ -88,6 +98,7 @@ impl LaunchConfig {
             climb_rad: self.climb_deg.to_radians(),
             heading_rad: self.heading_deg.map(f64::to_radians),
             motor_delay_s: self.motor_delay_s,
+            wait_s: self.wait_s,
         })
     }
 }

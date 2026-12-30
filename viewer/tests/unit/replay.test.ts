@@ -34,6 +34,7 @@ function logText(changes: Readonly<Record<string, unknown>> = {}): string {
       { tick: 20, command: { angle: { roll: 0.1, pitch: -0.2, yaw: 0, throttle: 0.5 } } },
       { tick: 40, command: { acro: { rates_rad_s: [1, 2, 3], throttle: -1 } } },
       { tick: 41, command: { autopilot: { motors: [0, 0.25, 0.5, 1] } } },
+      { tick: 42, command: { autopilot: { motors: [0.5, 0, 0, 0], surfaces: [-1, 0.5] } } },
     ],
     final_hash: 'cafe',
     channels: [{ name: 'x', values: [1, 2, 3] }],
@@ -51,7 +52,8 @@ void test('a run log is read with every digit of its seed, and so is what is kep
   assert.deepEqual(flight.commands, [
     { tick: 20, command: { mode: 'angle', roll: 0.1, pitch: -0.2, yaw: 0, throttle: 0.5 } },
     { tick: 40, command: { mode: 'acro', roll: 1, pitch: 2, yaw: 3, throttle: -1 } },
-    { tick: 41, command: { mode: 'autopilot', motors: [0, 0.25, 0.5, 1] } },
+    { tick: 41, command: { mode: 'autopilot', motors: [0, 0.25, 0.5, 1], surfaces: [] } },
+    { tick: 42, command: { mode: 'autopilot', motors: [0.5, 0, 0, 0], surfaces: [-1, 0.5] } },
   ]);
   const kept = shortened(text);
   assert.deepEqual(readRunLog(kept), flight);

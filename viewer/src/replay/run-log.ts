@@ -83,12 +83,18 @@ function seedIn(text: string): bigint {
 }
 
 function outputsOf(given: Fields): AutopilotOutputs {
-  const motors: unknown = given['motors'];
-  if (!Array.isArray(motors)) {
-    throw wrong('it has no motors');
-  }
-  const outputs = (motors as readonly unknown[]).map((motor) => numberOf(motor, 'motor'));
-  return { mode: 'autopilot', motors: outputs };
+  const listed = (value: unknown, name: string): readonly number[] => {
+    if (!Array.isArray(value)) {
+      throw wrong(`it has no ${name}s`);
+    }
+    return (value as readonly unknown[]).map((own) => numberOf(own, name));
+  };
+  return {
+    mode: 'autopilot',
+    motors: listed(given['motors'], 'motor'),
+    // Left out where none is to move.
+    surfaces: listed(given['surfaces'] ?? [], 'surface'),
+  };
 }
 
 function commandOf(value: unknown): FlightInput {

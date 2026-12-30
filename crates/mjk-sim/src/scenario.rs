@@ -39,7 +39,7 @@ use mjk_math::{Body, Rotation, StateHash, StateHasher, Vec3};
 use mjk_sensors::SensorError;
 use mjk_sensors::gnss::Home;
 
-use crate::autopilot::{Actuators, Input, OutputError};
+use crate::autopilot::{Actuators, Input, OutputError, record_outputs};
 use crate::config::{
     Action, Airframe, Assertion, Check, Event, RotorChoice, Scenario, rotor_span_m, sea_level,
 };
@@ -489,22 +489,8 @@ impl Session {
     ///
     /// [`FlyError::Output`] if one of them is out of range, and [`FlyError::Piloted`] once a pilot flies.
     pub fn drive(&mut self, outputs: &Actuators) -> Result<(), FlyError> {
-        outputs.check().map_err(FlyError::Output)?;
-        let given = Input::Autopilot(*outputs);
-        match self.inputs.events().last().map(|event| event.input) {
-            Some(Input::Pilot(_)) => return Err(FlyError::Piloted),
-            Some(last) if last == given => return Ok(()),
-            Some(Input::Autopilot(_)) => {}
-            None => {
-                // Room for other outputs at every tick, and for a pilot's command at the last.
-                let room = usize::try_from(self.ticks).unwrap_or(usize::MAX);
-                self.inputs = InputLog::with_capacity(room.saturating_add(1));
-            }
-        }
-        if self.finished() {
-            return Ok(());
-        }
-        Ok(self.inputs.record_held(self.tick(), given)?)
+        let now = (self.tick(), self.ticks);
+        record_outputs(&mut self.inputs, now, outputs)
     }
 
     /// Gives the flight `input`, as [`Session::command`] or [`Session::drive`].
