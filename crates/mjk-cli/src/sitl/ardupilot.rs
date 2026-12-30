@@ -17,6 +17,7 @@ use mjk_sim::log::Channel;
 use mjk_sim::snapshot::{Snapshot, fields};
 use mjk_sim::telemetry::{TELEMETRY_FIELDS, Telemetry};
 
+use super::Autopilot;
 use crate::exit::{Exit, Failure};
 
 /// What a datagram with 16 outputs begins with.
@@ -97,39 +98,6 @@ impl ArduPilot {
         })
     }
 
-    /// How to start `ArduPilot` for a flight from `home`.
-    #[must_use]
-    pub fn invitation(&self, home: &Home) -> String {
-        let place = home.place();
-        format!(
-            "waiting for ArduPilot on UDP port {}; start it with --model JSON:127.0.0.1 --home \
-             {:.7},{:.7},{},0",
-            self.port,
-            place.latitude_rad.to_degrees(),
-            place.longitude_rad.to_degrees(),
-            place.altitude_m
-        )
-    }
-
-    /// Its next outputs. One that it repeats, since it missed the answer, gets the last answer again.
-    ///
-    /// # Errors
-    ///
-    /// An I/O failure if it is not heard in time.
-    pub fn outputs(&mut self) -> Result<Actuators, Failure> {
-        for _ in 0..REPEATS {
-            let Some(frame) = self.receive()? else {
-                continue;
-            };
-            if self.frame != Some(frame.number) {
-                self.frame = Some(frame.number);
-                return Ok(self.wiring.outputs(&frame.widths_us));
-            }
-            self.send()?;
-        }
-        Err(unheard("ArduPilot repeats itself and does not go on"))
-    }
-
     /// The next datagram, if it has outputs.
     fn receive(&self) -> Result<Option<Frame>, Failure> {
         let mut bytes = [0; LONGEST];
@@ -149,22 +117,46 @@ impl ArduPilot {
         Ok(Some(frame))
     }
 
-    /// Tells it how the aircraft of `session` moves.
-    ///
-    /// # Errors
-    ///
-    /// An I/O failure if it has gone.
-    pub fn tell(&mut self, session: &AnySession) -> Result<(), Failure> {
+    fn send(&self) -> Result<(), Failure> {
+        let sent = self.socket.send(self.told.as_bytes());
+        sent.map(|_| ()).map_err(|error| lost(&error))
+    }
+}
+
+impl Autopilot for ArduPilot {
+    fn invitation(&self, home: &Home) -> String {
+        let place = home.place();
+        format!(
+            "waiting for ArduPilot on UDP port {}; start it with --model JSON:127.0.0.1 --home \
+             {:.7},{:.7},{},0",
+            self.port,
+            place.latitude_rad.to_degrees(),
+            place.longitude_rad.to_degrees(),
+            place.altitude_m
+        )
+    }
+
+    // One that it repeats, since it missed the answer, gets the last answer again.
+    fn outputs(&mut self) -> Result<Actuators, Failure> {
+        for _ in 0..REPEATS {
+            let Some(frame) = self.receive()? else {
+                continue;
+            };
+            if self.frame != Some(frame.number) {
+                self.frame = Some(frame.number);
+                return Ok(self.wiring.outputs(&frame.widths_us));
+            }
+            self.send()?;
+        }
+        Err(unheard("ArduPilot repeats itself and does not go on"))
+    }
+
+    fn tell(&mut self, session: &AnySession) -> Result<(), Failure> {
         if let Some(readings) = session.readings() {
             let others = instruments(readings, &session.telemetry());
             self.told = motion(&session.snapshot(), readings, &others);
         }
         self.send()
-    }
-
-    fn send(&self) -> Result<(), Failure> {
-        let sent = self.socket.send(self.told.as_bytes());
-        sent.map(|_| ()).map_err(|error| lost(&error))
     }
 }
 

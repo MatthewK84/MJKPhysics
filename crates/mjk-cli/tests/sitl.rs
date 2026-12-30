@@ -255,7 +255,7 @@ fn what_cannot_be_flown_is_refused_before_anyone_waits() -> io::Result<()> {
     let taken = UdpSocket::bind(("127.0.0.1", 0))?;
     let port = taken.local_addr()?.port().to_string();
     for (args, code, why) in [
-        (vec!["sitl"], 2, "name the autopilot, `ardupilot`"),
+        (vec!["sitl"], 2, "name the autopilot, `ardupilot` or `px4`"),
         (vec!["sitl", "other", "stand.toml"], 2, "name the autopilot"),
         (
             vec!["sitl", "ardupilot", "stand.toml", "--port", "70000"],

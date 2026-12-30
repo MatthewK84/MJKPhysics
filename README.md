@@ -63,6 +63,10 @@ to install. Pick an aircraft and a scenario, watch the forces, or
 >   real hills, grass and trees that move in the simulated wind, dust and spray under rotors, a camera with real optics,
 >   the rotors' sound, a view of the loads on rotors and wings, and flights exported as video. An Apple
 >   M2 Pro [draws 120 pictures a second](https://matthewk84.github.io/MJKPhysics/quality.html#measured) of it at `medium`.
+> - [M7 · Sensors, SITL and tooling](https://github.com/MatthewK84/MJKPhysics/milestone/8): sensors with real errors,
+>   [ArduPilot](https://matthewk84.github.io/MJKPhysics/ardupilot.html) and [PX4](https://matthewk84.github.io/MJKPhysics/px4.html) flying missions
+>   themselves, faults, batches of varied flights, a [Python package](https://matthewk84.github.io/MJKPhysics/python.html), and
+>   [logs that Foxglove opens](https://matthewk84.github.io/MJKPhysics/export.html).
 >
 > The banner above is a concept illustration generated from code in [`assets/readme/`](assets/readme/):
 > a true perspective projection whose frames, vectors and rotor spin directions follow the project's
@@ -259,8 +263,8 @@ The viewer aims for the look of a modern game engine while staying honest to the
 
 ## Roadmap
 
-14 issues remain open, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1): the
-13 of milestones M2, M7 and M8, and the roadmap issue itself. Each issue lists its scope, acceptance
+7 issues remain open, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1): the
+6 of milestones M2 and M8, and the roadmap issue itself. Each issue lists its scope, acceptance
 criteria, references and dependencies.
 
 | Milestone | Delivers | Issues in total |
@@ -339,6 +343,13 @@ The [viewer](https://matthewk84.github.io/MJKPhysics/viewer.html) draws the same
 elevons moving as simulated: add `?scenario=fixed-wing/x8-rectangle` to its address. With
 `?scenario=fixed-wing/x8-foothills` it flies over real hills in Colorado.
 
+Let [ArduPilot](https://matthewk84.github.io/MJKPhysics/ardupilot.html) or [PX4](https://matthewk84.github.io/MJKPhysics/px4.html) fly the X500
+through a mission, on Linux. Each script downloads the project's own build:
+
+```bash
+cargo build -p mjk-cli --release && autopilots/px4/fly.sh x500-mission
+```
+
 Check crate layering, equation citations and the Power of Ten rules:
 
 ```bash
@@ -366,7 +377,7 @@ crates/
   mjk-py         the Python package `mjkphysics`
   mjk-alloc-counter  counting allocator for the zero-allocation test (test support only)
 airframes/       airframe files, one per aircraft
-autopilots/      missions that ArduPilot flies, and how to start it
+autopilots/      missions that ArduPilot and PX4 fly, and how to start them
 scenarios/       example scenario files: hover, square, figure-eight, fixed-wing routes
 xtask/           repository automation (`cargo xtask layering | equations | standards`)
 tools/analysis/  example notebook that reads an exported flight

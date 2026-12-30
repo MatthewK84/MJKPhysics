@@ -139,7 +139,7 @@ Source: *GitHub Actions*, and until then the publish job skips with a warning.
 Scheduled workflows, which only run from the default branch:
 
 - `cross-platform.yml` runs the test suite on macOS and Windows every Monday.
-- `autopilots.yml` flies the [missions of real autopilots](https://matthewk84.github.io/MJKPhysics/ardupilot.html) every
+- `autopilots.yml` flies the missions of [ArduPilot](https://matthewk84.github.io/MJKPhysics/ardupilot.html) and [PX4](https://matthewk84.github.io/MJKPhysics/px4.html) every
   Wednesday, and on pull requests that change them or the link to them. It is not a required check, since it
   downloads the autopilots from their projects' servers.
 - `deep-analysis.yml` mutates the whole engine every Sunday, in four shards, and runs PractRand
