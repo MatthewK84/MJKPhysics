@@ -3,11 +3,13 @@
 use mjk_math::{Frame, Vec3};
 use mjk_sensors::gnss::GnssReading;
 use mjk_sensors::inertial::ImuReading;
+use mjk_sim::autopilot::MAX_SURFACES;
 use mjk_sim::config::{Action, Event as ScenarioEvent};
 use mjk_sim::flight::sensing::{Readings, Samples};
 use mjk_sim::flyable::AnySession;
 use mjk_sim::log::{Channel, ChannelLog};
 use mjk_sim::run_log::{LoggedCommand, LoggedCrash, LoggedSticks, RunLog, replay_run, watch_run};
+use mjk_sim::scenario::ROTORS;
 use mjk_sim::snapshot::fields;
 use mjk_sim::telemetry::TELEMETRY_FIELDS;
 use mjk_sim::validation::determinism::CHANNELS;
@@ -136,8 +138,23 @@ fn crash(crash: &LoggedCrash) -> Event {
     }
 }
 
-/// A topic for each mode that the pilot flew in, and one for an autopilot.
-fn commands(log: &RunLog) -> Vec<Table> {
+/// `count` columns of an autopilot's outputs.
+fn outputs(name: &str, count: usize) -> Vec<Column> {
+    (0..count)
+        .map(|index| Column::number(&format!("{name}_{index}"), "1"))
+        .collect()
+}
+
+/// True if an autopilot moved a control surface, which a multirotor does not have.
+fn steered(log: &RunLog) -> bool {
+    log.inputs.iter().any(|input| match input.command {
+        LoggedCommand::Autopilot { surfaces, .. } => surfaces.iter().any(|own| own.abs() > 0.0),
+        _ => false,
+    })
+}
+
+/// A topic for each mode that a pilot can fly in, and two for an autopilot, without rows.
+fn command_tables() -> [Table; 7] {
     let rates = ["roll_rate", "pitch_rate", "yaw_rate"].map(|name| Column::number(name, "rad/s"));
     let with = |last: Column| rates.iter().cloned().chain([last]).collect();
     let sticks = || {
@@ -146,7 +163,7 @@ fn commands(log: &RunLog) -> Vec<Table> {
             .to_vec()
     };
     let about = "What the pilot asked for; sticks are from -1 to 1";
-    let mut tables = [
+    [
         Table::new(
             "/pilot/reference",
             about,
@@ -159,12 +176,29 @@ fn commands(log: &RunLog) -> Vec<Table> {
         Table::new(
             "/autopilot",
             "What an autopilot outside the engine asked of the ESCs, from 0 to 1",
-            ["motor_0", "motor_1", "motor_2", "motor_3"]
-                .map(|name| Column::number(name, "1"))
-                .to_vec(),
+            outputs("motor", ROTORS),
         ),
-    ];
-    let [reference, acro, angle, altitude, position, autopilot] = &mut tables;
+        Table::new(
+            "/autopilot/surfaces",
+            "What an autopilot outside the engine asked of the control surfaces, from -1 to 1",
+            outputs("surface", MAX_SURFACES),
+        ),
+    ]
+}
+
+/// What a pilot or an autopilot gave the flight, by topic.
+fn commands(log: &RunLog) -> Vec<Table> {
+    let mut tables = command_tables();
+    let [
+        reference,
+        acro,
+        angle,
+        altitude,
+        position,
+        autopilot,
+        steering,
+    ] = &mut tables;
+    let steered = steered(log);
     for input in &log.inputs {
         let time_s = seconds(input.tick, log.physics_hz);
         match input.command {
@@ -179,7 +213,12 @@ fn commands(log: &RunLog) -> Vec<Table> {
             LoggedCommand::Angle(own) => angle.push(time_s, stick_row(own)),
             LoggedCommand::Altitude(own) => altitude.push(time_s, stick_row(own)),
             LoggedCommand::Position(own) => position.push(time_s, stick_row(own)),
-            LoggedCommand::Autopilot { motors } => autopilot.push(time_s, motors.to_vec()),
+            LoggedCommand::Autopilot { motors, surfaces } => {
+                autopilot.push(time_s, motors.to_vec());
+                if steered {
+                    steering.push(time_s, surfaces.to_vec());
+                }
+            }
         }
     }
     tables.into()

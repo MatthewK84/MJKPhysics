@@ -1,0 +1,52 @@
+# The Skywalker X8 flown by ArduPlane (#74): a bungee cord throws it off a ramp once ArduPlane is ready. The
+# mission is ArduPlane's, in mission.waypoints. The route here is the same one, to measure the flight against.
+schema_version = 1
+kind = "route"
+name = "ardupilot-x8-circuit"
+airframe = "../../../airframes/skywalker-x8.toml"
+duration_s = 220.0
+start_m = [0.0, 0.0, -1.0]
+airspeed_m_s = 18.0
+sensors = true
+
+# At sea level, where the air is what the engine flies in.
+[home]
+latitude_deg = 47.397742
+longitude_deg = 8.545594
+altitude_m = 0.0
+
+[ground]
+friction = 0.5
+
+[launch]
+push = { bungee = { force_n = 130.0, end_force_n = 10.0, stroke_m = 6.0 } }
+climb_deg = 15.0
+wait_s = 60.0
+
+[[route]]
+waypoint = { position_m = [500.0, 0.0, -40.0] }
+
+[[route]]
+waypoint = { position_m = [500.0, 300.0, -40.0] }
+
+[[route]]
+waypoint = { position_m = [0.0, 300.0, -40.0] }
+
+[[route]]
+waypoint = { position_m = [0.0, 0.0, -40.0] }
+
+[[route]]
+loiter = { center_m = [250.0, 0.0, -40.0], radius_m = 80.0 }
+
+# The four legs, and then the circle, which ArduPlane joins in its own way.
+[[assertions]]
+cross_track = { max_m = 15.0, from_s = 75.0, to_s = 136.0 }
+
+[[assertions]]
+cross_track = { max_m = 3.0, from_s = 160.0 }
+
+[[assertions]]
+height = { max_m = 5.0, from_s = 80.0 }
+
+[[assertions]]
+airspeed = { max_m_s = 1.5, from_s = 80.0 }

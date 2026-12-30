@@ -139,6 +139,32 @@ How far each surface moves for one of elevator, aileron and rudder; its own defl
 | `collision.parts[2].position` | [-176, 580, 0] | `mm` | [-0.176, 0.58, 0] m | — | `estimate` |
 | `collision.parts[2].orientation` | [0, 0, 22.3] | `deg` | [0, 0, 0.389208] rad | — | `estimate` |
 | `collision.parts[2].size` | [330, 930, 35] | `mm` | [0.33, 0.93, 0.035] m | — | `estimate` |
+| `sensors.position` | [0, 0, 0] | `mm` | [0, 0, 0] m | — | `sensor-estimates` |
+| `sensors.accelerometer.random_walk` | 0.000485 | `m/s^2` | 0.000485 m/s² | — | `icm-42688-p` |
+| `sensors.accelerometer.bias_instability` | 0.0004 | `m/s^2` | 0.0004 m/s² | — | `sensor-estimates` |
+| `sensors.accelerometer.rate_random_walk` | 0.00004 | `m/s^2` | 4e-5 m/s² | — | `sensor-estimates` |
+| `sensors.accelerometer.turn_on_bias` | 0.2 | `m/s^2` | 0.2 m/s² | — | `sensor-estimates` |
+| `sensors.accelerometer.scale_error` | 0.005 | `1` | 0.005 | — | `icm-42688-p` |
+| `sensors.accelerometer.misalignment` | 0.5 | `deg` | 0.00872665 rad | — | `sensor-estimates` |
+| `sensors.accelerometer.range` | 156.9064 | `m/s^2` | 156.906 m/s² | — | `icm-42688-p` |
+| `sensors.accelerometer.resolution` | 0.0047884 | `m/s^2` | 0.0047884 m/s² | — | `icm-42688-p` |
+| `sensors.accelerometer.bandwidth` | 200 | `Hz` | 200 1/s | — | `sensor-estimates` |
+| `sensors.gyro.random_walk` | 0.00198 | `deg/s` | 3.45575e-5 rad/s | — | `icm-42688-p` |
+| `sensors.gyro.bias_instability` | 0.002 | `deg/s` | 3.49066e-5 rad/s | — | `sensor-estimates` |
+| `sensors.gyro.rate_random_walk` | 0.00017 | `deg/s` | 2.96706e-6 rad/s | — | `sensor-estimates` |
+| `sensors.gyro.turn_on_bias` | 0.5 | `deg/s` | 0.00872665 rad/s | — | `icm-42688-p` |
+| `sensors.gyro.scale_error` | 0.005 | `1` | 0.005 | — | `icm-42688-p` |
+| `sensors.gyro.misalignment` | 0.5 | `deg` | 0.00872665 rad | — | `sensor-estimates` |
+| `sensors.gyro.range` | 2000 | `deg/s` | 34.9066 rad/s | — | `icm-42688-p` |
+| `sensors.gyro.resolution` | 0.0610352 | `deg/s` | 0.00106527 rad/s | — | `icm-42688-p` |
+| `sensors.gyro.bandwidth` | 200 | `Hz` | 200 1/s | — | `sensor-estimates` |
+| `sensors.airspeed.scale_error` | 0.03 | `1` | 0.03 | — | `sdp33` |
+| `sensors.airspeed.rate` | 100 | `Hz` | 100 1/s | — | `sensor-estimates` |
+| `sensors.airspeed.noise` | 1 | `Pa` | 1 Pa | — | `sensor-estimates` |
+| `sensors.airspeed.drift` | 0.02 | `Pa` | 0.02 Pa | — | `sensor-estimates` |
+| `sensors.airspeed.turn_on_bias` | 0.2 | `Pa` | 0.2 Pa | — | `sdp33` |
+| `sensors.airspeed.resolution` | 0.05 | `Pa` | 0.05 Pa | — | `sensor-estimates` |
+| `sensors.airspeed.range` | 1500 | `Pa` | 1500 Pa | — | `sdp33` |
 | `visual.motor_diameter` | 42 | `mm` | 0.042 m | — | `estimate` |
 | `visual.motor_height` | 45 | `mm` | 0.045 m | — | `estimate` |
 | `visual.fuselages.body.sections[0].position` | [415, 0, 0] | `mm` | [0.415, 0, 0] m | — | `estimate` |
@@ -172,4 +198,7 @@ How far each surface moves for one of elevator, aileron and rudder; its own defl
 |---|---|
 | `estimate` | Estimates for drawing the aircraft. Not published with the model: the planform beyond its span and area, the airfoil, the elevons' extent and the propeller's place, which both papers' equations put on the x axis. None of it changes a flight. |
 | `gryte` | Aerodynamic modeling of the Skywalker X8 fixed-wing unmanned aerial vehicle, K. Gryte, R. Hann, M. Alam, J. Roháč, T. A. Johansen and T. I. Fossen, ICUAS, 2018, doi:10.1109/ICUAS.2018.8453370. Tables II and III: the elevons were tested to 20 degrees either way. |
+| `icm-42688-p` | ICM-42688-P, TDK InvenSense, <https://invensense.tdk.com/products/icm-42688-p/>. The accelerometer and gyro of common autopilots, as in the Holybro X500 V2's file. Noise densities 70 ug/rtHz (its z axis, the worst) and 2.8 mdps/rtHz, over the positive frequencies, so divided by the root of 2 here. Sensitivity errors 0.5 %, zero-rate offset 0.5 deg/s, taken as standard deviations. 16 bits at its widest full scales, 16 g and 2000 deg/s. |
 | `low-hansen` | Modeling and identification of a small fixed-wing UAV using estimated aerodynamic angles, B. Løw-Hansen, R. Hann, K. Gryte, T. A. Johansen and C. Deiler, CEAS Aeronautical Journal, 2025, doi:10.1007/s13272-025-00816-3. Table 1: mass, inertia and reference lengths. Tables 6 and 7: propeller and motor, whose no-load current it neglects. Section 3.6: the battery stayed between 15.2 and 16.4 V. Eq. (14): the elevons. Table 8: aerodynamics, with standard deviations, for 18 m/s and small angles. Table 9: the servo; its input delay of 0.07 s is not modeled. |
+| `sdp33` | SDP33 digital differential pressure sensor, Sensirion, <https://sensirion.com/products/catalog/SDP33>. A sensor that airspeed sensors for small aircraft use. 1500 Pa either way; accuracy 0.2 Pa at zero and 3 % of the reading, taken as standard deviations. |
+| `sensor-estimates` | Estimates for the sensors. Neither paper says what its aircraft carried in these terms: the autopilot at the reference point, and what the data sheets leave open. |

@@ -23,6 +23,7 @@ readonly MJK=$(realpath "${MJK:-$ROOT/target/release/mjk}")
 # The program that flies the mission, ArduPilot's name for its vehicle, and the number of its AUTO mode.
 case $MISSION in
   x500-*) program=arducopter vehicle=Copter auto=3 ;;
+  x8-*) program=arduplane vehicle=Plane auto=10 ;;
   *) echo "there is no mission $MISSION" >&2; exit 2 ;;
 esac
 
@@ -65,6 +66,7 @@ home() {
 fetch
 prepare
 cd "$OUT"
+: >mjk.txt
 "$MJK" sitl ardupilot "$HERE/$MISSION/scenario.toml" --log run.json >mjk.txt 2>&1 &
 mjk=$!
 # ArduPilot does not heed a request to stop while it waits for an answer.

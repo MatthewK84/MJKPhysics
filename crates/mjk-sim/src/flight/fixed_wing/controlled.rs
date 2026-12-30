@@ -20,6 +20,7 @@ use mjk_env::wind::{WindField, WindSample};
 use mjk_math::{StateHash, StateHasher};
 
 use super::{FixedWingPlant, FixedWingState, HeldInputs};
+use crate::autopilot::Actuators;
 use crate::flight::contacts::Contacts;
 use crate::flight::launch::Launcher;
 use crate::flight::sensing::{Instant, Sensing};
@@ -63,6 +64,8 @@ pub struct WingFlight {
     held_rad: [f64; MAX_SURFACES],
     feedback: WingFeedback,
     cutoff: Option<CutoffEvent>,
+    /// The outputs of an autopilot outside the engine, once it flies instead of the loops.
+    driven: Option<Actuators>,
 }
 
 /// What the controller reads of the aircraft in state `y`; none if the state is not usable.
@@ -126,6 +129,7 @@ impl WingFlight {
             held_rad,
             feedback: WingFeedback::default(),
             cutoff: None,
+            driven: None,
         })
     }
 
@@ -164,8 +168,12 @@ impl WingFlight {
             .is_some_and(|launcher| launcher.released_s().is_none())
     }
 
-    /// The throttle that the motor gets at `time_s`: none until the launcher frees it.
+    /// The throttle that the motor gets at `time_s`: none until the launcher frees it, unless an autopilot
+    /// outside the engine decides on it.
     fn throttle(&self, time_s: f64) -> f64 {
+        if self.driven.is_some() {
+            return self.controls.throttle;
+        }
         let is_free = self
             .launcher
             .is_none_or(|launcher| launcher.frees_motor(time_s));
@@ -250,6 +258,18 @@ impl WingFlight {
         Ok(())
     }
 
+    /// Has the first motor and the control surfaces do what `outputs` says, from the next tick on until the
+    /// next outputs, instead of what the loops ask for. It is the caller's to [check](Actuators::check).
+    pub const fn drive(&mut self, outputs: &Actuators) {
+        self.driven = Some(*outputs);
+    }
+
+    /// True while an autopilot outside the engine flies and the loops rest.
+    #[must_use]
+    pub const fn is_driven(&self) -> bool {
+        self.driven.is_some()
+    }
+
     /// The attitude and throttle the loops were last given.
     #[must_use]
     pub const fn asked(&self) -> &AttitudeDemand {
@@ -279,6 +299,21 @@ impl WingFlight {
         if let WingMode::Route(autopilot) = &mut self.mode {
             let dt_s = 1.0 / f64::from(AUTOPILOT_HZ);
             self.asked = autopilot.demand(now, motion, dt_s);
+        }
+    }
+
+    /// Does what `outputs` says, and keeps up with where along its route the aircraft in state `y` is.
+    fn obey(&mut self, outputs: &Actuators, y: &FixedWingState) {
+        let [throttle, ..] = outputs.motors;
+        self.controls.throttle = throttle;
+        let limits = self.plant.surface_limits_rad();
+        let asked = outputs.surfaces.iter().zip(limits);
+        for (angle, (part, (low, high))) in self.held_rad.iter_mut().zip(asked) {
+            let most = if part.is_sign_negative() { -low } else { high };
+            *angle = part * most;
+        }
+        if let WingMode::Route(autopilot) = &mut self.mode {
+            autopilot.watch(&motion(y));
         }
     }
 
@@ -342,7 +377,9 @@ impl Model for WingFlight {
             .launcher
             .and_then(|launcher| launcher.push(clock.time_s(), clock.dt_s()));
         self.plant.set_launch(push);
-        if !self.is_launching()
+        if let Some(outputs) = self.driven {
+            self.obey(&outputs, y);
+        } else if !self.is_launching()
             && self.due.is_due(clock.tick())
             && let Some(now) = wing_state(&self.plant, y)
         {

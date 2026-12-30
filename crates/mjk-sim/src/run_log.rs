@@ -20,6 +20,7 @@
 use std::cmp::Ordering;
 use std::fmt;
 
+use mjk_aero::actuator::MAX_SURFACES;
 use mjk_control::multirotor::{PilotCommand, Sticks};
 use mjk_core::{EngineError, FieldPath};
 use mjk_dynamics::{Checkpoint, InputLog, Replay};
@@ -250,7 +251,15 @@ pub enum LoggedCommand {
     Autopilot {
         /// The command to the ESC of each rotor, from 0 to 1.
         motors: [f64; ROTORS],
+        /// Where each control surface is to go, from -1 to 1; left out if all are 0.
+        #[serde(default, skip_serializing_if = "are_centered")]
+        surfaces: [f64; MAX_SURFACES],
     },
+}
+
+/// True if no surface is asked to move, as on an aircraft without any.
+fn are_centered(surfaces: &[f64; MAX_SURFACES]) -> bool {
+    surfaces.iter().all(|own| own.to_bits() == 0)
 }
 
 /// The sticks, each from −1 to 1.
@@ -293,7 +302,9 @@ impl From<Input> for LoggedCommand {
     fn from(input: Input) -> Self {
         match input {
             Input::Pilot(command) => command.into(),
-            Input::Autopilot(Actuators { motors }) => Self::Autopilot { motors },
+            Input::Autopilot(Actuators { motors, surfaces }) => {
+                Self::Autopilot { motors, surfaces }
+            }
         }
     }
 }
@@ -320,7 +331,9 @@ impl LoggedCommand {
     fn given(self) -> Option<Input> {
         let command = match self {
             Self::Reference { .. } => return None,
-            Self::Autopilot { motors } => return Some(Input::Autopilot(Actuators { motors })),
+            Self::Autopilot { motors, surfaces } => {
+                return Some(Input::Autopilot(Actuators { motors, surfaces }));
+            }
             Self::Acro {
                 rates_rad_s,
                 throttle,
@@ -494,7 +507,7 @@ pub fn record_loading(
 /// The log of the flight so far of `session`, which flies the `scenario` that `source` loads.
 #[must_use]
 pub fn record_session(source: &ScenarioSource, flyable: &Flyable, session: &AnySession) -> RunLog {
-    let events = session.inputs().into_iter().flat_map(InputLog::events);
+    let events = session.inputs().events().iter();
     let inputs = events
         .map(|event| LoggedInput {
             tick: event.tick,
@@ -800,9 +813,8 @@ fn recorded(
     }
     let inputs = input_log(document, &log.inputs, LoggedCommand::given)?;
     check_commands(document, &inputs)?;
-    if matches!(flyable, Flyable::Route(_)) && !log.inputs.is_empty() {
-        let reason = "a route has no pilot, so must be empty".to_owned();
-        return Err(refuse(document, "inputs", reason));
+    if matches!(flyable, Flyable::Route(_)) {
+        check_unpiloted(document, &inputs)?;
     }
     let possible = match log.ticks.cmp(&flyable.ticks()) {
         // A pilot's flight may have come down, and a given one have been recorded before its end.
@@ -1018,6 +1030,21 @@ fn check_commands(document: &str, inputs: &InputLog<Input>) -> Result<(), Engine
         }
     }
     Ok(())
+}
+
+/// A route takes no pilot's command.
+fn check_unpiloted(document: &str, inputs: &InputLog<Input>) -> Result<(), EngineError> {
+    let mut given = inputs.events().iter();
+    given
+        .position(|event| matches!(event.input, Input::Pilot(_)))
+        .map_or(Ok(()), |index| {
+            Err(input_error(
+                document,
+                index,
+                "command",
+                "a route has no pilot",
+            ))
+        })
 }
 
 fn input_error(

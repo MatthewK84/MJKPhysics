@@ -37,7 +37,7 @@ impl LaunchPush {
     }
 }
 
-/// A launcher, from the moment it starts to push.
+/// A launcher, from the moment the aircraft lies in it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Launcher {
     push: PushConfig,
@@ -45,6 +45,8 @@ pub struct Launcher {
     start: RigidBodyState,
     along: Vec3<World>,
     motor_delay_s: f64,
+    /// When it starts to push, s.
+    wait_s: f64,
     /// When it let go, s, once it has.
     released_s: Option<f64>,
 }
@@ -65,6 +67,7 @@ impl Launcher {
             start,
             along,
             motor_delay_s: launch.motor_delay_s,
+            wait_s: launch.wait_s,
             released_s: None,
         }
     }
@@ -82,19 +85,20 @@ impl Launcher {
             .is_some_and(|released_s| time_s >= released_s + self.motor_delay_s)
     }
 
-    /// The push for the step of `dt_s` that starts at `time_s`; none once it has let go.
+    /// The push for the step of `dt_s` that starts at `time_s`; none before it starts and once it has let go.
     #[must_use]
     pub fn push(&self, time_s: f64, dt_s: f64) -> Option<LaunchPush> {
-        if self.released_s.is_some() {
+        if self.released_s.is_some() || time_s < self.wait_s {
             return None;
         }
+        let since_s = time_s - self.wait_s;
         let (force_n, loss_n_m, stroke_m) = match self.push {
             // Its mean over the step, so that the steps add up to the impulse.
             PushConfig::Hand {
                 impulse_n_s,
                 duration_s,
             } => {
-                let gained = delivered(time_s + dt_s, duration_s) - delivered(time_s, duration_s);
+                let gained = delivered(since_s + dt_s, duration_s) - delivered(since_s, duration_s);
                 (impulse_n_s * gained / dt_s, 0.0, f64::INFINITY)
             }
             PushConfig::Bungee {
@@ -118,6 +122,10 @@ impl Launcher {
         if self.released_s.is_some() {
             return;
         }
+        if time_s <= self.wait_s {
+            *body = self.start.into();
+            return;
+        }
         let gone_m = (body.position - self.start.position_m).dot(self.along);
         // It does not slide back out of the launcher.
         let gone_m = gone_m.max(0.0);
@@ -128,7 +136,7 @@ impl Launcher {
             ..self.start
         });
         let is_over = match self.push {
-            PushConfig::Hand { duration_s, .. } => time_s >= duration_s,
+            PushConfig::Hand { duration_s, .. } => time_s >= self.wait_s + duration_s,
             PushConfig::Bungee { stroke_m, .. } => gone_m >= stroke_m,
         };
         if is_over {

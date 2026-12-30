@@ -61,7 +61,7 @@ void test('a flight that an autopilot flew ends as it did, and a pilot can take 
   const flight = engine.start(scenario, airframe);
   for (let index = 0; index < 500; index += 1) {
     const lift = 0.55 + 0.02 * Math.sin(index / 9);
-    flight.command({ mode: 'autopilot', motors: [lift, lift, lift + 0.001, lift] });
+    flight.command({ mode: 'autopilot', motors: [lift, lift, lift + 0.001, lift], surfaces: [] });
     flight.step(2);
   }
   const [log, hash] = [readRunLog(flight.runLog()), flight.stateHash()];
@@ -69,9 +69,23 @@ void test('a flight that an autopilot flew ends as it did, and a pilot can take 
   flight.command({ mode: 'position', roll: 0, pitch: 0, yaw: 0, throttle: 0 });
   assert.equal(flight.step(2000), 2000);
   assert.throws(() => {
-    flight.command({ mode: 'autopilot', motors: [0.5, 0.5, 0.5, 0.5] });
+    flight.command({ mode: 'autopilot', motors: [0.5, 0.5, 0.5, 0.5], surfaces: [] });
   }, /a pilot flies/);
   flight.dispose();
+  assert.deepEqual(flown(log).at(-1), { kind: 'ended', fingerprint: hash });
+});
+
+void test('a route that an autopilot steered ends as it did', () => {
+  const { scenario, airframe } = example('fixed-wing/x8-rectangle.toml');
+  const flight = engine.start(scenario, airframe);
+  for (let index = 0; index < 100; index += 1) {
+    const surfaces = [0.1 * Math.sin(index / 9), -0.1];
+    flight.command({ mode: 'autopilot', motors: [0.6, 0, 0, 0], surfaces });
+    flight.step(5);
+  }
+  const [log, hash] = [readRunLog(flight.runLog()), flight.stateHash()];
+  flight.dispose();
+  assert.equal(log.commands.length, 100);
   assert.deepEqual(flown(log).at(-1), { kind: 'ended', fingerprint: hash });
 });
 

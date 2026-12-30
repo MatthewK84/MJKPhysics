@@ -4,7 +4,7 @@
 aircraft of this simulator ([#74](https://github.com/MatthewK84/MJKPhysics/issues/74)): what flies here is what runs on the
 flight controller, built for a computer. That is called software in the loop, SITL.
 
-## Fly the example mission
+## Fly the example missions
 
 On Linux with an x86-64 processor, with the Rust toolchain installed:
 
@@ -32,6 +32,24 @@ pass: tilt within 25° from 0 s to 125 s: worst 13.226° at 70.053 s
 The run log is like any other: `mjk replay` flies it again, [`mjk export`](export.md) turns it into MCAP or CSV, and the
 [viewer](viewer.md) opens it. None of them needs ArduPilot for that.
 
+The other mission is for ArduPlane and the [Skywalker X8](airframes/skywalker-x8.md):
+
+```bash
+autopilots/ardupilot/fly.sh x8-circuit
+```
+
+The aircraft lies on a ramp for a minute, until ArduPlane is ready. Then a bungee cord throws it off. ArduPlane notices the push by
+its accelerometer, starts the motor, climbs to 40 m, flies around a rectangle of 500 m by 300 m and circles over
+its near side:
+
+```text
+pass: cross-track within 15 m from 75 s to 136 s: worst 2.905 m at 75.000 s
+pass: cross-track within 3 m from 160 s to 220 s: worst 0.816 m at 174.532 s
+pass: height within 5 m from 80 s to 220 s: worst 2.073 m at 125.991 s
+pass: airspeed within 1.5 m/s from 80 s to 220 s: worst 1.407 m/s at 81.584 s
+4 of 4 assertions passed
+```
+
 **To watch it live,** start [QGroundControl](https://qgroundcontrol.com) on the same computer first, and fly at the speed of time. It
 finds ArduPilot by itself:
 
@@ -52,9 +70,15 @@ waiting for ArduPilot on UDP port 9002; start it with --model JSON:127.0.0.1 --h
   `[sensors]`. Its [`[home]`](scenarios.md) says where on the earth it is. `mission = []` will do: the scenario's
   own mission is not flown, nor are the controllers in the airframe file. Its wind, faults, obstacles, load, events
   and assertions all count.
+- **A fixed-wing aircraft** needs a [route](scenarios.md#routes-for-fixed-wing-aircraft). ArduPlane does not fly it, but the
+  assertions compare the flight with it, so give it the same corners as the mission. Without a `[launch]` the
+  aircraft is in flight from the start, long before ArduPlane is ready, so give it one with
+  [`wait_s`](scenarios.md#launching). A minute is enough.
 - **The time** is the scenario's `duration_s`. A landing does not end the flight.
 - **ArduPilot's settings** for the X500 are in `autopilots/ardupilot/x500-mission/settings.param`. The first four outputs drive the
   motors in the order that ArduPilot numbers them, which is also the order in the X500's file.
+  Those for the X8 are in `x8-circuit/settings.param`: which output drives what, its speeds, and the gains of the rate loops, worked
+  out from [its derivatives](airframes/skywalker-x8.md). They are not from a real X8.
 - **Its mission** is in `mission.waypoints`, a file as Mission Planner and QGroundControl save it. A script that ArduPilot runs
   itself, `mission.lua`, loads it and starts it, so that nobody has to click.
 
@@ -67,7 +91,9 @@ outputs. So neither gets ahead, however slow the computer is.
 
 | From ArduPilot | Becomes |
 |---|---|
-| Pulse width of outputs 1 to 4, 1000 to 2000 µs | The ESC's command, from 0 to 1; outside of that, the nearer end |
+| Multirotor: pulse width of outputs 1 to 4, 1000 to 2000 µs | The ESCs' commands, from 0 to 1; outside of that, the nearer end |
+| Fixed-wing aircraft: pulse width of output 3 | The same, for its motor |
+| Fixed-wing aircraft: pulse width of the other outputs, from 1 on | Where each control surface goes, in the order of the airframe's file: its least deflection at 1000 µs, none at 1500 µs and its most at 2000 µs. A positive one has the trailing edge down, so ArduPlane's `SERVOn_REVERSED` is 1 |
 
 | To ArduPilot | From | Axes and unit |
 |---|---|---|
@@ -76,6 +102,7 @@ outputs. So neither gets ahead, however slow the computer is.
 | `position`, `velocity` | The true state | NED, m and m/s |
 | `quaternion` | The true attitude | Body to NED |
 | `battery` | The battery | V and A |
+| `airspeed` | Our [airspeed sensor](models/navigation-sensors.md), only if the aircraft has one. ArduPlane takes it for the true airspeed, so it is right only near sea level | m/s |
 | `attitude`, `rng_1` | Our [rangefinder](models/navigation-sensors.md), only if the aircraft has one. With nothing in range it says 1000 m | rad and m |
 
 ArduPilot makes its own satellite receiver, barometer and compass from the true motion, with its own errors, because its
@@ -89,9 +116,10 @@ it, but one of the accelerometer, the gyro, a motor, a propeller or the battery 
   leg at over 4 m/s. A flight's *log* has every output, so its replay is exact.
 - **The square's corners** were met within 0.4 m and the landing within 0.2 m, most of it the error of ArduPilot's own
   satellite receiver. Neither has been compared with a real X500's flight.
-- **Quadrotors only.** A [route](scenarios.md#routes-for-fixed-wing-aircraft) cannot be flown by an autopilot yet.
+- **The X8** held its circle within 0.9 m and the rectangle's sides within 3 m, in still air. Two flights were at most 0.21 m
+  apart. The join between them is ArduPlane's own, which our route does not have, so no assertion covers it.
 - **One flight per run.** ArduPilot's request to start over is not heard, and `mjk` stops 10 s after its last word, with code 5
   and the log so far.
 
-In CI, the workflow `autopilots.yml` flies the mission every week and whenever the link changes, and replays its log.
+In CI, the workflow `autopilots.yml` flies both missions every week and whenever the link changes, and replays their logs.
 The [tests](https://github.com/MatthewK84/MJKPhysics/blob/main/crates/mjk-cli/tests/sitl.rs) of the link itself use a stand-in for ArduPilot.

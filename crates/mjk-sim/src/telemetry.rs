@@ -298,7 +298,8 @@ pub fn wing_telemetry(flight: &WingFlight, y: &FixedWingState, started: bool) ->
         [asked.roll_rad, asked.pitch_rad, f64::NAN],
         flight.loops().rate_setpoint().to_array(),
     ];
-    let [attitude_setpoint, rate_setpoint] = if started {
+    // As for a multirotor: of an autopilot outside the engine, nobody knows.
+    let [attitude_setpoint, rate_setpoint] = if started && !flight.is_driven() {
         setpoints
     } else {
         [[f64::NAN; 3]; 2]

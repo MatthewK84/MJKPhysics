@@ -1,7 +1,7 @@
 //! A scenario flown from JavaScript.
 
 use mjk_control::multirotor::{PilotCommand, Sticks};
-use mjk_sim::autopilot::Actuators;
+use mjk_sim::autopilot::{Actuators, MAX_SURFACES};
 use mjk_sim::config::{self, load_airframe};
 use mjk_sim::failure::FailureKind;
 use mjk_sim::flight::Craft;
@@ -32,6 +32,17 @@ pub struct Sim {
     loading: Box<LoadingRow>,
     /// The aircraft's blades and wing.
     carriers: Carriers,
+}
+
+/// The outputs `motors` and `surfaces`, if there are as many as an aircraft can have.
+fn actuators(motors: &[f64], surfaces: &[f64]) -> Option<Actuators> {
+    let mut outputs = Actuators {
+        motors: motors.try_into().ok()?,
+        ..Actuators::default()
+    };
+    let slots = outputs.surfaces.get_mut(..surfaces.len())?;
+    slots.copy_from_slice(surfaces);
+    Some(outputs)
 }
 
 #[wasm_bindgen]
@@ -127,23 +138,25 @@ impl Sim {
         Ok(self.session.command(command)?)
     }
 
-    /// Has the motors do what an autopilot outside the engine said, from now until the next call: `motors`
-    /// has the command to the ESC of each rotor, from 0 to 1. A run log of such a flight has them.
+    /// Has the aircraft do what an autopilot outside the engine said, from now until the next call: `motors`
+    /// has the command to the ESC of each rotor, from 0 to 1, and `surfaces` where each control surface
+    /// goes, from −1 to 1; those left out are 0. A run log of such a flight has them.
     ///
     /// # Errors
     ///
-    /// Throws a `ConfigError` for another number of motors or a value out of range, and a `SimulationError`
-    /// once a pilot flies or if a route is flown.
-    pub fn drive(&mut self, motors: &[f64]) -> Result<(), Failure> {
-        let Ok(motors) = motors.try_into() else {
+    /// Throws a `ConfigError` for another number of motors, too many surfaces or a value out of range, and
+    /// a `SimulationError` once a pilot flies.
+    pub fn drive(&mut self, motors: &[f64], surfaces: &[f64]) -> Result<(), Failure> {
+        let Some(outputs) = actuators(motors, surfaces) else {
             let message = format!(
-                "an autopilot drives {ROTORS} motors; found {}",
-                motors.len()
+                "an autopilot drives {ROTORS} motors and at most {MAX_SURFACES} surfaces; found {} and {}",
+                motors.len(),
+                surfaces.len()
             );
             let kind = FailureKind::Config;
             return Err(Failure { kind, message });
         };
-        Ok(self.session.drive(&Actuators { motors })?)
+        Ok(self.session.drive(&outputs)?)
     }
 
     /// How fast a piloted flight was, in m/s, when it came down to height 0 and so ended.
