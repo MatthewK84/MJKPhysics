@@ -1,6 +1,7 @@
 //! What kind of failure each error is, for front ends whose errors have names (#32, #78).
 
 use mjk_core::{EngineError, FieldPath};
+use mjk_sim::autopilot::OutputError;
 use mjk_sim::failure::FailureKind;
 use mjk_sim::scenario::FlyError;
 
@@ -26,6 +27,12 @@ fn every_error_has_a_kind() {
     assert_eq!(of(FlyError::Unsensed), FailureKind::Config);
     assert_eq!(of(FlyError::Rotors { found: 6 }), FailureKind::Config);
     assert_eq!(of(FlyError::Unpiloted), FailureKind::Simulation);
+    assert_eq!(of(FlyError::Piloted), FailureKind::Simulation);
+    let output = OutputError {
+        motor: 2,
+        value: 3.0,
+    };
+    assert_eq!(of(FlyError::Output(output)), FailureKind::Config);
 }
 
 #[test]

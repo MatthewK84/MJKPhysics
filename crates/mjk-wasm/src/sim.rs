@@ -1,6 +1,7 @@
 //! A scenario flown from JavaScript.
 
 use mjk_control::multirotor::{PilotCommand, Sticks};
+use mjk_sim::autopilot::Actuators;
 use mjk_sim::config::{self, load_airframe};
 use mjk_sim::failure::FailureKind;
 use mjk_sim::flight::Craft;
@@ -124,6 +125,25 @@ impl Sim {
             return Err(Failure { kind, message });
         };
         Ok(self.session.command(command)?)
+    }
+
+    /// Has the motors do what an autopilot outside the engine said, from now until the next call: `motors`
+    /// has the command to the ESC of each rotor, from 0 to 1. A run log of such a flight has them.
+    ///
+    /// # Errors
+    ///
+    /// Throws a `ConfigError` for another number of motors or a value out of range, and a `SimulationError`
+    /// once a pilot flies or if a route is flown.
+    pub fn drive(&mut self, motors: &[f64]) -> Result<(), Failure> {
+        let Ok(motors) = motors.try_into() else {
+            let message = format!(
+                "an autopilot drives {ROTORS} motors; found {}",
+                motors.len()
+            );
+            let kind = FailureKind::Config;
+            return Err(Failure { kind, message });
+        };
+        Ok(self.session.drive(&Actuators { motors })?)
     }
 
     /// How fast a piloted flight was, in m/s, when it came down to height 0 and so ended.

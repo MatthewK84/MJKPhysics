@@ -33,4 +33,12 @@ metalnessNode = "metalnessNode"
 seeked = "seeked"
 
 [files]
-extend-exclude = ["*.png", "*.glb", "Cargo.lock", "package-lock.json", "*.proptest-regressions"]
+extend-exclude = [
+    "*.png",
+    "*.glb",
+    "Cargo.lock",
+    "package-lock.json",
+    "*.proptest-regressions",
+    # Names of an autopilot's own settings.
+    "autopilots/**/*.param",
+]

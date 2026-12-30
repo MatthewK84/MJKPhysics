@@ -14,12 +14,15 @@
 //! [#36](https://github.com/MatthewK84/MJKPhysics/issues/36)), a fixed-wing aircraft as one system
 //! ([`flight::fixed_wing`], [#46](https://github.com/MatthewK84/MJKPhysics/issues/46)) and its
 //! steady flight ([`analysis`], [#47](https://github.com/MatthewK84/MJKPhysics/issues/47)), many runs
-//! of one flight ([`batch`], [#77](https://github.com/MatthewK84/MJKPhysics/issues/77)), and the
+//! of one flight ([`batch`], [#77](https://github.com/MatthewK84/MJKPhysics/issues/77)), what an autopilot
+//! outside the engine gives an aircraft ([`autopilot`],
+//! [#74](https://github.com/MatthewK84/MJKPhysics/issues/74)), and the
 //! validation studies ([`validation`]).
 
 pub mod airfoils;
 pub mod allocator;
 pub mod analysis;
+pub mod autopilot;
 pub mod batch;
 pub mod config;
 pub mod drawing;

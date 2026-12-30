@@ -56,12 +56,14 @@ impl From<&FlyError> for FailureKind {
             | FlyError::Unsensed
             | FlyError::Sensors(_)
             | FlyError::Fault(_)
-            | FlyError::Command(_) => Self::Config,
+            | FlyError::Command(_)
+            | FlyError::Output(_) => Self::Config,
             FlyError::Flight(_)
             | FlyError::Rate(_)
             | FlyError::Record(_)
             | FlyError::Log(_)
-            | FlyError::Unpiloted => Self::Simulation,
+            | FlyError::Unpiloted
+            | FlyError::Piloted => Self::Simulation,
         }
     }
 }

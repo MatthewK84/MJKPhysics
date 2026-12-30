@@ -139,6 +139,9 @@ Source: *GitHub Actions*, and until then the publish job skips with a warning.
 Scheduled workflows, which only run from the default branch:
 
 - `cross-platform.yml` runs the test suite on macOS and Windows every Monday.
+- `autopilots.yml` flies the [missions of real autopilots](https://matthewk84.github.io/MJKPhysics/ardupilot.html) every
+  Wednesday, and on pull requests that change them or the link to them. It is not a required check, since it
+  downloads the autopilots from their projects' servers.
 - `deep-analysis.yml` mutates the whole engine every Sunday, in four shards, and runs PractRand
   on eight interleaved random streams of one run to 32 GB. The job fails on any PractRand
   `FAIL`, and also if the test stops before 32 GB. PractRand is built from source in the job,
@@ -160,7 +163,8 @@ Scheduled workflows, which only run from the default branch:
 `cargo xtask standards` fails if the ruleset and the workflows disagree: a required check that no
 pull-request job reports, which would make every pull request wait forever, or a pull-request job
 the ruleset leaves out. It also fails if the file gains a bypass actor or stops being enforced.
-Jobs with their own `if:`, such as the Pages publish, and scheduled workflows are not required.
+Jobs with their own `if:`, such as the Pages publish, scheduled workflows and those that run only if
+certain paths change, such as "Autopilots", are not required.
 
 GitHub does not apply the file by itself; a repository admin imports it (Settings → Rules →
 Rulesets → New ruleset → Import a ruleset). A change to the file is applied the same way.

@@ -366,6 +366,7 @@ crates/
   mjk-py         the Python package `mjkphysics`
   mjk-alloc-counter  counting allocator for the zero-allocation test (test support only)
 airframes/       airframe files, one per aircraft
+autopilots/      missions that ArduPilot flies, and how to start it
 scenarios/       example scenario files: hover, square, figure-eight, fixed-wing routes
 xtask/           repository automation (`cargo xtask layering | equations | standards`)
 tools/analysis/  example notebook that reads an exported flight

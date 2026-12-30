@@ -45,19 +45,31 @@ pub fn run(options: &RunOptions) -> Result<Exit, Failure> {
         let (source, seed) = files_of(options)?;
         record_scenario(&source, seed).map_err(|error| recording(&error))?
     };
-    if let Some(path) = &options.log {
-        files::write(path, &json(&record.log)?)?;
-    }
-    if let Some(path) = &options.csv {
-        files::write(path, &csv(&record.log)?)?;
-    }
     if let Some(path) = &options.loading {
         files::write(path, &loading(options)?)?;
     }
-    let report = report(&record);
-    let stdout_taken = [&options.log, &options.csv]
-        .into_iter()
-        .any(|path| path.as_deref() == Some(STDIO));
+    conclude(&record, options.log.as_deref(), options.csv.as_deref())
+}
+
+/// Writes the run log of `record` to `log` and its state log to `csv`, if they are wanted, and reports the
+/// run and each assertion on standard output, or on standard error when a log goes there.
+///
+/// # Errors
+///
+/// An I/O failure if a log cannot be written.
+pub fn conclude(
+    record: &ScenarioRecord,
+    log: Option<&str>,
+    csv: Option<&str>,
+) -> Result<Exit, Failure> {
+    if let Some(path) = log {
+        files::write(path, &json(&record.log)?)?;
+    }
+    if let Some(path) = csv {
+        files::write(path, &state_table(&record.log)?)?;
+    }
+    let report = report(record);
+    let stdout_taken = [log, csv].contains(&Some(STDIO));
     if stdout_taken {
         eprint!("{report}");
     } else {
@@ -174,7 +186,7 @@ pub fn json(log: &RunLog) -> Result<String, Failure> {
     Ok(text)
 }
 
-fn csv(log: &RunLog) -> Result<String, Failure> {
+fn state_table(log: &RunLog) -> Result<String, Failure> {
     let mut text = String::new();
     write_csv(&log.channels, &mut text).map_err(Failure::simulation)?;
     Ok(text)

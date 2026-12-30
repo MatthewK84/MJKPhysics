@@ -1,0 +1,55 @@
+# Flies missions with real autopilots (#74): each project's own build, pinned by its SHA-256. It is not one
+# of the required checks, since it needs those projects' servers.
+name: Autopilots
+
+on:
+  schedule:
+    - cron: "41 6 * * 3" # Wednesdays 06:41 UTC
+  pull_request:
+    paths:
+      - ".github/workflows/autopilots.yml"
+      - "autopilots/**"
+      - "crates/mjk-cli/src/sitl.rs"
+      - "crates/mjk-cli/src/sitl/**"
+      - "crates/mjk-sim/src/autopilot.rs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUSTFLAGS: -D warnings
+
+jobs:
+  ardupilot:
+    name: ArduPilot
+    strategy:
+      fail-fast: false
+      matrix:
+        mission: [x500-mission]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build -p mjk-cli --release --locked
+      - name: Fly the mission
+        run: autopilots/ardupilot/fly.sh "$MISSION"
+        env:
+          MISSION: ${{ matrix.mission }}
+      - name: Fly it again from its log, without ArduPilot
+        run: target/release/mjk replay "target/ardupilot/$MISSION/run.json"
+        env:
+          MISSION: ${{ matrix.mission }}
+      - name: Keep the logs of a failed flight
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: ardupilot-${{ matrix.mission }}
+          path: target/ardupilot/${{ matrix.mission }}

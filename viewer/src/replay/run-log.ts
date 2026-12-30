@@ -2,10 +2,10 @@
  * A saved flight (#70): the part of a run log that it takes to fly it again.
  *
  * `mjk run` and the page's button "Save flight" write run logs. They hold the scenario, the seed and the
- * pilot's commands, each with its tick, and the fingerprint that the flight ended with. What else is in
- * them is what came of it, which the engine finds again.
+ * pilot's commands or an autopilot's outputs, each with its tick, and the fingerprint that the flight ended
+ * with. What else is in them is what came of it, which the engine finds again.
  */
-import type { PilotCommand } from '../engine.ts';
+import type { AutopilotOutputs, FlightInput } from '../engine.ts';
 import type { TimedCommand } from '../physics/recording.ts';
 
 /** The version of the logs that this page reads: `FORMAT_VERSION` in crates/mjk-sim/src/run_log.rs. */
@@ -82,11 +82,23 @@ function seedIn(text: string): bigint {
   return BigInt(digits);
 }
 
-function commandOf(value: unknown): PilotCommand {
+function outputsOf(given: Fields): AutopilotOutputs {
+  const motors: unknown = given['motors'];
+  if (!Array.isArray(motors)) {
+    throw wrong('it has no motors');
+  }
+  const outputs = (motors as readonly unknown[]).map((motor) => numberOf(motor, 'motor'));
+  return { mode: 'autopilot', motors: outputs };
+}
+
+function commandOf(value: unknown): FlightInput {
   const [entry] = Object.entries(fieldsOf(value, 'command'));
   const [mode, given] = entry ?? [];
   const sticks = fieldsOf(given, 'sticks');
   const stick = (name: string): number => numberOf(sticks[name], name);
+  if (mode === 'autopilot') {
+    return outputsOf(sticks);
+  }
   if (mode === 'acro') {
     const rates: unknown = sticks['rates_rad_s'];
     const [roll, pitch, yaw] = Array.isArray(rates) ? (rates as readonly unknown[]) : [];
