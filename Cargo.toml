@@ -37,6 +37,9 @@ toml = "1.2.3"
 # reads the build must be the same one; CI installs it by this version.
 wasm-bindgen = "=0.2.130"
 
+# The Python package only (mjk-py). `abi3` makes one build serve every Python from 3.12 on.
+pyo3 = { version = "0.30.1", features = ["abi3-py312"] }
+
 # Front ends (mjk-cli, mjk-wasm) and tooling (xtask); engine crates may not depend on these.
 proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
 rustc-demangle = "0.1.28"

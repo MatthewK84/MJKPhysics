@@ -1,0 +1,28 @@
+[package]
+name = "mjk-py"
+description = "Python bindings of the MJKPhysics engine."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# Python loads the library, which finds Python's functions in the process that loads it. A test program
+# of this crate would have no Python to find them in, so its tests are in Python (`tests/`).
+[lib]
+name = "_engine"
+crate-type = ["cdylib"]
+test = false
+doctest = false
+
+[dependencies]
+mjk-control.workspace = true
+mjk-core.workspace = true
+mjk-sim.workspace = true
+pyo3.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

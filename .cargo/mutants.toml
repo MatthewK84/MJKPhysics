@@ -2,12 +2,13 @@
 # and fails on any mutant that survives; a weekly job mutates the whole engine
 # (CONTRIBUTING.md, "Mutation testing").
 
-# Engine crates only: xtask is repository tooling, the CLI and WebAssembly crates are thin front
+# Engine crates only: xtask is repository tooling, the CLI, WebAssembly and Python crates are thin front
 # ends covered by their own smoke tests, and the allocation counter is test support.
 exclude_globs = [
     "xtask/**",
     "crates/mjk-cli/**",
     "crates/mjk-wasm/**",
+    "crates/mjk-py/**",
     "crates/mjk-alloc-counter/**",
     # Not code but NOAA's table of 360 numbers, checked as a whole against NOAA's own results.
     "crates/mjk-sensors/src/magnetic/coefficients.rs",

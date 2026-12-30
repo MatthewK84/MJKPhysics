@@ -74,6 +74,22 @@ impl fmt::Display for PilotError {
 impl std::error::Error for PilotError {}
 
 impl PilotCommand {
+    /// `sticks` in the mode called `"acro"`, `"angle"`, `"altitude"` or `"position"`; none in any other.
+    /// In acro mode the first three sticks are the body rates, rad/s.
+    #[must_use]
+    pub fn named(mode: &str, sticks: Sticks) -> Option<Self> {
+        match mode {
+            "acro" => Some(Self::Acro {
+                rates_rad_s: Vec3::new(sticks.roll, sticks.pitch, sticks.yaw),
+                throttle: sticks.throttle,
+            }),
+            "angle" => Some(Self::Angle(sticks)),
+            "altitude" => Some(Self::Altitude(sticks)),
+            "position" => Some(Self::Position(sticks)),
+            _ => None,
+        }
+    }
+
     /// Checks every part of the command.
     ///
     /// # Errors

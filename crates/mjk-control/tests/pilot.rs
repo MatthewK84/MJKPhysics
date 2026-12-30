@@ -404,3 +404,24 @@ fn sticks_and_rates_out_of_range_are_refused_by_name() {
     };
     assert_eq!(acro(35.0).check(), Err(expected));
 }
+
+/// Front ends name the modes, and give rates as sticks in acro mode.
+#[test]
+fn a_mode_is_known_by_its_name() {
+    let sticks = Sticks {
+        roll: 0.1,
+        pitch: 0.2,
+        yaw: 0.3,
+        throttle: 0.4,
+    };
+    let acro = PilotCommand::Acro {
+        rates_rad_s: Vec3::new(0.1, 0.2, 0.3),
+        throttle: 0.4,
+    };
+    let named = |mode| PilotCommand::named(mode, sticks);
+    assert_eq!(named("acro"), Some(acro));
+    assert_eq!(named("angle"), Some(PilotCommand::Angle(sticks)));
+    assert_eq!(named("altitude"), Some(PilotCommand::Altitude(sticks)));
+    assert_eq!(named("position"), Some(PilotCommand::Position(sticks)));
+    assert_eq!(named("sport"), None);
+}

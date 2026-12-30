@@ -19,6 +19,8 @@ allow = [
     "Unicode-3.0",
 ]
 confidence-threshold = 0.93
+# The Apache license with an exception that asks for less. Only the build of the Python package uses it.
+exceptions = [{ allow = ["Apache-2.0 WITH LLVM-exception"], crate = "target-lexicon" }]
 
 [bans]
 multiple-versions = "deny"
