@@ -291,6 +291,21 @@ fn a_rangefinder_reads_at_its_rate_and_forgets_what_is_gone() -> Result<(), Sens
     Ok(())
 }
 
+/// Nothing in range is not the same state as any distance, with the same errors to come.
+#[test]
+fn nothing_in_range_has_a_fingerprint_of_its_own() -> Result<(), SensorError> {
+    let after = |truth_m: Option<f64>| -> Result<u64, SensorError> {
+        let mut finder = Rangefinder::new(&RANGE, PHYSICS_HZ, SEED)?;
+        finder.step(0, |_| truth_m);
+        assert_eq!(finder.distance_m(), truth_m);
+        Ok(hash(&finder))
+    };
+    let nothing = after(None)?;
+    assert_eq!(after(None)?, nothing);
+    assert_ne!(after(Some(1.0))?, nothing);
+    Ok(())
+}
+
 #[test]
 fn a_rangefinders_errors_are_its_gauges() -> Result<(), SensorError> {
     let noisy = RangefinderData {

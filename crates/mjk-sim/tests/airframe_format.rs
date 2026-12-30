@@ -122,6 +122,11 @@ fn quantities_have_the_dimensions_of_their_units() {
             "{unit}"
         );
     }
+    // A changing magnetic field induces a voltage around the area that it goes through.
+    assert_eq!(
+        parse_unit("uT").map(|u| u.dimension),
+        parse_unit("V s/m^2").map(|u| u.dimension)
+    );
     assert_ne!(
         parse_unit("rpm").map(|u| u.dimension),
         parse_unit("Hz").map(|u| u.dimension),
