@@ -32,3 +32,10 @@ position = { at_m = [0.0, 0.0, -10.0], max_m = 0.25 }
 
 [[assertions]]
 tilt = { max_deg = 12.0 }
+
+# What varies in `mjk batch`, by one standard deviation each, besides the numbers that the airframe file
+# has an uncertainty for.
+[dispersions.scenario]
+"wind.speed_m_s" = 1.0
+"wind.from_deg" = 15.0
+"wind.gusts[0].pulse.velocity_m_s" = [0.0, 1.0, 0.0]

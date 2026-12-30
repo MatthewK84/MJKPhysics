@@ -20,6 +20,7 @@ mod airframe;
 mod body;
 mod collision;
 mod crash;
+mod dispersion;
 mod document;
 mod drive;
 mod fault;
@@ -59,6 +60,7 @@ pub(crate) use crash::disks;
 pub use crash::{
     Crash, CrashConfig, LooseBattery, LooseBatteryConfig, LoosePropellers, LoosePropellersConfig,
 };
+pub use dispersion::{DispersionsConfig, Spread};
 pub use document::{DocumentKind, OLDEST_SCHEMA_VERSION, field_at};
 pub(crate) use document::{is_kind, parse_document};
 pub(crate) use drive::turned_inertia;

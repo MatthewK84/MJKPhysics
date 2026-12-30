@@ -394,6 +394,7 @@ fn source(event: &str) -> ScenarioSource {
         scenario_text: format!("{HOVER}{}", events(&[event])),
         airframe_file: "x500.toml".to_owned(),
         airframe_text: X500.to_owned(),
+        design_text: None,
         terrain: None,
     }
 }

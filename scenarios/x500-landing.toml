@@ -27,3 +27,14 @@ position = { at_m = [0.0, 0.0, -0.231], max_m = 0.01, from_s = 13.0 }
 
 [[assertions]]
 tilt = { max_deg = 2.0 }
+
+# What varies in `mjk batch`, by one standard deviation each, in the units of each file. The airframe file
+# has no uncertainties of its own.
+[dispersions.airframe]
+"mass.components[0].mass" = 0.05
+"mass.components[0].position" = 3.0
+"motors.air2216.kv" = 10.0
+"battery.cell_resistance" = 0.5
+
+[dispersions.scenario]
+"ground.friction" = 0.1

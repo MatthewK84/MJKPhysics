@@ -253,6 +253,7 @@ fn a_run_over_terrain_replays_over_the_same_terrain() -> Result<(), Failure> {
         scenario_text: LANDING.to_owned(),
         airframe_file: "x500.toml".to_owned(),
         airframe_text: X500.to_owned(),
+        design_text: None,
         terrain: Some(TerrainSource::new(
             "hill.terrain".to_owned(),
             hill()?.write(),

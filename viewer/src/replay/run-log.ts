@@ -17,6 +17,8 @@ export interface RecordedFlight {
   readonly scenario: string;
   readonly scenarioText: string;
   readonly airframeText: string;
+  /** The airframe its controllers were designed for, in a run of a batch that varied it. */
+  readonly designText: string | undefined;
   /** The name of the terrain file it was flown over, if any. */
   readonly terrainFile: string | undefined;
   readonly seed: bigint;
@@ -136,11 +138,12 @@ export function readRunLog(text: string): RecordedFlight {
     throw wrong('it is of the reference scenario, which has no airframe to draw');
   }
   const source = fieldsOf(log['source'], 'source');
-  const { terrain } = source;
+  const { terrain, design_text: design } = source;
   return {
     scenario: textOf(log, 'scenario'),
     scenarioText: textOf(source, 'scenario_text'),
     airframeText: textOf(source, 'airframe_text'),
+    designText: design === undefined ? undefined : textOf(source, 'design_text'),
     terrainFile: terrain === undefined ? undefined : textOf(fieldsOf(terrain, 'terrain'), 'file'),
     seed: seedIn(text),
     ticks: tickOf(log['ticks'], 'length'),

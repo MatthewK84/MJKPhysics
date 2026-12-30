@@ -73,6 +73,7 @@ The file in the repository has three more position assertions.
 | `[payload]` | optional | The [load](#slung-loads) on a rope under the vehicle |
 | `[[obstacles]]` | optional | [What stands in the way](#obstacles) |
 | `breakable` | optional | True if propellers strike and parts come off, as [below](#what-comes-off); true if absent with obstacles, false without |
+| `dispersions` | optional | What varies from run to run in a batch, as [below](#dispersions) |
 | `sensors` | optional | `true` runs the [accelerometer, gyro](models/inertial-sensors.md) and [other sensors](models/navigation-sensors.md) of the airframe's [`[sensors]` table](configuration.md#what-it-senses), which it then needs. They change the run's fingerprint but not its flight; off if absent |
 | `[home]` | optional | Where on the earth the origin is, for the sensors: `latitude_deg`, from -89 to 89, `longitude_deg`, `altitude_m`, 0 if absent, and the `year` of the earth's magnetic field, from 2025 to 2030, 2027.5 if absent. Without the table, where PX4's simulation starts, at sea level |
 | `[[events]]` | optional | What happens to the vehicle on the way, in time order |
@@ -358,6 +359,35 @@ Each also takes optional `from_s` and `to_s`, which default to the start and end
   came. A state that is not finite counts as infinitely bad.
 - **Checks only read.** Checking reads the state and cannot change the run or its
   fingerprints.
+
+## Dispersions
+
+What varies from run to run when [`mjk batch`](cli.md#batches) flies the scenario. A single `mjk run` ignores it.
+
+```toml
+[dispersions]
+uncertainties = true
+
+[dispersions.airframe]
+"mass.components[0].mass" = 0.05
+"mass.components[0].position" = 3.0
+
+[dispersions.scenario]
+"wind.speed_m_s" = 1.0
+"wind.gusts[0].pulse.velocity_m_s" = [0.0, 1.0, 0.0]
+```
+
+| Field | Needed | Meaning |
+|---|---|---|
+| `uncertainties` | optional | True, or absent, if every number of the airframe file with an [`uncertainty`](configuration.md) varies by it |
+| `airframe` | optional | Numbers of the airframe file and the standard deviation of each, in the unit it has there. These go before an `uncertainty` |
+| `scenario` | optional | Numbers of this file and the standard deviation of each |
+
+- **A place in a file** is its path, in quotes: the keys with dots between them, and an entry of a list by its number from 0.
+- **A list or matrix** takes one standard deviation for all its entries, or a list with one for each, a matrix's row by row. A
+  matrix that is symmetric stays so.
+- **Without the table** the airframe's uncertainties vary, and so does the seed.
+- Routes have the table too.
 
 ## Running and replaying
 

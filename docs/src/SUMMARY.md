@@ -66,6 +66,7 @@
   - [Ropes and joints](models/joints.md)
   - [Crashes](models/crash.md)
   - [Faults](models/faults.md)
+  - [Batches](models/batch.md)
   - [Inertial sensors](models/inertial-sensors.md)
   - [Navigation sensors](models/navigation-sensors.md)
 - [Validation](validation/README.md)

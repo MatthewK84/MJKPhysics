@@ -24,7 +24,8 @@ function flown(
 ): readonly (StateMessage | EndedMessage)[] {
   const said: (StateMessage | EndedMessage)[] = [];
   const live = new LiveFlight({
-    start: (): Flight => engine.start(log.scenarioText, log.airframeText, log.seed, terrain),
+    start: (): Flight =>
+      engine.start(log.scenarioText, log.airframeText, log.seed, terrain, log.designText),
     nowMs: (): number => 0,
     send: (message): void => {
       said.push(message);
@@ -55,18 +56,30 @@ void test('a flight flown by hand ends as it did, from the part of its log that 
   assert.ok(first?.kind === 'state' && first.flownMs === 6007 + 4900);
 });
 
-void test('a log that mjk run wrote over the foothills ends as it did there', () => {
-  const name = 'fixed-wing/x8-foothills.toml';
+/** The log that `mjk run` writes of the example `name` with `options`. */
+function ran(name: string, options: readonly string[]): RecordedFlight {
   const folder = mkdtempSync(path.join(tmpdir(), 'mjk-replay-'));
   const file = path.join(folder, 'log.json');
   const { status, stderr } = spawnSync(
     path.join(ROOT, 'target/release/mjk'),
-    ['run', path.join(ROOT, 'scenarios', name), '--log', file],
+    ['run', path.join(ROOT, 'scenarios', name), '--log', file, ...options],
     { encoding: 'utf8' },
   );
   assert.equal(status, 0, stderr);
   const log = readRunLog(readFileSync(file, 'utf8'));
   rmSync(folder, { recursive: true });
+  return log;
+}
+
+void test('a run of a batch ends as it did, under controllers that do not know its numbers', () => {
+  const log = ran('x500-landing.toml', ['--sample', '3']);
+  assert.ok(log.designText !== undefined && log.designText !== log.airframeText);
+  assert.deepEqual(flown(log).at(-1), { kind: 'ended', fingerprint: log.fingerprint });
+});
+
+void test('a log that mjk run wrote over the foothills ends as it did there', () => {
+  const name = 'fixed-wing/x8-foothills.toml';
+  const log = ran(name, []);
   assert.ok(log.terrainFile !== undefined);
   assert.deepEqual(flown(log, example(name).terrain).at(-1), {
     kind: 'ended',
