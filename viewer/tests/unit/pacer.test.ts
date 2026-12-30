@@ -160,6 +160,15 @@ void test('it is early while the flight is young, however long the page took to 
   assert.deepEqual(kept(() => false, { complete: 700 })[1], ['late']);
 });
 
+void test('it is early too if a very slow card showed only a few pictures', () => {
+  const keeper = new Keeper({ thin: (): void => undefined }, new Pacer(undefined, 0.6));
+  keeper.begin();
+  const calls = Array.from({ length: 40 }, (_, picture) => keeper.frame(6000 * picture, picture));
+  const said = calls.findIndex((call) => call !== undefined);
+  assert.equal(calls[said], 'early');
+  assert.ok(said * 6000 > 30_000, String(said));
+});
+
 /** A browser's storage. */
 function store(): Store {
   const texts = new Map<string, string>();

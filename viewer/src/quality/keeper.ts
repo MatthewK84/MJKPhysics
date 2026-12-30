@@ -9,6 +9,8 @@ export interface Drawn {
 
 /** So long after a flight began, it may begin again with another quality without being missed, in milliseconds. */
 const EARLY_MS = 30_000;
+/** Nor is it missed if nobody saw more pictures of it: finding out takes a very slow card longer than that. */
+const EARLY_PICTURES = 30;
 
 /** When the graphics card turned out to be too slow: `early` if the flight may still begin again unnoticed. */
 export type TooMuch = 'early' | 'late';
@@ -22,6 +24,8 @@ export class Keeper {
   #lastFlightMs: number | undefined;
   /** When the flight was first seen to move. How long the page took to get there says nothing about the flight. */
   #movedMs: number | undefined;
+  /** Pictures of the flight since then. */
+  #pictures = 0;
 
   constructor(drawn: Drawn, pacer: Pacer) {
     this.#drawn = drawn;
@@ -54,7 +58,8 @@ export class Keeper {
       return undefined;
     }
     this.#hasTold = true;
-    return timeMs - (this.#movedMs ?? timeMs) < EARLY_MS ? 'early' : 'late';
+    const isYoung = timeMs - (this.#movedMs ?? timeMs) < EARLY_MS;
+    return isYoung || this.#pictures < EARLY_PICTURES ? 'early' : 'late';
   }
 
   /** Whether the flight moves, and since when. */
@@ -63,6 +68,7 @@ export class Keeper {
     this.#lastFlightMs = flightMs;
     if (isMoving) {
       this.#movedMs ??= timeMs;
+      this.#pictures += 1;
     }
     return isMoving;
   }
