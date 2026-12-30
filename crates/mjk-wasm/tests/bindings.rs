@@ -4,11 +4,12 @@
 
 use mjk_core::EngineError;
 use mjk_sim::config::{Elevations, fingerprint, load_airframe, load_scenario, load_scenario_over};
+use mjk_sim::failure::FailureKind;
 use mjk_sim::run_log::{ScenarioSource, hex, record_scenario};
 use mjk_sim::scenario::fly;
 use mjk_wasm::{
-    Failure, FailureKind, Landscape, Sim, airframe_drawing, airframe_file, airframe_name,
-    landscape, loading_shape, scenery, snapshot_fields, telemetry_fields, terrain_file,
+    Failure, Landscape, Sim, airframe_drawing, airframe_file, airframe_name, landscape,
+    loading_shape, scenery, snapshot_fields, telemetry_fields, terrain_file,
 };
 
 const SCENARIO: &str = include_str!("../../../scenarios/hover.toml");

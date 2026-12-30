@@ -155,6 +155,7 @@ pub const RULES: &[(&str, &[&str])] = &[
         ],
     ),
     ("mjk-wasm", ENGINE),
+    ("mjk-py", ENGINE),
     ("mjk-alloc-counter", &[]),
     ("xtask", &[]),
 ];

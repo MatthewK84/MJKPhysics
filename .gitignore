@@ -9,7 +9,11 @@
 # The example notebook's flight and environment.
 /tools/analysis/run.*
 /tools/analysis/.venv
+# The Python package's environment and built library.
+/crates/mjk-py/.venv
+/crates/mjk-py/python/mjkphysics/*.so
 __pycache__
+.pytest_cache
 .mypy_cache
 .ruff_cache
 .ipynb_checkpoints

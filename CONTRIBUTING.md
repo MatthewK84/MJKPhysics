@@ -48,11 +48,18 @@ cargo deny --locked check
 ```
 
 ```bash
-cargo llvm-cov --workspace --exclude xtask --exclude mjk-cli --exclude mjk-wasm --exclude mjk-alloc-counter --fail-under-lines 90
+cargo llvm-cov --workspace --exclude xtask --exclude mjk-cli --exclude mjk-wasm --exclude mjk-py --exclude mjk-alloc-counter --fail-under-lines 90
 ```
 
 ```bash
 git diff main > /tmp/change.diff && cargo mutants --workspace --in-diff /tmp/change.diff
+```
+
+The [Python package](https://matthewk84.github.io/MJKPhysics/python.html), with [uv](https://docs.astral.sh/uv/), which builds it first. Its tests
+compare it with the `mjk` that `cargo test` built:
+
+```bash
+cd crates/mjk-py && uv run ruff check && uv run ruff format --check && uv run mypy && uv run pytest
 ```
 
 Viewer, README hero and book scripts (Node 22 or newer):
@@ -108,7 +115,7 @@ fails within a day. Each check is its own job, so each can be required before me
 |---|---|
 | `Rust format` | `cargo fmt --all --check` |
 | `Clippy` | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
-| `Tests (Linux)` | `cargo test --workspace --locked`; then the [example analysis](https://matthewk84.github.io/MJKPhysics/export.html#an-example-analysis) of an exported flight, with ruff and mypy |
+| `Tests (Linux)` | `cargo test --workspace --locked`; then the [example analysis](https://matthewk84.github.io/MJKPhysics/export.html#an-example-analysis) of an exported flight, and the tests of the [Python package](https://matthewk84.github.io/MJKPhysics/python.html), both with ruff and mypy |
 | `Crate layering` | `cargo xtask layering` |
 | `Power of Ten` | `cargo xtask standards`: recursion, loop bounds, macros, conditional compilation, pointers, assertion density; the allocator crate's lint table; the branch protection ruleset against the workflows |
 | `Supply chain` | `cargo deny --locked check` against `deny.toml` |
@@ -285,11 +292,11 @@ decorative color, emoji or slow motion, and self-hosted assets. `npm run lint:ui
 `viewer/index.html` and `docs/theme`, and must report nothing. The rendered 3D scene and the README
 hero are exempt.
 
-### Python (planned)
+### Python
 
-Python arrives with the bindings in [#78](https://github.com/MatthewK84/MJKPhysics/issues/78).
-It will follow the same ten principles with `ruff` and `mypy --strict`, configured in its
-`pyproject.toml` and run in CI from the first commit.
+The [Python package](https://matthewk84.github.io/MJKPhysics/python.html) and the
+[example analysis](https://matthewk84.github.io/MJKPhysics/export.html#an-example-analysis) follow the same ten principles with
+`ruff` and `mypy --strict`, configured in each `pyproject.toml` and run in CI.
 
 ## Physical models and documentation
 

@@ -71,6 +71,13 @@ jobs:
           uv run --locked ruff format --check
           uv run --locked mypy .
           uv run --locked jupyter execute flight.ipynb
+      - name: The Python package (crates/mjk-py)
+        working-directory: crates/mjk-py
+        run: |
+          uv run --locked ruff check
+          uv run --locked ruff format --check
+          uv run --locked mypy
+          uv run --locked pytest
 
   layering:
     name: Crate layering
@@ -140,7 +147,7 @@ jobs:
           tool: cargo-llvm-cov@0.9.2
       - name: Engine line coverage of at least 90 %
         run: |
-          cargo llvm-cov --workspace --locked --exclude xtask --exclude mjk-cli --exclude mjk-wasm --exclude mjk-alloc-counter \
+          cargo llvm-cov --workspace --locked --exclude xtask --exclude mjk-cli --exclude mjk-wasm --exclude mjk-py --exclude mjk-alloc-counter \
             --summary-only --fail-under-lines 90 | tee "$RUNNER_TEMP/coverage.txt"
       - name: Report coverage in the job summary
         if: always()

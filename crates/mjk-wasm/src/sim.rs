@@ -1,8 +1,8 @@
 //! A scenario flown from JavaScript.
 
 use mjk_control::multirotor::{PilotCommand, Sticks};
-use mjk_math::Vec3;
 use mjk_sim::config::{self, load_airframe};
+use mjk_sim::failure::FailureKind;
 use mjk_sim::flight::Craft;
 use mjk_sim::flyable::{self, AnySession, Flyable};
 use mjk_sim::loading::{Carriers, LOADING_LEN, LOADING_RINGS, LOADING_SECTORS, LoadingRow, STRIPS};
@@ -12,7 +12,7 @@ use mjk_sim::snapshot::{Snapshot, fields};
 use mjk_sim::telemetry::{TELEMETRY_FIELDS, Telemetry};
 use wasm_bindgen::prelude::wasm_bindgen;
 
-use crate::failure::{Failure, FailureKind};
+use crate::failure::Failure;
 
 /// What errors call the scenario, whose own file name the engine never sees.
 pub(crate) const SCENARIO_NAME: &str = "scenario";
@@ -117,22 +117,11 @@ impl Sim {
             yaw,
             throttle,
         };
-        let command = match mode {
-            "acro" => PilotCommand::Acro {
-                rates_rad_s: Vec3::new(roll, pitch, yaw),
-                throttle,
-            },
-            "angle" => PilotCommand::Angle(sticks),
-            "altitude" => PilotCommand::Altitude(sticks),
-            "position" => PilotCommand::Position(sticks),
-            other => {
-                return Err(Failure {
-                    kind: FailureKind::Config,
-                    message: format!(
-                        "a pilot flies acro, angle, altitude or position; found \"{other}\""
-                    ),
-                });
-            }
+        let Some(command) = PilotCommand::named(mode, sticks) else {
+            let message =
+                format!("a pilot flies acro, angle, altitude or position; found \"{mode}\"");
+            let kind = FailureKind::Config;
+            return Err(Failure { kind, message });
         };
         Ok(self.session.command(command)?)
     }

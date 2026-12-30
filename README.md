@@ -227,7 +227,7 @@ flowchart LR
   sim --> cli["mjk-cli · batch runs, validation, SITL bridges"]
   sim --> wasm["mjk-wasm"]
   wasm --> viewer["viewer · TypeScript, three.js, WebGPU"]
-  sim --> py["Python bindings"]
+  sim --> py["mjk-py · Python package"]
 ```
 
 Arrows point from a crate to the crates that build on it. The layering is enforced by a check over
@@ -363,6 +363,7 @@ crates/
   mjk-mcap       writer of MCAP log files
   mjk-cli        the `mjk` command-line tool
   mjk-wasm       WebAssembly bindings for the browser viewer
+  mjk-py         the Python package `mjkphysics`
   mjk-alloc-counter  counting allocator for the zero-allocation test (test support only)
 airframes/       airframe files, one per aircraft
 scenarios/       example scenario files: hover, square, figure-eight, fixed-wing routes

@@ -23,6 +23,7 @@ pub mod analysis;
 pub mod batch;
 pub mod config;
 pub mod drawing;
+pub mod failure;
 pub mod flight;
 pub mod flyable;
 pub mod loading;
