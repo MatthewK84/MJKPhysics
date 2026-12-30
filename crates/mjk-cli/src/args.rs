@@ -21,6 +21,8 @@ usage: mjk --version | --help
                [--loading <file.csv>] [--sample <n>]
        mjk batch <scenario.toml> --runs <n> [--seed <n>] [--threads <n>] [--out <dir>]
        mjk sitl ardupilot <scenario.toml> [--port <n>] [--seed <n>] [--log <file.json>]
+       mjk sitl px4 <scenario.toml> [--mission <file.waypoints>] [--speed <n>] [--port <n>]
+                [--ground-port <n>] [--seed <n>] [--log <file.json>]
        mjk replay <file.json>
        mjk export <file.json> (<file.mcap> | --csv <dir>)
        mjk trace <scenario.toml> <file>
@@ -216,12 +218,49 @@ pub struct BatchOptions {
 /// The port that `ArduPilot` talks to if it is not told another.
 const ARDUPILOT_PORT: u16 = 9002;
 
+/// The port on which PX4 looks for a simulator.
+const PX4_PORT: u16 = 4560;
+/// The port on which PX4 hears a ground station.
+const PX4_GROUND_PORT: u16 = 18570;
+
+/// The autopilot of `mjk sitl`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AutopilotKind {
+    /// `ArduPilot`.
+    ArduPilot,
+    /// PX4.
+    Px4(Px4Options),
+}
+
+/// What PX4 is told besides the flight.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Px4Options {
+    /// The file with a mission for it.
+    pub mission: Option<String>,
+    /// The UDP port on which it hears a ground station.
+    pub ground_port: u16,
+    /// The most times faster than time that the flight may go.
+    pub speed: Option<NonZeroU32>,
+}
+
+impl Default for Px4Options {
+    fn default() -> Self {
+        Self {
+            mission: None,
+            ground_port: PX4_GROUND_PORT,
+            speed: None,
+        }
+    }
+}
+
 /// Options of `mjk sitl`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SitlOptions {
+    /// Which autopilot flies.
+    pub autopilot: AutopilotKind,
     /// The scenario file.
     pub scenario: String,
-    /// The UDP port to listen on.
+    /// The port to listen on.
     pub port: u16,
     /// The master seed, if given: it replaces the scenario's.
     pub seed: Option<u64>,
@@ -520,36 +559,54 @@ fn batch(words: &[&str]) -> Result<BatchOptions, Failure> {
 }
 
 fn sitl(words: &[&str]) -> Result<SitlOptions, Failure> {
-    let ["ardupilot", scenario, rest @ ..] = words else {
-        let takes = "name the autopilot, `ardupilot`, then a scenario file";
-        return Err(Failure::usage(takes));
+    let (mut autopilot, port, scenario, rest) = match words {
+        ["ardupilot", scenario, rest @ ..] => {
+            (AutopilotKind::ArduPilot, ARDUPILOT_PORT, scenario, rest)
+        }
+        ["px4", scenario, rest @ ..] => {
+            let own = Px4Options::default();
+            (AutopilotKind::Px4(own), PX4_PORT, scenario, rest)
+        }
+        _ => {
+            let takes = "name the autopilot, `ardupilot` or `px4`, then a scenario file";
+            return Err(Failure::usage(takes));
+        }
     };
-    let mut options = SitlOptions {
-        scenario: (*scenario).to_owned(),
-        port: ARDUPILOT_PORT,
-        seed: None,
-        log: None,
-    };
+    let (mut log, mut master, mut own_port) = (None, None, port);
     for pair in rest.chunks(2) {
-        match pair {
-            ["--port", value] => options.port = port(value)?,
-            ["--seed", value] => options.seed = Some(seed(value)?),
-            ["--log", path] => options.log = Some((*path).to_owned()),
+        match (pair, &mut autopilot) {
+            (["--port", value], _) => own_port = numbered_port("--port", value)?,
+            (["--seed", value], _) => master = Some(seed(value)?),
+            (["--log", path], _) => log = Some((*path).to_owned()),
+            (["--mission", path], AutopilotKind::Px4(own)) => {
+                own.mission = Some((*path).to_owned());
+            }
+            (["--ground-port", value], AutopilotKind::Px4(own)) => {
+                own.ground_port = numbered_port("--ground-port", value)?;
+            }
+            (["--speed", value], AutopilotKind::Px4(own)) => {
+                own.speed = Some(whole("--speed", value)?);
+            }
             _ => {
                 let option = pair.join(" ");
-                return Err(Failure::usage(format!(
-                    "unknown option to sitl: `{option}`"
-                )));
+                let unknown = format!("unknown option to sitl: `{option}`");
+                return Err(Failure::usage(unknown));
             }
         }
     }
-    Ok(options)
+    Ok(SitlOptions {
+        autopilot,
+        scenario: (*scenario).to_owned(),
+        port: own_port,
+        seed: master,
+        log,
+    })
 }
 
-fn port(value: &str) -> Result<u16, Failure> {
+fn numbered_port(option: &str, value: &str) -> Result<u16, Failure> {
     value.parse().map_err(|_| {
         Failure::usage(format!(
-            "--port takes a whole number from 0 to {}; found `{value}`",
+            "{option} takes a whole number from 0 to {}; found `{value}`",
             u16::MAX
         ))
     })

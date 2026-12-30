@@ -17,6 +17,7 @@ reads and writes every file and turns engine errors into messages and exit codes
 | `mjk run (reference \| <scenario.toml>) [--seed <n>] [--log <file.json>] [--csv <file.csv>] [--loading <file.csv>] [--sample <n>]` | Flies the [reference scenario](determinism.md#the-reference-run) for 10 s, or a [scenario or route file](scenarios.md), and prints a summary, each [event](scenarios.md#events), each [crash](models/crash.md) and each assertion's verdict. `--seed` replaces the scenario's seed. Writes the run log as JSON and the state log as CSV, and [where the load is](#the-loading-log) as CSV. `--sample 17` flies run 17 of the scenario's [batch](#batches). |
 | `mjk batch <scenario.toml> --runs <n> [--seed <n>] [--threads <n>] [--out <dir>]` | Flies a scenario or route many times with its numbers varied, and says how often its assertions hold. See [Batches](#batches) |
 | `mjk sitl ardupilot <scenario.toml> [--port <n>] [--seed <n>] [--log <file.json>]` | Waits for [ArduPilot](ardupilot.md), a program of its own, and lets it fly the scenario. Prints the summary and writes the log that `mjk run` does. |
+| `mjk sitl px4 <scenario.toml> [--mission <file.waypoints>] [--speed <n>] [--port <n>] [--ground-port <n>] [--seed <n>] [--log <file.json>]` | The same with [PX4](px4.md), which it can give a mission. `--speed 1` flies at the speed of time, and without it as fast as the computer can. |
 | `mjk replay <file.json>` | Flies a recorded run again, the reference scenario with its recorded inputs or a scenario file from the text its log carries, and checks every sample and fingerprint. |
 | `mjk export <file.json> (<file.mcap> \| --csv <dir>)` | Writes a recorded run, with its rotors, setpoints and sensors, [for other programs](export.md): one MCAP file, which Foxglove opens, or a CSV file for each topic. |
 | `mjk trace <scenario.toml> <file>` | Flies a scenario file and writes its fingerprint and state at every tick, to [compare builds](#traces); a route file too. |
@@ -84,7 +85,7 @@ A run log is one JSON document holding what it takes to fly the run again and ch
 | `crashes` | Only with [obstacles](scenarios.md#obstacles) or `breakable = true`, and only if anything happened: each blow and each loss in order, with `time_s`, `kind` (`impact`, `strike` or `loss`), `part`, `against`, `impulse_n_s` and `energy_j` ([Crashes](models/crash.md)). A replay does not compare it. |
 
 A command is one of these. The [pilot's](models/flight-control.md#a-pilot-at-the-sticks) come from
-the [browser](bindings.md#flying-by-hand), as `mjk` has no way to fly by hand, and an [autopilot's](ardupilot.md)
+the [browser](bindings.md#flying-by-hand), as `mjk` has no way to fly by hand, and an autopilot's ([ArduPilot](ardupilot.md), [PX4](px4.md))
 outputs from `mjk sitl`:
 
 | Command | Holds | Given in |
