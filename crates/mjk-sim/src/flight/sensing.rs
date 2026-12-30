@@ -22,7 +22,10 @@ use mjk_sensors::magnetic::{Magnetometer, field_t};
 use mjk_sensors::rangefinder::Rangefinder;
 
 use super::contacts::Contacts;
-use crate::config::{Airframe, Sensors, hover_calibration, hover_thrust_n};
+use super::malfunctions::Malfunctions;
+use crate::config::{
+    Airframe, Failing, Sensor, SensorFault, Sensors, hover_calibration, hover_thrust_n,
+};
 
 /// What the sensors read after a step.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -39,14 +42,18 @@ pub struct Readings {
     pub magnetic_t: Option<Vec3<Body>>,
     /// The rangefinder's distance, m; none without one, and with nothing in its range.
     pub range_m: Option<f64>,
-    /// How often the sensors with a rate of their own have read.
+    /// How many readings each sensor has given out.
     pub samples: Samples,
 }
 
-/// The readings that each sensor has made, which grow when it makes one; zero for a sensor that the
-/// aircraft lacks. The inertial sensors read every step, and a receiver counts its fixes.
+/// The readings that each sensor has given out, which grow when it gives out one; zero for a sensor that
+/// the aircraft lacks. The inertial sensors read every step, and a receiver counts its fixes.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Samples {
+    /// The accelerometer's.
+    pub accelerometer: u64,
+    /// The gyro's.
+    pub gyro: u64,
     /// The barometer's.
     pub barometer: u64,
     /// The airspeed sensor's.
@@ -181,6 +188,9 @@ pub struct Sensing {
     dt_s: f64,
     /// The aircraft at the start of the step.
     before: Option<RigidBodyCoordinates>,
+    malfunctions: Malfunctions,
+    /// The steps that have been read.
+    steps: u64,
     readings: Readings,
 }
 
@@ -229,6 +239,8 @@ impl Sensing {
             turned: props.inertia_inverse(),
             dt_s: 1.0 / f64::from(physics_hz),
             before: None,
+            malfunctions: Malfunctions::default(),
+            steps: 0,
             readings: Readings::default(),
         })
     }
@@ -238,6 +250,24 @@ impl Sensing {
         if let Some(Some(shaker)) = self.shakers.get_mut(rotor) {
             shaker.imbalance_kg_m = imbalance_kg_m;
         }
+    }
+
+    /// Whether the aircraft has `sensor`.
+    #[must_use]
+    pub const fn has(&self, sensor: Sensor) -> bool {
+        match sensor {
+            Sensor::Accelerometer | Sensor::Gyro => true,
+            Sensor::Gnss => self.gnss.is_some(),
+            Sensor::Barometer => self.barometer.is_some(),
+            Sensor::Airspeed => self.airspeed.is_some(),
+            Sensor::Magnetometer => self.magnetometer.is_some(),
+            Sensor::Rangefinder => self.rangefinder.is_some(),
+        }
+    }
+
+    /// Lets a sensor fail as `fault` says from the step that begins at `tick` on.
+    pub fn fail(&mut self, fault: &SensorFault, tick: u64) {
+        self.malfunctions.begin(fault, tick);
     }
 
     /// Notes the aircraft at the start of a step.
@@ -254,12 +284,23 @@ impl Sensing {
         };
         let motion = self.motion(&start, &end, now);
         self.imu.step(&motion);
+        let tick = now.clock.tick();
+        self.steps += 1;
         if let Some(gnss) = &mut self.gnss {
+            let how = self.malfunctions.of(Sensor::Gnss, tick);
+            gnss.deny(matches!(how, Some(Failing::Dropout)));
             gnss.step(now.clock, end.position_m, end.velocity_m_s);
         }
         self.breathe(&end, now);
         self.point(&end, now);
-        self.readings = Readings {
+        let (home, last) = (self.home, self.readings);
+        let made = self.made();
+        self.readings = self.malfunctions.report(tick, &home, &last, &made);
+    }
+
+    /// What the sensors have read, whatever becomes of it.
+    fn made(&self) -> Readings {
+        Readings {
             imu: self.imu.reading(),
             gnss: self.gnss.as_ref().map(|own| *own.reading()),
             pressure_pa: self.barometer.as_ref().map(Barometer::reading_pa),
@@ -267,12 +308,14 @@ impl Sensing {
             magnetic_t: self.magnetometer.as_ref().map(Magnetometer::reading_t),
             range_m: self.rangefinder.as_ref().and_then(Rangefinder::distance_m),
             samples: Samples {
+                accelerometer: self.steps,
+                gyro: self.steps,
                 barometer: self.barometer.as_ref().map_or(0, Barometer::samples),
                 airspeed: self.airspeed.as_ref().map_or(0, Airspeed::samples),
                 magnetometer: self.magnetometer.as_ref().map_or(0, Magnetometer::samples),
                 rangefinder: self.rangefinder.as_ref().map_or(0, Rangefinder::samples),
             },
-        };
+        }
     }
 
     /// What the inertial sensors feel of the step from `start` to `end`.

@@ -12,6 +12,7 @@ pub mod falling;
 pub mod faults;
 pub mod fixed_wing;
 pub mod launch;
+mod malfunctions;
 pub mod plant;
 pub mod sensing;
 pub mod slung;

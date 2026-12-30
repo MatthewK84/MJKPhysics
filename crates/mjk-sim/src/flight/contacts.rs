@@ -330,6 +330,14 @@ impl Contacts {
         self.crashes.as_ref().and_then(|own| own.breakage.as_ref())
     }
 
+    /// Lets the propeller of `rotor` come off in the next step, if it can.
+    pub fn loosen(&mut self, rotor: usize) {
+        let breakage = self.crashes.as_mut().and_then(|own| own.breakage.as_mut());
+        if let Some(own) = breakage {
+            own.loosen(rotor);
+        }
+    }
+
     /// Notes where a step begins.
     pub fn begin(&mut self, body: &RigidBodyCoordinates) {
         self.start = body.to_state();

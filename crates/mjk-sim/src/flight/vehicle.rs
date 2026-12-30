@@ -35,7 +35,7 @@ use mjk_env::{Air, G0_M_S2};
 use mjk_math::{Body, Rotation, StateHash, StateHasher, Vec3, World};
 
 use super::contacts::Contacts;
-use super::faults::{FaultError, Faults};
+use super::faults::{FaultError, Faults, Parts};
 use super::plant::{PlantError, PlantState, VehiclePlant};
 use super::sensing::{Instant, Sensing};
 use super::slung::Slung;
@@ -490,14 +490,18 @@ impl<const N: usize> Flight<N> {
     ///
     /// A [`FaultError`] if it does not.
     pub fn check_fault(&self, fault: &Fault) -> Result<(), FaultError> {
-        Faults::check(&self.plant, fault)
+        Faults::check(&self.plant, self.sensing(), fault)
     }
 
     /// Breaks what `fault` says from the step that begins at `tick` on. A part that the vehicle does not
     /// have is left alone.
     pub fn fail(&mut self, fault: &Fault, tick: u64) {
-        let sensing = self.sensing.as_deref_mut();
-        self.faults.apply(fault, tick, &mut self.plant, sensing);
+        let parts = Parts {
+            plant: &mut self.plant,
+            sensing: self.sensing.as_deref_mut(),
+            contacts: self.contacts.as_mut(),
+        };
+        self.faults.apply(fault, tick, parts);
     }
 
     /// Gives what can touch the vehicle.
