@@ -1,0 +1,136 @@
+# A 1.5 kg quadrotor with what a flight needs and no more.
+schema_version = 2
+kind = "airframe"
+name = "First quadrotor"
+
+[sources.scale]
+title = "Weighed and measured with a kitchen scale and a ruler"
+
+[sources.maker]
+title = "The makers' data for the motor, the propeller and the battery"
+
+[sources.estimates]
+title = "Estimates"
+note = "The motors' time constant: usual for 10-inch propellers. The gains: the Holybro X500 V2's."
+
+# The parts, each as a simple shape. The engine works out the center of mass and the inertia.
+[[mass.components]]
+name = "Frame, electronics and battery"
+mass = { value = 1.1, unit = "kg", source = "scale" }
+position = { value = [0, 0, 0], unit = "mm", source = "scale" }
+shape = "box"
+size = { value = [200, 120, 80], unit = "mm", source = "scale" }
+
+[[mass.components]]
+name = "Motor, front right"
+mass = { value = 100, unit = "g", source = "scale" }
+position = { value = [175, 175, -30], unit = "mm", source = "scale" }
+shape = "point"
+
+[[mass.components]]
+name = "Motor, rear left"
+mass = { value = 100, unit = "g", source = "scale" }
+position = { value = [-175, -175, -30], unit = "mm", source = "scale" }
+shape = "point"
+
+[[mass.components]]
+name = "Motor, front left"
+mass = { value = 100, unit = "g", source = "scale" }
+position = { value = [175, -175, -30], unit = "mm", source = "scale" }
+shape = "point"
+
+[[mass.components]]
+name = "Motor, rear right"
+mass = { value = 100, unit = "g", source = "scale" }
+position = { value = [-175, 175, -30], unit = "mm", source = "scale" }
+shape = "point"
+
+# PX4's order: front right, rear left, front left, rear right. Diagonal rotors turn the same way.
+[[rotors]]
+name = "Front right"
+position = { value = [175, 175, -50], unit = "mm", source = "scale" }
+axis = { value = [0, 0, -1], unit = "1", source = "scale" }
+spin = "ccw"
+propeller = "10x4.5"
+motor = "920kv"
+
+[[rotors]]
+name = "Rear left"
+position = { value = [-175, -175, -50], unit = "mm", source = "scale" }
+axis = { value = [0, 0, -1], unit = "1", source = "scale" }
+spin = "ccw"
+propeller = "10x4.5"
+motor = "920kv"
+
+[[rotors]]
+name = "Front left"
+position = { value = [175, -175, -50], unit = "mm", source = "scale" }
+axis = { value = [0, 0, -1], unit = "1", source = "scale" }
+spin = "cw"
+propeller = "10x4.5"
+motor = "920kv"
+
+[[rotors]]
+name = "Rear right"
+position = { value = [-175, 175, -50], unit = "mm", source = "scale" }
+axis = { value = [0, 0, -1], unit = "1", source = "scale" }
+spin = "cw"
+propeller = "10x4.5"
+motor = "920kv"
+
+[propellers."10x4.5"]
+diameter = { value = 10, unit = "in", source = "maker" }
+blades = { value = 2, unit = "1", source = "maker" }
+max_thrust = { value = 10.0, unit = "N", source = "maker" }
+model = "coefficients"
+
+# From the maker's bench table: thrust over the square of the speed, and torque likewise.
+[propellers."10x4.5".coefficients]
+thrust = { value = 1.3e-5, unit = "N s^2/rad^2", source = "maker" }
+torque = { value = 2.0e-7, unit = "N m s^2/rad^2", source = "maker" }
+
+[motors.920kv]
+time_constant = { value = 40, unit = "ms", source = "estimates" }
+max_speed = { value = 8400, unit = "rpm", source = "maker" }
+
+# A motor described by its time constant draws no current, so the battery only has to be there.
+[battery]
+cells = { value = 4, unit = "1", source = "maker" }
+capacity = { value = 5000, unit = "mAh", source = "maker" }
+
+[[battery.ocv]]
+soc = { value = 0, unit = "1", source = "maker" }
+voltage = { value = 3.3, unit = "V", source = "maker" }
+
+[[battery.ocv]]
+soc = { value = 1, unit = "1", source = "maker" }
+voltage = { value = 4.2, unit = "V", source = "maker" }
+
+# In units of acceleration, so they carry over between aircraft of a similar size.
+[controller]
+kind = "cascaded-pid"
+gains.roll_rate_p = { value = 51.12, unit = "1/s", source = "estimates" }
+gains.roll_rate_i = { value = 109.6, unit = "1/s^2", source = "estimates" }
+gains.roll_rate_d = { value = 1.461, unit = "1", source = "estimates" }
+gains.pitch_rate_p = { value = 51.12, unit = "1/s", source = "estimates" }
+gains.pitch_rate_i = { value = 109.6, unit = "1/s^2", source = "estimates" }
+gains.pitch_rate_d = { value = 1.461, unit = "1", source = "estimates" }
+gains.yaw_rate_p = { value = 4.425, unit = "1/s", source = "estimates" }
+gains.yaw_rate_i = { value = 2.213, unit = "1/s^2", source = "estimates" }
+gains.yaw_rate_d = { value = 0, unit = "1", source = "estimates" }
+gains.attitude_p = { value = 4, unit = "1/s", source = "estimates" }
+gains.yaw_p = { value = 2.8, unit = "1/s", source = "estimates" }
+gains.max_tilt_rate = { value = 220, unit = "deg/s", source = "estimates" }
+gains.max_yaw_rate = { value = 200, unit = "deg/s", source = "estimates" }
+gains.velocity_p = { value = 1.8, unit = "1/s", source = "estimates" }
+gains.velocity_i = { value = 0.4, unit = "1/s^2", source = "estimates" }
+gains.velocity_d = { value = 0.2, unit = "1", source = "estimates" }
+gains.velocity_z_p = { value = 4, unit = "1/s", source = "estimates" }
+gains.velocity_z_i = { value = 2, unit = "1/s^2", source = "estimates" }
+gains.velocity_z_d = { value = 0, unit = "1", source = "estimates" }
+gains.position_p = { value = 0.95, unit = "1/s", source = "estimates" }
+gains.position_z_p = { value = 1, unit = "1/s", source = "estimates" }
+gains.max_tilt = { value = 45, unit = "deg", source = "estimates" }
+gains.max_speed = { value = 12, unit = "m/s", source = "estimates" }
+gains.max_climb = { value = 3, unit = "m/s", source = "estimates" }
+gains.max_descent = { value = 1.5, unit = "m/s", source = "estimates" }

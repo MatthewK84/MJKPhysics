@@ -5,6 +5,7 @@
 # Foundations
 
 - [Conventions and notation](conventions.md)
+- [Glossary](glossary.md)
 - [Math types](math-types.md)
 - [SO(3) maps](so3.md)
 - [Architecture](architecture.md)
@@ -12,6 +13,7 @@
 - [Configuration files](configuration.md)
 - [Scenario files](scenarios.md)
 - [Terrain files](terrain.md)
+- [Adding an airframe](adding-an-airframe.md)
 - [Command-line tool](cli.md)
 - [Logs for other programs](export.md)
 - [Python package](python.md)

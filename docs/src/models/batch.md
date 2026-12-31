@@ -58,6 +58,14 @@ When a share $`\hat p`$ of $`n`$ runs passed, the chance of a pass lies in
 
 with 95 % confidence (Wilson, 1927).
 
+## Parameters
+
+| What varies | Where it is said |
+|---|---|
+| A number of the airframe | Its `uncertainty` in the [airframe file](../configuration.md), one standard deviation |
+| The wind, the start and the like | The scenario's [`[dispersions]`](../scenarios.md#dispersions) |
+| How many runs, and the seed of the batch | [`mjk batch`](../cli.md#batches) |
+
 ## Validity range
 
 - 1 to 100,000 runs.
@@ -65,7 +73,7 @@ with 95 % confidence (Wilson, 1927).
 - Numbers that make no file, such as a mass below zero, stop the batch and name the run. A run that loads but cannot start or
   breaks off is an outcome, and did not pass.
 
-## Discretization
+## Implementation notes
 
 - The envelope is taken ten times a second, at the ticks a [run log](../cli.md#run-logs) also has.
 - Runs are handed to threads one at a time. Each is worked out from its number alone, and the summary is made from all of them in

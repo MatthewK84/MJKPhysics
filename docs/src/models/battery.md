@@ -221,9 +221,8 @@ malformed ones.
   alike.
 - **No recovery after cutoff:** the latch is for the run, as a flight controller's failsafe or a
   protection circuit would act.
-- **No vehicle yet:** the pack drives motors on a bench. Rotor forces exist
-  ([#21](https://github.com/MatthewK84/MJKPhysics/issues/21)); the vehicle that carries the pack
-  comes with the rotor tiers ([#23](https://github.com/MatthewK84/MJKPhysics/issues/23)).
+- **Checked on a bench, not on a flight:** the study drives motors from the pack. In flight the pack feeds
+  the [vehicle's motors](vehicle.md), and no measured discharge of a flight is compared.
 
 ## References
 

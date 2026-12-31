@@ -32,8 +32,8 @@ every parameter, and how the implementation was checked.
 >   [contact report](validation/contact-report.md).
 > - **In the browser:** the [bindings](bindings.md) and the [viewer](viewer.md).
 >
-> The book grows with the [roadmap](https://github.com/MatthewK84/MJKPhysics/issues/1); pages for
-> models that don't exist yet are listed with the issue that will add them.
+> The [validation report](validation/full-report.md) says how each part was checked and what is not covered. Words
+> that are new to you are in the [glossary](glossary.md).
 
 ## How the book is organized
 

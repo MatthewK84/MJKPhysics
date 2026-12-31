@@ -5,18 +5,25 @@
 //! - `equations`: checks equation IDs in `docs/src` and their citations in code.
 //! - `standards`: the Power of Ten checks clippy cannot express (recursion, loop bounds,
 //!   macros, pointers, assertion density).
+//! - `links`: checks that the documents' links lead somewhere and that every public model has a page.
 //! - `bench`: how fast the engine runs on this machine, natively and in WebAssembly.
 
 mod bench;
 mod equations;
 mod files;
 mod layering;
+mod links;
 mod metadata;
+mod models;
 mod standards;
 
+use std::collections::BTreeMap;
+use std::path::Path;
 use std::process::ExitCode;
+use std::{fs, io};
 
-const USAGE: &str = "usage: cargo xtask <layering | equations | standards | bench [--book]>";
+const USAGE: &str =
+    "usage: cargo xtask <layering | equations | links | standards | bench [--book]>";
 
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
@@ -24,6 +31,7 @@ fn main() -> ExitCode {
     match words.as_slice() {
         ["layering"] => run_layering(),
         ["equations"] => run_equations(),
+        ["links"] => run_links(),
         ["standards"] => run_standards(),
         ["bench"] => run_bench(false),
         ["bench", "--book"] => run_bench(true),
@@ -94,6 +102,54 @@ fn run_equations() -> ExitCode {
     }
     for problem in &problems {
         eprintln!("equation problem: {problem}");
+    }
+    ExitCode::FAILURE
+}
+
+/// Files outside the book's pages that the link check reads too.
+const DOCUMENTS: &[&str] = &["README.md", "CONTRIBUTING.md", links::SETTINGS];
+
+/// Every page of the book and the other documents, by path.
+fn documents(root: &Path) -> io::Result<BTreeMap<String, String>> {
+    let mut pages: BTreeMap<String, String> = files::read_tree(root, "docs/src", "md")?
+        .into_iter()
+        .collect();
+    for name in DOCUMENTS {
+        let text = fs::read_to_string(root.join(name))?;
+        pages.insert((*name).to_owned(), text);
+    }
+    Ok(pages)
+}
+
+/// Every problem with the documents' links and with models that no page names.
+fn link_problems(root: &Path, pages: &BTreeMap<String, String>) -> io::Result<Vec<String>> {
+    let mut problems = links::check(pages, |path| root.join(path).exists());
+    for name in models::CRATES {
+        let source = fs::read_to_string(root.join("crates").join(name).join("src/lib.rs"))?;
+        let library = name.replace('-', "_");
+        let missing = models::undocumented(pages, &library, &source);
+        problems.extend(missing.map_err(io::Error::other)?);
+    }
+    Ok(problems)
+}
+
+fn run_links() -> ExitCode {
+    let root = files::repo_root();
+    let checked = documents(&root)
+        .and_then(|pages| link_problems(&root, &pages).map(|problems| (pages.len(), problems)));
+    let (count, problems) = match checked {
+        Ok(checked) => checked,
+        Err(error) => {
+            eprintln!("error: reading the documents: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    if problems.is_empty() {
+        println!("links ok: {count} files checked");
+        return ExitCode::SUCCESS;
+    }
+    for problem in &problems {
+        eprintln!("link problem: {problem}");
     }
     ExitCode::FAILURE
 }

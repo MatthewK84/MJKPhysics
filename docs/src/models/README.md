@@ -4,8 +4,8 @@ Each physical model gets one page that follows the [model page template](../temp
 equations with IDs, assumptions, validity range, parameters, implementation notes, validation and
 references.
 
-Equation IDs use a prefix unique to their page. The registry below reserves prefixes for the
-planned pages so IDs never collide.
+Equation IDs use a prefix unique to their page. The registry below keeps
+them apart. `cargo xtask links` fails if a public module of the crates with the models is on no page.
 
 | Model | Equation prefix | Issue |
 |---|---|---|

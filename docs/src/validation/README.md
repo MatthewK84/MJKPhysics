@@ -144,8 +144,8 @@ free fall, drag and precession, as a fourth-order method should.
   uses; the convergence rows cover the other methods.
 - **The flip check compares the period, not the trajectory.** Comparing $`\boldsymbol\omega(t)`$
   with the Jacobi elliptic functions sn, cn and dn throughout would be stronger.
-- **No coupling between translation and rotation.** Each check exercises one; the models that
-  couple them, rotors and aerodynamics, arrive in M2 and M4 with their own validation.
+- **No coupling between translation and rotation.** Each check exercises one; the
+  reports on whole vehicles cover the models that couple them.
 - **No contact.** Bounce height and sliding on an incline are in the [contact report](contact-report.md).
 
 ## Verified so far
