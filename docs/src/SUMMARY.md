@@ -20,6 +20,7 @@
 - [Flying with ArduPilot](ardupilot.md)
 - [Flying with PX4](px4.md)
 - [Speed](performance.md)
+- [Versions](versions.md)
 - [Browser bindings](bindings.md)
 - [Viewer](viewer.md)
   - [Daylight](daylight.md)

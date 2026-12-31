@@ -45,7 +45,17 @@ fixed-wing aircraft.
 
 **In the browser, now:** open the [live demo](https://matthewk84.github.io/MJKPhysics/demo/). Choose a flight at the top. Press **Take control** to fly a multirotor by hand.
 
-**On your computer:** you need [git](https://git-scm.com) and [Rust](https://rustup.rs), which fetches the right version by itself.
+**Without building anything:** download the program for your system from the
+[latest release](https://github.com/MatthewK84/MJKPhysics/releases), unpack it, and open a terminal in its folder:
+
+```bash
+./mjk run scenarios/x500-hover.toml --log flight.json
+```
+
+On Windows the program is `mjk.exe`. The programs are not signed, so the system warns the first time. On macOS, run
+`xattr -d com.apple.quarantine mjk` once. On Windows, choose **More info**, then **Run anyway**.
+
+**From the source:** you need [git](https://git-scm.com) and [Rust](https://rustup.rs), which fetches the right version by itself.
 
 ```bash
 git clone https://github.com/MatthewK84/MJKPhysics.git && cd MJKPhysics
@@ -55,15 +65,16 @@ git clone https://github.com/MatthewK84/MJKPhysics.git && cd MJKPhysics
 cargo run -p mjk-cli --release -- run scenarios/x500-hover.toml --log flight.json
 ```
 
-The first run compiles the engine. The Holybro X500 V2 then hovers through a push and a knock, and the program prints whether it
+The first run compiles the engine. Either way, the Holybro X500 V2 hovers through a push and a knock, and the program prints whether it
 did what the scenario asks. To watch that very flight, open the [demo](https://matthewk84.github.io/MJKPhysics/demo/), choose **Film**, then **Open flight…**, and pick `flight.json`.
 
 **Next:** [more to run](#more-to-run), [your own scenario](https://matthewk84.github.io/MJKPhysics/scenarios.html), or
 [your own aircraft](https://matthewk84.github.io/MJKPhysics/adding-an-airframe.html).
 
 > [!NOTE]
-> **Status: alpha.** The physics planned for version 0.1.0 is built and [validated](https://matthewk84.github.io/MJKPhysics/validation/full-report.html).
-> File formats and interfaces may still change, and nothing is on crates.io or npm. One gap in the physics is known: at speed, the
+> **Status: alpha, version 0.1.0.** The physics planned for it is built and [validated](https://matthewk84.github.io/MJKPhysics/validation/full-report.html).
+> File formats and interfaces may change in the next minor version ([what a version promises](https://matthewk84.github.io/MJKPhysics/versions.html),
+> [changelog](CHANGELOG.md)), and nothing is on crates.io or npm. One gap in the physics is known: at speed, the
 > propeller that was checked loses its thrust sooner than it did in the wind tunnel
 > ([#102](https://github.com/MatthewK84/MJKPhysics/issues/102)).
 
@@ -275,8 +286,8 @@ The viewer aims for the look of a modern game engine while staying honest to the
 
 ## Roadmap
 
-The nine milestones below end in version 0.1.0, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1). Two pieces
-of work are left: the release itself ([#85](https://github.com/MatthewK84/MJKPhysics/issues/85)) and the propeller's thrust at speed
+The nine milestones below end in version 0.1.0, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1). One piece
+of work is left: the propeller's thrust at speed
 ([#102](https://github.com/MatthewK84/MJKPhysics/issues/102)).
 
 | Milestone | Delivers | Issues in total |
@@ -367,7 +378,7 @@ crates/
 airframes/       airframe files, one per aircraft
 autopilots/      missions that ArduPilot and PX4 fly, and how to start them
 scenarios/       example scenario files: hover, square, figure-eight, fixed-wing routes
-xtask/           repository automation (`cargo xtask layering | equations | links | standards | bench`)
+xtask/           repository automation (`cargo xtask layering | equations | links | standards | bench | release`)
 tools/analysis/  example notebook that reads an exported flight
 docs/            the engineering book (mdBook)
 viewer/          browser viewer (TypeScript), and the lint policy shared by all scripts

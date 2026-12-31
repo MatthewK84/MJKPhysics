@@ -6,6 +6,8 @@
 //! - `standards`: the Power of Ten checks clippy cannot express (recursion, loop bounds,
 //!   macros, pointers, assertion density).
 //! - `links`: checks that the documents' links lead somewhere and that every public model has a page.
+//! - `release`: checks that every file says the same version, and prints its tag; or prints what a release
+//!   needs to come with: its notes from the change log, and the licenses of the crates in the program.
 //! - `bench`: how fast the engine runs on this machine, natively and in WebAssembly.
 
 mod bench;
@@ -15,6 +17,7 @@ mod layering;
 mod links;
 mod metadata;
 mod models;
+mod release;
 mod standards;
 
 use std::collections::BTreeMap;
@@ -22,8 +25,9 @@ use std::path::Path;
 use std::process::ExitCode;
 use std::{fs, io};
 
-const USAGE: &str =
-    "usage: cargo xtask <layering | equations | links | standards | bench [--book]>";
+use release::Versioned;
+
+const USAGE: &str = "usage: cargo xtask <layering | equations | links | standards | bench [--book] | release <check | notes | licenses>>";
 
 fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().skip(1).collect();
@@ -35,6 +39,9 @@ fn main() -> ExitCode {
         ["standards"] => run_standards(),
         ["bench"] => run_bench(false),
         ["bench", "--book"] => run_bench(true),
+        ["release", "check"] => print_or_fail(release_tag()),
+        ["release", "notes"] => print_or_fail(release_notes()),
+        ["release", "licenses"] => print_or_fail(release::licenses()),
         ["--help" | "-h"] => {
             println!("{USAGE}");
             ExitCode::SUCCESS
@@ -44,6 +51,37 @@ fn main() -> ExitCode {
             ExitCode::from(2)
         }
     }
+}
+
+fn print_or_fail(text: Result<String, String>) -> ExitCode {
+    match text {
+        Ok(text) => {
+            println!("{text}");
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            eprintln!("error: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// The tag of the version that every file agrees on.
+fn release_tag() -> Result<String, String> {
+    let files = Versioned::read(&files::repo_root()).map_err(|error| error.to_string())?;
+    let problems = files.problems()?;
+    if problems.is_empty() {
+        return Ok(format!("v{}", files.version()?));
+    }
+    Err(problems.join("\nerror: "))
+}
+
+fn release_notes() -> Result<String, String> {
+    let files = Versioned::read(&files::repo_root()).map_err(|error| error.to_string())?;
+    let version = files.version()?;
+    files
+        .notes(&version)
+        .ok_or_else(|| format!("CHANGELOG.md has nothing about {version}"))
 }
 
 fn run_layering() -> ExitCode {
