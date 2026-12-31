@@ -1,9 +1,9 @@
-//! Polars of the Eppler E63 from XFOIL 6.99 (Drela, 1989), the stand-in section for the APC
+//! Polars of the Eppler E63 from XFOIL 6.99 (Drela, 1989), the section of the APC
 //! Slow Flyer 10×4.7 ([#21](https://github.com/MatthewK84/MJKPhysics/issues/21)).
 //!
-//! APC does not publish the Slow Flyer's section; Kutty and Rajendran (2017) describe it as the
-//! low-Reynolds-number E63 with a Clark-Y near the tip. The E63 was chosen for every station
-//! before any comparison with measurements. Coordinates: the UIUC Airfoil Coordinates Database,
+//! APC's geometry file for the propeller names the E63 out to 98 % of the radius, blending from there
+//! to an NACA 4412 at the very tip. The E63 was chosen for every station before any comparison with
+//! measurements. Coordinates: the UIUC Airfoil Coordinates Database,
 //! `e63.dat`. XFOIL settings: 160 panels (`PANE`), Ncrit 9, Mach 0, 300 iterations; continuous
 //! sweeps in 0.25° steps from several starting angles, run by `xfoil/sweep.sh`. Every converged
 //! point is in `xfoil/e63_polars.txt`, with the sweep that converged it; where two sweeps
