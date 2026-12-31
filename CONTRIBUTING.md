@@ -37,7 +37,7 @@ cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D
 ```
 
 ```bash
-cargo test --workspace --locked && cargo xtask layering && cargo xtask equations && cargo xtask links && cargo xtask standards
+cargo test --workspace --locked && cargo xtask layering && cargo xtask equations && cargo xtask links && cargo xtask standards && cargo xtask release check
 ```
 
 After a change to a model, `cargo xtask bench` shows what it does to the engine's speed. The tables are
@@ -119,7 +119,7 @@ fails within a day. Each check is its own job, so each can be required before me
 | `Rust format` | `cargo fmt --all --check` |
 | `Clippy` | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
 | `Tests (Linux)` | `cargo test --workspace --locked`; then the [example analysis](https://matthewk84.github.io/MJKPhysics/export.html#an-example-analysis) of an exported flight, and the tests of the [Python package](https://matthewk84.github.io/MJKPhysics/python.html), both with ruff and mypy |
-| `Crate layering` | `cargo xtask layering` |
+| `Crate layering` | `cargo xtask layering`, and `cargo xtask release check`: one version in every file, with its part of the changelog |
 | `Power of Ten` | `cargo xtask standards`: recursion, loop bounds, macros, conditional compilation, pointers, assertion density; the allocator crate's lint table; the branch protection ruleset against the workflows |
 | `Supply chain` | `cargo deny --locked check` against `deny.toml` |
 | `Spelling` | `typos` with the US locale (`typos.toml`): typos and British spellings, in prose and identifiers |
@@ -138,6 +138,9 @@ keep credentials.
 
 On `main`, `docs.yml` also publishes the book to GitHub Pages; that requires Settings → Pages →
 Source: *GitHub Actions*, and until then the publish job skips with a warning.
+
+`release.yml` makes a draft release when it is started by hand on `main`, and tries its builds on pull requests that change
+it or the changelog. [Making a release](https://matthewk84.github.io/MJKPhysics/versions.html#making-a-release) has the steps.
 
 Scheduled workflows, which only run from the default branch:
 

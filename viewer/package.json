@@ -1,6 +1,6 @@
 {
   "name": "mjk-viewer",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Browser viewer for MJKPhysics: flies a scenario in real time and draws it.",
   "license": "MIT OR Apache-2.0",

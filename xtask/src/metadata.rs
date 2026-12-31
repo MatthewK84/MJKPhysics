@@ -47,19 +47,28 @@ pub fn workspace_packages() -> Result<Vec<Package>, MetadataError> {
 ///
 /// Returns [`MetadataError`] if cargo cannot be run, fails, or prints invalid JSON.
 pub fn workspace_metadata() -> Result<Value, MetadataError> {
+    metadata(&["--no-deps"])
+}
+
+/// Runs `cargo metadata` on this workspace with every crate that it depends on, at the versions of the
+/// lock file.
+///
+/// # Errors
+///
+/// Returns [`MetadataError`] if cargo cannot be run, fails, or prints invalid JSON.
+pub fn resolved_metadata() -> Result<Value, MetadataError> {
+    metadata(&["--locked"])
+}
+
+fn metadata(options: &[&str]) -> Result<Value, MetadataError> {
     let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("Cargo.toml");
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let output = Command::new(cargo)
-        .args([
-            "metadata",
-            "--format-version",
-            "1",
-            "--no-deps",
-            "--manifest-path",
-        ])
+        .args(["metadata", "--format-version", "1", "--manifest-path"])
         .arg(manifest)
+        .args(options)
         .output()
         .map_err(MetadataError::Spawn)?;
     if !output.status.success() {

@@ -1,0 +1,161 @@
+# Makes a draft release (#85): checks the versions, runs every validation study again, and builds the program
+# `mjk` for Linux, macOS and Windows. Only a person publishes it, and only that makes the tag.
+name: Release
+
+on:
+  workflow_dispatch:
+  # A change to how releases are made builds them, and makes no draft.
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "CHANGELOG.md"
+      - "xtask/src/release.rs"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  RUSTFLAGS: -D warnings
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  check:
+    name: Versions, notes and licenses
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: The tag is the crates' version, and it is not taken
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(cargo xtask release check)"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
+            echo "::error::$tag is released already: raise the version first"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Gather the notes and the licenses
+        run: |
+          mkdir papers
+          cargo xtask release notes > papers/notes.md
+          cargo xtask release licenses > papers/THIRD-PARTY-LICENSES.txt
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: papers
+          path: papers
+          if-no-files-found: error
+          retention-days: 7
+
+  validate:
+    name: Every validation study
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: Every study passes, and its table is the book's (#81)
+        run: |
+          pages="$RUNNER_TEMP/validation"
+          cargo run -p mjk-cli --release --locked -- validate all --out "$pages"
+          for page in "$pages"/*.md; do
+            diff -u "docs/src/validation/$(basename "$page")" "$page"
+          done
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: check
+    strategy:
+      matrix:
+        include:
+          # Linked with musl, so it runs on any Linux of this kind.
+          - { name: linux-x86_64, os: ubuntu-24.04, target: x86_64-unknown-linux-musl }
+          - { name: macos-arm64, os: macos-latest, target: aarch64-apple-darwin }
+          - { name: macos-x86_64, os: macos-latest, target: x86_64-apple-darwin }
+          - { name: windows-x86_64, os: windows-latest, target: x86_64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+      FOLDER: mjk-${{ needs.check.outputs.tag }}-${{ matrix.name }}
+      TARGET: ${{ matrix.target }}
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned toolchain (rust-toolchain.toml)
+        run: rustup toolchain install && rustup target add "$TARGET"
+      - run: cargo build -p mjk-cli --release --locked --target "$TARGET"
+      - name: Gather what goes into the archive
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name papers --dir papers
+          mkdir "$FOLDER"
+          cp "target/$TARGET/release/mjk"* "$FOLDER/"
+          rm -f "$FOLDER"/*.d "$FOLDER"/*.pdb
+          cp -R airframes scenarios terrain README.md CHANGELOG.md LICENSE-APACHE LICENSE-MIT \
+            papers/THIRD-PARTY-LICENSES.txt "$FOLDER/"
+      # The Intel program runs on Apple silicon through Rosetta, where the runner has it.
+      - name: The program flies a scenario and a route from its own folder
+        if: matrix.target != 'x86_64-apple-darwin'
+        run: |
+          cd "$FOLDER"
+          ./mjk --version
+          ./mjk run scenarios/x500-hover.toml
+          ./mjk run scenarios/fixed-wing/x8-foothills.toml
+      - name: Pack it
+        run: |
+          mkdir dist
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z a "dist/$FOLDER.zip" "$FOLDER"
+          else
+            tar -czf "dist/$FOLDER.tar.gz" "$FOLDER"
+          fi
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: program-${{ matrix.name }}
+          path: dist
+          if-no-files-found: error
+          retention-days: 7
+
+  draft:
+    name: Draft release
+    needs: [check, validate, build]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ needs.check.outputs.tag }}
+    steps:
+      - name: Make the draft
+        run: |
+          gh run download "$GITHUB_RUN_ID" --pattern 'program-*' --dir downloads
+          mkdir programs
+          mv downloads/*/* programs/
+          gh run download "$GITHUB_RUN_ID" --name papers --dir papers
+          (cd programs && sha256sum -- * > SHA256SUMS)
+          gh release create "$TAG" programs/* --draft --target "$GITHUB_SHA" \
+            --title "MJKPhysics $TAG" --notes-file papers/notes.md

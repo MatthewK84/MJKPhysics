@@ -217,7 +217,7 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 
 [[package]]
 name = "mjk-aero"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "libm",
  "mjk-alloc-counter",
@@ -229,11 +229,11 @@ dependencies = [
 
 [[package]]
 name = "mjk-alloc-counter"
-version = "0.0.0"
+version = "0.1.0"
 
 [[package]]
 name = "mjk-cli"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "mjk-core",
  "mjk-math",
@@ -247,7 +247,7 @@ dependencies = [
 
 [[package]]
 name = "mjk-contact"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "libm",
  "mjk-dynamics",
@@ -257,7 +257,7 @@ dependencies = [
 
 [[package]]
 name = "mjk-control"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "libm",
  "mjk-alloc-counter",
@@ -267,11 +267,11 @@ dependencies = [
 
 [[package]]
 name = "mjk-core"
-version = "0.0.0"
+version = "0.1.0"
 
 [[package]]
 name = "mjk-dynamics"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "libm",
  "mjk-alloc-counter",
@@ -281,7 +281,7 @@ dependencies = [
 
 [[package]]
 name = "mjk-env"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "libm",
  "mjk-math",
@@ -289,7 +289,7 @@ dependencies = [
 
 [[package]]
 name = "mjk-math"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "libm",
  "mjk-core",
@@ -298,11 +298,11 @@ dependencies = [
 
 [[package]]
 name = "mjk-mcap"
-version = "0.0.0"
+version = "0.1.0"
 
 [[package]]
 name = "mjk-py"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "mjk-control",
  "mjk-core",
@@ -313,7 +313,7 @@ dependencies = [
 
 [[package]]
 name = "mjk-sensors"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "libm",
  "mjk-alloc-counter",
@@ -325,7 +325,7 @@ dependencies = [
 
 [[package]]
 name = "mjk-sim"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "libm",
  "mjk-aero",
@@ -343,7 +343,7 @@ dependencies = [
 
 [[package]]
 name = "mjk-wasm"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "mjk-alloc-counter",
  "mjk-control",
@@ -810,7 +810,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "libm",
  "proc-macro2",
