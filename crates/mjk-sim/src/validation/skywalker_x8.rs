@@ -82,11 +82,16 @@ pub struct Entry {
 }
 
 impl Entry {
+    /// The most the two may differ.
+    #[must_use]
+    pub fn limit(&self) -> f64 {
+        ENTRY_LIMIT + ENTRY_SHARE * self.published.abs()
+    }
+
     /// True if the two agree, or need not.
     #[must_use]
     pub fn passed(&self) -> bool {
-        let most = ENTRY_LIMIT + ENTRY_SHARE * self.published.abs();
-        !self.limited || (self.found - self.published).abs() <= most
+        !self.limited || (self.found - self.published).abs() <= self.limit()
     }
 }
 

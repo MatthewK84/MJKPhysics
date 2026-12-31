@@ -73,6 +73,7 @@
   - [Inertial sensors](models/inertial-sensors.md)
   - [Navigation sensors](models/navigation-sensors.md)
 - [Validation](validation/README.md)
+  - [Validation report](validation/full-report.md)
   - [Crazyflie 2.x](validation/crazyflie.md)
   - [Holybro X500 V2](validation/x500.md)
   - [Multirotor report](validation/multirotor-report.md)

@@ -20,6 +20,7 @@ pub mod motor;
 pub mod multirotor;
 pub mod plot;
 pub mod propeller;
+pub mod report;
 pub mod rotor_drag;
 pub mod rotor_tiers;
 pub mod skywalker_x8;

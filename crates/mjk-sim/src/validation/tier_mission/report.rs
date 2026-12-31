@@ -73,7 +73,8 @@ fn verdict(passed: bool) -> &'static str {
 }
 
 /// Every flight with its name in the tables and the plot, the lagged one last.
-fn named(study: &TierMissionStudy) -> Vec<(String, &TierFlight)> {
+#[must_use]
+pub fn named(study: &TierMissionStudy) -> Vec<(String, &TierFlight)> {
     let tiers = study
         .flights
         .iter()

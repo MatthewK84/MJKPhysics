@@ -11,6 +11,7 @@ reads and writes every file and turns engine errors into messages and exit codes
 | Command | What it does |
 |---|---|
 | `mjk validate [--out <dir>]` | Runs every validation study but `tier-mission`, which takes minutes, and writes each table into `<dir>`, by default `docs/src/validation`, the book's copy. Lists each table with `pass` or `FAIL`. |
+| `mjk validate all [--out <dir>]` | Runs every study, `tier-mission` too, writes each table and `report.md`, the [validation report](validation/full-report.md) over all of them, and exits with code 1 if anything fails. Takes about ten minutes. |
 | `mjk validate <study>` | Prints one study's table: `integrators`, `determinism`, `atmosphere`, `analytic`, `motor`, `battery`, `propeller`, `rotor-drag`, `dynamic-inflow`, `rotor-tiers`, `body-aero`, `flight-control`, `geometric-control`, `wing-routes`, `skywalker-x8`, `aerosonde`, `turbulence`, `inertial-sensors`, `contact` or `tier-mission`. The last flies a mission with blade element rotors and takes about ten minutes. |
 | `mjk validate --suite multirotor` | Prints the [multirotor validation report](validation/multirotor-report.md): whole vehicles checked together, with plots and known gaps. Exits with code 1 if any check fails. |
 | `mjk validate integrators --timing` | Prints the wall-clock time per step of each integration method. These numbers depend on the machine. |

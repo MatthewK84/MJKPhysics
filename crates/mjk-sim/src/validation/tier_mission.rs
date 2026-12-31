@@ -34,7 +34,7 @@ use crate::flight::vehicle::{Flight, FlightError};
 
 mod report;
 
-pub use report::{markdown, svg};
+pub use report::{markdown, named, svg};
 
 /// How far the climb goes, m.
 pub const CLIMB_M: f64 = 3.0;
