@@ -186,3 +186,4 @@ This is one computer and one run. Slower ones have not been measured.
 | A flight that stands still is drawn a few times, and again when something changes | the same file |
 
 CI has no graphics card, so it can't say how fast any level is. That takes [the benchmark](#the-benchmark) on a computer with one.
+How fast the engine computes the flight itself is on the page about [speed](performance.md).

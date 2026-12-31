@@ -812,6 +812,7 @@ dependencies = [
 name = "xtask"
 version = "0.0.0"
 dependencies = [
+ "libm",
  "proc-macro2",
  "rustc-demangle",
  "serde_json",

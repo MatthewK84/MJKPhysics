@@ -35,5 +35,10 @@ harness = false
 name = "vehicle_allocations"
 harness = false
 
+# How fast the engine steps; `cargo xtask bench` runs it natively and in WebAssembly.
+[[bench]]
+name = "engine_speed"
+harness = false
+
 [lints]
 workspace = true
