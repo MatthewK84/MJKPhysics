@@ -5,7 +5,8 @@
 //!
 //! - UIUC's own DA4002 9×6.75 (Deters, Ananda and Selig, 2014), whose section, the SDA1075, is
 //!   published.
-//! - The APC Slow Flyer 10×4.7 (Brandt and Selig, 2011), whose sections are not: the E63 stands in.
+//! - The APC Slow Flyer 10×4.7 (Brandt and Selig, 2011), whose section is the E63 out to 98 % of the
+//!   radius.
 //!
 //! The model is built only from published inputs: the UIUC geometry, and XFOIL polars chosen before
 //! any comparison. Nothing is fitted to the measurements. Air is the standard atmosphere at sea
@@ -318,10 +319,9 @@ pub fn propeller_study() -> Result<PropellerStudy, RotorError> {
 /// True if every static point of the Slow Flyer is within its allowance and its thrust falls with climb
 /// speed at every run.
 ///
-/// The wind-tunnel points and the DA4002 are reported but do not decide the result. XFOIL's sections
-/// lose lift too soon at low Reynolds numbers and at slightly negative angles of attack, so the model
-/// loses thrust too soon at low speeds of rotation and at high advance ratios. That is a known gap,
-/// which the book's propeller page explains
+/// The wind-tunnel points and the DA4002 are reported but do not decide the result. The model loses
+/// thrust too soon at high advance ratios, and for the DA4002 at low speeds of rotation too. That is a
+/// known gap, and the book's propeller page says what is known of its causes
 /// ([#102](https://github.com/MatthewK84/MJKPhysics/issues/102)).
 #[must_use]
 pub fn passed(study: &PropellerStudy) -> bool {
