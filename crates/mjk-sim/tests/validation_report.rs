@@ -249,7 +249,7 @@ fn what_no_number_shows_fails_the_report_too() {
     drag.axial.thrust_n *= 2.0;
     assert!(!rotor_drag::passed(&drag) && !passed(&report::rotor_drag(&drag)));
     let mut thrust = propeller::propeller_study().expect("runs");
-    if let Some(trend) = thrust.climb.first_mut() {
+    if let Some(trend) = thrust.slow_flyer.climb.first_mut() {
         trend.falls = false;
     }
     assert!(!propeller::passed(&thrust) && !passed(&report::propeller(&thrust)));

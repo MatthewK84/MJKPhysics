@@ -3,6 +3,12 @@
 What changed in each version, newest first. What a version number promises is in the book:
 [Versions](https://matthewk84.github.io/MJKPhysics/versions.html).
 
+## Unreleased
+
+- The propeller study compares a second propeller, UIUC's DA4002, whose airfoil is published. It shows that the model's early loss
+  of thrust comes from the airfoil data, not from the solver
+  ([#102](https://github.com/MatthewK84/MJKPhysics/issues/102)).
+
 ## 0.1.0 (2026-12-31)
 
 The first release.

@@ -77,6 +77,10 @@ exclude_re = [
     'propulsion/motor\.rs:.*replace < with <= in DcMotor::acceleration$',
     # The measured static thrust is linear between the published speeds and continuous at each.
     'validation/propeller\.rs:.*replace < with <= in static_thrust$',
+    # Not equivalent, but not code either: the signs of the SDA1075's 122 coordinates and 856 polar values.
+    # `tests/propeller_polars.rs` compares every one of them with the published coordinates and
+    # XFOIL's output.
+    'airfoils/sda1075\.rs:.*delete -$',
     # A polar row's coefficients are continuous at the ends of its table, where Viterna's
     # extension is anchored, so either side of an angle exactly at an end gives the same values.
     'rotor/airfoil\.rs:.*replace > with >= in Row::coefficients$',

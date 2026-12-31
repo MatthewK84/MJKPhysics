@@ -135,30 +135,37 @@ pub fn turbulence(rows: &[GustRow]) -> Vec<Finding> {
     ]
 }
 
-/// The propeller's thrust.
+/// How many of `points` are within the static points' allowance, reported beside the verdict.
+fn within(what: &str, points: &[Comparison]) -> Finding {
+    let count = points.iter().filter(|point| point.passed()).count();
+    Finding::reported(
+        &format!("{what} within the same allowance"),
+        format!("{count} of {}", points.len()),
+    )
+}
+
+/// The propellers' thrust.
 #[must_use]
 pub fn propeller(study: &PropellerStudy) -> Vec<Finding> {
-    let still = study.static_points.iter().map(|point| {
+    let (decides, beside) = (&study.slow_flyer, &study.da4002);
+    let still = decides.static_points.iter().map(|point| {
         let what = format!("ΔC_T at {:.0} rpm", point.rpm);
         let error = point.thrust_error().abs();
         Finding::new(&what, error, point.allowance, |size| format!("{size:.4}"))
     });
-    let falling = study.climb.iter().filter(|trend| trend.falls).count();
-    let runs = study.climb.len();
-    let tunnel = &study.tunnel_points;
-    let within = tunnel.iter().filter(|point| Comparison::passed(point));
+    let falling = decides.climb.iter().filter(|trend| trend.falls).count();
+    let runs = decides.climb.len();
     vec![
-        nearest("Static points", still.collect()),
+        nearest("Slow Flyer, static points", still.collect()),
         Finding::held(
-            "Runs whose thrust falls with climb speed",
+            "Slow Flyer, runs whose thrust falls with climb speed",
             format!("{falling} of {runs}"),
             "all",
             falling == runs,
         ),
-        Finding::reported(
-            "Wind-tunnel points within the same allowance",
-            format!("{} of {}", within.count(), tunnel.len()),
-        ),
+        within("Slow Flyer, wind-tunnel points", &decides.tunnel_points),
+        within("DA4002, static points", &beside.static_points),
+        within("DA4002, wind-tunnel points", &beside.tunnel_points),
     ]
 }
 

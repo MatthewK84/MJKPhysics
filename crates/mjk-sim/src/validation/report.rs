@@ -203,12 +203,13 @@ pub const ENTRIES: [Entry; 21] = [
         study: "propeller",
         title: "Propeller",
         page: "../models/propeller.md#validation",
-        against: "UIUC's measurements of the APC Slow Flyer 10×4.7, with airfoil data chosen before \
-                  the comparison and nothing fitted.",
+        against: "UIUC's measurements of the APC Slow Flyer 10×4.7 and of its own DA4002 9×6.75, with \
+                  airfoil data chosen before the comparison and nothing fitted.",
         limitations: &[
-            "**Known gap.** In the wind tunnel the model loses its thrust sooner than the propeller \
-             did, beyond an advance ratio of about 0.12. The static points and the trend decide this \
-             study, and the wind-tunnel points only show the gap \
+            "**Known gap.** In the wind tunnel the model loses its thrust sooner than the propellers \
+             did: the Slow Flyer beyond an advance ratio of about 0.12, and the DA4002, whose airfoil \
+             is published, beyond about 0.75 and at any below about 3500 rpm. The Slow Flyer's static \
+             points and trend decide this study, and the other points only show the gap \
              ([#102](https://github.com/MatthewK84/MJKPhysics/issues/102)).",
         ],
     },

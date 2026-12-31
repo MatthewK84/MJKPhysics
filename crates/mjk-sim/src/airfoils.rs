@@ -6,6 +6,7 @@
 
 pub mod e63;
 mod naca;
+pub mod sda1075;
 
 use mjk_aero::rotor::PolarRow;
 
