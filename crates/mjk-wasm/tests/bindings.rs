@@ -308,6 +308,31 @@ fn a_pilot_flies_in_each_mode_and_the_log_says_so() {
 }
 
 #[test]
+fn an_autopilot_drives_four_motors_and_the_log_says_so() {
+    let mut sim = Sim::new(SCENARIO, AIRFRAME, None, None, None).expect("starts");
+    sim.drive(&[0.5, 0.25, 0.75, 1.0], &[]).expect("in range");
+    assert_eq!(sim.step(3).expect("finite"), 3);
+    let few = sim.drive(&[0.5; 3], &[]).expect_err("refused");
+    assert_eq!(few.kind, FailureKind::Config);
+    assert_eq!(
+        few.message,
+        "an autopilot drives 4 motors and at most 8 surfaces; found 3 and 0"
+    );
+    let many = sim.drive(&[0.5; 4], &[0.0; 9]).expect_err("refused");
+    assert_eq!(many.kind, FailureKind::Config);
+    let range = sim.drive(&[0.0, 0.0, 2.0, 0.0], &[]).expect_err("refused");
+    assert_eq!(range.kind, FailureKind::Config);
+    sim.drive(&[0.0; 4], &[0.5, -1.0]).expect("in range");
+    let log = sim.run_log().expect("writes");
+    let first = r#""inputs":[{"tick":0,"command":{"autopilot":{"motors":[0.5,0.25,0.75,1.0]}}},"#;
+    let steered = r#""surfaces":[0.5,-1.0,0.0,0.0,0.0,0.0,0.0,0.0]"#;
+    assert!(log.contains(first) && log.contains(steered), "{log:.200}");
+    sim.command("angle", 0.0, 0.0, 0.0, 0.0).expect("in range");
+    let late = sim.drive(&[0.5; 4], &[]).expect_err("refused");
+    assert_eq!(late.kind, FailureKind::Simulation);
+}
+
+#[test]
 fn a_command_that_makes_no_sense_is_a_config_error() {
     let mut sim = Sim::new(SCENARIO, AIRFRAME, None, None, None).expect("starts");
     let mode = sim

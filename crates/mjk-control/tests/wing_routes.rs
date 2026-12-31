@@ -528,6 +528,23 @@ fn the_autopilot_joins_the_guidance_and_the_energy_loops() -> Result<(), Failure
     Ok(())
 }
 
+/// An aircraft that something else flies is on the leg that its own guidance would have it on.
+#[test]
+fn watching_keeps_up_with_the_aircraft() -> Result<(), Failure> {
+    let steps = [point(500.0, 0.0, 100.0), circle(900.0, 100.0, None, true)];
+    let route = Route::plan(at(0.0, 0.0, 100.0), &steps, 20.0, &LIMITS)?;
+    let mut autopilot = Autopilot::new(route.clone(), GUIDE, GAINS);
+    let mut follower = Follower::new(route, GUIDE);
+    for north in [100.0, 499.0, 520.0] {
+        let motion = moving(at(north, 2.0, 100.0), 20.0, 0.0);
+        let _bank_and_target = follower.update(&motion);
+        autopilot.watch(&motion);
+        assert_eq!(autopilot.follower(), &follower);
+    }
+    assert!(follower.index() > 0, "it is past the first leg");
+    Ok(())
+}
+
 // ---------------------------------------------------------------- energy
 
 const GAINS: EnergyGains = EnergyGains {

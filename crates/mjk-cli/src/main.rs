@@ -11,6 +11,8 @@
 //!   the scenario's assertions.
 //! - `mjk batch` flies a scenario many times with its numbers varied, and reports how often its
 //!   assertions hold ([#77](https://github.com/MatthewK84/MJKPhysics/issues/77)).
+//! - `mjk sitl ardupilot` flies a scenario with an autopilot that runs as a program of its own
+//!   ([#74](https://github.com/MatthewK84/MJKPhysics/issues/74)).
 //! - `mjk replay <log>` flies a recorded run again and checks it, to the bit.
 //! - `mjk export <log>` writes a recorded run, with its sensors' readings, as an MCAP file or as CSV
 //!   files for other programs ([#79](https://github.com/MatthewK84/MJKPhysics/issues/79)).
@@ -35,6 +37,7 @@ mod modes;
 mod random;
 mod replay;
 mod run;
+mod sitl;
 mod terrain;
 mod trace;
 mod validate;
@@ -63,11 +66,12 @@ fn execute(command: Command) -> Result<Exit, Failure> {
             println!("mjk {}", env!("CARGO_PKG_VERSION"));
             Ok(Exit::Success)
         }
-        Command::ValidateAll { out } => validate::all(&out),
+        Command::ValidateAll { out, whole } => validate::all(&out, whole),
         Command::Validate(study) => validate::one(study),
         Command::Timing => validate::timing(),
         Command::Run(options) => run::run(&options),
         Command::Batch(options) => batch::run(&options),
+        Command::Sitl(options) => sitl::run(&options),
         Command::Replay { log } => replay::run(&log),
         Command::Export { log, to } => export::run(&log, &to),
         Command::Trace { scenario, out } => trace::run(&scenario, &out),

@@ -10,7 +10,7 @@ use crate::files::STDIO;
 /// What `mjk --help` prints, and what follows a usage error.
 pub const USAGE: &str = "\
 usage: mjk --version | --help
-       mjk validate [--out <dir>]
+       mjk validate [all] [--out <dir>]
        mjk validate (integrators [--timing] | determinism | atmosphere | analytic | motor
                      | battery | propeller | rotor-drag | dynamic-inflow | rotor-tiers
                      | body-aero | flight-control | geometric-control | wing-routes
@@ -20,6 +20,9 @@ usage: mjk --version | --help
        mjk run (reference | <scenario.toml>) [--seed <n>] [--log <file.json>] [--csv <file.csv>]
                [--loading <file.csv>] [--sample <n>]
        mjk batch <scenario.toml> --runs <n> [--seed <n>] [--threads <n>] [--out <dir>]
+       mjk sitl ardupilot <scenario.toml> [--port <n>] [--seed <n>] [--log <file.json>]
+       mjk sitl px4 <scenario.toml> [--mission <file.waypoints>] [--speed <n>] [--port <n>]
+                [--ground-port <n>] [--seed <n>] [--log <file.json>]
        mjk replay <file.json>
        mjk export <file.json> (<file.mcap> | --csv <dir>)
        mjk trace <scenario.toml> <file>
@@ -212,6 +215,59 @@ pub struct BatchOptions {
     pub out: Option<String>,
 }
 
+/// The port that `ArduPilot` talks to if it is not told another.
+const ARDUPILOT_PORT: u16 = 9002;
+
+/// The port on which PX4 looks for a simulator.
+const PX4_PORT: u16 = 4560;
+/// The port on which PX4 hears a ground station.
+const PX4_GROUND_PORT: u16 = 18570;
+
+/// The autopilot of `mjk sitl`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AutopilotKind {
+    /// `ArduPilot`.
+    ArduPilot,
+    /// PX4.
+    Px4(Px4Options),
+}
+
+/// What PX4 is told besides the flight.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Px4Options {
+    /// The file with a mission for it.
+    pub mission: Option<String>,
+    /// The UDP port on which it hears a ground station.
+    pub ground_port: u16,
+    /// The most times faster than time that the flight may go.
+    pub speed: Option<NonZeroU32>,
+}
+
+impl Default for Px4Options {
+    fn default() -> Self {
+        Self {
+            mission: None,
+            ground_port: PX4_GROUND_PORT,
+            speed: None,
+        }
+    }
+}
+
+/// Options of `mjk sitl`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SitlOptions {
+    /// Which autopilot flies.
+    pub autopilot: AutopilotKind,
+    /// The scenario file.
+    pub scenario: String,
+    /// The port to listen on.
+    pub port: u16,
+    /// The master seed, if given: it replaces the scenario's.
+    pub seed: Option<u64>,
+    /// Where to write the run log as JSON.
+    pub log: Option<String>,
+}
+
 /// An airspeed as written on the command line, checked to be a number: comparing the text keeps
 /// commands comparable.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -252,6 +308,8 @@ pub enum Command {
     ValidateAll {
         /// The directory.
         out: String,
+        /// Run the slow ones too, and write the report.
+        whole: bool,
     },
     /// Run one study and print its table.
     Validate(Study),
@@ -261,6 +319,8 @@ pub enum Command {
     Run(RunOptions),
     /// Fly a scenario many times with its numbers varied.
     Batch(BatchOptions),
+    /// Fly a scenario with an autopilot that runs as a program of its own.
+    Sitl(SitlOptions),
     /// Fly a recorded run again and compare.
     Replay {
         /// The run log.
@@ -317,6 +377,7 @@ pub fn parse(words: &[&str]) -> Result<Command, Failure> {
         ["validate", rest @ ..] => validate(rest),
         ["run", rest @ ..] => run(rest).map(Command::Run),
         ["batch", rest @ ..] => batch(rest).map(Command::Batch),
+        ["sitl", rest @ ..] => sitl(rest).map(Command::Sitl),
         ["replay", log] => Ok(Command::Replay {
             log: (*log).to_owned(),
         }),
@@ -384,15 +445,21 @@ fn modes(file: &str, airspeeds: &[&str]) -> Result<Command, Failure> {
     })
 }
 
+/// Every study, or with `whole` the slow ones and the report too, into `out`.
+fn every_study(out: &str, whole: bool) -> Command {
+    Command::ValidateAll {
+        out: out.to_owned(),
+        whole,
+    }
+}
+
 fn validate(words: &[&str]) -> Result<Command, Failure> {
     match words {
-        [] => Ok(Command::ValidateAll {
-            out: DEFAULT_OUT.to_owned(),
-        }),
-        ["--out", dir] => Ok(Command::ValidateAll {
-            out: (*dir).to_owned(),
-        }),
-        ["--out"] => Err(Failure::usage("--out takes a directory")),
+        [] => Ok(every_study(DEFAULT_OUT, false)),
+        ["all"] => Ok(every_study(DEFAULT_OUT, true)),
+        ["--out", dir] => Ok(every_study(dir, false)),
+        ["all", "--out", dir] => Ok(every_study(dir, true)),
+        ["--out"] | ["all", "--out"] => Err(Failure::usage("--out takes a directory")),
         ["--suite", name] => Study::named(name, true)
             .map(Command::Validate)
             .ok_or_else(|| {
@@ -497,6 +564,60 @@ fn batch(words: &[&str]) -> Result<BatchOptions, Failure> {
     }
     options.runs = runs.ok_or_else(takes)?;
     Ok(options)
+}
+
+fn sitl(words: &[&str]) -> Result<SitlOptions, Failure> {
+    let (mut autopilot, port, scenario, rest) = match words {
+        ["ardupilot", scenario, rest @ ..] => {
+            (AutopilotKind::ArduPilot, ARDUPILOT_PORT, scenario, rest)
+        }
+        ["px4", scenario, rest @ ..] => {
+            let own = Px4Options::default();
+            (AutopilotKind::Px4(own), PX4_PORT, scenario, rest)
+        }
+        _ => {
+            let takes = "name the autopilot, `ardupilot` or `px4`, then a scenario file";
+            return Err(Failure::usage(takes));
+        }
+    };
+    let (mut log, mut master, mut own_port) = (None, None, port);
+    for pair in rest.chunks(2) {
+        match (pair, &mut autopilot) {
+            (["--port", value], _) => own_port = numbered_port("--port", value)?,
+            (["--seed", value], _) => master = Some(seed(value)?),
+            (["--log", path], _) => log = Some((*path).to_owned()),
+            (["--mission", path], AutopilotKind::Px4(own)) => {
+                own.mission = Some((*path).to_owned());
+            }
+            (["--ground-port", value], AutopilotKind::Px4(own)) => {
+                own.ground_port = numbered_port("--ground-port", value)?;
+            }
+            (["--speed", value], AutopilotKind::Px4(own)) => {
+                own.speed = Some(whole("--speed", value)?);
+            }
+            _ => {
+                let option = pair.join(" ");
+                let unknown = format!("unknown option to sitl: `{option}`");
+                return Err(Failure::usage(unknown));
+            }
+        }
+    }
+    Ok(SitlOptions {
+        autopilot,
+        scenario: (*scenario).to_owned(),
+        port: own_port,
+        seed: master,
+        log,
+    })
+}
+
+fn numbered_port(option: &str, value: &str) -> Result<u16, Failure> {
+    value.parse().map_err(|_| {
+        Failure::usage(format!(
+            "{option} takes a whole number from 0 to {}; found `{value}`",
+            u16::MAX
+        ))
+    })
 }
 
 /// The whole number from 1 up that `option` was given as `value`.

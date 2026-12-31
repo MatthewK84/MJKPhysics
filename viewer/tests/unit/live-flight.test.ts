@@ -25,8 +25,9 @@ function notebook(): Steered {
       tick += flown;
       return flown;
     },
-    command: ({ roll }): void => {
-      notes.push(`${String(tick)}:${String(roll)}`);
+    command: (given): void => {
+      const said = given.mode === 'autopilot' ? given.motors.join('/') : String(given.roll);
+      notes.push(`${String(tick)}:${said}`);
     },
     state: (): Float64Array => Float64Array.of(tick / 1000),
     telemetry: (): Float64Array => Float64Array.of(-tick),

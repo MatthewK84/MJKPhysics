@@ -11,7 +11,10 @@ use crate::config::{
 use crate::flight::Craft;
 use crate::flight::sensing::Readings;
 use crate::loading::{Carriers, Loading};
-use crate::route::{RouteSession, fly_route};
+use crate::route::{RouteSession, fly_route_recorded};
+use mjk_sensors::gnss::Home;
+
+use crate::autopilot::{Actuators, Input};
 use crate::scenario::{Flown, FlyError, Session, Touchdown, fly_recorded};
 use crate::snapshot::Snapshot;
 use crate::telemetry::Telemetry;
@@ -100,6 +103,15 @@ impl Flyable {
         }
     }
 
+    /// Where on the earth it is, if its sensors run.
+    #[must_use]
+    pub const fn home(&self) -> Option<Home> {
+        match self {
+            Self::Scenario(scenario) => scenario.sensors,
+            Self::Route(route) => route.sensors,
+        }
+    }
+
     /// Its master seed.
     #[must_use]
     pub const fn seed(&self) -> u64 {
@@ -129,21 +141,20 @@ impl Flyable {
         }
     }
 
-    /// Flies it with `airframe` from start to end, or a scenario for `ticks` with a pilot's
-    /// `commands`, which a route has none of.
+    /// Flies it with `craft` for `ticks` or to its end, with the `inputs` of a pilot or an autopilot.
     ///
     /// # Errors
     ///
-    /// As [`fly_route`] and [`fly_recorded`].
+    /// As [`fly_route_recorded`] and [`fly_recorded`].
     pub fn fly<'a>(
         &self,
         craft: impl Into<Craft<'a>>,
-        commands: &InputLog<PilotCommand>,
+        inputs: &InputLog<Input>,
         ticks: u64,
     ) -> Result<Flown, FlyError> {
         match self {
-            Self::Scenario(scenario) => fly_recorded(scenario, craft, commands, ticks),
-            Self::Route(route) => fly_route(route, craft),
+            Self::Scenario(scenario) => fly_recorded(scenario, craft, inputs, ticks),
+            Self::Route(route) => fly_route_recorded(route, craft, inputs, ticks),
         }
     }
 }
@@ -191,18 +202,36 @@ impl AnySession {
     ///
     /// As [`Session::command`], and [`FlyError::Unpiloted`] for a route.
     pub fn command(&mut self, command: PilotCommand) -> Result<(), FlyError> {
+        self.give(Input::Pilot(command))
+    }
+
+    /// Has the motors and control surfaces do what an autopilot outside the engine says.
+    ///
+    /// # Errors
+    ///
+    /// As [`Session::drive`] and [`RouteSession::drive`].
+    pub fn drive(&mut self, outputs: &Actuators) -> Result<(), FlyError> {
+        self.give(Input::Autopilot(*outputs))
+    }
+
+    /// Gives the flight `input`.
+    ///
+    /// # Errors
+    ///
+    /// As [`Session::give`] and [`RouteSession::give`].
+    pub fn give(&mut self, input: Input) -> Result<(), FlyError> {
         match self {
-            Self::Scenario(session) => session.command(command),
-            Self::Route(_) => Err(FlyError::Unpiloted),
+            Self::Scenario(session) => session.give(input),
+            Self::Route(session) => session.give(input),
         }
     }
 
-    /// The pilot's commands so far; none for a route.
+    /// What a pilot or an autopilot has given the flight so far.
     #[must_use]
-    pub fn commands(&self) -> Option<&InputLog<PilotCommand>> {
+    pub fn inputs(&self) -> &InputLog<Input> {
         match self {
-            Self::Scenario(session) => Some(session.commands()),
-            Self::Route(_) => None,
+            Self::Scenario(session) => session.inputs(),
+            Self::Route(session) => session.inputs(),
         }
     }
 

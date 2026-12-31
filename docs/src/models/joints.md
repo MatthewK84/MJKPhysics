@@ -135,7 +135,7 @@ its height. The box is solid. With its sides $`a`$ forward, $`b`$ right and $`c`
 
 A scene has room for 32 joints.
 
-## Limits
+## Validity range
 
 - **A slung load feels no air:** neither its own drag, nor the wind, nor the rotors' wash.
 - **Long chains with a heavy end** converge slowly: with eight links and a weight 20 times theirs, the joints open by up
@@ -143,6 +143,12 @@ A scene has room for 32 joints.
 - **A snatch takes one step,** so its force depends on the step: only its impulse means anything.
 - **A hinge that turns by more than half a turn in a step,** or whose limits are farther apart than one turn, cannot be
   described.
+
+## Implementation notes
+
+- A joint acts twice a step, as the RATTLE method does: so that the ends are together where the step ends, and so that they
+  do not move apart there. No drift is left to correct, so there is no gain to tune.
+- A contact world holds up to 32 joints.
 
 ## Validation
 

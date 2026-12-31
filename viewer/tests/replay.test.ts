@@ -56,6 +56,39 @@ void test('a flight flown by hand ends as it did, from the part of its log that 
   assert.ok(first?.kind === 'state' && first.flownMs === 6007 + 4900);
 });
 
+void test('a flight that an autopilot flew ends as it did, and a pilot can take it over', () => {
+  const { scenario, airframe } = example('x500-hover.toml');
+  const flight = engine.start(scenario, airframe);
+  for (let index = 0; index < 500; index += 1) {
+    const lift = 0.55 + 0.02 * Math.sin(index / 9);
+    flight.command({ mode: 'autopilot', motors: [lift, lift, lift + 0.001, lift], surfaces: [] });
+    flight.step(2);
+  }
+  const [log, hash] = [readRunLog(flight.runLog()), flight.stateHash()];
+  assert.equal(log.commands.length, 500);
+  flight.command({ mode: 'position', roll: 0, pitch: 0, yaw: 0, throttle: 0 });
+  assert.equal(flight.step(2000), 2000);
+  assert.throws(() => {
+    flight.command({ mode: 'autopilot', motors: [0.5, 0.5, 0.5, 0.5], surfaces: [] });
+  }, /a pilot flies/);
+  flight.dispose();
+  assert.deepEqual(flown(log).at(-1), { kind: 'ended', fingerprint: hash });
+});
+
+void test('a route that an autopilot steered ends as it did', () => {
+  const { scenario, airframe } = example('fixed-wing/x8-rectangle.toml');
+  const flight = engine.start(scenario, airframe);
+  for (let index = 0; index < 100; index += 1) {
+    const surfaces = [0.1 * Math.sin(index / 9), -0.1];
+    flight.command({ mode: 'autopilot', motors: [0.6, 0, 0, 0], surfaces });
+    flight.step(5);
+  }
+  const [log, hash] = [readRunLog(flight.runLog()), flight.stateHash()];
+  flight.dispose();
+  assert.equal(log.commands.length, 100);
+  assert.deepEqual(flown(log).at(-1), { kind: 'ended', fingerprint: hash });
+});
+
 /** The log that `mjk run` writes of the example `name` with `options`. */
 function ran(name: string, options: readonly string[]): RecordedFlight {
   const folder = mkdtempSync(path.join(tmpdir(), 'mjk-replay-'));

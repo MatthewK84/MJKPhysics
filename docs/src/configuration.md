@@ -533,9 +533,9 @@ warning: example.toml: mass.mass: no source
 with a request to update MJKPhysics. A file older than the oldest supported version is refused
 with a pointer to this section.
 
-Airframes are at version 2, scenarios and routes at version 1. Until v0.1.0
-([#85](https://github.com/MatthewK84/MJKPhysics/issues/85)), the formats may change as they grow,
-and files that no longer fit fail with a clear error.
+Airframes are at version 2, scenarios and routes at version 1. What a release may change is on the page
+about [versions](versions.md): any change that breaks existing files raises the version and adds a note here.
+
 - **Airframe version 2** ([#43](https://github.com/MatthewK84/MJKPhysics/issues/43)) added
   `[fixed_wing]`, `[supply]`, a propeller's `polynomials` and a motor's `back_emf`;
   [#57](https://github.com/MatthewK84/MJKPhysics/issues/57) added `[collision]`,
@@ -545,8 +545,6 @@ and files that no longer fit fail with a clear error.
   To move a file to version 2, change the number.
 - **#18 used that latitude:** it replaced the first slice's bare SI fields, such as `mass_kg`,
   with parameter tables carrying units and sources.
-- **From v0.1.0 on,** any change that breaks existing files bumps the version and adds a migration
-  note here.
 
 ## References
 

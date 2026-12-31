@@ -264,10 +264,10 @@ fn a_route_takes_no_pilot_and_a_scenario_does() -> Result<(), Failure> {
         FlyError::Unpiloted.to_string(),
         "a route cannot be flown by hand yet"
     );
-    assert!(route.commands().is_none() && route.touchdown().is_none());
+    assert!(route.inputs().events().is_empty() && route.touchdown().is_none());
     let (flyable, mut scenario) = start(&source(HOVER, QUADROTOR))?;
     assert!(scenario.command(hold).is_ok());
-    assert_eq!(scenario.commands().map(|log| log.events().len()), Some(1));
+    assert_eq!(scenario.inputs().events().len(), 1);
     assert_eq!(scenario.step(20).map_err(|error| error.to_string())?, 20);
     assert!(!scenario.finished());
     assert_eq!(scenario.flown().ticks, 20);

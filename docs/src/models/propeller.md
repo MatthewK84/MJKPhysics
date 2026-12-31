@@ -14,8 +14,8 @@ induced velocity, is solved on every annulus, and the annuli are summed.
 
 The model is the axial tier of the rotor ladder. Edgewise flow, flapping and dynamic inflow
 extend it on the [oblique-flow page](rotor-oblique.md)
-([#22](https://github.com/MatthewK84/MJKPhysics/issues/22)); the coefficient-map tiers and
-selection per airframe arrive with [#23](https://github.com/MatthewK84/MJKPhysics/issues/23). The airfoil comes from a polar
+([#22](https://github.com/MatthewK84/MJKPhysics/issues/22)); the simpler tiers and
+the choice between them are on the page about [rotor tiers](rotor-tiers.md). The airfoil comes from a polar
 table: lift and drag against angle of attack and Reynolds number, extended past the table's ends
 by Viterna's flat-plate model so that every angle has a value.
 
@@ -323,37 +323,60 @@ torque agree with the reference within $`10^{-9}`$ relative, with every annulus 
 Other tests take a blade below zero lift, which no bracket can hold, and a polar whose rows miss
 every annulus's Reynolds number, and check that every annulus is counted.
 
-### The APC Slow Flyer 10×4.7 against the UIUC measurements
+### Two propellers against the UIUC measurements
 
-`mjk validate propeller` builds the APC Slow Flyer 10×4.7 from the UIUC Propeller Data Site's
-geometry (Brandt and Selig, 2011) and compares it with the site's static and wind-tunnel data.
-Nothing is fitted to the measurements:
+`mjk validate propeller` builds two propellers from the UIUC Propeller Data Site's geometry and compares
+them with the site's static and wind-tunnel data. Nothing is fitted to the measurements:
 
-- **The airfoil** is the Eppler E63, which Kutty and Rajendran (2017) give for the Slow Flyer
-  together with a Clark-Y near the tip. The E63 was chosen for every station before any
-  comparison. Its polars are XFOIL 6.99 runs at Reynolds numbers from 20 000 to 200 000, Ncrit 9;
-  `crates/mjk-sim/src/airfoils/xfoil/` holds the coordinates, every converged point
-  and the script that produces them.
+- **The DA4002 9×6.75** is UIUC's own design, printed to test how thrust changes with Reynolds number
+  (Deters, Ananda and Selig, 2014). Its airfoil, the SDA1075, is published, and runs along the blade
+  except near the hub. The blade's shape is the one measured on the print, whose twist is up to 1.8°
+  more than designed on the outer half.
+- **The APC Slow Flyer 10×4.7** (Brandt and Selig, 2011) is a real drone propeller, whose airfoils APC
+  does not publish. Kutty and Rajendran (2017) give the Eppler E63 together with a Clark-Y near the
+  tip. The E63 was chosen for every station before any comparison.
+- **The airfoil data** are XFOIL 6.99 runs with Ncrit 9, at Reynolds numbers from 15 000 to 100 000 for
+  the SDA1075 and from 20 000 to 200 000 for the E63. `crates/mjk-sim/src/airfoils/xfoil/` holds the
+  coordinates, every converged point and the script that produces them.
 - **The air** is the standard atmosphere at sea level.
 - **The criterion,** fixed before the comparison: $`|\Delta C_T| \le 0.10\,C_{T,\text{static}}`$,
   with the static $`C_T`$ measured at the same speed, so the allowance does not vanish where the
   measured thrust crosses zero. The relative error is shown where the measured $`C_T`$ is above
   0.02.
 
+The Slow Flyer's static points and climb trend decide the study's result. The other points are reported
+beside them, because the model does not meet the criterion there yet.
+
 {{#include ../validation/propeller.md}}
 
-The static points pass, 1 % to 8 % below the measurements, and at every run's speed thrust falls
-with climb speed. The wind-tunnel points do not meet the criterion beyond an advance ratio of
-about 0.12: the model's thrust falls too fast with advance ratio and reaches zero near
-$`J = 0.50`$, where the measurements reach it near 0.65. This is a known gap, and the
-wind-tunnel points are reported here without deciding the study's result; the first acceptance
-criterion of [#21](https://github.com/MatthewK84/MJKPhysics/issues/21) stays open until it
-closes. A probe with a cambered thin airfoil whose zero-lift angle is −6° follows the measured
-curve, which points at the polars, not the solver: XFOIL's E63 at these Reynolds numbers loses
-its lift at negative angles of attack sooner than the blade does, and the outer, most heavily
-loaded stations work at negative angles at high advance ratio. Better low-Reynolds-number
-polars, measured or from a method that models the laminar separation bubble better, are the
-next step, [#102](https://github.com/MatthewK84/MJKPhysics/issues/102).
+### What the study shows
+
+**The solver is right where the airfoil data are.** At about 4000 rpm and up, and below an advance ratio
+of 0.7, all 38 of the DA4002's wind-tunnel points are within the allowance, by a third of it on
+average. The Slow Flyer's static points pass too, 1 % to 8 % below the measurements.
+
+**XFOIL's airfoils lose lift too soon.** The model falls short in two places, always on the low side:
+
+- **At high advance ratio.** The outer blade then works near and below zero angle of attack, where XFOIL's lift drops
+  much faster than thin-airfoil theory says. The DA4002 stops pulling at $`J \approx 0.83`$ in the model and
+  at 0.89 in the tunnel, at 5064 rpm. The Slow Flyer stops near 0.50 and 0.65.
+- **At low speed.** Below about 3500 rpm the DA4002's blade works at Reynolds numbers under about 45 000. XFOIL's flow
+  separates there and stays separated, and the model gives as little as two thirds of the measured static thrust.
+
+A measured airfoil shows it directly. UIUC tested a Clark-Y at Reynolds numbers of about 60 000, 82 000 and
+99 000 (Selig, Donovan and Fraser, 1989). At −2° the tunnel gave lift coefficients of 0.00, 0.10 and
+0.10. XFOIL, with that model's measured coordinates and the settings used here, gives −0.28, −0.13 and −0.06.
+
+UIUC's own blade element program shows the same gap. With XFOIL data for the same airfoil, its thrust
+at 5000 rpm runs out near $`J = 0.78`$ (Deters, Ananda and Selig, 2014, Figure 33). So the gap is in the
+airfoil data, not in this solver, and a truer blade shape alone would not close it. It needs airfoil
+data measured at these Reynolds numbers, or a better method than XFOIL's:
+[#102](https://github.com/MatthewK84/MJKPhysics/issues/102).
+
+**The climb trend.** Thrust falls with climb speed at every run of the Slow Flyer. For the DA4002 it rises
+by up to 0.5 % between some neighboring steps below $`J = 0.12`$, at 4000 rpm and up. The steep inner
+blade is stalled there, and a stalled section may gain lift as its angle falls, so momentum theory's
+trend does not hold.
 
 *Generated by `mjk validate propeller`. A test fails if this table no longer matches the code,
 and CI requires the WebAssembly build to print the same bytes.*
@@ -361,18 +384,15 @@ and CI requires the WebAssembly build to print the same bytes.*
 ## Limitations
 
 - **One airfoil for the whole blade,** and its polars are two-dimensional XFOIL results at low
-  Reynolds number, where XFOIL is least reliable. With them the model falls short of the
-  measured thrust in the wind tunnel beyond an advance ratio of about 0.12 (see the validation
-  above).
+  Reynolds number, where XFOIL is least reliable. With them the model falls short of the measured
+  thrust at high advance ratio and at low Reynolds number (see the validation above).
 - **Descent is solved annulus by annulus.** In a fast descent each annulus takes the
   windmill-brake root where momentum theory has one; the vortex-ring band is flagged, not
   modeled.
 - **No swirl, no stall delay, no compressibility.**
 - **Axial flow only;** edgewise flow, flapping and dynamic inflow are on the
   [oblique-flow page](rotor-oblique.md).
-- **No vehicle yet.** Propellers are solved on their own; their geometry and polars join the
-  airframe format, and their forces the vehicle, with
-  [#23](https://github.com/MatthewK84/MJKPhysics/issues/23).
+- **No wake beyond the rotor's own.** What one rotor does to the air of the next is not modeled.
 
 ## References
 
@@ -385,9 +405,19 @@ and CI requires the WebAssembly build to print the same bytes.*
   `apcsf_10x4.7_geom.txt`, `apcsf_10x4.7_static_kt0835.txt`, `apcsf_10x4.7_kt0836_4014.txt`,
   `apcsf_10x4.7_kt0837_5018.txt`, `apcsf_10x4.7_rd0840_6020.txt` and
   `apcsf_10x4.7_rd0842_6513.txt`.
+- R. W. Deters, G. K. Ananda, M. S. Selig, "Reynolds number effects on the performance of small-scale
+  propellers," 32nd AIAA Applied Aerodynamics Conference, AIAA 2014-2151, 2014. The DA4002 (Section III),
+  the SDA1075's coordinates (Table 4) and the calculation with XFOIL data (Figures 30 to 36).
+- UIUC Propeller Data Site, volume 2, https://m-selig.ae.illinois.edu/props/volume-2/propDB-volume-2.html:
+  files `da4002_geom.txt`, `da4002_9x6.75_geom.txt`, `da4002_9x6.75_static_1107rd.txt`,
+  `da4002_9x6.75_1100md_2013.txt`, `da4002_9x6.75_1101md_3030.txt`, `da4002_9x6.75_1102rd_4054.txt`,
+  `da4002_9x6.75_1103rd_4049.txt`, `da4002_9x6.75_1104rd_5028.txt` and `da4002_9x6.75_1105rd_5064.txt`.
 - M. Drela, "XFOIL: An analysis and design system for low Reynolds number airfoils," in
   *Low Reynolds Number Aerodynamics*, Lecture Notes in Engineering 54, Springer, 1989.
 - UIUC Airfoil Coordinates Database, `e63.dat`, https://m-selig.ae.illinois.edu/ads/coord_database.html.
+- M. S. Selig, J. F. Donovan, D. B. Fraser, *Airfoils at Low Speeds*, SoarTech 8, H. A. Stokely, 1989.
+  Data files `CLARK-Y.COR`, `CLARK-Y.06`, `CLARK-Y.08` and `CLARK-Y.10`,
+  https://m-selig.ae.illinois.edu/uiuc_lsat.html.
 - A. J. Viterna, D. C. Janetzke, "Theoretical and experimental power from large horizontal-axis
   wind turbines," NASA TM-82944, 1982.
 - H. A. Kutty, P. Rajendran, "3D CFD simulation and experimental validation of small APC Slow

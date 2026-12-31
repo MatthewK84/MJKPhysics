@@ -37,8 +37,11 @@ cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D
 ```
 
 ```bash
-cargo test --workspace --locked && cargo xtask layering && cargo xtask equations && cargo xtask standards
+cargo test --workspace --locked && cargo xtask layering && cargo xtask equations && cargo xtask links && cargo xtask standards && cargo xtask release check
 ```
+
+After a change to a model, `cargo xtask bench` shows what it does to the engine's speed. The tables are
+in the book ([Speed](docs/src/performance.md)); `--book` writes them anew.
 
 Supply chain, coverage and mutation testing need three cargo tools
 (`cargo install --locked cargo-deny cargo-llvm-cov cargo-mutants`) and `rustup component add llvm-tools`:
@@ -116,7 +119,7 @@ fails within a day. Each check is its own job, so each can be required before me
 | `Rust format` | `cargo fmt --all --check` |
 | `Clippy` | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
 | `Tests (Linux)` | `cargo test --workspace --locked`; then the [example analysis](https://matthewk84.github.io/MJKPhysics/export.html#an-example-analysis) of an exported flight, and the tests of the [Python package](https://matthewk84.github.io/MJKPhysics/python.html), both with ruff and mypy |
-| `Crate layering` | `cargo xtask layering` |
+| `Crate layering` | `cargo xtask layering`, and `cargo xtask release check`: one version in every file, with its part of the changelog |
 | `Power of Ten` | `cargo xtask standards`: recursion, loop bounds, macros, conditional compilation, pointers, assertion density; the allocator crate's lint table; the branch protection ruleset against the workflows |
 | `Supply chain` | `cargo deny --locked check` against `deny.toml` |
 | `Spelling` | `typos` with the US locale (`typos.toml`): typos and British spellings, in prose and identifiers |
@@ -126,7 +129,7 @@ fails within a day. Each check is its own job, so each can be required before me
 | `WebAssembly build` | `npm run build:wasm`: the browser's engine, its JavaScript bindings and `wasm-opt`; fails if the committed type definitions are stale, the result is 650 KB gzipped or more, or `npm run test:engine` finds any tick of an example scenario that differs from its native flight; then `npm run build` and `npm run test:browser`: the built page flies a scenario in Chromium to the fingerprint `mjk run` prints, and its light and shadows are measured |
 | `Native and WebAssembly agree` | builds `mjk` natively and for `wasm32-wasip1`, runs both (the WASI build under Node, `viewer/scripts/run-wasi.mjs`), and requires each study's output to match the other and the book's table byte for byte |
 | `Viewer` | `npm audit`; typecheck, lint, format check and unit tests of `viewer/`, the README hero and the book scripts; `npm run lint:ui`; then `npm run pictures`: every example scenario flies without an error, and the viewer looks as in `viewer/tests/pictures/expected/` |
-| `Docs site` | `cargo xtask equations`, type-check of `docs/theme/math.js`, `mdbook build docs`, then the live demo: the viewer is built into the book's `demo/` folder and `npm run test:demo` flies it from there (workflow `docs.yml`) |
+| `Docs site` | `cargo xtask equations`, `cargo xtask links` (links between our own pages and files, and a page for every public model), type-check of `docs/theme/math.js`, `mdbook build docs`, then the live demo: the viewer is built into the book's `demo/` folder and `npm run test:demo` flies it from there (workflow `docs.yml`) |
 
 All Rust jobs build with `RUSTFLAGS=-D warnings` (except mutation testing, where a mutant that only
 adds a warning must still be tested) and `--locked`, and use the toolchain pinned in
@@ -136,9 +139,15 @@ keep credentials.
 On `main`, `docs.yml` also publishes the book to GitHub Pages; that requires Settings → Pages →
 Source: *GitHub Actions*, and until then the publish job skips with a warning.
 
+`release.yml` makes a draft release when it is started by hand on `main`, and tries its builds on pull requests that change
+it or the changelog. [Making a release](https://matthewk84.github.io/MJKPhysics/versions.html#making-a-release) has the steps.
+
 Scheduled workflows, which only run from the default branch:
 
 - `cross-platform.yml` runs the test suite on macOS and Windows every Monday.
+- `autopilots.yml` flies the missions of [ArduPilot](https://matthewk84.github.io/MJKPhysics/ardupilot.html) and [PX4](https://matthewk84.github.io/MJKPhysics/px4.html) every
+  Wednesday, and on pull requests that change them or the link to them. It is not a required check, since it
+  downloads the autopilots from their projects' servers.
 - `deep-analysis.yml` mutates the whole engine every Sunday, in four shards, and runs PractRand
   on eight interleaved random streams of one run to 32 GB. The job fails on any PractRand
   `FAIL`, and also if the test stops before 32 GB. PractRand is built from source in the job,
@@ -160,7 +169,8 @@ Scheduled workflows, which only run from the default branch:
 `cargo xtask standards` fails if the ruleset and the workflows disagree: a required check that no
 pull-request job reports, which would make every pull request wait forever, or a pull-request job
 the ruleset leaves out. It also fails if the file gains a bypass actor or stops being enforced.
-Jobs with their own `if:`, such as the Pages publish, and scheduled workflows are not required.
+Jobs with their own `if:`, such as the Pages publish, scheduled workflows and those that run only if
+certain paths change, such as "Autopilots", are not required.
 
 GitHub does not apply the file by itself; a repository admin imports it (Settings → Rules →
 Rulesets → New ruleset → Import a ruleset). A change to the file is applied the same way.

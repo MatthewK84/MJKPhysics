@@ -30,7 +30,8 @@ The exact allowed edges are the rule table in `xtask/src/layering.rs`. Engine cr
 from `mjk-core` to `mjk-sim`, may use only `libm`, `serde` and `toml` as external dependencies
 outside of tests ([ADR 0001](adr/0001-hand-written-math.md), [ADR 0006](adr/0006-errors-and-configuration.md)). `mjk-wasm` adds `wasm-bindgen`, which writes its
 [browser bindings](bindings.md), and `mjk-py` adds `pyo3` for the [Python package](python.md). `mjk-mcap`, which only `mjk-cli` uses, is a
-[file format](export.md#the-mcap-writer) that knows nothing of the engine. The coding rules every crate follows, and how
+[file format](export.md#the-mcap-writer) that knows nothing of the engine. `mjk-cli` also has the
+links to autopilots that run as programs of their own, [ArduPilot](ardupilot.md) and [PX4](px4.md). The coding rules every crate follows, and how
 CI enforces them, are on the [Engineering standards](engineering-standards.md) page.
 
 ## Rules the engine follows

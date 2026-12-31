@@ -161,6 +161,11 @@ fn unknown_studies_and_options_are_usage_errors() {
             "geometric-control, wing-routes, skywalker-x8, aerosonde, turbulence, inertial-sensors, contact and tier-mission",
         ),
         (&["validate", "--out"][..], "--out takes a directory"),
+        (&["validate", "all", "--out"][..], "--out takes a directory"),
+        (
+            &["validate", "all", "motor"][..],
+            "unknown arguments to validate: `all motor`",
+        ),
         (&["validate", "--suite"][..], "--suite takes a suite"),
         (
             &["validate", "--suite", "motor"][..],

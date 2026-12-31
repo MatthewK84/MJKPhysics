@@ -21,7 +21,7 @@ use self::air::{AIR_LEN, Air, air};
 use self::around::{AROUND_LEN, Around, around};
 use crate::flight::fixed_wing::{FixedWingState, WingFlight};
 use crate::flight::plant::{PlantState, VehiclePlant};
-use crate::flight::vehicle::Flight;
+use crate::flight::vehicle::{Flight, FlightController};
 use crate::log::Channel;
 use crate::scenario::ROTORS;
 use crate::vehicle::VehicleLoads;
@@ -246,14 +246,15 @@ fn speeds(velocity: Vec3<World>, wind: Option<&WindSample>) -> [f64; 2] {
 /// The telemetry of `flight` in state `y`.
 #[must_use]
 pub fn telemetry(flight: &Flight<ROTORS>, y: &PlantState<ROTORS>) -> Telemetry {
-    let controller = flight.controller();
+    // Of an autopilot outside the engine, nobody knows what it asks for.
+    let controller = (!flight.is_driven()).then(|| flight.controller());
     let plant = flight.plant();
     let loads = plant.loads(y);
     let currents = plant.rotor_currents_a(y);
     Readings {
         attitude: angles(y.body.to_state().map(|state| state.q_wb)),
-        attitude_setpoint: angles(controller.attitude_setpoint()),
-        rate_setpoint: coordinates(controller.rate_setpoint()),
+        attitude_setpoint: angles(controller.and_then(FlightController::attitude_setpoint)),
+        rate_setpoint: coordinates(controller.and_then(FlightController::rate_setpoint)),
         thrusts_n: thrusts_n(plant, loads.as_ref()),
         currents_a: currents.map(|current| current.unwrap_or(f64::NAN)),
         speeds: speeds(y.body.velocity, plant.wind()),
@@ -297,7 +298,8 @@ pub fn wing_telemetry(flight: &WingFlight, y: &FixedWingState, started: bool) ->
         [asked.roll_rad, asked.pitch_rad, f64::NAN],
         flight.loops().rate_setpoint().to_array(),
     ];
-    let [attitude_setpoint, rate_setpoint] = if started {
+    // As for a multirotor: of an autopilot outside the engine, nobody knows.
+    let [attitude_setpoint, rate_setpoint] = if started && !flight.is_driven() {
         setpoints
     } else {
         [[f64::NAN; 3]; 2]

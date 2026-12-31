@@ -1,0 +1,21 @@
+# PX4's settings for the Holybro X500 V2 (#75), where they are not those of its Iris for simulators. The
+# numbers are those of ROMFS/px4fmu_common/init.d/airframes/4019_x500_v2 in PX4's repository.
+IMU_GYRO_CUTOFF 30
+MC_ROLLRATE_P 0.14
+MC_PITCHRATE_P 0.14
+MC_ROLLRATE_I 0.3
+MC_PITCHRATE_I 0.3
+MC_ROLLRATE_D 0.004
+MC_PITCHRATE_D 0.004
+CA_ROTOR0_PX 1
+CA_ROTOR0_PY 1
+CA_ROTOR1_PX -1
+CA_ROTOR1_PY -1
+CA_ROTOR2_PX 1
+CA_ROTOR2_PY -1
+CA_ROTOR3_PX -1
+CA_ROTOR3_PY 1
+# The X500 hovers with less.
+MPC_THR_HOVER 0.29
+# Its receiver's fixes are 100 ms old.
+SENS_GPS0_DELAY 100

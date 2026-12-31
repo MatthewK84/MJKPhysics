@@ -14,7 +14,7 @@
   <a href="https://github.com/MatthewK84/MJKPhysics/actions/workflows/ci.yml?query=branch%3Amain"><img alt="CI" src="https://github.com/MatthewK84/MJKPhysics/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="https://matthewk84.github.io/MJKPhysics/"><img alt="Docs" src="https://github.com/MatthewK84/MJKPhysics/actions/workflows/docs.yml/badge.svg?branch=main"></a>
   <a href="https://matthewk84.github.io/MJKPhysics/engineering-standards.html"><img alt="Standards: Power of Ten, mutation-tested" src="https://img.shields.io/badge/standards-Power%20of%20Ten%20%C2%B7%20mutation--tested-b79bff"></a>
-  <a href="https://github.com/MatthewK84/MJKPhysics/issues/1"><img alt="Roadmap: 14 open issues" src="https://img.shields.io/badge/roadmap-14%20open%20issues-5ee1ff"></a>
+  <a href="https://matthewk84.github.io/MJKPhysics/validation/full-report.html"><img alt="Validation: 21 studies pass" src="https://img.shields.io/badge/validation-21%20studies%20pass-5ee1ff"></a>
   <a href="https://matthewk84.github.io/MJKPhysics/demo/"><img alt="Live demo" src="https://img.shields.io/badge/live%20demo-fly%20it-7cf29c"></a>
   <img alt="Status: alpha" src="https://img.shields.io/badge/status-alpha-ffb547">
   <img alt="Rust 1.97" src="https://img.shields.io/badge/rust-1.97-cfe0ff">
@@ -33,40 +33,50 @@ rotor blur and downwash that are computed from the simulated physics rather than
 It targets four small unmanned aircraft with public, well-documented data: two quadrotors and two
 fixed-wing aircraft.
 
-**[Fly it in your browser](https://matthewk84.github.io/MJKPhysics/demo/)**: the engine, compiled to WebAssembly, with nothing
-to install. Pick an aircraft and a scenario, watch the forces, or
-[take over](https://matthewk84.github.io/MJKPhysics/pilot-input.html) with the keyboard, a gamepad or a radio.
+<p align="center">
+  <a href="https://matthewk84.github.io/MJKPhysics/demo/"><img src="assets/readme/flight.webp" width="800"
+     alt="Three clips from the viewer: the Skywalker X8 is thrown into the wind and climbs away; the Holybro X500 V2 carries a box on a rope; the X500 strikes a lamp post, loses propellers and its battery, and falls."></a>
+</p>
+
+*Drawn by the viewer from three of the [example scenarios](scenarios/): [a hand launch](https://matthewk84.github.io/MJKPhysics/demo/?scenario=fixed-wing/x8-hand-launch),
+[a load on a rope](https://matthewk84.github.io/MJKPhysics/demo/?scenario=x500-slung-load) and [a crash](https://matthewk84.github.io/MJKPhysics/demo/?scenario=x500-crash). Follow a link to fly it yourself.*
+
+## Quickstart
+
+**In the browser, now:** open the [live demo](https://matthewk84.github.io/MJKPhysics/demo/). Choose a flight at the top. Press **Take control** to fly a multirotor by hand.
+
+**Without building anything:** download the program for your system from the
+[latest release](https://github.com/MatthewK84/MJKPhysics/releases), unpack it, and open a terminal in its folder:
+
+```bash
+./mjk run scenarios/x500-hover.toml --log flight.json
+```
+
+On Windows the program is `mjk.exe`. The programs are not signed, so the system warns the first time. On macOS, run
+`xattr -d com.apple.quarantine mjk` once. On Windows, choose **More info**, then **Run anyway**.
+
+**From the source:** you need [git](https://git-scm.com) and [Rust](https://rustup.rs), which fetches the right version by itself.
+
+```bash
+git clone https://github.com/MatthewK84/MJKPhysics.git && cd MJKPhysics
+```
+
+```bash
+cargo run -p mjk-cli --release -- run scenarios/x500-hover.toml --log flight.json
+```
+
+The first run compiles the engine. Either way, the Holybro X500 V2 hovers through a push and a knock, and the program prints whether it
+did what the scenario asks. To watch that very flight, open the [demo](https://matthewk84.github.io/MJKPhysics/demo/), choose **Film**, then **Open flight…**, and pick `flight.json`.
+
+**Next:** [more to run](#more-to-run), [your own scenario](https://matthewk84.github.io/MJKPhysics/scenarios.html), or
+[your own aircraft](https://matthewk84.github.io/MJKPhysics/adding-an-airframe.html).
 
 > [!NOTE]
-> **Status: alpha.** The flight physics planned for the first release is built and checked, and the demo
-> flies all of it. File formats and interfaces may still change without notice, and nothing is on crates.io
-> or npm yet. Done so far:
->
-> - [M0 · Foundation](https://github.com/MatthewK84/MJKPhysics/milestone/1) and [M1 · Core dynamics](https://github.com/MatthewK84/MJKPhysics/milestone/2):
->   the [engineering standards](https://matthewk84.github.io/MJKPhysics/engineering-standards.html), frame-typed math, the equations
->   of motion, four integrators, and runs that repeat to the bit.
-> - [M2 · Multirotor](https://github.com/MatthewK84/MJKPhysics/milestone/3): motors, battery, rotors, allocation and two
->   controllers, with the Crazyflie 2.x and the Holybro X500 V2
->   [checked against measurements](https://matthewk84.github.io/MJKPhysics/validation/multirotor-report.html). One gap is open:
->   at speed, the propeller checked loses its thrust sooner than it did in the wind tunnel
->   ([#102](https://github.com/MatthewK84/MJKPhysics/issues/102)).
-> - [M3 · Renderer foundation](https://github.com/MatthewK84/MJKPhysics/milestone/4): the
->   [viewer](https://matthewk84.github.io/MJKPhysics/viewer.html), whose flights CI compares with native ones at every tick.
-> - [M4 · Fixed-wing](https://github.com/MatthewK84/MJKPhysics/milestone/5): the Aerosonde and the Skywalker X8, each
->   [checked against its published data](https://matthewk84.github.io/MJKPhysics/validation/index.html), and an autopilot that
->   [follows a route](https://matthewk84.github.io/MJKPhysics/models/fixed-wing-routes.html).
-> - [M5 · Environment, contact and collision](https://github.com/MatthewK84/MJKPhysics/milestone/6): wind and turbulence, landing
->   gear and slopes, launches, loads on ropes, and crashes that break propellers and shake parts loose, with the
->   [contact solver checked](https://matthewk84.github.io/MJKPhysics/validation/contact-report.html) on textbook scenes.
->
-> - [M6 · Visual fidelity](https://github.com/MatthewK84/MJKPhysics/milestone/7): sky, weather and light from physics,
->   real hills, grass and trees that move in the simulated wind, dust and spray under rotors, a camera with real optics,
->   the rotors' sound, a view of the loads on rotors and wings, and flights exported as video. An Apple
->   M2 Pro [draws 120 pictures a second](https://matthewk84.github.io/MJKPhysics/quality.html#measured) of it at `medium`.
->
-> The banner above is a concept illustration generated from code in [`assets/readme/`](assets/readme/):
-> a true perspective projection whose frames, vectors and rotor spin directions follow the project's
-> conventions. The pictures below are the viewer's own.
+> **Status: alpha, version 0.1.0.** The physics planned for it is built and [validated](https://matthewk84.github.io/MJKPhysics/validation/full-report.html).
+> File formats and interfaces may change in the next minor version ([what a version promises](https://matthewk84.github.io/MJKPhysics/versions.html),
+> [changelog](CHANGELOG.md)), and nothing is on crates.io or npm. One gap in the physics is known: at speed, the
+> two propellers that were checked lose their thrust sooner than they did in the wind tunnel
+> ([#102](https://github.com/MatthewK84/MJKPhysics/issues/102)).
 
 | | |
 |---|---|
@@ -75,20 +85,24 @@ to install. Pick an aircraft and a scenario, watch the forces, or
 | ![The Aerosonde on its way in the evening](assets/readme/aerosonde-evening.png) | ![The X500's rotor disks in the color of their thrust, with the air on its way through them](assets/readme/x500-loads.png) |
 | **Aerosonde** in the [evening light](https://matthewk84.github.io/MJKPhysics/daylight.html) | The [engineering view](https://matthewk84.github.io/MJKPhysics/engineering-view.html): thrust over the disks, and the air through them |
 
+The banner at the top is an illustration, generated from code in [`assets/readme/`](assets/readme/). The film and the pictures are
+the viewer's own.
+
 ## Contents
 
+- [Quickstart](#quickstart)
 - [Documentation](#documentation)
 - [Why this exists](#why-this-exists)
 - [Design principles](#design-principles)
-- [What is modeled](#what-is-modeled)
+- [What is modeled, and how we know it is right](#what-is-modeled-and-how-we-know-it-is-right)
 - [Airframes](#airframes)
 - [Conventions](#conventions)
-- [How correctness is shown](#how-correctness-is-shown)
 - [Architecture](#architecture)
 - [Rendering](#rendering)
 - [Roadmap](#roadmap)
-- [Getting started](#getting-started)
+- [More to run](#more-to-run)
 - [Contributing](#contributing)
+- [Citing](#citing)
 - [References](#references)
 - [Acknowledgments and trademarks](#acknowledgments-and-trademarks)
 - [License](#license)
@@ -97,8 +111,8 @@ to install. Pick an aircraft and a scenario, watch the forces, or
 
 The engineering book is published at **<https://matthewk84.github.io/MJKPhysics/>**, with its
 source in [`docs/`](docs/). It covers conventions and notation, architecture, decision records
-for the major design choices, and, as they land, one page per physical model with its equations,
-assumptions, validity range, sources and validation. Equations have stable IDs, such as
+for the major design choices, and one page per physical model with its equations, assumptions,
+validity range, sources and validation. New words are in its [glossary](https://matthewk84.github.io/MJKPhysics/glossary.html). Equations have stable IDs, such as
 `CONV-9`, that code comments cite and CI checks.
 
 ## Why this exists
@@ -133,7 +147,7 @@ to a source. MJKPhysics sits between the two:
    graph), bounded loops, short functions, no `unsafe`, no panicking shortcuts. The tests are
    tested in turn: every change is mutation-tested, and a surviving mutant fails the build.
 
-## What is modeled
+## What is modeled, and how we know it is right
 
 | Subsystem | Model | Fidelity tiers | Roadmap |
 |---|---|---|---|
@@ -148,6 +162,36 @@ to a source. MJKPhysics sits between the two:
 | Control | Control allocation with priority desaturation; PX4-style cascaded controller; geometric SE(3) controller with differential-flatness feedforward; TECS and L1 guidance for fixed-wing | cascaded PID or geometric | [#25](https://github.com/MatthewK84/MJKPhysics/issues/25)–[#28](https://github.com/MatthewK84/MJKPhysics/issues/28), [#49](https://github.com/MatthewK84/MJKPhysics/issues/49) |
 | Sensors | IMU with Allan-variance noise terms, GNSS, barometer, magnetometer (WMM), rangefinder, pitot | ideal or noisy | [#72](https://github.com/MatthewK84/MJKPhysics/issues/72), [#73](https://github.com/MatthewK84/MJKPhysics/issues/73) |
 | Interoperability | ArduPilot JSON SITL and PX4 MAVLink lockstep bridges, Python bindings, MCAP logs | — | [#74](https://github.com/MatthewK84/MJKPhysics/issues/74)–[#79](https://github.com/MatthewK84/MJKPhysics/issues/79) |
+
+### How we know it is right
+
+The **[validation report](https://matthewk84.github.io/MJKPhysics/validation/full-report.html)** has all 21 studies in one place, each with what it is held
+against, its limits, its results and its known limitations. `mjk validate all` writes it, and CI checks on every pull request
+that it still says the same. The studies are of four kinds:
+
+1. **Analytic solutions:** free fall, projectile with linear drag, torque-free precession, the
+   intermediate-axis (Dzhanibekov) flip, bouncing and sliding contact, pendulum energy.
+2. **Numerical properties:** measured convergence order for every integrator, energy and angular
+   momentum drift, and unit-norm preservation on SO(3).
+3. **Published data and reference implementations:** propeller performance against the UIUC
+   Propeller Data Site, the X500's hover time against Holybro's, the Aerosonde's trim, eigenvalues
+   and answers against a separate program written from the textbook, and the X8's coefficients,
+   steady flight and poles against the NTNU papers.
+4. **Statistical checks:** turbulence power spectra against the Dryden PSD, and IMU noise recovered
+   from Allan deviation plots.
+
+No flight of a real aircraft is compared yet.
+
+The tests are checked too. Engine line coverage must stay at or above 90 %, and mutation testing
+changes the code in small ways and fails CI if any change goes unnoticed by every test; no mutant
+of the engine survives. The
+[Engineering standards](https://matthewk84.github.io/MJKPhysics/engineering-standards.html) page
+explains what that process found.
+
+Every issue shares one definition of done, kept in the tracking issue
+([#1](https://github.com/MatthewK84/MJKPhysics/issues/1)): lint-clean, no `unsafe` in engine crates,
+no heap allocation in the step loop, a docs page with numbered equations, and at least one test
+against an analytic result or published data.
 
 ## Airframes
 
@@ -164,6 +208,15 @@ uncertainty. A docs page is generated from each file, so the provenance of every
 Airframes were chosen for the quality of their public data. Aircraft without published aerodynamic
 or mass-property data are out of scope until such data exists.
 
+| | |
+|---|---|
+| [![The Crazyflie 2.x in the viewer](docs/src/images/airframe-crazyflie.png)](https://matthewk84.github.io/MJKPhysics/demo/?scenario=crazyflie-hover) | [![The Holybro X500 V2 in the viewer](docs/src/images/airframe-x500.png)](https://matthewk84.github.io/MJKPhysics/demo/?scenario=x500-hover) |
+| **Crazyflie 2.x**, 28 g: [fly it](https://matthewk84.github.io/MJKPhysics/demo/?scenario=crazyflie-hover) | **Holybro X500 V2**, 2 kg: [fly it](https://matthewk84.github.io/MJKPhysics/demo/?scenario=x500-hover) |
+| [![The Aerosonde in the viewer](docs/src/images/airframe-aerosonde.png)](https://matthewk84.github.io/MJKPhysics/demo/?scenario=fixed-wing/aerosonde-speeds) | [![The Skywalker X8 in the viewer](docs/src/images/airframe-x8.png)](https://matthewk84.github.io/MJKPhysics/demo/?scenario=fixed-wing/x8-rectangle) |
+| **Aerosonde**, 11 kg: [fly it](https://matthewk84.github.io/MJKPhysics/demo/?scenario=fixed-wing/aerosonde-speeds) | **Skywalker X8**, 3.4 kg: [fly it](https://matthewk84.github.io/MJKPhysics/demo/?scenario=fixed-wing/x8-rectangle) |
+
+Another aircraft needs a file and no code: [Adding an airframe](https://matthewk84.github.io/MJKPhysics/adding-an-airframe.html).
+
 ## Conventions
 
 Convention errors are the most common simulator bug, so they are fixed before any math is written.
@@ -178,32 +231,6 @@ The full specification, with equations, sign tables and the symbol table, is
 - **Multirotor layout:** PX4 quad-X motor numbering and spin directions.
 - **Types enforce frames:** `Vec3<Body>` and `Vec3<World>` are different types, so adding a body
   vector to a world vector is a compile error.
-
-## How correctness is shown
-
-Results are checked at four levels, and the generated validation report shows the tolerance,
-result and known limitations of each check ([#81](https://github.com/MatthewK84/MJKPhysics/issues/81)):
-
-1. **Analytic solutions:** free fall, projectile with linear drag, torque-free precession, the
-   intermediate-axis (Dzhanibekov) flip, bouncing and sliding contact, pendulum energy.
-2. **Numerical properties:** measured convergence order for every integrator, energy and angular
-   momentum drift, and unit-norm preservation on SO(3).
-3. **Published data and reference implementations:** propeller performance against the UIUC
-   Propeller Data Site, Crazyflie thrust maps against the published identification, Aerosonde trim
-   and eigenvalues against BYU's reference code, X8 coefficients against the NTNU papers.
-4. **Statistical checks:** turbulence power spectra against the Dryden PSD, and IMU noise recovered
-   from Allan deviation plots.
-
-The tests are checked too. Engine line coverage must stay at or above 90 %, and mutation testing
-changes the code in small ways and fails CI if any change goes unnoticed by every test; no mutant
-of the engine survives. The
-[Engineering standards](https://matthewk84.github.io/MJKPhysics/engineering-standards.html) page
-explains what that process found.
-
-Every issue shares one definition of done, kept in the tracking issue
-([#1](https://github.com/MatthewK84/MJKPhysics/issues/1)): lint-clean, no `unsafe` in engine crates,
-no heap allocation in the step loop, a docs page with numbered equations, and at least one test
-against an analytic result or published data.
 
 ## Architecture
 
@@ -259,9 +286,9 @@ The viewer aims for the look of a modern game engine while staying honest to the
 
 ## Roadmap
 
-14 issues remain open, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1): the
-13 of milestones M2, M7 and M8, and the roadmap issue itself. Each issue lists its scope, acceptance
-criteria, references and dependencies.
+The nine milestones below end in version 0.1.0, tracked in [#1](https://github.com/MatthewK84/MJKPhysics/issues/1). One piece
+of work is left: the propeller's thrust at speed
+([#102](https://github.com/MatthewK84/MJKPhysics/issues/102)).
 
 | Milestone | Delivers | Issues in total |
 |---|---|---|
@@ -275,29 +302,12 @@ criteria, references and dependencies.
 | [M7 · Sensors, SITL and tooling](https://github.com/MatthewK84/MJKPhysics/milestone/8) | Sensor models, ArduPilot and PX4 SITL, fault injection, Monte Carlo, Python, MCAP logs | 8 |
 | [M8 · Showcase and release](https://github.com/MatthewK84/MJKPhysics/milestone/9) | Validation report, benchmarks, live demo, v0.1.0 | 6 |
 
-The [live demo](https://matthewk84.github.io/MJKPhysics/demo/) has everything up to M6.
+## More to run
 
-## Getting started
+These use the program that the [Quickstart](#quickstart) builds. The book lists
+[all of its commands](https://matthewk84.github.io/MJKPhysics/cli.html).
 
-To fly, open the [live demo](https://matthewk84.github.io/MJKPhysics/demo/). To run the validation studies, fly your own
-scenario files, or record and replay runs, build the command-line tool. You need
-[rustup](https://rustup.rs); the toolchain, components and WebAssembly target are pinned in
-`rust-toolchain.toml`.
-
-```bash
-git clone https://github.com/MatthewK84/MJKPhysics.git && cd MJKPhysics
-```
-
-```bash
-rustup toolchain install
-```
-
-```bash
-cargo build --workspace && cargo test --workspace
-```
-
-Record the reference scenario and replay it, to the bit
-([Command-line tool](https://matthewk84.github.io/MJKPhysics/cli.html)):
+Record the reference scenario and replay it, to the bit:
 
 ```bash
 cargo run -p mjk-cli --release -- run reference --log run.json
@@ -321,13 +331,6 @@ Hover the Crazyflie 2.x through a push and a knock
 cargo run -p mjk-cli --release -- run scenarios/crazyflie-hover.toml
 ```
 
-Do the same with the Holybro X500 V2, on PX4's gains
-([how it compares with Holybro's bench test](https://matthewk84.github.io/MJKPhysics/validation/x500.html)):
-
-```bash
-cargo run -p mjk-cli --release -- run scenarios/x500-hover.toml
-```
-
 Fly the Skywalker X8 around a rectangle and home
 ([how it follows a route](https://matthewk84.github.io/MJKPhysics/models/fixed-wing-routes.html)):
 
@@ -339,10 +342,17 @@ The [viewer](https://matthewk84.github.io/MJKPhysics/viewer.html) draws the same
 elevons moving as simulated: add `?scenario=fixed-wing/x8-rectangle` to its address. With
 `?scenario=fixed-wing/x8-foothills` it flies over real hills in Colorado.
 
-Check crate layering, equation citations and the Power of Ten rules:
+Let [ArduPilot](https://matthewk84.github.io/MJKPhysics/ardupilot.html) or [PX4](https://matthewk84.github.io/MJKPhysics/px4.html) fly the X500
+through a mission, on Linux. Each script downloads the project's own build:
 
 ```bash
-cargo xtask layering && cargo xtask equations && cargo xtask standards
+cargo build -p mjk-cli --release && autopilots/px4/fly.sh x500-mission
+```
+
+Check crate layering, equation citations, links and the Power of Ten rules:
+
+```bash
+cargo xtask layering && cargo xtask equations && cargo xtask links && cargo xtask standards
 ```
 
 [CONTRIBUTING.md](CONTRIBUTING.md) lists the full set of checks CI runs, with the commands.
@@ -366,12 +376,13 @@ crates/
   mjk-py         the Python package `mjkphysics`
   mjk-alloc-counter  counting allocator for the zero-allocation test (test support only)
 airframes/       airframe files, one per aircraft
+autopilots/      missions that ArduPilot and PX4 fly, and how to start them
 scenarios/       example scenario files: hover, square, figure-eight, fixed-wing routes
-xtask/           repository automation (`cargo xtask layering | equations | standards`)
+xtask/           repository automation (`cargo xtask layering | equations | links | standards | bench | release`)
 tools/analysis/  example notebook that reads an exported flight
 docs/            the engineering book (mdBook)
 viewer/          browser viewer (TypeScript), and the lint policy shared by all scripts
-assets/readme/   source and render script for the README illustration
+assets/readme/   the README's illustration, film and pictures, and what makes them
 ```
 
 ## Contributing
@@ -383,6 +394,11 @@ Before starting, read the principles and definition of done in
 [#1](https://github.com/MatthewK84/MJKPhysics/issues/1), and
 [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, the checks to run locally and how CI enforces
 each coding rule.
+
+## Citing
+
+If you use MJKPhysics in your work, cite it as [`CITATION.cff`](CITATION.cff) says. GitHub's **Cite this repository** button gives
+the same in BibTeX.
 
 ## References
 

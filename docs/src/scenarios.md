@@ -530,6 +530,7 @@ motor_delay_s = 0.3
 | `climb_deg` | required | How steeply it leaves, from 0 to 60 degrees above the horizontal |
 | `heading_deg` | optional | The heading in which it leaves, degrees clockwise from north; along the first leg if absent |
 | `motor_delay_s` | optional | How long after the release the motor may start, from 0 to 10 s; at once if absent |
+| `wait_s` | optional | How long the aircraft lies in the launcher before the push, from 0 to 600 s; not at all if absent. An [autopilot](ardupilot.md) takes a while to be ready |
 
 A launched aircraft cannot `return_to_launch`, which would circle at the launcher's height: end with a `loiter`.
 Launch into the wind, as a throw gives less speed than the aircraft needs to fly.

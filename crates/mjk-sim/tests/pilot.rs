@@ -3,6 +3,7 @@
 
 use mjk_control::multirotor::{MAX_ACRO_RATE_RAD_S, PilotCommand, Sticks};
 use mjk_math::Vec3;
+use mjk_sim::autopilot::Input;
 use mjk_sim::config::{Airframe, Scenario, load_airframe, load_scenario};
 use mjk_sim::flight::vehicle::gains_for;
 use mjk_sim::scenario::{FlyError, Session, TICKS_PER_READING, fly, fly_recorded};
@@ -302,12 +303,13 @@ fn a_command_takes_effect_at_the_next_reading_and_the_last_before_it_counts() {
     assert!(flight.command(still).is_ok());
     assert!(flight.command(up).is_ok());
     let recorded: Vec<_> = flight
-        .commands()
+        .inputs()
         .events()
         .iter()
         .map(|event| (event.tick, event.input))
         .collect();
-    assert_eq!(recorded, [(1020, still), (1060, up)]);
+    let wanted = [(1020, Input::Pilot(still)), (1060, Input::Pilot(up))];
+    assert_eq!(recorded, wanted);
     assert_eq!(TICKS_PER_READING, 20);
 }
 
@@ -356,7 +358,7 @@ fn commands_out_of_range_are_refused_and_change_nothing() {
         assert!(matches!(refusal, FlyError::Command(_)), "{refusal}");
         assert_eq!(refusal.to_string(), message);
     }
-    assert!(flight.commands().events().is_empty());
+    assert!(flight.inputs().events().is_empty());
 }
 
 #[test]
@@ -392,7 +394,7 @@ fn a_piloted_flight_ends_at_the_ground_and_a_mission_does_not() {
     assert!((14.0..19.8).contains(&touchdown.speed_m_s), "{touchdown:?}");
     assert_eq!(flight.step(10).ok(), Some(0));
     assert!(flight.command(PilotCommand::Position(RELEASED)).is_ok());
-    assert_eq!(flight.commands().events().len(), 1);
+    assert_eq!(flight.inputs().events().len(), 1);
 }
 
 #[test]
@@ -453,7 +455,7 @@ fn the_recorded_commands_fly_the_same_flight_again() {
     }
     let flown = flight.flown();
     assert_eq!(flown.ticks, 7777);
-    let again = fly_recorded(&whole, &frame, flight.commands(), flown.ticks).expect("flies");
+    let again = fly_recorded(&whole, &frame, flight.inputs(), flown.ticks).expect("flies");
     assert_eq!(again.final_hash, flown.final_hash);
     assert_eq!(again.checkpoints, flown.checkpoints);
     assert_eq!(again.log, flown.log);
@@ -479,13 +481,13 @@ fn there_is_room_for_a_command_at_every_reading_to_the_last() {
     }
     assert!(session.finished());
     let ticks: Vec<u64> = session
-        .commands()
+        .inputs()
         .events()
         .iter()
         .map(|event| event.tick)
         .collect();
     let every: Vec<u64> = (0..=2000).step_by(20).collect();
     assert_eq!(ticks, every);
-    let again = fly_recorded(&scenario, &example, session.commands(), 2000).expect("flies");
+    let again = fly_recorded(&scenario, &example, session.inputs(), 2000).expect("flies");
     assert_eq!(again.final_hash, session.state_hash());
 }

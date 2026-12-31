@@ -280,6 +280,69 @@ fn what_a_launch_refuses() {
     }
 }
 
+#[test]
+fn a_wait_has_limits() {
+    let of = |wait_s: f64| {
+        refused(&format!(
+            "push = {{ hand = {{ impulse_n_s = 30.0, duration_s = 0.3 }} }}\n\
+             climb_deg = 5.0\nwait_s = {wait_s:?}"
+        ))
+    };
+    for bad in [-0.1, 600.1] {
+        assert!(
+            of(bad).is_some_and(|own| own.contains("launch.wait_s")),
+            "{bad}"
+        );
+    }
+    assert_eq!([of(0.0), of(600.0)], [None, None]);
+}
+
+/// The aircraft lies still until then, and flies as it does without the wait.
+#[test]
+fn a_launcher_can_wait() -> Result<(), Failure> {
+    for push in [
+        "push = { hand = { impulse_n_s = 40.0, duration_s = 0.3 } }",
+        "push = { bungee = { force_n = 130.0, end_force_n = 10.0, stroke_m = 6.0 } }",
+    ] {
+        let launch = format!("{push}\nclimb_deg = 15.0\nmotor_delay_s = 0.2");
+        let mut at_once = session(&launch)?;
+        let mut waiting = session(&format!("{launch}\nwait_s = 2.0"))?;
+        let start = waiting.state().body;
+        for _ in 0..20 {
+            waiting.step(100)?;
+            assert_eq!(waiting.state().body, start);
+            assert_eq!(released_s(&waiting), None);
+        }
+        let wait = release(&mut waiting)? - release(&mut at_once)?;
+        assert!((wait - 2.0).abs() < 1e-9, "{push}: {wait}");
+        waiting.step(3000)?;
+        at_once.step(3000)?;
+        let apart = waiting.state().body.position - at_once.state().body.position;
+        // Times are rounded, so that the motor can start a tick later.
+        assert!(apart.norm() < 0.01, "{push}: {apart:?}");
+    }
+    Ok(())
+}
+
+/// Its sensors would feel a push that comes too early, although the launcher holds it.
+#[test]
+fn a_waiting_launcher_does_not_push() -> Result<(), Failure> {
+    let bungee = "push = { bungee = { force_n = 130.0, end_force_n = 10.0, stroke_m = 6.0 } }";
+    let mut flown = session(&format!("{bungee}\nclimb_deg = 15.0\nwait_s = 2.0"))?;
+    let pushes = |found: &RouteSession, time_s: f64| {
+        let launcher = found.flight().launcher();
+        launcher.is_some_and(|own| own.push(time_s, TICK_S).is_some())
+    };
+    let times = [0.0, 1.999, 2.0, 2.5];
+    assert_eq!(
+        times.map(|at| pushes(&flown, at)),
+        [false, false, true, true]
+    );
+    let released = release(&mut flown)?;
+    assert!(!pushes(&flown, released + 1.0), "it has let go");
+    Ok(())
+}
+
 /// A launched aircraft has no height to come home to.
 #[test]
 fn a_launched_route_does_not_return_to_launch() -> Result<(), Failure> {

@@ -55,6 +55,18 @@ export interface PilotCommand {
   readonly throttle: number;
 }
 
+/** What an autopilot outside the engine had the aircraft do, as a run log keeps it (#74). */
+export interface AutopilotOutputs {
+  readonly mode: 'autopilot';
+  /** The command to the ESC of each rotor, from 0 to 1. */
+  readonly motors: readonly number[];
+  /** Where each control surface goes, from −1 to 1; an aircraft without any has none. */
+  readonly surfaces: readonly number[];
+}
+
+/** What a flight can be given. */
+export type FlightInput = PilotCommand | AutopilotOutputs;
+
 /** The most ticks one step takes: the largest unsigned 32-bit integer. */
 const MAX_TICKS = 0xffffffff;
 
@@ -164,11 +176,16 @@ export class Flight {
 
   /**
    * Hands the vehicle to a pilot, whose sticks stay as `command` says until the next call. The
-   * engine reads them every 20 ticks and records what it reads.
+   * engine reads them every 20 ticks and records what it reads. An autopilot's outputs, which only a
+   * recorded flight has, act at once and until the next.
    */
-  command(command: PilotCommand): void {
-    const { mode, roll, pitch, yaw, throttle } = command;
+  command(command: FlightInput): void {
     try {
+      if (command.mode === 'autopilot') {
+        this.#sim.drive(Float64Array.from(command.motors), Float64Array.from(command.surfaces));
+        return;
+      }
+      const { mode, roll, pitch, yaw, throttle } = command;
       this.#sim.command(mode, roll, pitch, yaw, throttle);
     } catch (error) {
       throw converted(error);

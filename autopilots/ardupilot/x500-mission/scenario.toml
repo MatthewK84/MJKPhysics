@@ -1,0 +1,38 @@
+# The Holybro X500 V2 flown by ArduCopter (#74): it starts standing with its motors stopped. The mission is
+# ArduPilot's, in mission.waypoints: up to 10 m, a square of 20 m, and down where it started.
+schema_version = 1
+kind = "scenario"
+name = "ardupilot-x500-mission"
+airframe = "../../../airframes/holybro-x500-v2.toml"
+rotor_model = "coefficients"
+duration_s = 125.0
+start_m = [0.0, 0.0, 0.0]
+cruise_m_s = 1.0
+sensors = true
+mission = []
+
+[home]
+latitude_deg = 47.397742
+longitude_deg = 8.545594
+altitude_m = 488.0
+
+[ground]
+friction = 0.6
+standing = true
+
+# The corners of the square, while it stands there, and where it lands. ArduPilot flies by its own satellite
+# receiver and compass, whose errors the scenario does not know.
+[[assertions]]
+position = { at_m = [20.0, 0.0, -10.23], max_m = 0.6, from_s = 61.0, to_s = 63.0 }
+
+[[assertions]]
+position = { at_m = [20.0, 20.0, -10.23], max_m = 0.6, from_s = 73.5, to_s = 75.5 }
+
+[[assertions]]
+position = { at_m = [0.0, 20.0, -10.23], max_m = 0.8, from_s = 84.0, to_s = 86.0 }
+
+[[assertions]]
+position = { at_m = [0.0, 0.0, -0.23], max_m = 0.6, from_s = 121.0 }
+
+[[assertions]]
+tilt = { max_deg = 25.0 }

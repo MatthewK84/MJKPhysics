@@ -11,11 +11,14 @@ reads and writes every file and turns engine errors into messages and exit codes
 | Command | What it does |
 |---|---|
 | `mjk validate [--out <dir>]` | Runs every validation study but `tier-mission`, which takes minutes, and writes each table into `<dir>`, by default `docs/src/validation`, the book's copy. Lists each table with `pass` or `FAIL`. |
+| `mjk validate all [--out <dir>]` | Runs every study, `tier-mission` too, writes each table and `report.md`, the [validation report](validation/full-report.md) over all of them, and exits with code 1 if anything fails. Takes about ten minutes. |
 | `mjk validate <study>` | Prints one study's table: `integrators`, `determinism`, `atmosphere`, `analytic`, `motor`, `battery`, `propeller`, `rotor-drag`, `dynamic-inflow`, `rotor-tiers`, `body-aero`, `flight-control`, `geometric-control`, `wing-routes`, `skywalker-x8`, `aerosonde`, `turbulence`, `inertial-sensors`, `contact` or `tier-mission`. The last flies a mission with blade element rotors and takes about ten minutes. |
 | `mjk validate --suite multirotor` | Prints the [multirotor validation report](validation/multirotor-report.md): whole vehicles checked together, with plots and known gaps. Exits with code 1 if any check fails. |
 | `mjk validate integrators --timing` | Prints the wall-clock time per step of each integration method. These numbers depend on the machine. |
 | `mjk run (reference \| <scenario.toml>) [--seed <n>] [--log <file.json>] [--csv <file.csv>] [--loading <file.csv>] [--sample <n>]` | Flies the [reference scenario](determinism.md#the-reference-run) for 10 s, or a [scenario or route file](scenarios.md), and prints a summary, each [event](scenarios.md#events), each [crash](models/crash.md) and each assertion's verdict. `--seed` replaces the scenario's seed. Writes the run log as JSON and the state log as CSV, and [where the load is](#the-loading-log) as CSV. `--sample 17` flies run 17 of the scenario's [batch](#batches). |
 | `mjk batch <scenario.toml> --runs <n> [--seed <n>] [--threads <n>] [--out <dir>]` | Flies a scenario or route many times with its numbers varied, and says how often its assertions hold. See [Batches](#batches) |
+| `mjk sitl ardupilot <scenario.toml> [--port <n>] [--seed <n>] [--log <file.json>]` | Waits for [ArduPilot](ardupilot.md), a program of its own, and lets it fly the scenario. Prints the summary and writes the log that `mjk run` does. |
+| `mjk sitl px4 <scenario.toml> [--mission <file.waypoints>] [--speed <n>] [--port <n>] [--ground-port <n>] [--seed <n>] [--log <file.json>]` | The same with [PX4](px4.md), which it can give a mission. `--speed 1` flies at the speed of time, and without it as fast as the computer can. |
 | `mjk replay <file.json>` | Flies a recorded run again, the reference scenario with its recorded inputs or a scenario file from the text its log carries, and checks every sample and fingerprint. |
 | `mjk export <file.json> (<file.mcap> \| --csv <dir>)` | Writes a recorded run, with its rotors, setpoints and sensors, [for other programs](export.md): one MCAP file, which Foxglove opens, or a CSV file for each topic. |
 | `mjk trace <scenario.toml> <file>` | Flies a scenario file and writes its fingerprint and state at every tick, to [compare builds](#traces); a route file too. |
@@ -58,7 +61,7 @@ cargo run -p mjk-cli --release -- validate
 | 2 | The command line is wrong. The usage follows the message. |
 | 3 | An input file is malformed, unsupported or physically implausible: an `EngineError::Config`. The message names the file and the field, for example `run.json: inputs[2].tick`. A scenario whose airframe is not a quadrotor, or a route whose is not a fixed-wing aircraft, exits with this code too. |
 | 4 | The simulation failed: a numerical or convergence error, or a built-in scenario that could not run. |
-| 5 | A file could not be read or written. |
+| 5 | A file could not be read or written, or the autopilot of `mjk sitl` was not heard. |
 
 Every error is one line on standard error, starting `error:`.
 
@@ -83,13 +86,15 @@ A run log is one JSON document holding what it takes to fly the run again and ch
 | `crashes` | Only with [obstacles](scenarios.md#obstacles) or `breakable = true`, and only if anything happened: each blow and each loss in order, with `time_s`, `kind` (`impact`, `strike` or `loss`), `part`, `against`, `impulse_n_s` and `energy_j` ([Crashes](models/crash.md)). A replay does not compare it. |
 
 A command is one of these. The [pilot's](models/flight-control.md#a-pilot-at-the-sticks) come from
-the [browser](bindings.md#flying-by-hand), as `mjk` has no way to fly by hand:
+the [browser](bindings.md#flying-by-hand), as `mjk` has no way to fly by hand, and an autopilot's ([ArduPilot](ardupilot.md), [PX4](px4.md))
+outputs from `mjk sitl`:
 
 | Command | Holds | Given in |
 |---|---|---|
 | `reference` | `rate_rad_s`, `thrust_n` | the reference run |
 | `acro` | `rates_rad_s`, `throttle` | a scenario a pilot flew |
 | `angle`, `altitude`, `position` | `roll`, `pitch`, `yaw`, `throttle` | a scenario a pilot flew |
+| `autopilot` | `motors`, the command to the ESC of each rotor from 0 to 1 | a scenario an autopilot flew: whenever they change, which can be at every tick |
 
 ```json
 {"tick": 8020, "command": {"altitude": {"roll": 0.1, "pitch": -0.2, "yaw": 0.3, "throttle": 0.4}}}
@@ -182,7 +187,8 @@ failed: 49, 114, 160, 180; fly one with `mjk run scenarios/windy-hover.toml --se
      file, not a divergence, unless a sample or fingerprint already differs: a piloted flight that
      differs may also come down at another time.
 2. **Fly it again** from the recorded seed: the reference scenario applying each recorded input
-   on its tick, or a scenario file from its embedded text, applying a pilot's commands on theirs.
+   on its tick, or a scenario file from its embedded text, applying a pilot's commands and an autopilot's
+   outputs on theirs.
 3. **Compare everything:** every sample bit for bit (NaN equals NaN), every checkpoint, and the
    final fingerprint.
 4. **Report the earliest difference.** If a sample and a fingerprint differ at the same tick, the
@@ -231,7 +237,7 @@ The state log is a `ColumnLog` in `mjk_sim::log`.
 
 - **Logs live in memory until the run ends.** The reference run's log is 261 KB, and a
   scenario's about 24 KB per second of flight.
-- **Recorded inputs are commands.** They are the reference run's and a pilot's; a scenario's events
-  are part of its text.
+- **Recorded inputs are commands.** They are the reference run's, a pilot's and an autopilot's; a
+  scenario's events are part of its text.
 - **A log does not record the build that wrote it.** A build with different physics replays it
   and reports a divergence, as it should, but cannot say which build recorded the log.

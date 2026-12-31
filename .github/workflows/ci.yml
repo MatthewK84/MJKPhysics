@@ -14,8 +14,10 @@ on:
 permissions:
   contents: read
 
+# A newer commit cancels the run of an older one only within a pull request. Each commit on main
+# has a group of its own, so merges that land close together do not cancel each other's runs.
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 env:
@@ -90,6 +92,8 @@ jobs:
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo xtask layering
+      - name: Every file says the same version, and the changelog has it (#85)
+        run: cargo xtask release check
 
   standards:
     name: Power of Ten
@@ -346,20 +350,23 @@ jobs:
             fi
           done
           exit "$status"
-      - name: The mission at every rotor tier is identical natively, in WebAssembly and in the book (#108)
+      - name: The mission at every rotor tier and the validation report match the book (#81, #108)
         run: |
-          # Blade element rotors take minutes to fly it, so the two builds fly side by side, and
-          # this is the only place the whole mission is flown.
-          native="$RUNNER_TEMP/tier-mission-native.md"
-          target/release/mjk validate tier-mission > "$native" &
-          flying=$!
+          # Blade element rotors take minutes to fly the mission, so the two builds fly side by
+          # side, and this is the only place all of it is flown. The native build runs the other
+          # studies too and writes the report over all of them.
+          native="$RUNNER_TEMP/validation"
+          target/release/mjk validate all --out "$native" &
+          validating=$!
           node --disable-warning=ExperimentalWarning viewer/scripts/run-wasi.mjs \
             target/wasm32-wasip1/release/mjk.wasm validate tier-mission \
             > "$RUNNER_TEMP/tier-mission-wasm.md"
-          wait "$flying"
-          diff -u "$native" "$RUNNER_TEMP/tier-mission-wasm.md"
-          diff -u docs/src/validation/tier-mission.md "$native"
-          echo "tier-mission: native and WebAssembly output match the book byte for byte"
+          wait "$validating"
+          diff -u "$native/tier-mission.md" "$RUNNER_TEMP/tier-mission-wasm.md"
+          for page in "$native"/*.md; do
+            diff -u "docs/src/validation/$(basename "$page")" "$page"
+          done
+          echo "tier-mission: native and WebAssembly output match; the report matches the book"
       - name: A run log is identical natively and in WebAssembly, and replays across them (#17)
         run: |
           wasm=target/wasm32-wasip1/release/mjk.wasm

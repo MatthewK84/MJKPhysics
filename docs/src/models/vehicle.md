@@ -44,9 +44,8 @@ simplest such model: it holds fixed commands. The flight controller
 3. **Standard gravity** acts at the center of mass.
 4. **The ESCs are lossless** ([Eq. (MOT-10)](motor.md)). A lag-tier motor has no electrical
    model, so it draws no current, and no inertia, so it gives no spin-up reaction.
-5. **No ground.** Contact arrives with
-   [#55](https://github.com/MatthewK84/MJKPhysics/issues/55). Until then a vehicle that reaches
-   the ground keeps falling.
+5. **The ground is not the plant's.** The plant has the rotors' [ground effect](body-aero.md). What the
+   ground pushes back with comes from the [contact solver](contact.md), once a tick.
 6. **The rotors' wakes do not meet.** Each rotor with dynamic inflow has its own three states.
 
 ## Equations
@@ -320,7 +319,6 @@ braking included.
   ([Wind and turbulence](wind.md#validity-range)).
 - **The tilt in wind is checked against theory, not a flight test.** With tier 3's rotors the tilt is
   larger than VEH-10's, as they are pushed back too.
-- **No ground contact** before [#55](https://github.com/MatthewK84/MJKPhysics/issues/55).
 - **Lag-tier motors** give no spin-up reaction.
 
 ## References

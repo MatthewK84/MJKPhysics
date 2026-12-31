@@ -283,6 +283,8 @@ pub struct Flight<const N: usize> {
     mode: Mode,
     /// Flies instead of `mode` once there is one.
     pilot: Option<Pilot>,
+    /// An autopilot's outputs, which fly instead of the controller once there are any.
+    driven: Option<[f64; N]>,
     schedule: Schedule,
     escs: Vec<EscState>,
     commands: [f64; N],
@@ -362,6 +364,7 @@ impl<const N: usize> Flight<N> {
             controller,
             mode,
             pilot: None,
+            driven: None,
             schedule,
             escs,
             commands: [0.0; N],
@@ -450,7 +453,7 @@ impl<const N: usize> Flight<N> {
     }
 
     /// Stops the motors for good once the vehicle has touched the ground for 0.2 s on
-    /// end, counted from `from_s`, when its descent starts. A pilot who has taken over keeps them.
+    /// end, counted from `from_s`, when its descent starts. A pilot or an autopilot who has taken over keeps them.
     pub fn stop_when_landed(&mut self, from_s: f64) {
         self.landing = Some(Landing {
             from_s,
@@ -461,7 +464,8 @@ impl<const N: usize> Flight<N> {
     /// True once the motors have stopped after a landing.
     #[must_use]
     pub fn has_landed(&self) -> bool {
-        self.pilot.is_none() && self.landing.as_ref().is_some_and(Landing::is_over)
+        let is_own = self.pilot.is_none() && self.driven.is_none();
+        is_own && self.landing.as_ref().is_some_and(Landing::is_over)
     }
 
     /// The wind it flies in, if there is any.
@@ -548,6 +552,7 @@ impl<const N: usize> Flight<N> {
         }
         self.mode = mode;
         self.pilot = None;
+        self.driven = None;
         Ok(())
     }
 
@@ -565,7 +570,22 @@ impl<const N: usize> Flight<N> {
             Some(pilot) => pilot.ask(command),
             None => self.pilot = Some(Pilot::new(command)),
         }
+        self.driven = None;
         Ok(())
+    }
+
+    /// Gives the ESCs the commands `motors`, each from 0 to 1, from the next tick on until the next
+    /// ones, instead of what the controller asks for: the outputs of an autopilot outside the engine.
+    pub const fn drive(&mut self, motors: [f64; N]) {
+        self.driven = Some(motors);
+        self.pilot = None;
+        self.position_setpoint = None;
+    }
+
+    /// True while an autopilot outside the engine drives the motors and the controller rests.
+    #[must_use]
+    pub const fn is_driven(&self) -> bool {
+        self.driven.is_some()
     }
 
     /// The pilot, once one flies.
@@ -723,8 +743,13 @@ impl<const N: usize> Model for Flight<N> {
                 let sample = wind.step(clock.time_s(), height_m, state.velocity_m_s);
                 self.plant.set_wind(sample);
             }
-            let bus_v = self.plant.bus(y).voltage_v;
-            self.control(clock.tick(), clock.time_s(), &state, bus_v);
+            if self.driven.is_none() {
+                let bus_v = self.plant.bus(y).voltage_v;
+                self.control(clock.tick(), clock.time_s(), &state, bus_v);
+            }
+        }
+        if let Some(motors) = self.driven {
+            self.commands = motors;
         }
         if self.has_landed() {
             self.commands = [0.0; N];

@@ -229,8 +229,10 @@ fn reasons(checks: &[Check]) -> Vec<(u32, u32, &str)> {
     groups
 }
 
-fn table_line(number: u32, check: &Check) -> String {
-    let (error, tolerance) = match check.measure {
+/// The error and the tolerance of `check`, as the tables write them.
+#[must_use]
+pub fn figures(check: &Check) -> (String, String) {
+    match check.measure {
         Measure::Absolute(unit) | Measure::Vector(unit) => (
             format!("{:.1e} {unit}", check.error),
             format!("{:.0e} {unit}", check.tolerance),
@@ -247,7 +249,11 @@ fn table_line(number: u32, check: &Check) -> String {
             format!("{:.2}", check.error),
             format!("{:.1}", check.tolerance),
         ),
-    };
+    }
+}
+
+fn table_line(number: u32, check: &Check) -> String {
+    let (error, tolerance) = figures(check);
     let result = if check.passed() { "Pass" } else { "Fail" };
     format!(
         "| {number} | {} | {} | {} | {error} | {tolerance} | {result} |\n",

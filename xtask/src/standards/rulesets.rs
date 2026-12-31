@@ -4,7 +4,9 @@
 //! name GitHub Actions jobs. If a job is renamed, the rule waits forever for a check that never
 //! reports; if a job is added, it runs but nothing requires it. This check compares the two: every
 //! job of every workflow that runs on `pull_request`, unless the job has its own `if:` condition,
-//! must be required, and every required check must be such a job.
+//! must be required, and every required check must be such a job. A workflow that runs only if certain
+//! paths change (`paths:`) cannot be required: a pull request that leaves them alone would wait for it
+//! forever.
 //!
 //! Workflows are read with a narrow line parser rather than a YAML library: it accepts the layout
 //! these files use (two-space indents, a `name:` on every job) and reports anything else as a
@@ -40,6 +42,10 @@ type ParsedFile = (String, Result<Workflow, String>);
 #[derive(Debug, Default, PartialEq, Eq)]
 struct Workflow {
     on_pull_request: bool,
+    /// True if it runs only for pull requests that change certain paths.
+    only_for_paths: bool,
+    /// True while the lines read are those of `pull_request`.
+    in_pull_request: bool,
     jobs: Vec<Job>,
 }
 
@@ -87,7 +93,7 @@ fn read_workflows(dir: &Path) -> Result<Vec<ParsedFile>, String> {
 
 /// The names of the jobs that report a check on every pull request.
 fn pull_request_jobs(file: &str, workflow: &Workflow, problems: &mut Vec<String>) -> Vec<String> {
-    if !workflow.on_pull_request {
+    if !workflow.on_pull_request || workflow.only_for_paths {
         return Vec::new();
     }
     let mut names = Vec::new();
@@ -221,7 +227,11 @@ fn top_level(content: &str, workflow: &mut Workflow) -> Section {
 fn read_line(section: Section, indent: usize, content: &str, workflow: &mut Workflow) {
     match (section, indent) {
         (Section::On, 2) => {
-            workflow.on_pull_request |= content.starts_with("pull_request");
+            workflow.in_pull_request = content.starts_with("pull_request");
+            workflow.on_pull_request |= workflow.in_pull_request;
+        }
+        (Section::On, 4) => {
+            workflow.only_for_paths |= workflow.in_pull_request && content.starts_with("paths");
         }
         (Section::Jobs, 2) => {
             let id = content.trim_end_matches(':').trim().to_owned();
@@ -307,6 +317,25 @@ jobs:
         let inline =
             parse_workflow("on: [push, pull_request]\njobs:\n  a:\n    name: A\n").expect("parses");
         assert!(inline.on_pull_request);
+    }
+
+    #[test]
+    fn a_workflow_for_certain_paths_cannot_be_required() {
+        let jobs = "jobs:\n  a:\n    name: A\n";
+        for (triggers, wanted) in [
+            ("on:\n  pull_request:\n    paths:\n      - \"a/**\"\n", 0),
+            ("on:\n  pull_request:\n    branches: [main]\n", 1),
+            (
+                "on:\n  push:\n    paths:\n      - \"a/**\"\n  pull_request:\n",
+                1,
+            ),
+        ] {
+            let workflow = parse_workflow(&format!("{triggers}{jobs}")).expect("parses");
+            let mut problems = Vec::new();
+            let found = pull_request_jobs("w.yml", &workflow, &mut problems);
+            assert_eq!(found.len(), wanted, "{triggers}");
+            assert!(problems.is_empty(), "{problems:?}");
+        }
     }
 
     #[test]

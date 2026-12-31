@@ -42,6 +42,11 @@ impl Autopilot {
         self.follower.errors(motion.position_m)
     }
 
+    /// Keeps up with how far along the route an aircraft in `motion` is that something else flies.
+    pub fn watch(&mut self, motion: &Motion) {
+        let _roll_and_target = self.follower.update(motion);
+    }
+
     /// The attitude and throttle that follow the route after `dt_s`.
     pub fn demand(&mut self, state: &WingState, motion: &Motion, dt_s: f64) -> AttitudeDemand {
         let (roll_rad, wanted) = self.follower.update(motion);

@@ -1,12 +1,12 @@
-/** A pilot's commands with the ticks they were given at, to fly the same flight again. */
-import type { PilotCommand } from '../engine.ts';
+/** A pilot's commands, or an autopilot's outputs, with the ticks they were given at, to fly the same flight again. */
+import type { FlightInput } from '../engine.ts';
 
 export interface TimedCommand {
   readonly tick: number;
-  readonly command: PilotCommand;
+  readonly command: FlightInput;
 }
 
-/** Keeps a pilot's commands. Of several at one tick, the last counts, as it does in the engine. */
+/** Keeps what a flight was given. Of several at one tick, the last counts, as it does in the engine. */
 export class Recorder {
   readonly #commands: TimedCommand[];
 
@@ -21,7 +21,7 @@ export class Recorder {
   }
 
   /** Adds a command, given at `tick`. Those that were given then or later are dropped. */
-  record(tick: number, command: PilotCommand): void {
+  record(tick: number, command: FlightInput): void {
     this.#commands.splice(this.#firstFrom(tick), Infinity, { tick, command });
   }
 
