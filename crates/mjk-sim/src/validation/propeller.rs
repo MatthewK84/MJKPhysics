@@ -1,29 +1,36 @@
-//! The propeller study of [#21](https://github.com/MatthewK84/MJKPhysics/issues/21): blade
-//! element momentum theory beside the UIUC measurements of the APC Slow Flyer 10×4.7
-//! (Brandt and Selig, 2011), static and in four wind-tunnel runs, and the trend of thrust with
-//! climb speed.
+//! The propeller study of [#21](https://github.com/MatthewK84/MJKPhysics/issues/21) and
+//! [#102](https://github.com/MatthewK84/MJKPhysics/issues/102): blade element momentum theory beside
+//! the UIUC measurements of two propellers, static and in the wind tunnel, and the trend of thrust
+//! with climb speed.
 //!
-//! The model is built only from published inputs: the UIUC geometry, and XFOIL polars of the
-//! E63 chosen before any comparison. Nothing is fitted to the measurements. Air is the standard
-//! atmosphere at sea level.
+//! - UIUC's own DA4002 9×6.75 (Deters, Ananda and Selig, 2014), whose section, the SDA1075, is
+//!   published.
+//! - The APC Slow Flyer 10×4.7 (Brandt and Selig, 2011), whose sections are not: the E63 stands in.
+//!
+//! The model is built only from published inputs: the UIUC geometry, and XFOIL polars chosen before
+//! any comparison. Nothing is fitted to the measurements. Air is the standard atmosphere at sea
+//! level.
 //!
 //! The pass criterion, set before the comparison: at each point, the model's `C_T` is within
 //! 0.10 of the static `C_T` measured at the same speed, `|ΔC_T| ≤ 0.10·C_T,static`, so the
 //! allowance does not vanish where the measured thrust crosses zero. The relative error is also
-//! shown wherever the measured `C_T` is above 0.02. The static points and the climb trend decide
-//! the study's result; the wind-tunnel points are reported beside them, a known gap (see
-//! [`passed`]).
+//! shown wherever the measured `C_T` is above 0.02. Every point of the DA4002 decides the study's
+//! result, and so do the Slow Flyer's static points and both climb trends. The Slow Flyer's
+//! wind-tunnel points are reported beside them, a known gap (see [`passed`]).
 
+pub mod da4002;
 pub mod uiuc;
 
 use core::f64::consts::PI;
 
-use mjk_aero::rotor::{Blade, Losses, Performance, Polar, Propeller, RotorError, Station};
+use mjk_aero::rotor::{
+    Blade, Losses, Performance, Polar, PolarRow, Propeller, RotorError, Station,
+};
 use mjk_env::{Air, Atmosphere};
 
-use crate::airfoils::e63;
+use crate::airfoils::{e63, sda1075};
 
-use uiuc::{BLADES, DIAMETER_M, GEOMETRY, RUNS, STATIC};
+use uiuc::{Run, StaticPoint};
 
 /// Annuli the blade is divided into.
 pub const ANNULI: usize = 40;
@@ -37,8 +44,8 @@ pub const RELATIVE_FROM: f64 = 0.02;
 /// Climb speeds per run in the trend check, from rest to the run's largest advance ratio.
 pub const CLIMB_POINTS: u32 = 40;
 
-/// The chord ratio at 0.75 R, which sets the aspect ratio for Viterna's drag, Eq. (BEMT-9).
-const CHORD_RATIO_AT_THREE_QUARTERS: f64 = 0.197;
+/// The radius ratio whose chord sets the aspect ratio for Viterna's drag, Eq. (BEMT-9).
+const THREE_QUARTERS: f64 = 0.75;
 
 /// One comparison with a measurement.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -82,9 +89,44 @@ pub struct ClimbTrend {
     pub falls: bool,
 }
 
-/// The whole study.
+/// One propeller's published data: its shape, and what UIUC measured.
+#[derive(Clone, Copy, Debug)]
+struct Tested {
+    diameter_m: f64,
+    blades: u32,
+    /// Radius ratio, chord ratio and twist in degrees at each station.
+    geometry: &'static [(f64, f64, f64)],
+    static_points: &'static [StaticPoint],
+    runs: &'static [Run],
+}
+
+/// The APC Slow Flyer 10×4.7.
+const SLOW_FLYER: Tested = Tested {
+    diameter_m: uiuc::DIAMETER_M,
+    blades: uiuc::BLADES,
+    geometry: &uiuc::GEOMETRY,
+    static_points: &uiuc::STATIC,
+    runs: &uiuc::RUNS,
+};
+
+/// UIUC's DA4002 9×6.75, with its blades as measured.
+const DA4002: Tested = Tested {
+    diameter_m: da4002::DIAMETER_M,
+    blades: da4002::BLADES,
+    geometry: &da4002::GEOMETRY,
+    static_points: &da4002::STATIC,
+    runs: &da4002::RUNS,
+};
+
+/// The same measurements, with the blades as designed.
+const DA4002_DESIGN: Tested = Tested {
+    geometry: &da4002::DESIGN,
+    ..DA4002
+};
+
+/// One propeller beside its measurements.
 #[derive(Clone, Debug, PartialEq)]
-pub struct PropellerStudy {
+pub struct Measured {
     /// Static points, in rising speed.
     pub static_points: Vec<Comparison>,
     /// Wind-tunnel points, run by run.
@@ -93,24 +135,49 @@ pub struct PropellerStudy {
     pub climb: Vec<ClimbTrend>,
 }
 
+/// The whole study.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PropellerStudy {
+    /// UIUC's DA4002 9×6.75, with its blades as measured.
+    pub da4002: Measured,
+    /// The same propeller with its blades as designed, for comparison only.
+    pub da4002_design: Measured,
+    /// The APC Slow Flyer 10×4.7.
+    pub slow_flyer: Measured,
+}
+
+/// The propeller that `tested` describes, with the airfoil of `rows` at every station.
+fn built(tested: &Tested, rows: &[PolarRow<'_>]) -> Result<Propeller, RotorError> {
+    let stations: Vec<Station> = tested
+        .geometry
+        .iter()
+        .map(|&(radius_ratio, chord_ratio, twist_deg)| Station {
+            radius_ratio,
+            chord_ratio,
+            twist_rad: twist_deg * PI / 180.0,
+        })
+        .collect();
+    let losses = Losses {
+        tip: true,
+        root: true,
+    };
+    let radius_m = 0.5 * tested.diameter_m;
+    let blade = Blade::new(radius_m, tested.blades, &stations, ANNULI, losses)?;
+    let chord_ratio = tested
+        .geometry
+        .iter()
+        .find(|station| station.0 >= THREE_QUARTERS)
+        .map_or(f64::NAN, |station| station.1);
+    Ok(Propeller::new(blade, Polar::new(rows, 1.0 / chord_ratio)?))
+}
+
 /// The APC Slow Flyer 10×4.7 as the model sees it: the UIUC geometry and the E63 polars.
 ///
 /// # Errors
 ///
 /// A [`RotorError`] only if the published data were malformed, which a test rules out.
 pub fn propeller() -> Result<Propeller, RotorError> {
-    let stations = GEOMETRY.map(|(radius_ratio, chord_ratio, twist_deg)| Station {
-        radius_ratio,
-        chord_ratio,
-        twist_rad: twist_deg * PI / 180.0,
-    });
-    let losses = Losses {
-        tip: true,
-        root: true,
-    };
-    let blade = Blade::new(0.5 * DIAMETER_M, BLADES, &stations, ANNULI, losses)?;
-    let polar = Polar::new(&e63::rows(), 1.0 / CHORD_RATIO_AT_THREE_QUARTERS)?;
-    Ok(Propeller::new(blade, polar))
+    built(&SLOW_FLYER, &e63::rows())
 }
 
 /// Sea-level standard air.
@@ -124,18 +191,18 @@ fn air() -> Air {
     })
 }
 
-/// The measured static `C_T` at `rpm`, linear between the published speeds.
+/// The measured static `C_T` at `rpm`, linear between the published speeds of `points`.
 #[must_use]
-pub fn static_thrust(rpm: f64) -> f64 {
-    let pairs = STATIC.iter().zip(STATIC.iter().skip(1));
-    let last = STATIC.len().saturating_sub(2);
-    let index = STATIC
+pub fn static_thrust(points: &[StaticPoint], rpm: f64) -> f64 {
+    let last = points.len().saturating_sub(2);
+    let index = points
         .iter()
         .skip(1)
         .position(|point| rpm < point.rpm)
         .unwrap_or(last)
         .min(last);
-    pairs.clone().nth(index).map_or(f64::NAN, |(low, high)| {
+    let mut pairs = points.iter().zip(points.iter().skip(1));
+    pairs.nth(index).map_or(f64::NAN, |(low, high)| {
         let fraction = (rpm - low.rpm) / (high.rpm - low.rpm);
         low.thrust_coefficient + (high.thrust_coefficient - low.thrust_coefficient) * fraction
     })
@@ -149,13 +216,14 @@ fn model_at(
     air: &Air,
 ) -> Result<Performance, RotorError> {
     let speed_rad_s = rpm * PI / 30.0;
-    let axial_m_s = advance_ratio * rpm / 60.0 * DIAMETER_M;
+    let axial_m_s = advance_ratio * rpm / 60.0 * 2.0 * propeller.blade().radius_m();
     propeller.solve(speed_rad_s, axial_m_s, air)
 }
 
 fn comparison(
     propeller: &Propeller,
     air: &Air,
+    static_points: &[StaticPoint],
     (rpm, advance_ratio): (f64, f64),
     (measured_thrust, measured_power): (f64, f64),
 ) -> Result<Comparison, RotorError> {
@@ -165,7 +233,7 @@ fn comparison(
         measured_thrust,
         measured_power,
         model: model_at(propeller, rpm, advance_ratio, air)?,
-        allowance: ALLOWANCE * static_thrust(rpm),
+        allowance: ALLOWANCE * static_thrust(static_points, rpm),
     })
 }
 
@@ -204,50 +272,77 @@ fn climb_trend(
     })
 }
 
-/// The study: every static and wind-tunnel point, and the climb trend at each run's speed.
-///
-/// # Errors
-///
-/// A [`RotorError`] only if the published data were malformed, which a test rules out.
-pub fn propeller_study() -> Result<PropellerStudy, RotorError> {
-    let propeller = propeller()?;
-    let air = air();
-    let static_points = STATIC
+/// Every static and wind-tunnel point of `tested`, and the climb trend at each run's speed.
+fn measured(tested: &Tested, propeller: &Propeller, air: &Air) -> Result<Measured, RotorError> {
+    let stands = tested.static_points;
+    let static_points = stands
         .iter()
         .map(|point| {
-            let measured = (point.thrust_coefficient, point.power_coefficient);
-            comparison(&propeller, &air, (point.rpm, 0.0), measured)
+            let coefficients = (point.thrust_coefficient, point.power_coefficient);
+            comparison(propeller, air, stands, (point.rpm, 0.0), coefficients)
         })
         .collect::<Result<Vec<_>, _>>()?;
     let mut tunnel_points = Vec::new();
-    let mut climb = Vec::with_capacity(RUNS.len());
-    for run in &RUNS {
+    let mut climb = Vec::with_capacity(tested.runs.len());
+    for run in tested.runs {
         for point in run.points {
-            let measured = (point.thrust_coefficient, point.power_coefficient);
+            let coefficients = (point.thrust_coefficient, point.power_coefficient);
             let at = (run.rpm, point.advance_ratio);
-            tunnel_points.push(comparison(&propeller, &air, at, measured)?);
+            tunnel_points.push(comparison(propeller, air, stands, at, coefficients)?);
         }
         let max_advance_ratio = run.points.last().map_or(0.0, |point| point.advance_ratio);
-        climb.push(climb_trend(&propeller, &air, run.rpm, max_advance_ratio)?);
+        climb.push(climb_trend(propeller, air, run.rpm, max_advance_ratio)?);
     }
-    Ok(PropellerStudy {
+    Ok(Measured {
         static_points,
         tunnel_points,
         climb,
     })
 }
 
-/// True if every static point is within its allowance and thrust falls with climb speed at
-/// every run.
+/// The study: each propeller beside its measurements.
 ///
-/// The wind-tunnel points are reported but do not decide the result: with the E63 polars the
-/// model loses thrust too fast with advance ratio, a known gap that the book's propeller page
-/// explains and that better low-Reynolds-number polars are to close
+/// # Errors
+///
+/// A [`RotorError`] only if the published data were malformed, which a test rules out.
+pub fn propeller_study() -> Result<PropellerStudy, RotorError> {
+    let air = air();
+    let section = sda1075::rows();
+    Ok(PropellerStudy {
+        da4002: measured(&DA4002, &built(&DA4002, &section)?, &air)?,
+        da4002_design: measured(&DA4002_DESIGN, &built(&DA4002_DESIGN, &section)?, &air)?,
+        slow_flyer: measured(&SLOW_FLYER, &propeller()?, &air)?,
+    })
+}
+
+impl Measured {
+    /// True if every static point is within its allowance and thrust falls with climb speed at every
+    /// run.
+    #[must_use]
+    pub fn still_and_trend_pass(&self) -> bool {
+        self.static_points.iter().all(Comparison::passed)
+            && self.climb.iter().all(|trend| trend.falls)
+    }
+
+    /// True if every wind-tunnel point is within its allowance.
+    #[must_use]
+    pub fn tunnel_passes(&self) -> bool {
+        self.tunnel_points.iter().all(Comparison::passed)
+    }
+}
+
+/// True if every point of the DA4002 is within its allowance, every static point of the Slow Flyer
+/// is, and thrust falls with climb speed at every run of both.
+///
+/// The Slow Flyer's wind-tunnel points are reported but do not decide the result: its sections are
+/// not published, and with the E63 in their place the model loses thrust too fast with advance
+/// ratio, a known gap that the book's propeller page explains
 /// ([#102](https://github.com/MatthewK84/MJKPhysics/issues/102)).
 #[must_use]
 pub fn passed(study: &PropellerStudy) -> bool {
-    study.static_points.iter().all(Comparison::passed)
-        && study.climb.iter().all(|trend| trend.falls)
+    study.da4002.still_and_trend_pass()
+        && study.da4002.tunnel_passes()
+        && study.slow_flyer.still_and_trend_pass()
 }
 
 const HEADER: &str = "| rpm | J | C_T measured | C_T model | ΔC_T | Allowance | Relative | \
@@ -300,17 +395,29 @@ fn climb_line(trend: &ClimbTrend) -> String {
     )
 }
 
+/// One propeller's tables.
+fn tables(name: &str, measured: &Measured) -> String {
+    let static_lines: String = measured.static_points.iter().map(table_line).collect();
+    let tunnel_lines: String = measured.tunnel_points.iter().map(table_line).collect();
+    let climb_lines: String = measured.climb.iter().map(climb_line).collect();
+    format!(
+        "#### {name}: static\n\n{HEADER}{static_lines}\n{}\n\
+         #### {name}: wind tunnel\n\n{HEADER}{tunnel_lines}\n{}\n\
+         #### {name}: thrust against climb speed\n\n\
+         | rpm | J swept | Points | Thrust falls at every step |\n|---:|---|---:|---|\n{climb_lines}",
+        summary(&measured.static_points),
+        summary(&measured.tunnel_points),
+    )
+}
+
 /// The study as Markdown, as `mjk validate propeller` prints it and the book includes it.
 #[must_use]
 pub fn markdown(study: &PropellerStudy) -> String {
-    let static_lines: String = study.static_points.iter().map(table_line).collect();
-    let tunnel_lines: String = study.tunnel_points.iter().map(table_line).collect();
-    let climb_lines: String = study.climb.iter().map(climb_line).collect();
     format!(
-        "### Static\n\n{HEADER}{static_lines}\n{}\n### Wind tunnel\n\n{HEADER}{tunnel_lines}\n{}\n\
-         ### Thrust against climb speed\n\n\
-         | rpm | J swept | Points | Thrust falls at every step |\n|---:|---|---:|---|\n{climb_lines}",
-        summary(&study.static_points),
-        summary(&study.tunnel_points),
+        "{}\n#### DA4002 9×6.75 with its blades as designed\n\n- Static: {}- Wind tunnel: {}\n{}",
+        tables("DA4002 9×6.75", &study.da4002),
+        summary(&study.da4002_design.static_points),
+        summary(&study.da4002_design.tunnel_points),
+        tables("APC Slow Flyer 10×4.7", &study.slow_flyer),
     )
 }
