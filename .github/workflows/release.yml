@@ -35,17 +35,21 @@ jobs:
       - name: Install pinned toolchain (rust-toolchain.toml)
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: The tag is the crates' version, and it is not taken
+      - name: The tag is the crates' version
         id: tag
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           tag="$(cargo xtask release check)"
-          if git ls-remote --exit-code --tags origin "refs/tags/$tag" > /dev/null; then
-            echo "::error::$tag is released already: raise the version first"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      # A pull request comes after the last release and before the next, so its version is often taken.
+      - name: The tag is not taken
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+            echo "::error::$TAG is released already: raise the version first"
             exit 1
           fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - name: Gather the notes and the licenses
         run: |
           mkdir papers
