@@ -332,9 +332,11 @@ them with the site's static and wind-tunnel data. Nothing is fitted to the measu
   (Deters, Ananda and Selig, 2014). Its airfoil, the SDA1075, is published, and runs along the blade
   except near the hub. The blade's shape is the one measured on the print, whose twist is up to 1.8°
   more than designed on the outer half.
-- **The APC Slow Flyer 10×4.7** (Brandt and Selig, 2011) is a real drone propeller, whose airfoils APC
-  does not publish. Kutty and Rajendran (2017) give the Eppler E63 together with a Clark-Y near the
-  tip. The E63 was chosen for every station before any comparison.
+- **The APC Slow Flyer 10×4.7** (Brandt and Selig, 2011) is a real drone propeller. APC's
+  geometry file names the Eppler E63 out to 98 % of its radius, blending from there to an NACA 4412
+  at the very tip. Over the outer 60 % of the blade it gives a thickness of 4.25 %, close to the
+  E63's own 4.27 %. Kutty and Rajendran (2017) name the E63 too. The model uses it at every station,
+  a choice made before any comparison, and the blade shape that UIUC measured.
 - **The airfoil data** are XFOIL 6.99 runs with Ncrit 9, at Reynolds numbers from 15 000 to 100 000 for
   the SDA1075 and from 20 000 to 200 000 for the E63. `crates/mjk-sim/src/airfoils/xfoil/` holds the
   coordinates, every converged point and the script that produces them.
@@ -368,10 +370,21 @@ A measured airfoil shows it directly. UIUC tested a Clark-Y at Reynolds numbers 
 0.10. XFOIL, with that model's measured coordinates and the settings used here, gives −0.28, −0.13 and −0.06.
 
 UIUC's own blade element program shows the same gap. With XFOIL data for the same airfoil, its thrust
-at 5000 rpm runs out near $`J = 0.78`$ (Deters, Ananda and Selig, 2014, Figure 33). So the gap is in the
-airfoil data, not in this solver, and a truer blade shape alone would not close it. It needs airfoil
-data measured at these Reynolds numbers, or a better method than XFOIL's:
+at 5000 rpm runs out near $`J = 0.78`$ (Deters, Ananda and Selig, 2014, Figure 33). So the DA4002's gap is
+in the airfoil data, not in this solver. Closing it needs airfoil data measured at these Reynolds
+numbers, or a better method than XFOIL's:
 [#102](https://github.com/MatthewK84/MJKPhysics/issues/102).
+
+**The Slow Flyer's twist is uncertain too.** APC's file gives the outer blade more twist than UIUC
+measured: 11.28° against 10.27° at 75 % of the radius, and 9.21° against 7.27° at 90 %. UIUC's
+measurements were published in 2011 and APC's file is from 2026, so the design may have changed.
+Nothing here says which shape the tested propeller had.
+
+The model was run once with APC's chord and twist, outside the table above. Of the 68 wind-tunnel
+points, 16 were within the allowance in place of 1. Thrust ran out near $`J = 0.53`$ in place of 0.50,
+where the tunnel gave 0.65, and the static thrust was 3 % to 9 % too high in place of 1 % to 8 % too low.
+So the twist may explain a small part of the gap. The airfoil data remain the likely cause of the
+rest.
 
 **The climb trend.** Thrust falls with climb speed at every run of the Slow Flyer. For the DA4002 it rises
 by up to 0.5 % between some neighboring steps below $`J = 0.12`$, at 4000 rpm and up. The steep inner
@@ -420,5 +433,8 @@ and CI requires the WebAssembly build to print the same bytes.*
   https://m-selig.ae.illinois.edu/uiuc_lsat.html.
 - A. J. Viterna, D. C. Janetzke, "Theoretical and experimental power from large horizontal-axis
   wind turbines," NASA TM-82944, 1982.
+- APC Propellers, geometry file `10x47SF-PERF.PE0`, February 2026, from
+  https://www.apcprop.com/technical-information/file-downloads/: the airfoils, the radii of their
+  blend, the thickness and the twists quoted here.
 - H. A. Kutty, P. Rajendran, "3D CFD simulation and experimental validation of small APC Slow
   Flyer propeller blade," *Aerospace*, vol. 4, no. 1, p. 10, 2017.

@@ -5,7 +5,8 @@
 //!
 //! - UIUC's own DA4002 9×6.75 (Deters, Ananda and Selig, 2014), whose section, the SDA1075, is
 //!   published.
-//! - The APC Slow Flyer 10×4.7 (Brandt and Selig, 2011), whose sections are not: the E63 stands in.
+//! - The APC Slow Flyer 10×4.7 (Brandt and Selig, 2011), whose section is the E63 out to 98 % of the
+//!   radius.
 //!
 //! The model is built only from published inputs: the UIUC geometry, and XFOIL polars chosen before
 //! any comparison. Nothing is fitted to the measurements. Air is the standard atmosphere at sea
