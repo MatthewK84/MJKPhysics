@@ -1,7 +1,7 @@
 # Airframes
 
-Four aircraft, chosen for the quality of their public data. The Crazyflie and the X500 fly; the
-Aerosonde and the Skywalker X8 have their files, and will fly once the fixed-wing models are in. Each airframe file gives every parameter a unit, a source and, where known, an
+Four aircraft, chosen for the quality of their public data. [Adding an airframe](../adding-an-airframe.md)
+takes a file and no code. Each airframe file gives every parameter a unit, a source and, where known, an
 uncertainty ([format](../configuration.md#the-airframe-format)). Each airframe's page is generated
 from its file by `mjk airframe`, and a test fails if the two disagree, so the book can never
 disagree with what the simulator loads

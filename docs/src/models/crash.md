@@ -98,7 +98,7 @@ at $`\mathbf d'`$, move on as they did at their places:
 ```
 
 This keeps the momentum, the angular momentum and the energy. The mass and the inertia of what is left come from
-[Eq. (RB-9)](rigid-body.md#mass-properties).
+[Eq. (RB-9)](rigid-body.md#mass-properties-from-components).
 
 ### A loose propeller
 
@@ -130,7 +130,7 @@ about $`\hat{\mathbf a}`$:
 All of these are estimates, as is every number in the `[crash]` tables: neither Holybro nor anyone else says at which energy
 a propeller breaks or what a battery strap holds.
 
-## Limits
+## Validity range
 
 - **It shows what a crash is like, not what one costs.** Momentum and energy are accounted for, but which part
   breaks when depends on estimates.
@@ -139,6 +139,14 @@ a propeller breaks or what a battery strap holds.
 - **Arms and frames do not break.** Only propellers and the battery come off.
 - **A fixed-wing aircraft** meets obstacles and has its blows logged. Its propeller strikes nothing, and nothing comes off it.
 - **A slung load** meets obstacles too, but the log holds only what happens to the aircraft.
+
+## Implementation notes
+
+- What a blow, a strike and the strap feel are the impulses of the [contact solver](contact.md), read after each step. No
+  force is added for the log's sake.
+- A part that comes off is a body of the same contact world from then on, and what is left gets a new mass, center and
+  inertia. It passes through the aircraft it came from.
+- The log has room for 128 entries from the start, so a step allocates nothing. Later blows are counted.
 
 ## Validation
 

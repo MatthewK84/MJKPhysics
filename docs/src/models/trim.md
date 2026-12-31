@@ -149,7 +149,7 @@ It ends when every rate is below $`10^{-11}`$, or fails after 100 steps.
 | Throttle | 0.54 | 0.44 |
 
 The angles agree within the scatter of a flight. The throttle does not; the
-[X8's validation](https://github.com/MatthewK84/MJKPhysics/issues/51) takes that up.
+[X8's report](../validation/skywalker-x8-report.md#known-gaps) takes that up.
 
 ## Limitations
 

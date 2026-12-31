@@ -14,8 +14,8 @@ induced velocity, is solved on every annulus, and the annuli are summed.
 
 The model is the axial tier of the rotor ladder. Edgewise flow, flapping and dynamic inflow
 extend it on the [oblique-flow page](rotor-oblique.md)
-([#22](https://github.com/MatthewK84/MJKPhysics/issues/22)); the coefficient-map tiers and
-selection per airframe arrive with [#23](https://github.com/MatthewK84/MJKPhysics/issues/23). The airfoil comes from a polar
+([#22](https://github.com/MatthewK84/MJKPhysics/issues/22)); the simpler tiers and
+the choice between them are on the page about [rotor tiers](rotor-tiers.md). The airfoil comes from a polar
 table: lift and drag against angle of attack and Reynolds number, extended past the table's ends
 by Viterna's flat-plate model so that every angle has a value.
 
@@ -370,9 +370,7 @@ and CI requires the WebAssembly build to print the same bytes.*
 - **No swirl, no stall delay, no compressibility.**
 - **Axial flow only;** edgewise flow, flapping and dynamic inflow are on the
   [oblique-flow page](rotor-oblique.md).
-- **No vehicle yet.** Propellers are solved on their own; their geometry and polars join the
-  airframe format, and their forces the vehicle, with
-  [#23](https://github.com/MatthewK84/MJKPhysics/issues/23).
+- **No wake beyond the rotor's own.** What one rotor does to the air of the next is not modeled.
 
 ## References
 

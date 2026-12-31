@@ -36,6 +36,11 @@ GitHub and in the book ([ADR 0005](adr/0005-documentation-math.md)).
 - Plain, direct sentences. Define a term before using it.
 - State assumptions and validity ranges with numbers.
 - Cite sources in full at the end of the page. Link issues by URL so links work outside GitHub.
+- Link to our own pages by relative path, with the anchor of the section. `cargo xtask links` fails if a link between
+  our own pages or files leads nowhere, or if a page is not in `SUMMARY.md`. Other sites are not checked.
+- A new word that a reader may not know goes into the [glossary](glossary.md).
+- Name the code's module on the model's page. `cargo xtask links` fails if a public module of the crates with the models is
+  on no page.
 
 ## Building and previewing
 

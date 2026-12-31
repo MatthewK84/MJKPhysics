@@ -21,3 +21,12 @@ additional-js = ["theme/math.js"]
 
 [output.html.search]
 enable = true
+
+# mdBook writes a folder's README.md as index.html but links to it as README.html, so those links
+# need a page there. `cargo xtask links` checks that every such folder is listed.
+[output.html.redirect]
+"/README.html" = "index.html"
+"/adr/README.html" = "index.html"
+"/airframes/README.html" = "index.html"
+"/models/README.html" = "index.html"
+"/validation/README.html" = "index.html"

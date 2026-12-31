@@ -141,13 +141,17 @@ A strip's angle of attack is between its chord line and the air that meets it a 
 leading edge. That air's velocity includes the turning of the aircraft: in a roll the wing that goes
 down meets it from below.
 
+## Parameters
+
+None of its own. It reads the blades, coefficients and wing of the [airframe file](../configuration.md), and the state.
+
 ## Validity range
 
 The sums hold wherever the models that give them do. The shape along the wing is best for a straight wing of
 an aspect ratio above about 5 in attached flow; the engine does not check either. The aircraft here have 15.2 (Aerosonde)
 and 5.9 (X8, whose sweep of 27° the shape leaves out). A disk that is stopped has no pressure and no induced flow.
 
-## Implementation
+## Implementation notes
 
 - The lifting line is solved once per aircraft, by elimination with pivots. After that a moment costs three
   multiplications a strip.

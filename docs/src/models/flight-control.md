@@ -35,7 +35,9 @@ Five modes choose where the cascade starts:
 | Mission | waypoints, flown in order | all |
 
 The loops run at their own rates on the 1 kHz physics clock: rate 500 Hz, attitude 250 Hz,
-velocity and position 50 Hz. Each reads the true state; sensors and estimators arrive in M7.
+velocity and position 50 Hz. Each reads the true state, also when the
+scenario has [sensors](inertial-sensors.md): the engine has no estimator. A flight on sensor readings
+takes a real autopilot, [ArduPilot](../ardupilot.md) or [PX4](../px4.md).
 
 ## Assumptions
 
@@ -273,15 +275,15 @@ figure-eight below is tracked as well to within 5 mm, and the roll and pitch rat
 
 ## Limitations
 
-- **True state.** No sensors, noise or estimator until M7.
+- **True state.** No sensors, noise or estimator.
 - **No rotor-speed or thrust feedback.** The motors' lag is left to the outer feedback, so the
   rate loop must be slow enough to leave room for it, as the example shows.
 - **Tuned on one airframe.** The [Crazyflie 2.x](../validation/crazyflie.md#gains) flies its
   firmware's gains, converted, and the [Holybro X500 V2](../validation/x500.md#gains) PX4's;
-  neither was tuned here. The fixed-wing autopilot arrives with
-  [#49](https://github.com/MatthewK84/MJKPhysics/issues/49).
-- **No wind, no ground.** A vehicle that reaches the ground keeps falling until contact arrives
-  with [#55](https://github.com/MatthewK84/MJKPhysics/issues/55).
+  neither was tuned here. Fixed-wing aircraft have
+  [controllers of their own](fixed-wing-control.md).
+- **Nothing is told of the wind or the ground.** The loops lean into a steady wind through their
+  integrals, and land by flying down until they stand.
 
 ## A pilot at the sticks
 

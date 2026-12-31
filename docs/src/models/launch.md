@@ -81,12 +81,19 @@ v_L^2 = \frac{(F_0 + F_1)\,L}{m} - 2\,g\,L\sin\gamma
 
 These are estimates of what a person and a common cord can do, not measurements.
 
-## Limits
+## Validity range
 
 - Nothing says how a real thrower or ramp disturbs the attitude.
 - Below its lowest flying speed the aircraft's [aerodynamics](fixed-wing-aero.md) are extrapolated: they were
   measured in flight.
 - No automatic landing approach is flown. A pilot, or a closed throttle, brings the aircraft down onto its belly.
+
+## Implementation notes
+
+- The push is one of the forces that the integrator adds up. At the end of each step the launcher sets the position across
+  the line, the velocity across it and the attitude back, so that only the speed along the line changes.
+- A hand's push is its mean over each step, so the steps add up to exactly the impulse in the file.
+- The motor may run a set time after the release. Until then the autopilot's throttle does not reach it.
 
 ## Validation
 

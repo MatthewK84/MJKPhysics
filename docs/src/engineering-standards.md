@@ -209,8 +209,8 @@ not decoration.
 
 ## Python
 
-Python arrives with the bindings ([#78](https://github.com/MatthewK84/MJKPhysics/issues/78)). It
-will follow the same principles with `ruff` and `mypy --strict`, in CI from its first commit.
+The [Python package](python.md) follows the same principles. `ruff` and `mypy --strict` check its Python in CI,
+and `pytest` runs its tests against the built module.
 
 ## What review still covers
 

@@ -19,15 +19,14 @@ the drag of the airframe itself. This page covers three pieces:
   body axes and summed about the center of mass.
 
 `Multirotor::loads(state, speeds, air)` is a pure function of the rigid-body state, the rotor
-speeds and the air. It leaves gravity to the caller. The motors, the battery and the loop that
-chooses the rotor speeds come with the flight controller
-([#26](https://github.com/MatthewK84/MJKPhysics/issues/26)).
+speeds and the air. It leaves gravity to the caller. The motors and the battery are the
+[plant's](vehicle.md), and the [flight controller](flight-control.md) chooses the rotor speeds.
 
 ## Assumptions
 
-1. **Still air.** The drag uses the velocity of the center of mass relative to the ground. Wind
-   arrives with the environment models (M5). The drag ignores the rotation of the body, so a
-   center of pressure away from the center of mass sees the same airspeed.
+1. **The air is the same all over the body.** The drag uses the velocity of the center of mass through
+   the air, so [wind](wind.md) counts. It ignores the rotation of the body, so a center of pressure
+   away from the center of mass sees the same airspeed.
 2. **Drag along each body axis is independent:** the drag along an axis is quadratic in the
    speed and proportional to that axis's velocity component, Eq. (BODY-1).
 3. **Flat ground at Down = 0** in world axes. The height of a rotor is the height of its hub.
@@ -221,9 +220,10 @@ CI requires the WebAssembly build to print the same bytes.*
 
 ## Limitations
 
-- **No wind and no body rotation in the drag,** until the environment models (M5).
+- **No body rotation in the drag.**
 - **One flat ground plane.** No slopes, obstacles, ceilings or partial ground under some rotors
-  only: each rotor sees the ground straight below its hub.
+  only: each rotor sees the ground straight below its hub, at the height where the flight's Down is 0.
+  Hills and slopes carry the vehicle, but its ground effect is still that of the flat plane.
 - **Ground effect on thrust only,** quasi-steady, with no change of power or torque and no
   interaction between the rotors' wakes. Recirculation near the ground is not modeled.
 - **No measured drag or ground-effect data yet.** The example's drag areas and center of pressure
