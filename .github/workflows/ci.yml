@@ -14,8 +14,10 @@ on:
 permissions:
   contents: read
 
+# A newer commit cancels the run of an older one only within a pull request. Each commit on main
+# has a group of its own, so merges that land close together do not cancel each other's runs.
 concurrency:
-  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 env:
