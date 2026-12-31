@@ -70,8 +70,16 @@ fn compare(file: &str, rows: &[PolarRow<'_>]) -> (usize, usize) {
                 checked += 1;
                 continue;
             }
-            let (below_deg, below) = nearest(&points, row.reynolds, alpha_deg, -0.5).unwrap();
-            let (above_deg, above) = nearest(&points, row.reynolds, alpha_deg, 0.5).unwrap();
+            let neighbors = nearest(&points, row.reynolds, alpha_deg, -0.5).zip(nearest(
+                &points,
+                row.reynolds,
+                alpha_deg,
+                0.5,
+            ));
+            assert!(neighbors.is_some(), "no neighbors at {at}");
+            let Some(((below_deg, below), (above_deg, above))) = neighbors else {
+                continue;
+            };
             let fraction = (alpha_deg - below_deg) / (above_deg - below_deg);
             let expected_lift = below.0 + (above.0 - below.0) * fraction;
             let expected_drag = below.1 + (above.1 - below.1) * fraction;
