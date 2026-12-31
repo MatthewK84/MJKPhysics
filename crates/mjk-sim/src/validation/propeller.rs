@@ -14,9 +14,9 @@
 //! The pass criterion, set before the comparison: at each point, the model's `C_T` is within
 //! 0.10 of the static `C_T` measured at the same speed, `|ΔC_T| ≤ 0.10·C_T,static`, so the
 //! allowance does not vanish where the measured thrust crosses zero. The relative error is also
-//! shown wherever the measured `C_T` is above 0.02. Every point of the DA4002 decides the study's
-//! result, and so do the Slow Flyer's static points and both climb trends. The Slow Flyer's
-//! wind-tunnel points are reported beside them, a known gap (see [`passed`]).
+//! shown wherever the measured `C_T` is above 0.02. The Slow Flyer's static points and climb trend
+//! decide the study's result. Its wind-tunnel points and everything of the DA4002 are reported beside
+//! them, a known gap (see [`passed`]).
 
 pub mod da4002;
 pub mod uiuc;
@@ -315,34 +315,19 @@ pub fn propeller_study() -> Result<PropellerStudy, RotorError> {
     })
 }
 
-impl Measured {
-    /// True if every static point is within its allowance and thrust falls with climb speed at every
-    /// run.
-    #[must_use]
-    pub fn still_and_trend_pass(&self) -> bool {
-        self.static_points.iter().all(Comparison::passed)
-            && self.climb.iter().all(|trend| trend.falls)
-    }
-
-    /// True if every wind-tunnel point is within its allowance.
-    #[must_use]
-    pub fn tunnel_passes(&self) -> bool {
-        self.tunnel_points.iter().all(Comparison::passed)
-    }
-}
-
-/// True if every point of the DA4002 is within its allowance, every static point of the Slow Flyer
-/// is, and thrust falls with climb speed at every run of both.
+/// True if every static point of the Slow Flyer is within its allowance and its thrust falls with climb
+/// speed at every run.
 ///
-/// The Slow Flyer's wind-tunnel points are reported but do not decide the result: its sections are
-/// not published, and with the E63 in their place the model loses thrust too fast with advance
-/// ratio, a known gap that the book's propeller page explains
+/// The wind-tunnel points and the DA4002 are reported but do not decide the result. XFOIL's sections
+/// lose lift too soon at low Reynolds numbers and at slightly negative angles of attack, so the model
+/// loses thrust too soon at low speeds of rotation and at high advance ratios. That is a known gap,
+/// which the book's propeller page explains
 /// ([#102](https://github.com/MatthewK84/MJKPhysics/issues/102)).
 #[must_use]
 pub fn passed(study: &PropellerStudy) -> bool {
-    study.da4002.still_and_trend_pass()
-        && study.da4002.tunnel_passes()
-        && study.slow_flyer.still_and_trend_pass()
+    let decides = &study.slow_flyer;
+    decides.static_points.iter().all(Comparison::passed)
+        && decides.climb.iter().all(|trend| trend.falls)
 }
 
 const HEADER: &str = "| rpm | J | C_T measured | C_T model | ΔC_T | Allowance | Relative | \

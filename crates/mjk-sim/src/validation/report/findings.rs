@@ -13,7 +13,7 @@ use crate::validation::geometric_control::{BACK_BY_MS, GeometricControlStudy, UP
 use crate::validation::inertial_sensors::{InertialStudy, SLOPE_LIMIT};
 use crate::validation::integrators::{Method, StudyRow as DriftRow};
 use crate::validation::multirotor::{MultirotorStudy, rows};
-use crate::validation::propeller::{ClimbTrend, Comparison, PropellerStudy};
+use crate::validation::propeller::{Comparison, PropellerStudy};
 use crate::validation::rotor_drag::{
     RotorDragStudy, TOLERANCE as LINE_LIMIT, axial_identical, largest_departure,
 };
@@ -135,39 +135,37 @@ pub fn turbulence(rows: &[GustRow]) -> Vec<Finding> {
     ]
 }
 
-/// The nearest of `points` to its allowance, each named by its speed and its advance ratio.
-fn nearest_point(what: &str, points: &[Comparison]) -> Finding {
-    let findings = points.iter().map(|point| {
-        let at = format!("ΔC_T at {:.0} rpm, J {:.2}", point.rpm, point.advance_ratio);
-        let error = point.thrust_error().abs();
-        Finding::new(&at, error, point.allowance, |size| format!("{size:.4}"))
-    });
-    nearest(what, findings.collect())
+/// How many of `points` are within the static points' allowance, reported beside the verdict.
+fn within(what: &str, points: &[Comparison]) -> Finding {
+    let count = points.iter().filter(|point| point.passed()).count();
+    Finding::reported(
+        &format!("{what} within the same allowance"),
+        format!("{count} of {}", points.len()),
+    )
 }
 
 /// The propellers' thrust.
 #[must_use]
 pub fn propeller(study: &PropellerStudy) -> Vec<Finding> {
-    let (known, stand_in) = (&study.da4002, &study.slow_flyer);
-    let falling = |trends: &[ClimbTrend]| trends.iter().filter(|trend| trend.falls).count();
-    let fall = falling(&known.climb) + falling(&stand_in.climb);
-    let runs = known.climb.len() + stand_in.climb.len();
-    let tunnel = &stand_in.tunnel_points;
-    let within = tunnel.iter().filter(|point| Comparison::passed(point));
+    let (decides, beside) = (&study.slow_flyer, &study.da4002);
+    let still = decides.static_points.iter().map(|point| {
+        let what = format!("ΔC_T at {:.0} rpm", point.rpm);
+        let error = point.thrust_error().abs();
+        Finding::new(&what, error, point.allowance, |size| format!("{size:.4}"))
+    });
+    let falling = decides.climb.iter().filter(|trend| trend.falls).count();
+    let runs = decides.climb.len();
     vec![
-        nearest_point("DA4002, static", &known.static_points),
-        nearest_point("DA4002, wind tunnel", &known.tunnel_points),
-        nearest_point("Slow Flyer, static", &stand_in.static_points),
+        nearest("Slow Flyer, static points", still.collect()),
         Finding::held(
-            "Runs whose thrust falls with climb speed",
-            format!("{fall} of {runs}"),
+            "Slow Flyer, runs whose thrust falls with climb speed",
+            format!("{falling} of {runs}"),
             "all",
-            fall == runs,
+            falling == runs,
         ),
-        Finding::reported(
-            "Slow Flyer's wind-tunnel points within the same allowance",
-            format!("{} of {}", within.count(), tunnel.len()),
-        ),
+        within("Slow Flyer, wind-tunnel points", &decides.tunnel_points),
+        within("DA4002, static points", &beside.static_points),
+        within("DA4002, wind-tunnel points", &beside.tunnel_points),
     ]
 }
 

@@ -75,7 +75,7 @@ did what the scenario asks. To watch that very flight, open the [demo](https://m
 > **Status: alpha, version 0.1.0.** The physics planned for it is built and [validated](https://matthewk84.github.io/MJKPhysics/validation/full-report.html).
 > File formats and interfaces may change in the next minor version ([what a version promises](https://matthewk84.github.io/MJKPhysics/versions.html),
 > [changelog](CHANGELOG.md)), and nothing is on crates.io or npm. One gap in the physics is known: at speed, the
-> propeller that was checked loses its thrust sooner than it did in the wind tunnel
+> two propellers that were checked lose their thrust sooner than they did in the wind tunnel
 > ([#102](https://github.com/MatthewK84/MJKPhysics/issues/102)).
 
 | | |
