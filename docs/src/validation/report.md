@@ -91,17 +91,19 @@
 
 ### Propeller
 
-**Against:** UIUC's measurements of the APC Slow Flyer 10×4.7, with airfoil data chosen before the comparison and nothing fitted. [All its numbers](../models/propeller.md#validation).
+**Against:** UIUC's measurements of the APC Slow Flyer 10×4.7 and of its own DA4002 9×6.75, with airfoil data chosen before the comparison and nothing fitted. [All its numbers](../models/propeller.md#validation).
 
 | Check | Result | Limit | Verdict |
 |---|---:|---:|---|
-| Static points: 16 checked, nearest its limit: ΔC_T at 6528 rpm | 0.0101 | ≤ 0.0130 | Pass |
-| Runs whose thrust falls with climb speed | 4 of 4 | all | Pass |
-| Wind-tunnel points within the same allowance | 1 of 68 | none | Reported |
+| Slow Flyer, static points: 16 checked, nearest its limit: ΔC_T at 6528 rpm | 0.0101 | ≤ 0.0130 | Pass |
+| Slow Flyer, runs whose thrust falls with climb speed | 4 of 4 | all | Pass |
+| Slow Flyer, wind-tunnel points within the same allowance | 1 of 68 | none | Reported |
+| DA4002, static points within the same allowance | 8 of 19 | none | Reported |
+| DA4002, wind-tunnel points within the same allowance | 52 of 75 | none | Reported |
 
 **Known limitations**
 
-- **Known gap.** In the wind tunnel the model loses its thrust sooner than the propeller did, beyond an advance ratio of about 0.12. The static points and the trend decide this study, and the wind-tunnel points only show the gap ([#102](https://github.com/MatthewK84/MJKPhysics/issues/102)).
+- **Known gap.** In the wind tunnel the model loses its thrust sooner than the propellers did: the Slow Flyer beyond an advance ratio of about 0.12, and the DA4002, whose airfoil is published, beyond about 0.75 and at any below about 3500 rpm. The Slow Flyer's static points and trend decide this study, and the other points only show the gap ([#102](https://github.com/MatthewK84/MJKPhysics/issues/102)).
 
 ### Rotor drag
 
