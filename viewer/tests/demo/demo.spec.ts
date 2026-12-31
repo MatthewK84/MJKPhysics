@@ -7,6 +7,8 @@ import { watch } from '../watch.ts';
 const LINE = 25e6;
 /** How long that line may take, in seconds. That leaves 3 of the 5 seconds for the computer. */
 const DOWNLOAD_S = 2;
+/** The ground's photos and the hills. The flight starts without them, so they may come before it or after. */
+const LATER = /-(?:color|detail)-[^/]+\.(?:webp|jpg)$|\.terrain$/;
 /** CI's computers draw without a graphics card, and take their time with the first picture. */
 const FIRST_PICTURE = { timeout: 90_000 };
 
@@ -14,14 +16,16 @@ test('the demo flies, from a download that fits its time', async ({ page, baseUR
   const problems = watch(page, baseURL ?? '');
   const sizes: Promise<number>[] = [];
   page.on('response', (response) => {
-    sizes.push(response.body().then((body) => body.length));
+    if (!LATER.test(response.url())) {
+      sizes.push(response.body().then((body) => body.length));
+    }
   });
   await page.goto('demo/');
   await expect(page.locator('#status')).toHaveText('Flying', FIRST_PICTURE);
   await expect(page.locator('#scenario')).toHaveValue('square');
   const bytes = (await Promise.all(sizes)).reduce((sum, size) => sum + size, 0);
   // As it is on the disk: a host that compresses it only makes it faster.
-  console.log(`the demo is ${(bytes / 1e6).toFixed(2)} MB uncompressed`);
+  console.log(`the flight waits for ${(bytes / 1e6).toFixed(2)} MB uncompressed`);
   expect(bytes).toBeGreaterThan(1e6);
   expect((bytes * 8) / LINE).toBeLessThan(DOWNLOAD_S);
   expect(problems).toEqual([]);
