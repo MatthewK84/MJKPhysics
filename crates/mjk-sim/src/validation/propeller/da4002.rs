@@ -4,9 +4,9 @@
 //! coefficients against speed, and every wind-tunnel run with two blades at its design pitch.
 //! Values are as published in the site's data files, named beside each table.
 //!
-//! The blade has one published section from root to tip, the SDA1075, so nothing about the propeller
-//! is guessed. UIUC tested the same blades at other pitches too; 9×6.75 is the pitch they were
-//! designed for.
+//! The blade has one published section, the SDA1075, all along except near the hub, so nothing about
+//! its working part is guessed. UIUC tested the same blades at other pitches too; 9×6.75 is the pitch
+//! they were designed for.
 
 use super::uiuc::{Run, StaticPoint, TunnelPoint};
 

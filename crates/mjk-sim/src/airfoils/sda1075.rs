@@ -1,5 +1,5 @@
-//! Polars of the SDA1075 from XFOIL 6.99 (Drela, 1989), the section of UIUC's DA4002 propellers from
-//! root to tip ([#102](https://github.com/MatthewK84/MJKPhysics/issues/102)).
+//! Polars of the SDA1075 from XFOIL 6.99 (Drela, 1989), the section of UIUC's DA4002 propellers all
+//! along the blade except near the hub ([#102](https://github.com/MatthewK84/MJKPhysics/issues/102)).
 //!
 //! Coordinates: Deters, Ananda and Selig (2014), Table 4. The settings are those of the
 //! [E63](super::e63): 160 panels (`PANE`), Ncrit 9, Mach 0, 300 iterations, and continuous sweeps in
