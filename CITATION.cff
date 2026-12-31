@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: If you use MJKPhysics in your work, please cite it as below.
+title: "MJKPhysics: a validated six-degree-of-freedom flight dynamics engine for small unmanned aircraft"
+type: software
+authors:
+  - name: The MJKPhysics contributors
+repository-code: https://github.com/MatthewK84/MJKPhysics
+url: https://matthewk84.github.io/MJKPhysics/
+license:
+  - Apache-2.0
+  - MIT
+keywords:
+  - flight dynamics
+  - simulation
+  - unmanned aircraft
+  - multirotor
+  - fixed-wing
+  - Rust
