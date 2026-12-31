@@ -185,8 +185,9 @@ The full specification, with equations, sign tables and the symbol table, is
 
 ## How correctness is shown
 
-Results are checked at four levels, and the generated validation report shows the tolerance,
-result and known limitations of each check ([#81](https://github.com/MatthewK84/MJKPhysics/issues/81)):
+Results are checked at four levels, and the generated
+[validation report](https://matthewk84.github.io/MJKPhysics/validation/full-report.html) shows the
+tolerance, result and known limitations of each study:
 
 1. **Analytic solutions:** free fall, projectile with linear drag, torque-free precession, the
    intermediate-axis (Dzhanibekov) flip, bouncing and sliding contact, pendulum energy.

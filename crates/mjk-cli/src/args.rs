@@ -10,7 +10,7 @@ use crate::files::STDIO;
 /// What `mjk --help` prints, and what follows a usage error.
 pub const USAGE: &str = "\
 usage: mjk --version | --help
-       mjk validate [--out <dir>]
+       mjk validate [all] [--out <dir>]
        mjk validate (integrators [--timing] | determinism | atmosphere | analytic | motor
                      | battery | propeller | rotor-drag | dynamic-inflow | rotor-tiers
                      | body-aero | flight-control | geometric-control | wing-routes
@@ -308,6 +308,8 @@ pub enum Command {
     ValidateAll {
         /// The directory.
         out: String,
+        /// Run the slow ones too, and write the report.
+        whole: bool,
     },
     /// Run one study and print its table.
     Validate(Study),
@@ -443,15 +445,21 @@ fn modes(file: &str, airspeeds: &[&str]) -> Result<Command, Failure> {
     })
 }
 
+/// Every study, or with `whole` the slow ones and the report too, into `out`.
+fn every_study(out: &str, whole: bool) -> Command {
+    Command::ValidateAll {
+        out: out.to_owned(),
+        whole,
+    }
+}
+
 fn validate(words: &[&str]) -> Result<Command, Failure> {
     match words {
-        [] => Ok(Command::ValidateAll {
-            out: DEFAULT_OUT.to_owned(),
-        }),
-        ["--out", dir] => Ok(Command::ValidateAll {
-            out: (*dir).to_owned(),
-        }),
-        ["--out"] => Err(Failure::usage("--out takes a directory")),
+        [] => Ok(every_study(DEFAULT_OUT, false)),
+        ["all"] => Ok(every_study(DEFAULT_OUT, true)),
+        ["--out", dir] => Ok(every_study(dir, false)),
+        ["all", "--out", dir] => Ok(every_study(dir, true)),
+        ["--out"] | ["all", "--out"] => Err(Failure::usage("--out takes a directory")),
         ["--suite", name] => Study::named(name, true)
             .map(Command::Validate)
             .ok_or_else(|| {

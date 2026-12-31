@@ -66,7 +66,7 @@ fn execute(command: Command) -> Result<Exit, Failure> {
             println!("mjk {}", env!("CARGO_PKG_VERSION"));
             Ok(Exit::Success)
         }
-        Command::ValidateAll { out } => validate::all(&out),
+        Command::ValidateAll { out, whole } => validate::all(&out, whole),
         Command::Validate(study) => validate::one(study),
         Command::Timing => validate::timing(),
         Command::Run(options) => run::run(&options),
