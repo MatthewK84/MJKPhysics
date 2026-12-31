@@ -357,15 +357,16 @@ beside them, because the model does not meet the criterion there yet.
 of 0.7, all 38 of the DA4002's wind-tunnel points are within the allowance, by a third of it on
 average. The Slow Flyer's static points pass too, 1 % to 8 % below the measurements.
 
-**XFOIL's airfoils lose lift too soon.** The model falls short in two places, always on the low side:
+**The model loses thrust too soon** in two places, always on the low side:
 
-- **At high advance ratio.** The outer blade then works near and below zero angle of attack, where XFOIL's lift drops
-  much faster than thin-airfoil theory says. The DA4002 stops pulling at $`J \approx 0.83`$ in the model and
+- **At high advance ratio.** The outer blade then works near and below zero angle of attack, where
+  XFOIL's lift drops much faster than thin-airfoil theory says. The DA4002 stops pulling at $`J \approx 0.83`$ in the model and
   at 0.89 in the tunnel, at 5064 rpm. The Slow Flyer stops near 0.50 and 0.65.
 - **At low speed.** Below about 3500 rpm the DA4002's blade works at Reynolds numbers under about 45 000. XFOIL's flow
   separates there and stays separated, and the model gives as little as two thirds of the measured static thrust.
 
-A measured airfoil shows it directly. UIUC tested a Clark-Y at Reynolds numbers of about 60 000, 82 000 and
+**For the DA4002, XFOIL is the cause.** Its section is 12 % thick, and a measured airfoil of that
+thickness shows the error directly. UIUC tested a Clark-Y at Reynolds numbers of about 60 000, 82 000 and
 99 000 (Selig, Donovan and Fraser, 1989). At −2° the tunnel gave lift coefficients of 0.00, 0.10 and
 0.10. XFOIL, with that model's measured coordinates and the settings used here, gives −0.28, −0.13 and −0.06.
 
@@ -375,7 +376,7 @@ in the airfoil data, not in this solver. Closing it needs airfoil data measured 
 numbers, or a better method than XFOIL's:
 [#102](https://github.com/MatthewK84/MJKPhysics/issues/102).
 
-**The Slow Flyer's twist is uncertain too.** APC's file gives the outer blade more twist than UIUC
+**The Slow Flyer's twist is uncertain.** APC's file gives the outer blade more twist than UIUC
 measured: 11.28° against 10.27° at 75 % of the radius, and 9.21° against 7.27° at 90 %. UIUC's
 measurements were published in 2011 and APC's file is from 2026, so the design may have changed.
 Nothing here says which shape the tested propeller had.
@@ -383,8 +384,20 @@ Nothing here says which shape the tested propeller had.
 The model was run once with APC's chord and twist, outside the table above. Of the 68 wind-tunnel
 points, 16 were within the allowance in place of 1. Thrust ran out near $`J = 0.53`$ in place of 0.50,
 where the tunnel gave 0.65, and the static thrust was 3 % to 9 % too high in place of 1 % to 8 % too low.
-So the twist may explain a small part of the gap. The airfoil data remain the likely cause of the
-rest.
+So the twist may explain a small part of the gap.
+
+**The rest of the Slow Flyer's gap is unexplained,** and XFOIL does not seem to be its main cause. The E63
+itself has not been measured, but UIUC tested two airfoils nearly as thin and about as curved (Lyon and
+others, 1997). At −2°, and Reynolds numbers of about 60 000 and 100 000, the lift coefficients were:
+
+| Airfoil | Thickness | Camber | Tunnel | XFOIL |
+|---|---:|---:|---:|---:|
+| BW-3 | 5.0 % | 5.6 % | −0.05, −0.12 | −0.06, −0.01 |
+| Göttingen 417a, a curved plate | 3.4 % | 5.8 % | −0.22, −0.16 | −0.11, −0.08 |
+
+So a thin airfoil really does lose its lift just below 0°, and there XFOIL gives as much lift as the
+tunnel or more. Two causes remain possible: a blade shape other than the one used here, and flow over a
+turning blade that a still airfoil in a wind tunnel does not show.
 
 **The climb trend.** Thrust falls with climb speed at every run of the Slow Flyer. For the DA4002 it rises
 by up to 0.5 % between some neighboring steps below $`J = 0.12`$, at 4000 rpm and up. The steep inner
@@ -431,6 +444,9 @@ and CI requires the WebAssembly build to print the same bytes.*
 - M. S. Selig, J. F. Donovan, D. B. Fraser, *Airfoils at Low Speeds*, SoarTech 8, H. A. Stokely, 1989.
   Data files `CLARK-Y.COR`, `CLARK-Y.06`, `CLARK-Y.08` and `CLARK-Y.10`,
   https://m-selig.ae.illinois.edu/uiuc_lsat.html.
+- C. A. Lyon, A. P. Broeren, P. Giguère, A. Gopalarathnam, M. S. Selig, *Summary of Low-Speed Airfoil
+  Data*, vol. 3, SoarTech, 1997. The BW-3 and the Göttingen 417a in `COORD03.TXT` and
+  `LIFT03.TXT`, https://m-selig.ae.illinois.edu/pd.html.
 - A. J. Viterna, D. C. Janetzke, "Theoretical and experimental power from large horizontal-axis
   wind turbines," NASA TM-82944, 1982.
 - APC Propellers, geometry file `10x47SF-PERF.PE0`, February 2026, from

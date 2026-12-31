@@ -5,8 +5,8 @@ What changed in each version, newest first. What a version number promises is in
 
 ## Unreleased
 
-- The propeller study compares a second propeller, UIUC's DA4002, whose airfoil is published. It shows that the model's early loss
-  of thrust comes from the airfoil data, not from the solver
+- The propeller study compares a second propeller, UIUC's DA4002, whose airfoil is published. It shows that the solver is right
+  where the airfoil data are, and that XFOIL's data cause that propeller's early loss of thrust
   ([#102](https://github.com/MatthewK84/MJKPhysics/issues/102)).
 
 ## 0.1.0 (2026-12-31)
