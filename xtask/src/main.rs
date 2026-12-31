@@ -5,7 +5,9 @@
 //! - `equations`: checks equation IDs in `docs/src` and their citations in code.
 //! - `standards`: the Power of Ten checks clippy cannot express (recursion, loop bounds,
 //!   macros, pointers, assertion density).
+//! - `bench`: how fast the engine runs on this machine, natively and in WebAssembly.
 
+mod bench;
 mod equations;
 mod files;
 mod layering;
@@ -14,14 +16,18 @@ mod standards;
 
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: cargo xtask <layering | equations | standards>";
+const USAGE: &str = "usage: cargo xtask <layering | equations | standards | bench [--book]>";
 
 fn main() -> ExitCode {
-    match std::env::args().nth(1).as_deref() {
-        Some("layering") => run_layering(),
-        Some("equations") => run_equations(),
-        Some("standards") => run_standards(),
-        Some("--help" | "-h") => {
+    let words: Vec<String> = std::env::args().skip(1).collect();
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    match words.as_slice() {
+        ["layering"] => run_layering(),
+        ["equations"] => run_equations(),
+        ["standards"] => run_standards(),
+        ["bench"] => run_bench(false),
+        ["bench", "--book"] => run_bench(true),
+        ["--help" | "-h"] => {
             println!("{USAGE}");
             ExitCode::SUCCESS
         }
@@ -90,6 +96,16 @@ fn run_equations() -> ExitCode {
         eprintln!("equation problem: {problem}");
     }
     ExitCode::FAILURE
+}
+
+fn run_bench(book: bool) -> ExitCode {
+    match bench::run(&files::repo_root(), book) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("error: {error}");
+            ExitCode::FAILURE
+        }
+    }
 }
 
 fn run_standards() -> ExitCode {

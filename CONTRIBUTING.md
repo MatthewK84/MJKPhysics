@@ -40,6 +40,9 @@ cargo fmt --all --check && cargo clippy --workspace --all-targets --locked -- -D
 cargo test --workspace --locked && cargo xtask layering && cargo xtask equations && cargo xtask standards
 ```
 
+After a change to a model, `cargo xtask bench` shows what it does to the engine's speed. The tables are
+in the book ([Speed](docs/src/performance.md)); `--book` writes them anew.
+
 Supply chain, coverage and mutation testing need three cargo tools
 (`cargo install --locked cargo-deny cargo-llvm-cov cargo-mutants`) and `rustup component add llvm-tools`:
 
