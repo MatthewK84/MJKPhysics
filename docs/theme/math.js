@@ -61,14 +61,8 @@
   function isInlineMath(code) {
     const before = code.previousSibling;
     const after = code.nextSibling;
-    const opens =
-      before !== null &&
-      before.nodeType === Node.TEXT_NODE &&
-      (before.textContent ?? '').endsWith('$');
-    const closes =
-      after !== null &&
-      after.nodeType === Node.TEXT_NODE &&
-      (after.textContent ?? '').startsWith('$');
+    const opens = before?.nodeType === Node.TEXT_NODE && (before.textContent ?? '').endsWith('$');
+    const closes = after?.nodeType === Node.TEXT_NODE && (after.textContent ?? '').startsWith('$');
     return opens && closes;
   }
 
